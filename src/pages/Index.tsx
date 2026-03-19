@@ -122,8 +122,10 @@ const Index = () => {
   const [equippedPower, setEquippedPower] = useState<string | null>(null);
   const [isClassMode, setIsClassMode] = useState(false);
   const [classCodeId, setClassCodeId] = useState<string | null>(null);
-  const [termsAccepted, setTermsAccepted] = useState(true); // default true, will be set false if needed
+  const [termsAccepted, setTermsAccepted] = useState(true);
   const [termsChecked, setTermsChecked] = useState(false);
+  const [ipBanned, setIpBanned] = useState(false);
+  const [ipBanReason, setIpBanReason] = useState("");
 
   const gameStatus = useGameStatus(user?.id || null);
 
