@@ -213,6 +213,43 @@ export const SettingsModal = ({
     }
   };
 
+  const handleNotificationToggle = async (enabled: boolean) => {
+    if (enabled) {
+      if (!("Notification" in window)) {
+        toast.error("Notifications are not supported in this browser");
+        return;
+      }
+      const permission = await Notification.requestPermission();
+      setNotifPermission(permission);
+      if (permission === "granted") {
+        setNotificationsEnabled(true);
+        // Save preference to database
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          await supabase.from("notification_preferences").upsert({
+            user_id: user.id,
+            enabled: true,
+          }, { onConflict: "user_id" });
+        }
+        // Show a test notification
+        new Notification("Food FPS", { body: "Notifications enabled! You'll get alerts for bans, broadcasts, and mentions.", icon: "/favicon.ico" });
+        toast.success("Notifications enabled!");
+      } else {
+        toast.error("Notification permission denied. Please allow notifications in your browser settings.");
+      }
+    } else {
+      setNotificationsEnabled(false);
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        await supabase.from("notification_preferences").upsert({
+          user_id: user.id,
+          enabled: false,
+        }, { onConflict: "user_id" });
+      }
+      toast.info("Notifications disabled");
+    }
+  };
+
   const applyTheme = (themeId: string) => {
     const theme = UI_THEMES.find(t => t.id === themeId);
     if (!theme) return;
