@@ -159,6 +159,8 @@ export const SettingsModal = ({
   const [tapCount, setTapCount] = useState(0);
   const [tapTimer, setTapTimer] = useState<ReturnType<typeof setTimeout> | null>(null);
   const [cursorColor, setCursorColor] = useState("default");
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission>("default");
 
 
   useEffect(() => {
