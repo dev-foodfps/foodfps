@@ -195,6 +195,12 @@ export const SettingsModal = ({
     if (onThreeDModeChange && threeDModeProp !== isSaved3DEnabled) {
       onThreeDModeChange(isSaved3DEnabled);
     }
+
+    // Check notification permission
+    if ("Notification" in window) {
+      setNotifPermission(Notification.permission);
+      setNotificationsEnabled(Notification.permission === "granted");
+    }
   }, []);
 
   const handleSoundChange = (enabled: boolean) => {
