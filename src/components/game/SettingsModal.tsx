@@ -343,6 +343,30 @@ export const SettingsModal = ({
             </div>
           </Card>
 
+          {/* Notifications */}
+          <Card className="p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <Bell className="w-5 h-5 text-primary" />
+                <div>
+                  <Label className="font-medium">Notifications</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Get alerts for bans, broadcasts & mentions
+                  </p>
+                </div>
+              </div>
+              <Switch 
+                checked={notificationsEnabled} 
+                onCheckedChange={handleNotificationToggle}
+              />
+            </div>
+            {notifPermission === "denied" && (
+              <p className="text-xs text-destructive mt-2">
+                Notifications blocked. Please allow in browser settings.
+              </p>
+            )}
+          </Card>
+
           {/* 3D Mode */}
           <Card className="p-4">
             <div className="flex items-center justify-between">
