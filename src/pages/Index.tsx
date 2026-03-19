@@ -219,6 +219,23 @@ const Index = () => {
     } catch (error) { console.error("Error checking website status:", error); } finally { setCheckingStatus(false); }
   };
 
+  const checkIPBan = async () => {
+    try {
+      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
+      const res = await fetch(`https://${projectId}.supabase.co/functions/v1/check-ip-ban`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+      const data = await res.json();
+      if (data.banned) {
+        setIpBanned(true);
+        setIpBanReason(data.reason || "Your IP has been banned.");
+      }
+    } catch (error) {
+      console.error("Error checking IP ban:", error);
+    }
+  };
+
   const checkAdminRole = async () => {
     if (!user) return;
     const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).in("role", ["admin", "owner"]);
