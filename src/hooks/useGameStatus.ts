@@ -73,11 +73,21 @@ export const useGameStatus = (userId: string | null) => {
 
       const activeBroadcast = relevantBroadcasts.length > 0 ? relevantBroadcasts[0] : null;
       
-      // Show toast for new broadcasts (only once per broadcast)
+      // Show toast and browser notification for new broadcasts (only once per broadcast)
       if (activeBroadcast && !shownBroadcastsRef.current.has(activeBroadcast.id)) {
         shownBroadcastsRef.current.add(activeBroadcast.id);
         lastBroadcastIdRef.current = activeBroadcast.id;
         toast.info(`📢 ${activeBroadcast.message}`, { duration: 10000 });
+        
+        // Fire browser notification if permitted
+        if ("Notification" in window && Notification.permission === "granted") {
+          try {
+            new Notification("Food FPS - Broadcast", {
+              body: activeBroadcast.message,
+              icon: "/favicon.ico",
+            });
+          } catch (e) { /* ignore */ }
+        }
       }
 
       // Check admin abuse events - filter expired ones

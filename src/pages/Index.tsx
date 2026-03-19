@@ -122,8 +122,10 @@ const Index = () => {
   const [equippedPower, setEquippedPower] = useState<string | null>(null);
   const [isClassMode, setIsClassMode] = useState(false);
   const [classCodeId, setClassCodeId] = useState<string | null>(null);
-  const [termsAccepted, setTermsAccepted] = useState(true); // default true, will be set false if needed
+  const [termsAccepted, setTermsAccepted] = useState(true);
   const [termsChecked, setTermsChecked] = useState(false);
+  const [ipBanned, setIpBanned] = useState(false);
+  const [ipBanReason, setIpBanReason] = useState("");
 
   const gameStatus = useGameStatus(user?.id || null);
 
@@ -139,6 +141,7 @@ const Index = () => {
 
   useEffect(() => {
     checkWebsiteStatus();
+    checkIPBan();
     const savedTouchscreen = localStorage.getItem("foodfps_touchscreen");
     if (savedTouchscreen) setTouchscreenMode(savedTouchscreen === "true");
     const savedSkin = localStorage.getItem("foodfps_skin");
@@ -214,6 +217,23 @@ const Index = () => {
         setSoloDisabled((data as any).solo_disabled || false); setMultiplayerDisabled((data as any).multiplayer_disabled || false); setBossDisabled((data as any).boss_disabled || false);
       }
     } catch (error) { console.error("Error checking website status:", error); } finally { setCheckingStatus(false); }
+  };
+
+  const checkIPBan = async () => {
+    try {
+      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
+      const res = await fetch(`https://${projectId}.supabase.co/functions/v1/check-ip-ban`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+      const data = await res.json();
+      if (data.banned) {
+        setIpBanned(true);
+        setIpBanReason(data.reason || "Your IP has been banned.");
+      }
+    } catch (error) {
+      console.error("Error checking IP ban:", error);
+    }
   };
 
   const checkAdminRole = async () => {
@@ -309,6 +329,7 @@ const Index = () => {
     );
   }
 
+  if (ipBanned) { return <WebsiteDisabled message={ipBanReason} />; }
   if (gameStatus.isBanned && gameStatus.banInfo) { return <BanModal open={true} onOpenChange={() => {}} banInfo={gameStatus.banInfo} />; }
   if (!websiteEnabled && !isAdmin) { return <WebsiteDisabled message={disabledMessage} />; }
   if (!termsAccepted) { return <TermsModal open={true} onAccept={handleAcceptTerms} onDeny={handleDenyTerms} />; }

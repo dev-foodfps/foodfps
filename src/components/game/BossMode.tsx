@@ -309,6 +309,7 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
     let minions: any[] = [];
     let time = 0;
     let lastSpecialAbility = 0;
+    let bossDefeatedThisFrame = false;
     
     const bossHp = Math.round(500 * bossLevel * diffConf.hpMult);
     let boss = {
@@ -462,7 +463,10 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
         return;
       }
 
-      if (boss.hp <= 0) {
+      if (boss.hp <= 0 && !bossDefeatedThisFrame) {
+        // Guard: only award once per boss defeat
+        bossDefeatedThisFrame = true;
+        
         // Boss defeated - award rewards and spawn next boss
         const currentLevel = bossLevelRef.current;
         const newLevel = currentLevel + 1;
@@ -508,6 +512,8 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
         setBossMaxHealth(boss.maxHp);
         // Capped score reward per boss kill
         setScore(prev => prev + Math.min(50 + currentLevel * 10, 200));
+      } else if (boss.hp > 0) {
+        bossDefeatedThisFrame = false;
       }
 
       // Player movement - handle touch controls

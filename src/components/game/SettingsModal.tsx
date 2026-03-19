@@ -5,7 +5,9 @@ import { Switch } from "@/components/ui/switch";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Settings, Smartphone, Volume2, Palette, Check, Box, MousePointer } from "lucide-react";
+import { Settings, Smartphone, Volume2, Palette, Check, Box, MousePointer, Bell } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 interface SettingsModalProps {
   open: boolean;
@@ -157,6 +159,8 @@ export const SettingsModal = ({
   const [tapCount, setTapCount] = useState(0);
   const [tapTimer, setTapTimer] = useState<ReturnType<typeof setTimeout> | null>(null);
   const [cursorColor, setCursorColor] = useState("default");
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission>("default");
 
 
   useEffect(() => {
@@ -191,6 +195,12 @@ export const SettingsModal = ({
     if (onThreeDModeChange && threeDModeProp !== isSaved3DEnabled) {
       onThreeDModeChange(isSaved3DEnabled);
     }
+
+    // Check notification permission
+    if ("Notification" in window) {
+      setNotifPermission(Notification.permission);
+      setNotificationsEnabled(Notification.permission === "granted");
+    }
   }, []);
 
   const handleSoundChange = (enabled: boolean) => {
@@ -200,6 +210,43 @@ export const SettingsModal = ({
     // Play a test sound when enabling
     if (enabled) {
       playSound("click");
+    }
+  };
+
+  const handleNotificationToggle = async (enabled: boolean) => {
+    if (enabled) {
+      if (!("Notification" in window)) {
+        toast.error("Notifications are not supported in this browser");
+        return;
+      }
+      const permission = await Notification.requestPermission();
+      setNotifPermission(permission);
+      if (permission === "granted") {
+        setNotificationsEnabled(true);
+        // Save preference to database
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          await supabase.from("notification_preferences").upsert({
+            user_id: user.id,
+            enabled: true,
+          }, { onConflict: "user_id" });
+        }
+        // Show a test notification
+        new Notification("Food FPS", { body: "Notifications enabled! You'll get alerts for bans, broadcasts, and mentions.", icon: "/favicon.ico" });
+        toast.success("Notifications enabled!");
+      } else {
+        toast.error("Notification permission denied. Please allow notifications in your browser settings.");
+      }
+    } else {
+      setNotificationsEnabled(false);
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        await supabase.from("notification_preferences").upsert({
+          user_id: user.id,
+          enabled: false,
+        }, { onConflict: "user_id" });
+      }
+      toast.info("Notifications disabled");
     }
   };
 
@@ -294,6 +341,30 @@ export const SettingsModal = ({
                 onCheckedChange={handleSoundChange}
               />
             </div>
+          </Card>
+
+          {/* Notifications */}
+          <Card className="p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <Bell className="w-5 h-5 text-primary" />
+                <div>
+                  <Label className="font-medium">Notifications</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Get alerts for bans, broadcasts & mentions
+                  </p>
+                </div>
+              </div>
+              <Switch 
+                checked={notificationsEnabled} 
+                onCheckedChange={handleNotificationToggle}
+              />
+            </div>
+            {notifPermission === "denied" && (
+              <p className="text-xs text-destructive mt-2">
+                Notifications blocked. Please allow in browser settings.
+              </p>
+            )}
           </Card>
 
           {/* 3D Mode */}
