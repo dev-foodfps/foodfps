@@ -329,6 +329,7 @@ const Index = () => {
     );
   }
 
+  if (ipBanned) { return <WebsiteDisabled message={ipBanReason} />; }
   if (gameStatus.isBanned && gameStatus.banInfo) { return <BanModal open={true} onOpenChange={() => {}} banInfo={gameStatus.banInfo} />; }
   if (!websiteEnabled && !isAdmin) { return <WebsiteDisabled message={disabledMessage} />; }
   if (!termsAccepted) { return <TermsModal open={true} onAccept={handleAcceptTerms} onDeny={handleDenyTerms} />; }
