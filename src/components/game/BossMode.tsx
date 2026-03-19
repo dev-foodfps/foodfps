@@ -309,6 +309,7 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
     let minions: any[] = [];
     let time = 0;
     let lastSpecialAbility = 0;
+    let bossDefeatedThisFrame = false;
     
     const bossHp = Math.round(500 * bossLevel * diffConf.hpMult);
     let boss = {
