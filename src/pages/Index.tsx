@@ -141,6 +141,7 @@ const Index = () => {
 
   useEffect(() => {
     checkWebsiteStatus();
+    checkIPBan();
     const savedTouchscreen = localStorage.getItem("foodfps_touchscreen");
     if (savedTouchscreen) setTouchscreenMode(savedTouchscreen === "true");
     const savedSkin = localStorage.getItem("foodfps_skin");
