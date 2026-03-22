@@ -5,6 +5,7 @@ interface GameModeErrorBoundaryProps {
   children: React.ReactNode;
   onBackToMenu: () => void;
   modeName?: string | null;
+  onError?: (error: Error, errorInfo: React.ErrorInfo) => void;
 }
 
 interface GameModeErrorBoundaryState {
@@ -23,6 +24,7 @@ export class GameModeErrorBoundary extends React.Component<GameModeErrorBoundary
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error("Gamemode crashed:", error, errorInfo);
+    this.props.onError?.(error, errorInfo);
   }
 
   componentDidUpdate(prevProps: GameModeErrorBoundaryProps) {
