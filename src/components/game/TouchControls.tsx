@@ -9,14 +9,7 @@ interface TouchControlsProps {
   canvasHeight: number;
 }
 
-export const TouchControls = ({ 
-  onMove, 
-  onAim, 
-  onShoot, 
-  onReload,
-  canvasWidth,
-  canvasHeight 
-}: TouchControlsProps) => {
+export const TouchControls = ({ onMove, onAim, onShoot, onReload, canvasWidth, canvasHeight }: TouchControlsProps) => {
   const [joystickActive, setJoystickActive] = useState(false);
   const [joystickPos, setJoystickPos] = useState({ x: 80, y: -100 });
   const [joystickDelta, setJoystickDelta] = useState({ x: 0, y: 0 });
@@ -31,21 +24,21 @@ export const TouchControls = ({
 
   const handleJoystickMove = (e: React.TouchEvent) => {
     if (!joystickActive) return;
-    
+
     const touch = e.touches[0];
     const dx = touch.clientX - joystickStartRef.current.x;
     const dy = touch.clientY - joystickStartRef.current.y;
-    
+
     const maxDist = 40;
     const dist = Math.min(maxDist, Math.hypot(dx, dy));
     const angle = Math.atan2(dy, dx);
-    
+
     const clampedX = Math.cos(angle) * dist;
     const clampedY = Math.sin(angle) * dist;
-    
+
     setJoystickDelta({ x: clampedX / maxDist, y: clampedY / maxDist });
     setJoystickPos({ x: 80 + clampedX, y: -100 + clampedY });
-    
+
     onMove(clampedX / maxDist, clampedY / maxDist);
   };
 
@@ -80,7 +73,7 @@ export const TouchControls = ({
   return (
     <>
       {/* Left side - Movement joystick */}
-      <div 
+      <div
         ref={joystickRef}
         className="fixed left-4 bottom-24 w-40 h-40 touch-none"
         onTouchStart={handleJoystickStart}
@@ -89,9 +82,9 @@ export const TouchControls = ({
       >
         {/* Joystick base */}
         <div className="absolute inset-0 rounded-full bg-secondary/50 border-2 border-border" />
-        
+
         {/* Joystick knob */}
-        <div 
+        <div
           className="absolute w-16 h-16 rounded-full bg-primary/80 border-2 border-primary shadow-lg transition-transform duration-75"
           style={{
             left: joystickPos.x - 32,
@@ -101,7 +94,7 @@ export const TouchControls = ({
       </div>
 
       {/* Right side - Shoot area */}
-      <div 
+      <div
         className="fixed right-4 bottom-24 w-32 h-32 rounded-full bg-red-500/30 border-4 border-red-500/50 flex items-center justify-center touch-none"
         onTouchStart={handleAimStart}
         onTouchMove={handleAimMove}
@@ -118,7 +111,7 @@ export const TouchControls = ({
           onReload();
         }}
       >
-        <span className="text-white font-bold text-sm">R</span>
+        <span className="text-white font-bold text-sm">Reload</span>
       </button>
     </>
   );
