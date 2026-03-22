@@ -315,6 +315,12 @@ const Index = () => {
   const handleStartGame = () => setIsInGame(true);
   const handleTimedStartGame = (minutes: number) => { setTimedMinutes(minutes); setIsInGame(true); };
   const handleBackToMenu = () => { setGameMode(null); setRoomCode(""); setTimedMinutes(0); setIsInGame(false); syncUrlForMode(null); };
+  const handleGamemodeError = () => {
+    if (!threeDMode || !gameMode) return;
+    setThreeDMode(false);
+    localStorage.setItem("foodfps_3d", "false");
+    toast.error(`3D ${gameMode} failed to load. Switched to 2D mode.`);
+  };
   const handleLogout = async () => {
     localStorage.removeItem("play_as_guest"); localStorage.removeItem("foodfps_username"); localStorage.removeItem("isClassMode"); localStorage.removeItem("classCode");
     await supabase.auth.signOut(); navigate("/auth");
@@ -448,7 +454,7 @@ const Index = () => {
 
       {/* 3D mode: all playable modes when 3D is on */}
       {gameMode && threeDMode && all3DModes.includes(gameMode) && !(gameMode === "host" || gameMode === "join" || gameMode === "timed-host" || gameMode === "timed-join") && (
-        <GameModeErrorBoundary modeName={gameMode} onBackToMenu={handleBackToMenu}>
+        <GameModeErrorBoundary modeName={gameMode} onBackToMenu={handleBackToMenu} onError={handleGamemodeError}>
           <Game3DSoloMode mode={gameMode} username={username} roomCode={roomCode} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} />
         </GameModeErrorBoundary>
       )}
