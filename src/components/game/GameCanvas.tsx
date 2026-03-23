@@ -11,6 +11,7 @@ import type { GameMode } from "@/pages/Index";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useMultiplayer } from "@/hooks/useMultiplayer";
+import { usePartySync } from "@/hooks/usePartySync";
 
 interface GameCanvasProps {
   mode: Exclude<GameMode, null | "boss">;
