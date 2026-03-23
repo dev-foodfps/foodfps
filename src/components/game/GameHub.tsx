@@ -407,7 +407,7 @@ const ALL_MODES = [
   { mode: "vampire" as GameMode, title: "Vampire", desc: "Drain health", icon: Droplets, color: "bg-rose-600/30 border-rose-600/50" },
   { mode: "frostbite" as GameMode, title: "Frostbite", desc: "Slow enemies", icon: Snowflake, color: "bg-blue-300/30 border-blue-300/50" },
   { mode: "titan" as GameMode, title: "Titan Arena", desc: "Big units", icon: Dumbbell, color: "bg-slate-500/30 border-slate-500/50" },
-  { mode: "quickplay" as GameMode, title: "Quick Play", desc: "Team vs Team", icon: Users, color: "bg-teal-500/30 border-teal-500/50" },
+  { mode: "quickplay" as GameMode, title: "Quick Play", desc: "Team vs Team", icon: UsersIcon, color: "bg-teal-500/30 border-teal-500/50" },
 ];
 
 const ModeOverlay = ({ onClose, onModeSelect, soloDisabled, bossDisabled }: ModeOverlayProps) => {
