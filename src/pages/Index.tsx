@@ -544,6 +544,12 @@ const Index = () => {
           onJoinParty={joinParty}
           onLeaveParty={leaveParty}
           currentUserId={user.id}
+          selectedMode={selectedMode}
+          onBroadcastMode={broadcastMode}
+          onStartPartyGame={(mode) => {
+            startPartyGame(mode);
+            handleModeSelect(mode as GameMode);
+          }}
         />
       )}
       
