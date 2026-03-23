@@ -191,7 +191,7 @@ export const GameHub = ({
         </div>
 
         {/* Center: Title + Play button */}
-        <div className="flex flex-col items-center gap-4">
+        <div className="flex flex-col items-center gap-4 mt-12">
           <h1 className="text-6xl font-extrabold tracking-tight text-white drop-shadow-[0_0_30px_rgba(255,200,50,0.5)]">
             Food FPS
           </h1>
