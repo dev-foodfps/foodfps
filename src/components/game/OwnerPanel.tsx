@@ -2145,9 +2145,10 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
                     <Label className="text-xs">Min Role</Label>
                     <Select value={newLockRole} onValueChange={setNewLockRole}>
                       <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                      <SelectContent>
+                       <SelectContent>
                         <SelectItem value="user">User</SelectItem>
                         <SelectItem value="beta_tester">Beta Tester</SelectItem>
+                        <SelectItem value="moderator">Moderator</SelectItem>
                         <SelectItem value="teacher">Teacher</SelectItem>
                         <SelectItem value="admin">Admin</SelectItem>
                         <SelectItem value="owner">Owner</SelectItem>
