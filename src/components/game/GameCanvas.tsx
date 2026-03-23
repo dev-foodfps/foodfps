@@ -189,6 +189,8 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
   
   const { players, updatePlayerPosition, broadcastBullet, otherPlayersBullets, isHost, sharedEnemies, broadcastEnemyUpdate, broadcastEnemyKilled, coopMode } = useMultiplayer(mode, roomCode, username);
   const soloVariant = SOLO_MODE_VARIANTS[mode as CustomSoloMode];
+  const localPartyIdRef = useRef(`party_${crypto.randomUUID()}`);
+  const { updateLocalState: updatePartyState, broadcastBullets: broadcastPartyBullets, broadcastMelee: broadcastPartyMelee, drawRemotePlayers: drawPartyPlayers, checkRemoteBulletCollisions: checkPartyBulletHits, isActive: partyActive } = usePartySync(partyCode, localPartyIdRef.current, username, mode);
 
   // Use refs for volatile values to prevent game loop re-initialization
   const unlockedWeaponsRef = useRef(unlockedWeapons);
