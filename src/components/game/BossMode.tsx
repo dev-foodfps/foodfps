@@ -6,6 +6,7 @@ import { TouchControls } from "./TouchControls";
 import type { GameMode } from "@/pages/Index";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { usePartySync } from "@/hooks/usePartySync";
 
 interface BossModeProps {
   username: string;
@@ -13,6 +14,7 @@ interface BossModeProps {
   playerSkin?: string;
   adminAbuseEvents?: { event_type: string; expires_at: string }[];
   touchscreenMode?: boolean;
+  partyCode?: string | null;
 }
 
 type Weapon = "pistol" | "shotgun" | "minigun" | "sniper" | "sword" | "knife" | "axe" | "rifle" | "smg" | "rpg" | "flamethrower" | "railgun";
@@ -55,7 +57,7 @@ const DIFFICULTY_CONFIG: Record<Difficulty, { hpMult: number; dmgMult: number; s
   hard: { hpMult: 1.6, dmgMult: 1.5, speedMult: 1.3, shootMult: 0.7, label: "Hard", color: "#EF4444" },
 };
 
-export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseEvents = [], touchscreenMode = false }: BossModeProps) => {
+export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseEvents = [], touchscreenMode = false, partyCode = null }: BossModeProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [difficulty, setDifficulty] = useState<Difficulty | null>(null);
@@ -85,6 +87,8 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
   const touchAimRef = useRef({ x: 480, y: 320 });
   const touchShootingRef = useRef(false);
   const playerRef = useRef<any>(null);
+  const localPartyIdRef = useRef(`party_${crypto.randomUUID()}`);
+  const { updateLocalState: updatePartyState, broadcastBullets: broadcastPartyBullets, drawRemotePlayers: drawPartyPlayers, isActive: partyActive } = usePartySync(partyCode, localPartyIdRef.current, username, "bossmode");
   const gameLoopRef = useRef<number | null>(null);
   const bossLevelRef = useRef(1);
   const specialPowerRef = useRef<string | null>(null);
@@ -534,6 +538,11 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
       
       player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
 
+      // Sync to party members
+      if (partyActive) {
+        updatePartyState({ x: player.x, y: player.y, angle: player.angle, hp: player.hp, weapon: player.weapon, skin: playerSkinRef.current || "#FFF3D6", score: player.score || 0 });
+      }
+
       if (dx !== 0 || dy !== 0) {
         const len = Math.hypot(dx, dy);
         let speedMultiplier = adminStateRef.current.speedMultiplier;
@@ -891,6 +900,11 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
         );
         ctx.stroke();
         ctx.restore();
+      }
+
+      // Draw party members
+      if (partyActive) {
+        drawPartyPlayers(ctx, player.r, WEAPONS as any);
       }
 
       // Draw particles

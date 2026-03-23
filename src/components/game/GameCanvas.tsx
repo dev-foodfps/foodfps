@@ -11,6 +11,7 @@ import type { GameMode } from "@/pages/Index";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useMultiplayer } from "@/hooks/useMultiplayer";
+import { usePartySync } from "@/hooks/usePartySync";
 
 interface GameCanvasProps {
   mode: Exclude<GameMode, null | "boss">;
@@ -20,6 +21,7 @@ interface GameCanvasProps {
   adminAbuseEvents?: { event_type: string; expires_at: string }[];
   touchscreenMode?: boolean;
   playerSkin?: string;
+  partyCode?: string | null;
 }
 
 interface AdminState {
@@ -130,7 +132,7 @@ const getDeviceProfile = () => {
   return { name: "desktop", canvasWidth: 960, canvasHeight: 640, hudScale: 1, iconSize: 16 };
 };
 
-export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents = [], touchscreenMode = false, playerSkin = "#FFF3D6" }: GameCanvasProps) => {
+export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents = [], touchscreenMode = false, playerSkin = "#FFF3D6", partyCode = null }: GameCanvasProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [onlinePlayersOpen, setOnlinePlayersOpen] = useState(false);
@@ -187,6 +189,8 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
   
   const { players, updatePlayerPosition, broadcastBullet, otherPlayersBullets, isHost, sharedEnemies, broadcastEnemyUpdate, broadcastEnemyKilled, coopMode } = useMultiplayer(mode, roomCode, username);
   const soloVariant = SOLO_MODE_VARIANTS[mode as CustomSoloMode];
+  const localPartyIdRef = useRef(`party_${crypto.randomUUID()}`);
+  const { updateLocalState: updatePartyState, broadcastBullets: broadcastPartyBullets, broadcastMelee: broadcastPartyMelee, drawRemotePlayers: drawPartyPlayers, checkRemoteBulletCollisions: checkPartyBulletHits, isActive: partyActive } = usePartySync(partyCode, localPartyIdRef.current, username, mode);
 
   // Use refs for volatile values to prevent game loop re-initialization
   const unlockedWeaponsRef = useRef(unlockedWeapons);
@@ -1301,6 +1305,15 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         player.y = Math.max(20, Math.min(H * mult - 20, newY));
       }
 
+      // Sync local state to party members
+      if (partyActive) {
+        updatePartyState({
+          x: player.x, y: player.y, angle: player.angle,
+          hp: player.hp, weapon: player.weapon, skin: playerSkinRef.current,
+          score: player.score || 0,
+        });
+      }
+
       // 2D Aimbot - auto-aim at nearest enemy for owners
       if (aimbotActiveRef.current && enemies.length > 0) {
         let nearest: any = null;
@@ -1321,7 +1334,16 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       const prevBulletCount = bullets.length;
       tryShoot(time);
       const newBulletsAdded = bullets.length - prevBulletCount;
-      if (newBulletsAdded > 0) shotsFiredRef.current += newBulletsAdded;
+      if (newBulletsAdded > 0) {
+        shotsFiredRef.current += newBulletsAdded;
+        // Broadcast new bullets to party
+        if (partyActive) {
+          const newBullets = bullets.slice(bullets.length - newBulletsAdded).map(b => ({
+            x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, color: b.color, life: b.life,
+          }));
+          broadcastPartyBullets(newBullets);
+        }
+      }
 
       // Update bullets
       const isMultiplayerCoopBullets = (mode === "host" || mode === "join") && coopModeRef.current;
@@ -1917,6 +1939,11 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
             }
           });
         });
+      }
+
+      // Draw party members (co-op via party code)
+      if (partyActive) {
+        drawPartyPlayers(ctx, player.r, WEAPONS as any);
       }
 
       // Draw particles

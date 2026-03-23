@@ -5,6 +5,7 @@ import { AdminChat } from "./AdminChat";
 import { TouchControls } from "./TouchControls";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { usePartySync } from "@/hooks/usePartySync";
 
 interface SurvivalModeProps {
   username: string;
@@ -12,6 +13,7 @@ interface SurvivalModeProps {
   adminAbuseEvents?: { event_type: string; expires_at: string }[];
   touchscreenMode?: boolean;
   playerSkin?: string;
+  partyCode?: string | null;
 }
 
 type Weapon = "pistol" | "shotgun" | "minigun" | "sniper" | "sword" | "knife" | "axe" | "rifle" | "smg" | "rpg" | "flamethrower" | "railgun" | "crossbow" | "laser_pistol" | "grenade_launcher" | "katana" | "dual_pistols" | "plasma_rifle" | "boomerang" | "whip" | "freeze_ray" | "harpoon_gun";
@@ -56,7 +58,7 @@ const WEAPONS: Record<Weapon, WeaponConfig> = {
 
 const WEAPON_ORDER: Weapon[] = ["pistol", "shotgun", "sword", "rifle", "sniper", "smg", "knife", "rpg", "axe", "flamethrower", "minigun", "railgun", "crossbow", "laser_pistol", "grenade_launcher", "katana", "dual_pistols", "plasma_rifle", "boomerang", "whip", "freeze_ray", "harpoon_gun"];
 
-export const SurvivalMode = ({ username, onBack, adminAbuseEvents = [], touchscreenMode = false, playerSkin = "#FFF3D6" }: SurvivalModeProps) => {
+export const SurvivalMode = ({ username, onBack, adminAbuseEvents = [], touchscreenMode = false, playerSkin = "#FFF3D6", partyCode = null }: SurvivalModeProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [score, setScore] = useState(0);
@@ -77,6 +79,8 @@ export const SurvivalMode = ({ username, onBack, adminAbuseEvents = [], touchscr
   const adminStateRef = useRef({ active: false, godMode: false, speedMultiplier: 1, infiniteAmmo: false });
   const gameStateRef = useRef<any>({ enemies: [], pickups: [], W: 960, H: 640 });
   const playerRef = useRef<any>(null);
+  const localPartyIdRef = useRef(`party_${crypto.randomUUID()}`);
+  const { updateLocalState: updatePartyState, broadcastBullets: broadcastPartyBullets, drawRemotePlayers: drawPartyPlayers, isActive: partyActive } = usePartySync(partyCode, localPartyIdRef.current, username, "survivalmode");
   const spawnImmunityRef = useRef(true);
   const gameLoopRef = useRef<number | null>(null);
 
@@ -319,7 +323,12 @@ export const SurvivalMode = ({ username, onBack, adminAbuseEvents = [], touchscr
         ctx.fillStyle = "#aaa";
         ctx.fillText("Use /revive or press Back to Menu", W / 2, H / 2 + 60);
         ctx.restore();
-        gameLoopRef.current = requestAnimationFrame(loop);
+        // Draw party members
+      if (partyActive) {
+        drawPartyPlayers(ctx, player.r, WEAPONS as any);
+      }
+
+      gameLoopRef.current = requestAnimationFrame(loop);
         return;
       }
 
@@ -328,6 +337,11 @@ export const SurvivalMode = ({ username, onBack, adminAbuseEvents = [], touchscr
       if (touchscreenMode) { dx = touchMoveRef.current.x; dy = touchMoveRef.current.y; mouse.x = touchAimRef.current.x; mouse.y = touchAimRef.current.y; mouse.down = touchShootingRef.current; }
       else { if (keys["w"] || keys["arrowup"]) dy -= 1; if (keys["s"] || keys["arrowdown"]) dy += 1; if (keys["a"] || keys["arrowleft"]) dx -= 1; if (keys["d"] || keys["arrowright"]) dx += 1; }
       player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+
+      // Sync to party members
+      if (partyActive) {
+        updatePartyState({ x: player.x, y: player.y, angle: player.angle, hp: player.hp, weapon: player.weapon, skin: playerSkinRef.current || "#FFF3D6", score: player.score || 0 });
+      }
       if (dx !== 0 || dy !== 0) {
         const len = Math.hypot(dx, dy); dx /= len; dy /= len;
         const spd = player.speed * adminStateRef.current.speedMultiplier;
