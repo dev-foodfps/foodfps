@@ -271,6 +271,11 @@ export const GameHub = ({
           {onShowMysteryBox && <SmallButton icon={Package} label="Mystery" onClick={onShowMysteryBox} />}
           {(isBetaTester || isAdmin) && <SmallButton icon={FlaskConical} label="Beta" onClick={onShowBetaPanel} />}
           <SmallButton icon={Settings} label="Settings" onClick={onShowSettings} />
+          <div className="w-px h-6 bg-white/20 mx-1" />
+          {isOwner && <SmallButton icon={Crown} label="Owner" onClick={onShowOwnerPanel} />}
+          {isAdmin && <SmallButton icon={Shield} label="Admin" onClick={onShowAdminPanel} />}
+          {isTeacher && !isAdmin && <SmallButton icon={GraduationCap} label="Teacher" onClick={onShowTeacherPanel} />}
+          <SmallButton icon={LogOut} label="Logout" onClick={onLogout} />
         </div>
 
         {/* Skin Shop shortcut - bottom right */}
