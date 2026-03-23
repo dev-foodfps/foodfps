@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { X, Megaphone, Image, Check, X as XIcon, Loader2, Crown, Sparkles, Users, 
          Ban, Paintbrush, Coins, Gift, MessageCircle, Zap, Shield, GraduationCap, 
-         Swords, Calculator, Trophy, Radio, Cake, Settings, Crosshair, Bot, Play, Square, Gamepad2 } from "lucide-react";
+         Swords, Calculator, Trophy, Radio, Cake, Settings, Crosshair, Bot, Play, Square, Gamepad2, Lock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { SkinEditor } from "./SkinEditor";
@@ -167,6 +167,12 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
   const aiTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const aiIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  // Feature locks
+  const [featureLocks, setFeatureLocks] = useState<any[]>([]);
+  const [newLockKey, setNewLockKey] = useState("");
+  const [newLockLabel, setNewLockLabel] = useState("");
+  const [newLockRole, setNewLockRole] = useState("user");
+
   useEffect(() => {
     if (open) {
       loadAll();
@@ -185,11 +191,43 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
       loadUsers(),
       loadBroadcasts(),
       loadGameSettings(),
-      loadPendingGamemodes()
+      loadPendingGamemodes(),
+      loadFeatureLocks()
     ]);
   };
 
-  const loadPendingGamemodes = async () => {
+  const loadFeatureLocks = async () => {
+    const { data } = await (supabase.from("feature_locks" as any) as any).select("*").order("label");
+    if (data) setFeatureLocks(data);
+  };
+
+  const updateFeatureLock = async (featureKey: string, minRole: string) => {
+    const { error } = await (supabase.from("feature_locks" as any) as any)
+      .update({ min_role: minRole, updated_at: new Date().toISOString() })
+      .eq("feature_key", featureKey);
+    if (error) { toast.error("Failed to update lock"); return; }
+    toast.success(`Updated ${featureKey} → min role: ${minRole}`);
+    loadFeatureLocks();
+  };
+
+  const addFeatureLock = async () => {
+    if (!newLockKey.trim() || !newLockLabel.trim()) { toast.error("Key and label required"); return; }
+    const { error } = await (supabase.from("feature_locks" as any) as any).insert({
+      feature_key: newLockKey.trim().toLowerCase().replace(/\s+/g, "_"),
+      label: newLockLabel.trim(),
+      min_role: newLockRole,
+    });
+    if (error) { toast.error("Failed to add lock (key may already exist)"); return; }
+    toast.success("Feature lock added!");
+    setNewLockKey(""); setNewLockLabel(""); setNewLockRole("user");
+    loadFeatureLocks();
+  };
+
+  const deleteFeatureLock = async (featureKey: string) => {
+    await (supabase.from("feature_locks" as any) as any).delete().eq("feature_key", featureKey);
+    toast.success("Lock removed");
+    loadFeatureLocks();
+  };
     const { data } = await supabase
       .from("custom_gamemodes")
       .select("*")
@@ -1118,6 +1156,9 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
             </TabsTrigger>
             <TabsTrigger value="background" className="gap-1 text-xs">
               <Image className="w-3 h-3" /> Background
+            </TabsTrigger>
+            <TabsTrigger value="feature-locks" className="gap-1 text-xs">
+              <Lock className="w-3 h-3" /> Feature Locks
             </TabsTrigger>
           </TabsList>
 
@@ -2075,6 +2116,74 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
                     </button>
                   ))}
                 </div>
+              </Card>
+            </TabsContent>
+
+            {/* Feature Locks Tab */}
+            <TabsContent value="feature-locks" className="mt-0 space-y-4">
+              <Card className="p-4 space-y-4">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <Lock className="w-4 h-4" /> Feature Locks
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Set the minimum role required to access each feature. Users below the required role will see a locked indicator.
+                </p>
+
+                {/* Add new lock */}
+                <div className="flex gap-2 items-end">
+                  <div className="flex-1">
+                    <Label className="text-xs">Key</Label>
+                    <Input value={newLockKey} onChange={e => setNewLockKey(e.target.value)} placeholder="e.g. mode_ctf" className="h-8 text-xs" />
+                  </div>
+                  <div className="flex-1">
+                    <Label className="text-xs">Label</Label>
+                    <Input value={newLockLabel} onChange={e => setNewLockLabel(e.target.value)} placeholder="e.g. CTF Mode" className="h-8 text-xs" />
+                  </div>
+                  <div className="w-28">
+                    <Label className="text-xs">Min Role</Label>
+                    <Select value={newLockRole} onValueChange={setNewLockRole}>
+                      <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="user">User</SelectItem>
+                        <SelectItem value="beta_tester">Beta Tester</SelectItem>
+                        <SelectItem value="teacher">Teacher</SelectItem>
+                        <SelectItem value="admin">Admin</SelectItem>
+                        <SelectItem value="owner">Owner</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button size="sm" className="h-8" onClick={addFeatureLock}>Add</Button>
+                </div>
+
+                {/* Existing locks */}
+                <ScrollArea className="max-h-[400px]">
+                  <div className="space-y-2 pr-2">
+                    {featureLocks.map((lock: any) => (
+                      <div key={lock.feature_key} className="flex items-center gap-2 p-2 rounded-lg bg-secondary/30">
+                        <div className="flex-1">
+                          <span className="text-sm font-medium">{lock.label}</span>
+                          <span className="text-xs text-muted-foreground ml-2">({lock.feature_key})</span>
+                        </div>
+                        <Select value={lock.min_role} onValueChange={(val) => updateFeatureLock(lock.feature_key, val)}>
+                          <SelectTrigger className="w-32 h-8 text-xs"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="user">User</SelectItem>
+                            <SelectItem value="beta_tester">Beta Tester</SelectItem>
+                            <SelectItem value="teacher">Teacher</SelectItem>
+                            <SelectItem value="admin">Admin</SelectItem>
+                            <SelectItem value="owner">Owner</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <Button size="sm" variant="destructive" className="h-7 w-7 p-0" onClick={() => deleteFeatureLock(lock.feature_key)}>
+                          <X className="w-3 h-3" />
+                        </Button>
+                      </div>
+                    ))}
+                    {featureLocks.length === 0 && (
+                      <p className="text-center text-muted-foreground text-sm py-4">No feature locks configured</p>
+                    )}
+                  </div>
+                </ScrollArea>
               </Card>
             </TabsContent>
           </ScrollArea>
