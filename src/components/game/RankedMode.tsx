@@ -202,11 +202,12 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
   const mouseRef = useRef({ x: 480, y: 320, down: false });
   const spawnedCountRef = useRef(0);
   const animationFrameRef = useRef<number>();
-  const spawnIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastSpawnTimeRef = useRef(0);
   const adminStateRef = useRef<AdminState>({ active: false, godMode: false, speedMultiplier: 1, infiniteAmmo: false });
   const specialPowerRef = useRef<string | null>(null);
   const teleportCooldownRef = useRef(0);
   const spawnImmunityRef = useRef(true);
+  const waveRef = useRef(1);
 
   const touchMoveRef = useRef({ x: 0, y: 0 });
   const touchAimRef = useRef({ x: 480, y: 320 });
