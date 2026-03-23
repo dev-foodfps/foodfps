@@ -198,6 +198,14 @@ const Index = () => {
     if (!modeParam || !validModes.has(modeParam)) return;
     if (gameMode !== modeParam) setGameMode(modeParam);
   }, [location.search]);
+
+  // Listen for party leader starting a game (non-leaders get auto-switched)
+  useEffect(() => {
+    onLeaderStartGame((mode: string) => {
+      handleModeSelect(mode as GameMode);
+    });
+  }, [onLeaderStartGame]);
+
   const checkClassMemberStatus = async () => {
     if (!user) return;
     try {
