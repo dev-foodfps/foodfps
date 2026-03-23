@@ -202,11 +202,12 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
   const mouseRef = useRef({ x: 480, y: 320, down: false });
   const spawnedCountRef = useRef(0);
   const animationFrameRef = useRef<number>();
-  const spawnIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastSpawnTimeRef = useRef(0);
   const adminStateRef = useRef<AdminState>({ active: false, godMode: false, speedMultiplier: 1, infiniteAmmo: false });
   const specialPowerRef = useRef<string | null>(null);
   const teleportCooldownRef = useRef(0);
   const spawnImmunityRef = useRef(true);
+  const waveRef = useRef(1);
 
   const touchMoveRef = useRef({ x: 0, y: 0 });
   const touchAimRef = useRef({ x: 480, y: 320 });
@@ -366,7 +367,6 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
       const waveConfig = WAVE_CONFIG[currentWave - 1];
       if (!waveConfig) return;
 
-      // Set game state first - canvas will be rendered
       setGameState("playing");
       keysRef.current = {};
       enemiesRef.current = [];
@@ -375,13 +375,14 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
       pickupsRef.current = [];
       particlesRef.current = [];
       spawnedCountRef.current = 0;
+      lastSpawnTimeRef.current = 0;
+      waveRef.current = currentWave;
       setEnemiesRemaining(0);
 
-      // Initialize player with default canvas size (960x640)
       const startHp = specialPowerRef.current === "shield" ? 125 : 100;
       playerRef.current = {
-        x: 480, // 960 / 2
-        y: 320, // 640 / 2
+        x: 480,
+        y: 320,
         r: 14,
         speed: 180,
         angle: 0,
@@ -397,29 +398,16 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
       setAmmo(WEAPONS[currentWeapon].ammo);
       setMaxAmmo(WEAPONS[currentWeapon].maxAmmo);
 
-      // Spawn immunity
       spawnImmunityRef.current = true;
       setSpawnImmunity(true);
       setTimeout(() => {
         spawnImmunityRef.current = false;
         setSpawnImmunity(false);
       }, 3000);
-
-      // Clear existing spawn interval
-      if (spawnIntervalRef.current) clearInterval(spawnIntervalRef.current);
-      
-      // Spawn enemies over time
-      spawnIntervalRef.current = setInterval(() => {
-        if (spawnedCountRef.current < waveConfig.count) {
-          spawnEnemy(currentWave);
-        } else {
-          if (spawnIntervalRef.current) clearInterval(spawnIntervalRef.current);
-        }
-      }, waveConfig.spawnDelay);
     } catch (error) {
       console.error("Error starting Ranked wave:", error);
     }
-  }, [currentWave, spawnEnemy, currentWeapon]);
+  }, [currentWave, currentWeapon]);
 
   const calculateRank = (wavesCompleted: number): { rank: string; tier: number } | null => {
     if (wavesCompleted === 0) return null;
@@ -434,7 +422,6 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
   };
 
   const endMatch = async (victory: boolean) => {
-    if (spawnIntervalRef.current) clearInterval(spawnIntervalRef.current);
     if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
 
     const wavesCompleted = victory ? 10 : currentWave - 1;
@@ -672,9 +659,19 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
         return;
       }
 
+      // Spawn enemies inside game loop (timer-based)
+      const wave = waveRef.current;
+      const waveConfig = WAVE_CONFIG[wave - 1];
+      if (waveConfig && spawnedCountRef.current < waveConfig.count) {
+        const spawnDelaySeconds = waveConfig.spawnDelay / 1000;
+        if (time - lastSpawnTimeRef.current >= spawnDelaySeconds) {
+          lastSpawnTimeRef.current = time;
+          spawnEnemy(wave);
+        }
+      }
+
       // Check wave complete
-      const waveConfig = WAVE_CONFIG[currentWave - 1];
-      if (spawnedCountRef.current >= waveConfig.count && enemies.length === 0) {
+      if (waveConfig && spawnedCountRef.current >= waveConfig.count && enemies.length === 0) {
         setGameState("waveComplete");
         return;
       }
@@ -698,7 +695,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
 
       // Sync state to party members
       if (partyActive) {
-        updatePartyState({ x: player.x, y: player.y, angle: player.angle, hp: player.hp, weapon: player.weapon, skin: playerSkin || "#FFF3D6", score: player.score || 0 });
+        updatePartyState({ x: player.x, y: player.y, angle: player.angle, hp: player.hp, weapon: player.weapon, skin: playerSkin || "#FFF3D6", score: 0 });
       }
 
       if (dx !== 0 || dy !== 0) {
@@ -1059,7 +1056,6 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
       canvas.removeEventListener("mousedown", handleMouseDown);
       canvas.removeEventListener("mouseup", handleMouseUp);
       if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
-      if (spawnIntervalRef.current) clearInterval(spawnIntervalRef.current);
     };
   }, [gameState, unlockedWeapons, currentWave, playerSkin, touchscreenMode]);
 
