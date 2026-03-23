@@ -379,7 +379,7 @@ const ALL_MODES = [
   { mode: "medic" as GameMode, title: "Medic", desc: "Save allies", icon: HeartPulse, color: "bg-cyan-500/30 border-cyan-500/50" },
   { mode: "youvsme" as GameMode, title: "You vs Me", desc: "1v1 AI duel", icon: Bot, color: "bg-accent/30 border-accent/50" },
   { mode: "school" as GameMode, title: "School", desc: "Elemental powers", icon: GraduationCap, color: "bg-green-500/30 border-green-500/50" },
-  { mode: "infection" as GameMode, title: "Infection", desc: "Survive infected", icon: ShieldIcon, color: "bg-purple-500/30 border-purple-500/50" },
+  { mode: "infection" as GameMode, title: "Infection", desc: "Survive infected", icon: Shield, color: "bg-purple-500/30 border-purple-500/50" },
   { mode: "blitz" as GameMode, title: "Blitz Rush", desc: "Fast short bursts", icon: Gauge, color: "bg-indigo-500/30 border-indigo-500/50" },
   { mode: "juggernaut" as GameMode, title: "Juggernaut", desc: "Tank build", icon: Crown, color: "bg-amber-500/30 border-amber-500/50" },
   { mode: "stealth" as GameMode, title: "Stealth Ops", desc: "Low profile", icon: Ghost, color: "bg-violet-500/30 border-violet-500/50" },
