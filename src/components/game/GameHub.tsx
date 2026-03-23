@@ -257,6 +257,16 @@ export const GameHub = ({
             onClick={onShowGlobalChat}
             className="bg-yellow-700/70 hover:bg-yellow-600/80"
           />
+          {onShowParty && (
+            <HubButton
+              icon={Users}
+              label="Party"
+              sublabel={partyCode ? `Code: ${partyCode}` : "Team up"}
+              onClick={onShowParty}
+              className="bg-indigo-600/80 hover:bg-indigo-500/90"
+              badge={partyMemberCount && partyMemberCount > 1 ? partyMemberCount : undefined}
+            />
+          )}
         </div>
       </div>
 
