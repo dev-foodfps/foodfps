@@ -589,17 +589,24 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
 
   const revivePlayer = useCallback(() => {
     if (playerRef.current) {
+      const W = gameStateRef.current.W;
+      const H = gameStateRef.current.H;
+      playerRef.current.x = W / 2;
+      playerRef.current.y = H / 2;
       playerRef.current.hp = 100;
+      playerRef.current.maxHp = 100;
       setHealth(100);
       setGameOver(false);
       spawnTimeRef.current = performance.now();
       spawnImmunityRef.current = true;
       setSpawnImmunity(true);
+      // Re-enable mouse/keys state
+      gameStateRef.current.mouse.down = false;
       setTimeout(() => {
         spawnImmunityRef.current = false;
         setSpawnImmunity(false);
       }, 5000);
-      toast.success("Player revived!");
+      toast.success("Respawned!");
     }
   }, []);
 
