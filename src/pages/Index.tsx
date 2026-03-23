@@ -25,6 +25,7 @@ import { BountyHunterMode } from "@/components/game/BountyHunterMode";
 import { DemolitionMode } from "@/components/game/DemolitionMode";
 import { MedicMode } from "@/components/game/MedicMode";
 import { AdminPanel } from "@/components/game/AdminPanel";
+import { ModPanel } from "@/components/game/ModPanel";
 import { AdminCodeModal } from "@/components/game/AdminCodeModal";
 import { WebsiteDisabled } from "@/components/game/WebsiteDisabled";
 import { MessagesPanel } from "@/components/game/MessagesPanel";
