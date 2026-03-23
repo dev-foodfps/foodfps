@@ -131,7 +131,7 @@ const Index = () => {
   const [ipBanReason, setIpBanReason] = useState("");
 
   const gameStatus = useGameStatus(user?.id || null);
-  const { party, createParty, joinParty, leaveParty, isInParty, partyMembers, partyCode } = useParty(user?.id || "", username);
+  const { party, createParty, joinParty, leaveParty, isInParty, partyMembers, partyCode, broadcastMode, startPartyGame, onLeaderStartGame, selectedMode } = useParty(user?.id || "", username);
 
   const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay"]);
 
@@ -198,6 +198,14 @@ const Index = () => {
     if (!modeParam || !validModes.has(modeParam)) return;
     if (gameMode !== modeParam) setGameMode(modeParam);
   }, [location.search]);
+
+  // Listen for party leader starting a game (non-leaders get auto-switched)
+  useEffect(() => {
+    onLeaderStartGame((mode: string) => {
+      handleModeSelect(mode as GameMode);
+    });
+  }, [onLeaderStartGame]);
+
   const checkClassMemberStatus = async () => {
     if (!user) return;
     try {
@@ -544,6 +552,12 @@ const Index = () => {
           onJoinParty={joinParty}
           onLeaveParty={leaveParty}
           currentUserId={user.id}
+          selectedMode={selectedMode}
+          onBroadcastMode={broadcastMode}
+          onStartPartyGame={(mode) => {
+            startPartyGame(mode);
+            handleModeSelect(mode as GameMode);
+          }}
         />
       )}
       

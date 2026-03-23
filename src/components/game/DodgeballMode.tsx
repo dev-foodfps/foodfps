@@ -173,7 +173,7 @@ export const DodgeballMode = ({ username, onBack, adminAbuseEvents = [], touchsc
       else { if (keys["w"] || keys["arrowup"]) dy -= 1; if (keys["s"] || keys["arrowdown"]) dy += 1; if (keys["a"] || keys["arrowleft"]) dx -= 1; if (keys["d"] || keys["arrowright"]) dx += 1; }
       player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
 
-      // Sync to party members
+      // Sync state to party members
       if (partyActive) {
         updatePartyState({ x: player.x, y: player.y, angle: player.angle, hp: player.lives, weapon: player.weapon, skin: playerSkin || "#FFF3D6", score: player.score || 0 });
       }
