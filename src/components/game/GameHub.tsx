@@ -413,6 +413,7 @@ interface ModeOverlayProps {
   onModeSelect: (mode: GameMode) => void;
   soloDisabled?: boolean;
   bossDisabled?: boolean;
+  isLocked?: (mode: string) => boolean;
 }
 
 const ALL_MODES = [
