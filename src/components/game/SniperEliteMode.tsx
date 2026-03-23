@@ -6,7 +6,7 @@ import { TouchControls } from "./TouchControls";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-interface SniperEliteModeProps { username: string; onBack: () => void; adminAbuseEvents?: { event_type: string; expires_at: string }[]; touchscreenMode?: boolean; playerSkin?: string; }
+interface SniperEliteModeProps { username: string; onBack: () => void; adminAbuseEvents?: { event_type: string; expires_at: string }[]; touchscreenMode?: boolean; playerSkin?: string; partyCode?: string | null; }
 
 type Weapon = "pistol"|"shotgun"|"minigun"|"sniper"|"sword"|"knife"|"axe"|"rifle"|"smg"|"rpg"|"flamethrower"|"railgun"|"crossbow"|"laser_pistol"|"grenade_launcher"|"katana"|"dual_pistols"|"plasma_rifle"|"boomerang"|"whip"|"freeze_ray"|"harpoon_gun";
 interface WeaponConfig { name: string; fireRate: number; damage: number; ammo: number; maxAmmo: number; spread: number; bulletSpeed: number; color: string; isMelee: boolean; unlockScore: number; }
@@ -16,7 +16,7 @@ const WEAPONS: Record<Weapon, WeaponConfig> = {
 const WEAPON_ORDER: Weapon[] = ["pistol","shotgun","sword","rifle","sniper","smg","knife","rpg","axe","flamethrower","minigun","railgun","crossbow","laser_pistol","grenade_launcher","katana","dual_pistols","plasma_rifle","boomerang","whip","freeze_ray","harpoon_gun"];
 
 // Sniper Elite: Sniper-only mode. Enemies have 1-shot HP but are fast and hard to hit. Dark stealth theme.
-export const SniperEliteMode = ({ username, onBack, adminAbuseEvents = [], touchscreenMode = false, playerSkin = "#FFF3D6" }: SniperEliteModeProps) => {
+export const SniperEliteMode = ({ username, onBack, adminAbuseEvents = [], touchscreenMode = false, playerSkin = "#FFF3D6", partyCode = null }: SniperEliteModeProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [score, setScore] = useState(0);

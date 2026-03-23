@@ -45,7 +45,7 @@ const WEAPONS: Record<Weapon, WeaponConfig> = {
 // Gun Game weapon cycle order
 const GUN_GAME_ORDER: Weapon[] = ["pistol", "shotgun", "smg", "rifle", "sniper", "crossbow", "dual_pistols", "plasma_rifle", "rpg", "minigun", "flamethrower", "railgun", "laser_pistol", "grenade_launcher", "harpoon_gun", "freeze_ray", "sword", "knife", "katana", "axe", "boomerang", "whip"];
 
-export const GunGameMode = ({ username, onBack, adminAbuseEvents = [], touchscreenMode = false, playerSkin = "#FFF3D6" }: GunGameModeProps) => {
+export const GunGameMode = ({ username, onBack, adminAbuseEvents = [], touchscreenMode = false, playerSkin = "#FFF3D6", partyCode = null }: GunGameModeProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [score, setScore] = useState(0);

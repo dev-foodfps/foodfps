@@ -45,7 +45,7 @@ const WEAPONS: Record<Weapon, WeaponConfig> = {
 // Dodgeball uses only throwable projectiles - no melee
 const DODGEBALL_WEAPONS: Weapon[] = ["pistol", "shotgun", "boomerang", "crossbow", "freeze_ray"];
 
-export const DodgeballMode = ({ username, onBack, adminAbuseEvents = [], touchscreenMode = false, playerSkin = "#FFF3D6" }: DodgeballModeProps) => {
+export const DodgeballMode = ({ username, onBack, adminAbuseEvents = [], touchscreenMode = false, playerSkin = "#FFF3D6", partyCode = null }: DodgeballModeProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [score, setScore] = useState(0);
