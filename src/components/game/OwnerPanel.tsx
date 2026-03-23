@@ -116,7 +116,8 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
     normal_disabled: false,
     ranked_disabled: false,
     school_disabled_message: null,
-    normal_disabled_message: null
+    normal_disabled_message: null,
+    lobby_background: "default"
   });
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
