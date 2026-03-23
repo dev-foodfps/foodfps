@@ -191,11 +191,43 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
       loadUsers(),
       loadBroadcasts(),
       loadGameSettings(),
-      loadPendingGamemodes()
+      loadPendingGamemodes(),
+      loadFeatureLocks()
     ]);
   };
 
-  const loadPendingGamemodes = async () => {
+  const loadFeatureLocks = async () => {
+    const { data } = await (supabase.from("feature_locks" as any) as any).select("*").order("label");
+    if (data) setFeatureLocks(data);
+  };
+
+  const updateFeatureLock = async (featureKey: string, minRole: string) => {
+    const { error } = await (supabase.from("feature_locks" as any) as any)
+      .update({ min_role: minRole, updated_at: new Date().toISOString() })
+      .eq("feature_key", featureKey);
+    if (error) { toast.error("Failed to update lock"); return; }
+    toast.success(`Updated ${featureKey} → min role: ${minRole}`);
+    loadFeatureLocks();
+  };
+
+  const addFeatureLock = async () => {
+    if (!newLockKey.trim() || !newLockLabel.trim()) { toast.error("Key and label required"); return; }
+    const { error } = await (supabase.from("feature_locks" as any) as any).insert({
+      feature_key: newLockKey.trim().toLowerCase().replace(/\s+/g, "_"),
+      label: newLockLabel.trim(),
+      min_role: newLockRole,
+    });
+    if (error) { toast.error("Failed to add lock (key may already exist)"); return; }
+    toast.success("Feature lock added!");
+    setNewLockKey(""); setNewLockLabel(""); setNewLockRole("user");
+    loadFeatureLocks();
+  };
+
+  const deleteFeatureLock = async (featureKey: string) => {
+    await (supabase.from("feature_locks" as any) as any).delete().eq("feature_key", featureKey);
+    toast.success("Lock removed");
+    loadFeatureLocks();
+  };
     const { data } = await supabase
       .from("custom_gamemodes")
       .select("*")
