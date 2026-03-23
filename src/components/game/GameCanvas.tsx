@@ -1237,13 +1237,13 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         ctx.fillStyle = "#fff";
         ctx.font = "48px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("GAME OVER", W / 2, H / 2 - 20);
+        ctx.fillText("GAME OVER", W / 2, H / 2 - 40);
         ctx.font = "24px sans-serif";
-        ctx.fillText("Score: " + scoreRef.current, W / 2, H / 2 + 30);
-        ctx.fillText("Kills: " + killsRef.current + " | Deaths: " + (deaths + 1), W / 2, H / 2 + 65);
-        ctx.font = "16px sans-serif";
-        ctx.fillStyle = "#aaa";
-        ctx.fillText("Use /revive command or press Back to Menu", W / 2, H / 2 + 100);
+        ctx.fillText("Score: " + scoreRef.current, W / 2, H / 2 + 10);
+        ctx.fillText("Kills: " + killsRef.current + " | Deaths: " + (deaths + 1), W / 2, H / 2 + 45);
+        ctx.font = "18px sans-serif";
+        ctx.fillStyle = "#4ade80";
+        ctx.fillText("Click RESPAWN to continue playing", W / 2, H / 2 + 85);
         ctx.restore();
         
         gameLoopRef.current = requestAnimationFrame(loop);
