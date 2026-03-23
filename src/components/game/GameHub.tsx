@@ -247,22 +247,10 @@ export const GameHub = ({
         </div>
       </div>
 
-      {/* Bottom Row: Food Pass (orange) | Game Mode Selector (white) | More */}
-      <div className="flex items-end justify-between p-4">
-        {/* Food Pass - Orange */}
-        <button
-          onClick={onShowFoodPass}
-          className="flex items-center gap-2 px-4 py-3 rounded-xl bg-orange-600/80 hover:bg-orange-500/90 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
-        >
-          <Utensils className="w-5 h-5" />
-          <div className="text-left">
-            <div className="text-sm font-bold">Food Pass</div>
-            <div className="text-[10px] opacity-80">Earn Rewards</div>
-          </div>
-        </button>
-
-        {/* Bottom Center: Quick Links */}
-        <div className="flex items-center gap-2">
+      {/* Bottom Row */}
+      <div className="flex flex-col items-center gap-2 p-4">
+        {/* Quick Links row */}
+        <div className="flex items-center gap-2 flex-wrap justify-center">
           <SmallButton icon={Mail} label="Messages" onClick={onShowMessages} badge={unreadMessages > 0 ? unreadMessages : undefined} />
           <SmallButton icon={Trophy} label="Leaderboard" onClick={onShowLeaderboard} />
           <SmallButton icon={Ticket} label="Redeem" onClick={onShowRedeemCodes} />
@@ -278,17 +266,23 @@ export const GameHub = ({
           <SmallButton icon={LogOut} label="Logout" onClick={onLogout} />
         </div>
 
-        {/* Skin Shop shortcut - bottom right */}
-        <button
-          onClick={onShowSkinsShop}
-          className="flex items-center gap-2 px-4 py-3 rounded-xl bg-cyan-700/70 hover:bg-cyan-600/80 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
-        >
-          <Gift className="w-5 h-5" />
-          <div className="text-left">
-            <div className="text-sm font-bold">Rewards</div>
-            <div className="text-[10px] opacity-80">Streak & More</div>
-          </div>
-        </button>
+        {/* Bottom feature buttons */}
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onShowFoodPass}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-orange-600/80 hover:bg-orange-500/90 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
+          >
+            <Utensils className="w-4 h-4" />
+            <span className="text-sm font-bold">Food Pass</span>
+          </button>
+          <button
+            onClick={onShowDailyRewards}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-700/70 hover:bg-cyan-600/80 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
+          >
+            <Gift className="w-4 h-4" />
+            <span className="text-sm font-bold">Rewards</span>
+          </button>
+        </div>
       </div>
 
       {/* Mode Selector Modal */}
