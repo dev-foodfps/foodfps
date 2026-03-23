@@ -20,6 +20,7 @@ interface GameHubProps {
   isAdmin: boolean;
   isOwner: boolean;
   isTeacher: boolean;
+  isModerator: boolean;
   isBetaTester: boolean;
   onShowMessages: () => void;
   onShowUpdates: () => void;
