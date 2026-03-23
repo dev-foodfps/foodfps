@@ -228,12 +228,6 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
     toast.success("Lock removed");
     loadFeatureLocks();
   };
-    const { data } = await supabase
-      .from("custom_gamemodes")
-      .select("*")
-      .order("created_at", { ascending: false });
-    if (data) setPendingGamemodes(data);
-  };
 
   const reviewGamemode = async (id: string, approve: boolean) => {
     const { data: { user } } = await supabase.auth.getUser();
