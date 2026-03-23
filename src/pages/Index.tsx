@@ -263,6 +263,12 @@ const Index = () => {
     setIsTeacher(!!data);
   };
 
+  const checkModeratorRole = async () => {
+    if (!user) return;
+    const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "moderator").maybeSingle();
+    setIsModerator(!!data);
+  };
+
   const checkBetaTester = async () => {
     if (!user) return;
     const { data } = await supabase.from("beta_testers").select("id").eq("user_id", user.id).maybeSingle();
