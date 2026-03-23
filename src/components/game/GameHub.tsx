@@ -79,7 +79,7 @@ export const GameHub = ({
   const { isLocked } = useFeatureLocks();
 
   // Determine user's role string for feature lock checks
-  const userRole = isOwner ? "owner" : isAdmin ? "admin" : isTeacher ? "teacher" : isBetaTester ? "beta_tester" : "user";
+  const userRole = isOwner ? "owner" : isAdmin ? "admin" : isModerator ? "moderator" : isTeacher ? "teacher" : isBetaTester ? "beta_tester" : "user";
 
   const guardFeature = (featureKey: string, action: () => void) => {
     if (isLocked(featureKey, userRole)) {
