@@ -455,6 +455,7 @@ const Index = () => {
           onShowAdminPanel={handleAdminClick}
           onShowOwnerPanel={() => setShowOwnerPanel(true)}
           onShowTeacherPanel={() => setShowTeacherPanel(true)}
+          onShowModPanel={() => setShowModPanel(true)}
           onLogout={handleLogout}
           onShowParty={() => setShowParty(true)}
           partyCode={partyCode}
