@@ -983,6 +983,7 @@ export type Database = {
           disabled_message: string | null
           id: string
           leaderboard_public: boolean
+          lobby_background: string | null
           multiplayer_disabled: boolean
           normal_disabled: boolean | null
           normal_disabled_message: string | null
@@ -999,6 +1000,7 @@ export type Database = {
           disabled_message?: string | null
           id?: string
           leaderboard_public?: boolean
+          lobby_background?: string | null
           multiplayer_disabled?: boolean
           normal_disabled?: boolean | null
           normal_disabled_message?: string | null
@@ -1015,6 +1017,7 @@ export type Database = {
           disabled_message?: string | null
           id?: string
           leaderboard_public?: boolean
+          lobby_background?: string | null
           multiplayer_disabled?: boolean
           normal_disabled?: boolean | null
           normal_disabled_message?: string | null

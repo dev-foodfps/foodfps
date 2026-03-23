@@ -99,6 +99,7 @@ interface GameSettings {
   ranked_disabled: boolean;
   school_disabled_message: string | null;
   normal_disabled_message: string | null;
+  lobby_background: string;
 }
 
 export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenGlobalChat, onOpenSocial, onOpenMessages, onOpenInventory, onOpenProfile, onOpenSkinsShop, onOpenItemShop, onOpenFoodPass, onOpenLeaderboard, onReopenOwnerPanel, currentGameMode }: OwnerPanelProps) => {
@@ -115,7 +116,8 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
     normal_disabled: false,
     ranked_disabled: false,
     school_disabled_message: null,
-    normal_disabled_message: null
+    normal_disabled_message: null,
+    lobby_background: "default"
   });
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -301,7 +303,8 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
         normal_disabled: (data as any).normal_disabled || false,
         ranked_disabled: (data as any).ranked_disabled || false,
         school_disabled_message: (data as any).school_disabled_message || null,
-        normal_disabled_message: (data as any).normal_disabled_message || null
+        normal_disabled_message: (data as any).normal_disabled_message || null,
+        lobby_background: (data as any).lobby_background || "default"
       });
       setSchoolDisabledMsg((data as any).school_disabled_message || "");
       setNormalDisabledMsg((data as any).normal_disabled_message || "");
@@ -1112,6 +1115,9 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
             </TabsTrigger>
             <TabsTrigger value="gamemodes" className="gap-1 text-xs">
               <Gamepad2 className="w-3 h-3" /> Custom Modes ({pendingGamemodes.filter(m => m.status === "pending").length})
+            </TabsTrigger>
+            <TabsTrigger value="background" className="gap-1 text-xs">
+              <Image className="w-3 h-3" /> Background
             </TabsTrigger>
           </TabsList>
 
@@ -1996,6 +2002,35 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
                   ))}
                 </div>
               )}
+            </TabsContent>
+
+            {/* Background Tab */}
+            <TabsContent value="background" className="mt-0 space-y-4">
+              <Card className="p-4 space-y-4">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <Image className="w-4 h-4" /> Lobby Background
+                </h3>
+                <p className="text-sm text-muted-foreground">Choose the background for the main hub screen that all players see.</p>
+                <div className="grid grid-cols-3 gap-3">
+                  {["default", "sunset", "forest", "ocean", "volcano", "space", "neon", "arctic", "desert"].map(bg => (
+                    <button
+                      key={bg}
+                      onClick={async () => {
+                        await supabase.from("game_settings").update({ lobby_background: bg } as any).eq("id", "00000000-0000-0000-0000-000000000001");
+                        setGameSettings(prev => ({ ...prev, lobby_background: bg }));
+                        toast.success(`Background changed to ${bg}`);
+                      }}
+                      className={`p-3 rounded-lg border text-sm font-medium capitalize transition-all ${
+                        gameSettings.lobby_background === bg
+                          ? "border-primary bg-primary/20 text-primary"
+                          : "border-border bg-secondary/30 hover:border-primary/50"
+                      }`}
+                    >
+                      {bg}
+                    </button>
+                  ))}
+                </div>
+              </Card>
             </TabsContent>
           </ScrollArea>
         </Tabs>
