@@ -131,6 +131,7 @@ const Index = () => {
   const [ipBanReason, setIpBanReason] = useState("");
 
   const gameStatus = useGameStatus(user?.id || null);
+  const { party, createParty, joinParty, leaveParty, isInParty, partyMembers, partyCode } = useParty(user?.id || "", username);
 
   const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay"]);
 
