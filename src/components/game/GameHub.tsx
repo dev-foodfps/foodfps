@@ -302,13 +302,13 @@ export const GameHub = ({
       <div className="flex flex-col items-center gap-2 p-4">
         {/* Quick Links row */}
         <div className="flex items-center gap-2 flex-wrap justify-center">
-          <SmallButton icon={Mail} label="Messages" onClick={onShowMessages} badge={unreadMessages > 0 ? unreadMessages : undefined} />
-          <SmallButton icon={Trophy} label="Leaderboard" onClick={onShowLeaderboard} />
-          <SmallButton icon={Ticket} label="Redeem" onClick={onShowRedeemCodes} />
-          <SmallButton icon={CalendarDays} label="Events" onClick={onShowEventSchedule} />
-          {onShowGamemodeCreator && <SmallButton icon={Gamepad2} label="Create" onClick={onShowGamemodeCreator} />}
-          {onShowMysteryBox && <SmallButton icon={Package} label="Mystery" onClick={onShowMysteryBox} />}
-          {(isBetaTester || isAdmin) && <SmallButton icon={FlaskConical} label="Beta" onClick={onShowBetaPanel} />}
+          <SmallButton icon={Mail} label="Messages" onClick={() => guardFeature("messages", onShowMessages)} badge={unreadMessages > 0 ? unreadMessages : undefined} locked={isLocked("messages", userRole)} />
+          <SmallButton icon={Trophy} label="Leaderboard" onClick={() => guardFeature("leaderboard", onShowLeaderboard)} locked={isLocked("leaderboard", userRole)} />
+          <SmallButton icon={Ticket} label="Redeem" onClick={() => guardFeature("redeem_codes", onShowRedeemCodes)} locked={isLocked("redeem_codes", userRole)} />
+          <SmallButton icon={CalendarDays} label="Events" onClick={() => guardFeature("events", onShowEventSchedule)} locked={isLocked("events", userRole)} />
+          {onShowGamemodeCreator && <SmallButton icon={Gamepad2} label="Create" onClick={() => guardFeature("gamemode_creator", onShowGamemodeCreator)} locked={isLocked("gamemode_creator", userRole)} />}
+          {onShowMysteryBox && <SmallButton icon={Package} label="Mystery" onClick={() => guardFeature("mystery_box", onShowMysteryBox)} locked={isLocked("mystery_box", userRole)} />}
+          {(isBetaTester || isAdmin || isOwner) && <SmallButton icon={FlaskConical} label="Beta" onClick={() => guardFeature("beta_panel", onShowBetaPanel)} locked={isLocked("beta_panel", userRole)} />}
           <SmallButton icon={Settings} label="Settings" onClick={onShowSettings} />
           <div className="w-px h-6 bg-white/20 mx-1" />
           {isOwner && <SmallButton icon={Crown} label="Owner" onClick={onShowOwnerPanel} />}
@@ -320,7 +320,7 @@ export const GameHub = ({
         {/* Bottom feature buttons */}
         <div className="flex items-center gap-3">
           <button
-            onClick={onShowFoodPass}
+            onClick={() => guardFeature("food_pass", onShowFoodPass)}
             className="flex items-center gap-2 px-4 py-2 rounded-xl bg-orange-600/80 hover:bg-orange-500/90 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
           >
             <Utensils className="w-4 h-4" />
