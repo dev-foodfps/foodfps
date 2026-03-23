@@ -1108,7 +1108,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                           onChange={(e) => changeUserRole(u, e.target.value as any)}
                         >
                           <option value="user">User</option>
-                          <option value="beta_tester">Beta Tester</option>
+                          <option value="moderator">Moderator</option>
                           <option value="teacher">Teacher</option>
                           <option value="admin">Admin</option>
                           <option value="owner">Owner</option>
