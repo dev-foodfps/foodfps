@@ -600,12 +600,6 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       spawnTimeRef.current = performance.now();
       spawnImmunityRef.current = true;
       setSpawnImmunity(true);
-      // Re-enable mouse/keys state
-      gameStateRef.current.mouse.down = false;
-      setTimeout(() => {
-        spawnImmunityRef.current = false;
-        setSpawnImmunity(false);
-      }, 5000);
       toast.success("Respawned!");
     }
   }, []);
