@@ -40,6 +40,9 @@ interface GameHubProps {
   onShowAdminPanel: () => void;
   onShowOwnerPanel: () => void;
   onShowTeacherPanel: () => void;
+  onShowParty?: () => void;
+  partyCode?: string | null;
+  partyMemberCount?: number;
   onLogout: () => void;
 }
 
