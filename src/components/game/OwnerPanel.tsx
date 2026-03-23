@@ -2118,6 +2118,74 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
                 </div>
               </Card>
             </TabsContent>
+
+            {/* Feature Locks Tab */}
+            <TabsContent value="feature-locks" className="mt-0 space-y-4">
+              <Card className="p-4 space-y-4">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <Lock className="w-4 h-4" /> Feature Locks
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Set the minimum role required to access each feature. Users below the required role will see a locked indicator.
+                </p>
+
+                {/* Add new lock */}
+                <div className="flex gap-2 items-end">
+                  <div className="flex-1">
+                    <Label className="text-xs">Key</Label>
+                    <Input value={newLockKey} onChange={e => setNewLockKey(e.target.value)} placeholder="e.g. mode_ctf" className="h-8 text-xs" />
+                  </div>
+                  <div className="flex-1">
+                    <Label className="text-xs">Label</Label>
+                    <Input value={newLockLabel} onChange={e => setNewLockLabel(e.target.value)} placeholder="e.g. CTF Mode" className="h-8 text-xs" />
+                  </div>
+                  <div className="w-28">
+                    <Label className="text-xs">Min Role</Label>
+                    <Select value={newLockRole} onValueChange={setNewLockRole}>
+                      <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="user">User</SelectItem>
+                        <SelectItem value="beta_tester">Beta Tester</SelectItem>
+                        <SelectItem value="teacher">Teacher</SelectItem>
+                        <SelectItem value="admin">Admin</SelectItem>
+                        <SelectItem value="owner">Owner</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button size="sm" className="h-8" onClick={addFeatureLock}>Add</Button>
+                </div>
+
+                {/* Existing locks */}
+                <ScrollArea className="max-h-[400px]">
+                  <div className="space-y-2 pr-2">
+                    {featureLocks.map((lock: any) => (
+                      <div key={lock.feature_key} className="flex items-center gap-2 p-2 rounded-lg bg-secondary/30">
+                        <div className="flex-1">
+                          <span className="text-sm font-medium">{lock.label}</span>
+                          <span className="text-xs text-muted-foreground ml-2">({lock.feature_key})</span>
+                        </div>
+                        <Select value={lock.min_role} onValueChange={(val) => updateFeatureLock(lock.feature_key, val)}>
+                          <SelectTrigger className="w-32 h-8 text-xs"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="user">User</SelectItem>
+                            <SelectItem value="beta_tester">Beta Tester</SelectItem>
+                            <SelectItem value="teacher">Teacher</SelectItem>
+                            <SelectItem value="admin">Admin</SelectItem>
+                            <SelectItem value="owner">Owner</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <Button size="sm" variant="destructive" className="h-7 w-7 p-0" onClick={() => deleteFeatureLock(lock.feature_key)}>
+                          <X className="w-3 h-3" />
+                        </Button>
+                      </div>
+                    ))}
+                    {featureLocks.length === 0 && (
+                      <p className="text-center text-muted-foreground text-sm py-4">No feature locks configured</p>
+                    )}
+                  </div>
+                </ScrollArea>
+              </Card>
+            </TabsContent>
           </ScrollArea>
         </Tabs>
       </DialogContent>
