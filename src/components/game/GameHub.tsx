@@ -310,7 +310,7 @@ export const GameHub = ({
           <SmallButton icon={CalendarDays} label="Events" onClick={() => guardFeature("events", onShowEventSchedule)} locked={isLocked("events", userRole)} />
           {onShowGamemodeCreator && <SmallButton icon={Gamepad2} label="Create" onClick={() => guardFeature("gamemode_creator", onShowGamemodeCreator)} locked={isLocked("gamemode_creator", userRole)} />}
           {onShowMysteryBox && <SmallButton icon={Package} label="Mystery" onClick={() => guardFeature("mystery_box", onShowMysteryBox)} locked={isLocked("mystery_box", userRole)} />}
-          {(isBetaTester || isAdmin || isOwner) && <SmallButton icon={FlaskConical} label="Beta" onClick={() => guardFeature("beta_panel", onShowBetaPanel)} locked={isLocked("beta_panel", userRole)} />}
+          {(isBetaTester || isModerator || isAdmin || isOwner) && <SmallButton icon={FlaskConical} label="Beta" onClick={() => guardFeature("beta_panel", onShowBetaPanel)} locked={isLocked("beta_panel", userRole)} />}
           <SmallButton icon={Settings} label="Settings" onClick={onShowSettings} />
           <div className="w-px h-6 bg-white/20 mx-1" />
           {isOwner && <SmallButton icon={Crown} label="Owner" onClick={onShowOwnerPanel} />}
