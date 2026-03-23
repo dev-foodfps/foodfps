@@ -10,9 +10,10 @@ export interface FeatureLock {
 const ROLE_HIERARCHY: Record<string, number> = {
   user: 0,
   beta_tester: 1,
-  teacher: 2,
-  admin: 3,
-  owner: 4,
+  moderator: 2,
+  teacher: 3,
+  admin: 4,
+  owner: 5,
 };
 
 export const useFeatureLocks = () => {

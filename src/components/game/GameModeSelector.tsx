@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useFeatureLocks } from "@/hooks/useFeatureLocks";
 import {
   Biohazard, Bot, Circle, Crown, Crosshair, Dumbbell, Flag, FlipHorizontal, Gauge,
   Ghost, GraduationCap, Heart, Lock, Mountain, Orbit, Shield, Skull, Snowflake,
@@ -79,6 +80,10 @@ export const GameModeSelector = ({
   const [search, setSearch] = useState("");
   const [favorites, setFavorites] = useState<string[]>([]);
   const [recentModes, setRecentModes] = useState<string[]>([]);
+  const { isLocked } = useFeatureLocks();
+
+  // Determine user role from localStorage or default
+  const userRole = localStorage.getItem("foodfps_user_role") || "user";
 
   useEffect(() => {
     const savedFavorites = localStorage.getItem(FAVORITES_KEY);
@@ -111,9 +116,11 @@ export const GameModeSelector = ({
 
   const addRecentMode = (mode: string) => { setRecentModes((current) => [mode, ...current.filter((m) => m !== mode)].slice(0, 5)); };
   const isModeDisabled = (mode: ModeCard) => (mode.disabledBy === "solo" && soloDisabled) || (mode.disabledBy === "boss" && bossDisabled);
+  const isModeLocked = (mode: string) => isLocked(`mode_${mode}`, userRole);
   const startMode = (mode: ModeCard["mode"]) => {
     const found = ALL_MODES.find((m) => m.mode === mode);
     if (!found || isModeDisabled(found)) { toast.error("That mode is currently disabled."); return; }
+    if (isModeLocked(mode)) { toast.error("🔒 This mode is locked for your role."); return; }
     onModeSelect(mode); addRecentMode(mode);
   };
   const toggleFavorite = (mode: string) => { setFavorites((current) => current.includes(mode) ? current.filter((m) => m !== mode) : [...current, mode]); };
@@ -195,15 +202,16 @@ export const GameModeSelector = ({
         {filteredModes.map((mode) => {
           const Icon = mode.icon;
           const disabled = isModeDisabled(mode);
+          const locked = isModeLocked(mode.mode);
           const isFavorite = favorites.includes(mode.mode);
           return (
-            <Card key={mode.mode} className={`p-4 bg-card border-border transition-colors ${disabled ? "opacity-50 cursor-not-allowed" : "hover:border-primary cursor-pointer group"}`} onClick={() => !disabled && startMode(mode.mode)}>
+            <Card key={mode.mode} className={`p-4 bg-card border-border transition-colors ${disabled || locked ? "opacity-50 cursor-not-allowed" : "hover:border-primary cursor-pointer group"}`} onClick={() => !disabled && !locked && startMode(mode.mode)}>
               <div className="space-y-3">
                 <div className="flex justify-between items-start gap-2">
                   <div className={`w-10 h-10 rounded-lg bg-secondary flex items-center justify-center transition-all ${mode.colorClass}`}><Icon className="w-5 h-5" /></div>
                   <button type="button" className="text-muted-foreground hover:text-yellow-400" onClick={(event) => { event.stopPropagation(); toggleFavorite(mode.mode); }}><Star className={`w-4 h-4 ${isFavorite ? "fill-yellow-400 text-yellow-400" : ""}`} /></button>
                 </div>
-                <div><h3 className="text-lg font-bold">{mode.title}</h3><p className="text-xs text-muted-foreground">{disabled ? "Disabled" : mode.description}</p></div>
+                <div><h3 className="text-lg font-bold">{mode.title}</h3><p className="text-xs text-muted-foreground">{locked ? "🔒 Locked" : disabled ? "Disabled" : mode.description}</p></div>
                 <div className="flex items-center justify-between text-[10px] uppercase tracking-wide text-muted-foreground"><span>{mode.difficulty}</span><span>{mode.estMinutes}</span></div>
               </div>
             </Card>

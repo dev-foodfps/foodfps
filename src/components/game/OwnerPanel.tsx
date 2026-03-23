@@ -2145,9 +2145,10 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
                     <Label className="text-xs">Min Role</Label>
                     <Select value={newLockRole} onValueChange={setNewLockRole}>
                       <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                      <SelectContent>
+                       <SelectContent>
                         <SelectItem value="user">User</SelectItem>
                         <SelectItem value="beta_tester">Beta Tester</SelectItem>
+                        <SelectItem value="moderator">Moderator</SelectItem>
                         <SelectItem value="teacher">Teacher</SelectItem>
                         <SelectItem value="admin">Admin</SelectItem>
                         <SelectItem value="owner">Owner</SelectItem>
@@ -2158,7 +2159,7 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
                 </div>
 
                 {/* Existing locks */}
-                <ScrollArea className="max-h-[400px]">
+                <ScrollArea className="h-[350px]">
                   <div className="space-y-2 pr-2">
                     {featureLocks.map((lock: any) => (
                       <div key={lock.feature_key} className="flex items-center gap-2 p-2 rounded-lg bg-secondary/30">
@@ -2168,13 +2169,14 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
                         </div>
                         <Select value={lock.min_role} onValueChange={(val) => updateFeatureLock(lock.feature_key, val)}>
                           <SelectTrigger className="w-32 h-8 text-xs"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="user">User</SelectItem>
-                            <SelectItem value="beta_tester">Beta Tester</SelectItem>
-                            <SelectItem value="teacher">Teacher</SelectItem>
-                            <SelectItem value="admin">Admin</SelectItem>
-                            <SelectItem value="owner">Owner</SelectItem>
-                          </SelectContent>
+                           <SelectContent>
+                             <SelectItem value="user">User</SelectItem>
+                             <SelectItem value="beta_tester">Beta Tester</SelectItem>
+                             <SelectItem value="moderator">Moderator</SelectItem>
+                             <SelectItem value="teacher">Teacher</SelectItem>
+                             <SelectItem value="admin">Admin</SelectItem>
+                             <SelectItem value="owner">Owner</SelectItem>
+                           </SelectContent>
                         </Select>
                         <Button size="sm" variant="destructive" className="h-7 w-7 p-0" onClick={() => deleteFeatureLock(lock.feature_key)}>
                           <X className="w-3 h-3" />

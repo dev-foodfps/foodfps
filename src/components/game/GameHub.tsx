@@ -343,9 +343,18 @@ export const GameHub = ({
       {showModeSelector && (
         <ModeOverlay
           onClose={() => setShowModeSelector(false)}
-          onModeSelect={(mode) => { setShowModeSelector(false); onModeSelect(mode); }}
+          onModeSelect={(mode) => {
+            const lockKey = `mode_${mode}`;
+            if (isLocked(lockKey, userRole)) {
+              toast.error("🔒 This mode is locked for your role.");
+              return;
+            }
+            setShowModeSelector(false);
+            onModeSelect(mode);
+          }}
           soloDisabled={soloDisabled}
           bossDisabled={bossDisabled}
+          isLocked={(mode) => isLocked(`mode_${mode}`, userRole)}
         />
       )}
     </div>
@@ -404,6 +413,7 @@ interface ModeOverlayProps {
   onModeSelect: (mode: GameMode) => void;
   soloDisabled?: boolean;
   bossDisabled?: boolean;
+  isLocked?: (mode: string) => boolean;
 }
 
 const ALL_MODES = [
@@ -441,7 +451,7 @@ const ALL_MODES = [
   { mode: "quickplay" as GameMode, title: "Quick Play", desc: "Team vs Team", icon: UsersIcon, color: "bg-teal-500/30 border-teal-500/50" },
 ];
 
-const ModeOverlay = ({ onClose, onModeSelect, soloDisabled, bossDisabled }: ModeOverlayProps) => {
+const ModeOverlay = ({ onClose, onModeSelect, soloDisabled, bossDisabled, isLocked: checkLocked }: ModeOverlayProps) => {
   const [search, setSearch] = useState("");
   const filtered = ALL_MODES.filter(m => 
     !search || `${m.title} ${m.desc}`.toLowerCase().includes(search.toLowerCase())
@@ -484,7 +494,9 @@ const ModeOverlay = ({ onClose, onModeSelect, soloDisabled, bossDisabled }: Mode
           <div className="grid grid-cols-3 md:grid-cols-4 gap-3">
             {filtered.map(m => {
               const Icon = m.icon;
-              const disabled = (m.disabledBy === "solo" && soloDisabled) || (m.disabledBy === "boss" && bossDisabled);
+              const settingsDisabled = (m.disabledBy === "solo" && soloDisabled) || (m.disabledBy === "boss" && bossDisabled);
+              const locked = checkLocked?.(m.mode as string) ?? false;
+              const disabled = settingsDisabled || locked;
               return (
                 <button
                   key={m.mode}
@@ -497,10 +509,10 @@ const ModeOverlay = ({ onClose, onModeSelect, soloDisabled, bossDisabled }: Mode
                 >
                   <div className="flex items-center gap-2 mb-1">
                     <Icon className="w-5 h-5 text-foreground" />
-                    {disabled && <Lock className="w-3 h-3 text-muted-foreground" />}
+                    {(settingsDisabled || locked) && <Lock className="w-3 h-3 text-muted-foreground" />}
                   </div>
                   <div className="text-sm font-bold text-foreground">{m.title}</div>
-                  <div className="text-[10px] text-muted-foreground">{m.desc}</div>
+                  <div className="text-[10px] text-muted-foreground">{locked ? "🔒 Locked" : m.desc}</div>
                 </button>
               );
             })}
