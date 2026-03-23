@@ -540,7 +540,7 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
 
       // Sync to party members
       if (partyActive) {
-        updatePartyState({ x: player.x, y: player.y, angle: player.angle, hp: player.hp, weapon: player.weapon, skin: playerSkinRef.current || "#FFF3D6", score: player.score || 0 });
+        updatePartyState({ x: player.x, y: player.y, angle: player.angle, hp: player.hp, weapon: player.weapon, skin: playerSkin || "#FFF3D6", score: score || 0 });
       }
 
       if (dx !== 0 || dy !== 0) {
