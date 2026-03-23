@@ -87,6 +87,13 @@ const Index = () => {
   const [isTeacher, setIsTeacher] = useState(false);
   const [isModerator, setIsModerator] = useState(false);
   const [isBetaTester, setIsBetaTester] = useState(false);
+
+  // Sync user role to localStorage for components that can't access props
+  useEffect(() => {
+    const role = isOwner ? "owner" : isAdmin ? "admin" : isModerator ? "moderator" : isTeacher ? "teacher" : isBetaTester ? "beta_tester" : "user";
+    localStorage.setItem("foodfps_user_role", role);
+  }, [isOwner, isAdmin, isModerator, isTeacher, isBetaTester]);
+
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [showOwnerPanel, setShowOwnerPanel] = useState(false);
   const [showAdminCode, setShowAdminCode] = useState(false);
