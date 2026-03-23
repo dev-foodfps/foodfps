@@ -106,7 +106,7 @@ export const DemolitionMode = ({ username, onBack, adminAbuseEvents = [], touchs
         const count = player.weapon === "shotgun" ? 5 : 1;
         for (let i = 0; i < count; i++) { const spread = weapon.spread * (Math.PI / 180); const ang = player.angle + rand(-spread, spread); bullets.push({ x: player.x + Math.cos(player.angle) * player.r * 1.6, y: player.y + Math.sin(player.angle) * player.r * 1.6, vx: Math.cos(ang) * weapon.bulletSpeed, vy: Math.sin(ang) * weapon.bulletSpeed, r: 8, life: 2.5, dmg: weapon.damage, color: weapon.color }); }
         spawnParticles(player.x + Math.cos(player.angle) * player.r * 1.6, player.y + Math.sin(player.angle) * player.r * 1.6, weapon.color, 6);
-        if (partyActive) { broadcastPartyBullets(bullets.slice(-bulletsToFire || -1).map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, color: b.color, life: b.life }))); }
+        if (partyActive) { broadcastPartyBullets(bullets.slice(-1).map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, color: b.color, life: b.life }))); }
       }
     };
 

@@ -205,7 +205,7 @@ export const ZombieMode = ({ username, onBack, adminAbuseEvents = [], touchscree
           const fa = player.angle + rand(-spread, spread);
           bullets.push({ x: player.x + Math.cos(player.angle) * player.r * 1.6, y: player.y + Math.sin(player.angle) * player.r * 1.6, vx: Math.cos(fa) * weapon.bulletSpeed, vy: Math.sin(fa) * weapon.bulletSpeed, r: 8, life: 2.5, dmg: weapon.damage, color: weapon.color });
         }
-        if (partyActive) { broadcastPartyBullets(bullets.slice(-bulletsToFire || -1).map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, color: b.color, life: b.life }))); }
+        if (partyActive) { broadcastPartyBullets(bullets.slice(-1).map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, color: b.color, life: b.life }))); }
         spawnParticles(player.x + Math.cos(player.angle) * player.r * 1.6, player.y + Math.sin(player.angle) * player.r * 1.6, weapon.color, 6);
       }
     };
