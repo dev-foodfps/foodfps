@@ -345,8 +345,8 @@ const SmallButton = ({ icon: Icon, label, onClick, badge }: {
 
 // Mode selection overlay
 import {
-  Biohazard, Bot, Circle, Crown, Crosshair, Dumbbell, Flag, FlipHorizontal, Gauge,
-  Ghost, GraduationCap, Heart, Mountain, Orbit, Shield as ShieldIcon, Skull, Snowflake,
+  Biohazard, Bot, Circle, Crosshair, Dumbbell, Flag, FlipHorizontal, Gauge,
+  Ghost, Heart, Mountain, Orbit, Skull, Snowflake,
   Swords, Target, UserCheck, Users, Zap, Droplets, Shuffle, Star, Box, HeartPulse, Bomb,
   Lock, X
 } from "lucide-react";
