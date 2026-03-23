@@ -659,9 +659,19 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
         return;
       }
 
+      // Spawn enemies inside game loop (timer-based)
+      const wave = waveRef.current;
+      const waveConfig = WAVE_CONFIG[wave - 1];
+      if (waveConfig && spawnedCountRef.current < waveConfig.count) {
+        const spawnDelaySeconds = waveConfig.spawnDelay / 1000;
+        if (time - lastSpawnTimeRef.current >= spawnDelaySeconds) {
+          lastSpawnTimeRef.current = time;
+          spawnEnemy(wave);
+        }
+      }
+
       // Check wave complete
-      const waveConfig = WAVE_CONFIG[currentWave - 1];
-      if (spawnedCountRef.current >= waveConfig.count && enemies.length === 0) {
+      if (waveConfig && spawnedCountRef.current >= waveConfig.count && enemies.length === 0) {
         setGameState("waveComplete");
         return;
       }
