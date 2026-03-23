@@ -422,7 +422,6 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
   };
 
   const endMatch = async (victory: boolean) => {
-    if (spawnIntervalRef.current) clearInterval(spawnIntervalRef.current);
     if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
 
     const wavesCompleted = victory ? 10 : currentWave - 1;
