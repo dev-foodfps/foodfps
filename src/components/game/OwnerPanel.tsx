@@ -1116,6 +1116,9 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
             <TabsTrigger value="gamemodes" className="gap-1 text-xs">
               <Gamepad2 className="w-3 h-3" /> Custom Modes ({pendingGamemodes.filter(m => m.status === "pending").length})
             </TabsTrigger>
+            <TabsTrigger value="background" className="gap-1 text-xs">
+              <Image className="w-3 h-3" /> Background
+            </TabsTrigger>
           </TabsList>
 
           <ScrollArea className="flex-1 p-4">
