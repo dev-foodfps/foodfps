@@ -278,6 +278,7 @@ export const SurvivalMode = ({ username, onBack, adminAbuseEvents = [], touchscr
           });
         }
         spawnParticles(player.x + Math.cos(player.angle) * player.r * 1.6, player.y + Math.sin(player.angle) * player.r * 1.6, weapon.color, 6);
+        if (partyActive) { broadcastPartyBullets(bullets.slice(-bulletsToFire || -1).map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, color: b.color, life: b.life }))); }
       }
     };
 
@@ -528,6 +529,9 @@ export const SurvivalMode = ({ username, onBack, adminAbuseEvents = [], touchscr
       ctx.save(); ctx.strokeStyle = "#E67E22"; ctx.globalAlpha = 0.9; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(mouse.x - 10, mouse.y); ctx.lineTo(mouse.x + 10, mouse.y); ctx.moveTo(mouse.x, mouse.y - 10); ctx.lineTo(mouse.x, mouse.y + 10); ctx.stroke();
       ctx.restore();
+
+      // Draw party members during active gameplay
+      if (partyActive) { drawPartyPlayers(ctx, player.r, WEAPONS as any); }
 
       gameLoopRef.current = requestAnimationFrame(loop);
     };

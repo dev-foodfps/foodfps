@@ -767,6 +767,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
             });
           }
           spawnParticles(player.x + Math.cos(player.angle) * player.r * 1.6, player.y + Math.sin(player.angle) * player.r * 1.6, weapon.color, 6);
+          if (partyActive) { broadcastPartyBullets(bullets.slice(-bulletsToFire).map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, color: b.color, life: b.life }))); }
         }
       }
 
@@ -1043,6 +1044,9 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
       ctx.lineTo(mouseRef.current.x, mouseRef.current.y + 8);
       ctx.stroke();
       ctx.restore();
+
+      // Draw party members during active gameplay
+      if (partyActive) { drawPartyPlayers(ctx, player.r, WEAPONS as any); }
 
       animationFrameRef.current = requestAnimationFrame(gameLoop);
     };

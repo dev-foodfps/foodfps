@@ -112,6 +112,7 @@ export const TagMode = ({ username, onBack, adminAbuseEvents = [], touchscreenMo
           const ang = player.angle + rand(-spread, spread);
           bullets.push({ x: player.x + Math.cos(player.angle) * player.r * 1.6, y: player.y + Math.sin(player.angle) * player.r * 1.6, vx: Math.cos(ang) * weapon.bulletSpeed, vy: Math.sin(ang) * weapon.bulletSpeed, r: 8, life: 2.5, dmg: weapon.damage, color: weapon.color });
         }
+        if (partyActive) { broadcastPartyBullets(bullets.slice(-1).map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, color: b.color, life: b.life }))); }
         spawnParticles(player.x + Math.cos(player.angle) * player.r * 1.6, player.y + Math.sin(player.angle) * player.r * 1.6, weapon.color, 6);
       }
     };
@@ -257,6 +258,9 @@ export const TagMode = ({ username, onBack, adminAbuseEvents = [], touchscreenMo
       for (const p of particles) { ctx.save(); ctx.globalAlpha = Math.max(0, p.life / 0.9); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); ctx.restore(); }
       ctx.save(); ctx.strokeStyle = player.isIt ? "#FBBF24" : "#22C55E"; ctx.globalAlpha = 0.9; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(mouse.x - 10, mouse.y); ctx.lineTo(mouse.x + 10, mouse.y); ctx.moveTo(mouse.x, mouse.y - 10); ctx.lineTo(mouse.x, mouse.y + 10); ctx.stroke(); ctx.restore();
+
+      // Draw party members during active gameplay
+      if (partyActive) { drawPartyPlayers(ctx, player.r, WEAPONS as any); }
 
       gameLoopRef.current = requestAnimationFrame(loop);
     };

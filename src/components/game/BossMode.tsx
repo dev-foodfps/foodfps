@@ -576,6 +576,7 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
             color: weapon.color,
           });
         }
+        if (partyActive) { broadcastPartyBullets(bullets.slice(-bulletsToFire).map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, color: b.color, life: b.life }))); }
       }
 
       // Update bullets
@@ -927,6 +928,9 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
       ctx.lineTo(mouse.x, mouse.y + 8);
       ctx.stroke();
       ctx.restore();
+
+      // Draw party members during active gameplay
+      if (partyActive) { drawPartyPlayers(ctx, player.r, WEAPONS as any); }
 
       gameLoopRef.current = requestAnimationFrame(loop);
     };
