@@ -187,23 +187,26 @@ export const GameHub = ({
             icon={Store}
             label="Item Shop"
             sublabel="Buy Items"
-            onClick={onShowItemShop || (() => {})}
+            onClick={() => guardFeature("item_shop", onShowItemShop || (() => {}))}
             className="bg-green-600/80 hover:bg-green-500/90"
+            locked={isLocked("item_shop", userRole)}
           />
           <HubButton
             icon={Palette}
             label="Skin Shop"
             sublabel="Customize"
-            onClick={onShowSkinsShop}
+            onClick={() => guardFeature("skin_shop", onShowSkinsShop)}
             className="bg-gray-900/80 hover:bg-gray-800/90 border border-gray-600/50"
+            locked={isLocked("skin_shop", userRole)}
           />
           {onShowInventory && (
             <HubButton
               icon={Backpack}
               label="Inventory"
               sublabel="Your Items"
-              onClick={onShowInventory}
+              onClick={() => guardFeature("inventory", onShowInventory)}
               className="bg-gray-700/70 hover:bg-gray-600/80"
+              locked={isLocked("inventory", userRole)}
             />
           )}
         </div>
@@ -228,22 +231,29 @@ export const GameHub = ({
           {/* Quick mode buttons below */}
           <div className="flex gap-2 mt-2">
             {[
-              { label: "Solo", mode: "solo" as GameMode, disabled: soloDisabled },
-              { label: "Boss", mode: "boss" as GameMode, disabled: bossDisabled },
-              { label: "Ranked", mode: "ranked" as GameMode },
-              { label: "Survival", mode: "survival" as GameMode },
-            ].map(q => (
-              <button
-                key={q.label}
-                onClick={() => !q.disabled && onModeSelect(q.mode)}
-                disabled={q.disabled}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold text-white/90 transition-all ${
-                  q.disabled ? "opacity-40 cursor-not-allowed bg-white/10" : "bg-white/15 hover:bg-white/25 hover:scale-105"
-                }`}
-              >
-                {q.label}
-              </button>
-            ))}
+              { label: "Solo", mode: "solo" as GameMode, disabled: soloDisabled, lockKey: "mode_solo" },
+              { label: "Boss", mode: "boss" as GameMode, disabled: bossDisabled, lockKey: "mode_boss" },
+              { label: "Ranked", mode: "ranked" as GameMode, lockKey: "mode_ranked" },
+              { label: "Survival", mode: "survival" as GameMode, lockKey: "mode_survival" },
+            ].map(q => {
+              const locked = isLocked(q.lockKey, userRole);
+              return (
+                <button
+                  key={q.label}
+                  onClick={() => {
+                    if (locked) { toast.error("🔒 This mode is locked for your role."); return; }
+                    if (!q.disabled) onModeSelect(q.mode);
+                  }}
+                  disabled={q.disabled}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold text-white/90 transition-all flex items-center gap-1 ${
+                    q.disabled || locked ? "opacity-40 cursor-not-allowed bg-white/10" : "bg-white/15 hover:bg-white/25 hover:scale-105"
+                  }`}
+                >
+                  {locked && <LockIcon className="w-3 h-3" />}
+                  {q.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -253,32 +263,36 @@ export const GameHub = ({
             icon={MessageCircle}
             label="Social"
             sublabel="Chat & Posts"
-            onClick={onShowSocial}
+            onClick={() => guardFeature("social", onShowSocial)}
             className="bg-yellow-600/80 hover:bg-yellow-500/90"
             badge={unreadMessages > 0 ? unreadMessages : undefined}
+            locked={isLocked("social", userRole)}
           />
           <HubButton
             icon={Gift}
             label="Daily Rewards"
             sublabel="Claim Now"
-            onClick={onShowDailyRewards}
+            onClick={() => guardFeature("daily_rewards", onShowDailyRewards)}
             className="bg-cyan-600/80 hover:bg-cyan-500/90"
+            locked={isLocked("daily_rewards", userRole)}
           />
           <HubButton
             icon={Globe}
             label="Global Chat"
             sublabel="Talk to all"
-            onClick={onShowGlobalChat}
+            onClick={() => guardFeature("global_chat", onShowGlobalChat)}
             className="bg-yellow-700/70 hover:bg-yellow-600/80"
+            locked={isLocked("global_chat", userRole)}
           />
           {onShowParty && (
             <HubButton
               icon={Users}
               label="Party"
               sublabel={partyCode ? `Code: ${partyCode}` : "Team up"}
-              onClick={onShowParty}
+              onClick={() => guardFeature("party", onShowParty)}
               className="bg-indigo-600/80 hover:bg-indigo-500/90"
               badge={partyMemberCount && partyMemberCount > 1 ? partyMemberCount : undefined}
+              locked={isLocked("party", userRole)}
             />
           )}
         </div>
