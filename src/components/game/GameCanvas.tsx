@@ -84,6 +84,11 @@ const DEFAULT_ANTI_CHEAT = {
   enabled: true,
 } as const;
 
+      // Check spawn immunity expiration in game loop (not setTimeout)
+      if (spawnImmunityRef.current && (now - spawnTimeRef.current) >= 5000) {
+        spawnImmunityRef.current = false;
+        setSpawnImmunity(false);
+      }
 
 type CustomSoloMode = "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan";
 
