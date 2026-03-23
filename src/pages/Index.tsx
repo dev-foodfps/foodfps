@@ -109,6 +109,7 @@ const Index = () => {
   const [showGamemodeCreator, setShowGamemodeCreator] = useState(false);
   const [showMysteryBox, setShowMysteryBox] = useState(false);
   const [touchscreenMode, setTouchscreenMode] = useState(false);
+  const [showParty, setShowParty] = useState(false);
   const [threeDMode, setThreeDMode] = useState(false);
   const [websiteEnabled, setWebsiteEnabled] = useState(true);
   const [disabledMessage, setDisabledMessage] = useState("");
