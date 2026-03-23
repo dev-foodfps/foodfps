@@ -589,17 +589,24 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
 
   const revivePlayer = useCallback(() => {
     if (playerRef.current) {
+      const W = gameStateRef.current.W;
+      const H = gameStateRef.current.H;
+      playerRef.current.x = W / 2;
+      playerRef.current.y = H / 2;
       playerRef.current.hp = 100;
+      playerRef.current.maxHp = 100;
       setHealth(100);
       setGameOver(false);
       spawnTimeRef.current = performance.now();
       spawnImmunityRef.current = true;
       setSpawnImmunity(true);
+      // Re-enable mouse/keys state
+      gameStateRef.current.mouse.down = false;
       setTimeout(() => {
         spawnImmunityRef.current = false;
         setSpawnImmunity(false);
       }, 5000);
-      toast.success("Player revived!");
+      toast.success("Respawned!");
     }
   }, []);
 
@@ -1237,13 +1244,13 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         ctx.fillStyle = "#fff";
         ctx.font = "48px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("GAME OVER", W / 2, H / 2 - 20);
+        ctx.fillText("GAME OVER", W / 2, H / 2 - 40);
         ctx.font = "24px sans-serif";
-        ctx.fillText("Score: " + scoreRef.current, W / 2, H / 2 + 30);
-        ctx.fillText("Kills: " + killsRef.current + " | Deaths: " + (deaths + 1), W / 2, H / 2 + 65);
-        ctx.font = "16px sans-serif";
-        ctx.fillStyle = "#aaa";
-        ctx.fillText("Use /revive command or press Back to Menu", W / 2, H / 2 + 100);
+        ctx.fillText("Score: " + scoreRef.current, W / 2, H / 2 + 10);
+        ctx.fillText("Kills: " + killsRef.current + " | Deaths: " + (deaths + 1), W / 2, H / 2 + 45);
+        ctx.font = "18px sans-serif";
+        ctx.fillStyle = "#4ade80";
+        ctx.fillText("Click RESPAWN to continue playing", W / 2, H / 2 + 85);
         ctx.restore();
         
         gameLoopRef.current = requestAnimationFrame(loop);
@@ -2098,13 +2105,26 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         ))}
       </div>
 
-      <canvas 
-        ref={canvasRef} 
-        width={deviceProfile.canvasWidth} 
-        height={deviceProfile.canvasHeight} 
-        className="border-2 border-border rounded-lg shadow-2xl"
-        style={{ cursor: ctrlHeld ? 'crosshair' : 'default' }}
-      />
+      <div className="relative">
+        <canvas 
+          ref={canvasRef} 
+          width={deviceProfile.canvasWidth} 
+          height={deviceProfile.canvasHeight} 
+          className="border-2 border-border rounded-lg shadow-2xl"
+          style={{ cursor: ctrlHeld ? 'crosshair' : 'default' }}
+        />
+        {gameOver && (
+          <div className="absolute inset-0 flex items-center justify-center" style={{ pointerEvents: 'none' }}>
+            <button
+              onClick={revivePlayer}
+              style={{ pointerEvents: 'auto' }}
+              className="mt-32 px-8 py-3 rounded-xl bg-green-600 hover:bg-green-500 text-white font-bold text-lg shadow-lg hover:scale-105 transition-all animate-pulse"
+            >
+              🔄 RESPAWN
+            </button>
+          </div>
+        )}
+      </div>
 
       <div className="mt-4 flex gap-2">
         <Button variant="outline" onClick={handleBackWithScoreboard}>

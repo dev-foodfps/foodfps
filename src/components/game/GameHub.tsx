@@ -3,7 +3,7 @@ import {
   User, Store, MessageCircle, Sparkles, Utensils, Gamepad2, 
   Palette, Gift, Coins, Trophy, Settings, FlaskConical,
   Mail, Globe, Ticket, CalendarDays, Backpack, Package,
-  Crown, Shield, LogOut, GraduationCap
+  Crown, Shield, LogOut, GraduationCap, Users
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { GameMode } from "@/pages/Index";
@@ -40,6 +40,9 @@ interface GameHubProps {
   onShowAdminPanel: () => void;
   onShowOwnerPanel: () => void;
   onShowTeacherPanel: () => void;
+  onShowParty?: () => void;
+  partyCode?: string | null;
+  partyMemberCount?: number;
   onLogout: () => void;
 }
 
@@ -64,6 +67,7 @@ export const GameHub = ({
   onShowProfile, onShowRanked, onShowInventory, onShowItemShop,
   onShowGamemodeCreator, onShowMysteryBox,
   onShowAdminPanel, onShowOwnerPanel, onShowTeacherPanel, onLogout,
+  onShowParty, partyCode, partyMemberCount,
 }: GameHubProps) => {
   const [lobbyBg, setLobbyBg] = useState("default");
   const [currencies, setCurrencies] = useState({ coins: 0, gems: 0, gold: 0 });
@@ -253,6 +257,16 @@ export const GameHub = ({
             onClick={onShowGlobalChat}
             className="bg-yellow-700/70 hover:bg-yellow-600/80"
           />
+          {onShowParty && (
+            <HubButton
+              icon={Users}
+              label="Party"
+              sublabel={partyCode ? `Code: ${partyCode}` : "Team up"}
+              onClick={onShowParty}
+              className="bg-indigo-600/80 hover:bg-indigo-500/90"
+              badge={partyMemberCount && partyMemberCount > 1 ? partyMemberCount : undefined}
+            />
+          )}
         </div>
       </div>
 
@@ -350,7 +364,7 @@ const SmallButton = ({ icon: Icon, label, onClick, badge }: {
 import {
   Biohazard, Bot, Circle, Crosshair, Dumbbell, Flag, FlipHorizontal, Gauge,
   Ghost, Heart, Mountain, Orbit, Skull, Snowflake,
-  Swords, Target, UserCheck, Users, Zap, Droplets, Shuffle, Star, Box, HeartPulse, Bomb,
+  Swords, Target, UserCheck, Users as UsersIcon, Zap, Droplets, Shuffle, Star, Box, HeartPulse, Bomb,
   Lock, X
 } from "lucide-react";
 
@@ -376,7 +390,7 @@ const ALL_MODES = [
   { mode: "dodgeball" as GameMode, title: "Dodgeball", desc: "Dodge & throw", icon: Circle, color: "bg-lime-500/30 border-lime-500/50" },
   { mode: "payload" as GameMode, title: "Payload", desc: "Escort cargo", icon: Box, color: "bg-purple-500/30 border-purple-500/50" },
   { mode: "sniper" as GameMode, title: "Sniper Elite", desc: "Sniper only", icon: Crosshair, color: "bg-teal-500/30 border-teal-500/50" },
-  { mode: "tag" as GameMode, title: "Tag", desc: "Don't be IT", icon: Users, color: "bg-yellow-500/30 border-yellow-500/50" },
+  { mode: "tag" as GameMode, title: "Tag", desc: "Don't be IT", icon: UsersIcon, color: "bg-yellow-500/30 border-yellow-500/50" },
   { mode: "bounty" as GameMode, title: "Bounty", desc: "Hunt targets", icon: Coins, color: "bg-amber-500/30 border-amber-500/50" },
   { mode: "demolition" as GameMode, title: "Demolition", desc: "Plant bombs", icon: Bomb, color: "bg-red-600/30 border-red-600/50" },
   { mode: "medic" as GameMode, title: "Medic", desc: "Save allies", icon: HeartPulse, color: "bg-cyan-500/30 border-cyan-500/50" },
@@ -393,7 +407,7 @@ const ALL_MODES = [
   { mode: "vampire" as GameMode, title: "Vampire", desc: "Drain health", icon: Droplets, color: "bg-rose-600/30 border-rose-600/50" },
   { mode: "frostbite" as GameMode, title: "Frostbite", desc: "Slow enemies", icon: Snowflake, color: "bg-blue-300/30 border-blue-300/50" },
   { mode: "titan" as GameMode, title: "Titan Arena", desc: "Big units", icon: Dumbbell, color: "bg-slate-500/30 border-slate-500/50" },
-  { mode: "quickplay" as GameMode, title: "Quick Play", desc: "Team vs Team", icon: Users, color: "bg-teal-500/30 border-teal-500/50" },
+  { mode: "quickplay" as GameMode, title: "Quick Play", desc: "Team vs Team", icon: UsersIcon, color: "bg-teal-500/30 border-teal-500/50" },
 ];
 
 const ModeOverlay = ({ onClose, onModeSelect, soloDisabled, bossDisabled }: ModeOverlayProps) => {

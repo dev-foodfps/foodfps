@@ -56,6 +56,8 @@ import { ServicePanel } from "@/components/game/ServicePanel";
 import { ImpersonationBanner } from "@/components/game/ImpersonationBanner";
 import { GamemodeCreator } from "@/components/game/GamemodeCreator";
 import { MysteryBoxModal } from "@/components/game/MysteryBoxModal";
+import { PartyModal } from "@/components/game/PartyModal";
+import { useParty } from "@/hooks/useParty";
 import { LoginStreakTracker } from "@/components/game/LoginStreakTracker";
 import { TermsModal } from "@/components/game/TermsModal";
 import { GameModeErrorBoundary } from "@/components/game/GameModeErrorBoundary";
@@ -107,6 +109,7 @@ const Index = () => {
   const [showGamemodeCreator, setShowGamemodeCreator] = useState(false);
   const [showMysteryBox, setShowMysteryBox] = useState(false);
   const [touchscreenMode, setTouchscreenMode] = useState(false);
+  const [showParty, setShowParty] = useState(false);
   const [threeDMode, setThreeDMode] = useState(false);
   const [websiteEnabled, setWebsiteEnabled] = useState(true);
   const [disabledMessage, setDisabledMessage] = useState("");
@@ -128,6 +131,7 @@ const Index = () => {
   const [ipBanReason, setIpBanReason] = useState("");
 
   const gameStatus = useGameStatus(user?.id || null);
+  const { party, createParty, joinParty, leaveParty, isInParty, partyMembers, partyCode } = useParty(user?.id || "", username);
 
   const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay"]);
 
@@ -434,6 +438,9 @@ const Index = () => {
           onShowOwnerPanel={() => setShowOwnerPanel(true)}
           onShowTeacherPanel={() => setShowTeacherPanel(true)}
           onLogout={handleLogout}
+          onShowParty={() => setShowParty(true)}
+          partyCode={partyCode}
+          partyMemberCount={partyMembers.length}
         />
       )}
 
@@ -525,6 +532,20 @@ const Index = () => {
       <ServicePanel open={showServicePanel} onOpenChange={setShowServicePanel} />
       <GamemodeCreator open={showGamemodeCreator} onOpenChange={setShowGamemodeCreator} />
       <MysteryBoxModal open={showMysteryBox} onOpenChange={setShowMysteryBox} />
+      {user && (
+        <PartyModal
+          open={showParty}
+          onClose={() => setShowParty(false)}
+          isInParty={isInParty}
+          partyCode={partyCode}
+          partyMembers={partyMembers}
+          isLeader={party.isLeader}
+          onCreateParty={createParty}
+          onJoinParty={joinParty}
+          onLeaveParty={leaveParty}
+          currentUserId={user.id}
+        />
+      )}
       
       {user && username && !gameMode && <LoginStreakTracker userId={user.id} username={username} />}
       {user && username && <GlobalChatModal open={showGlobalChat} onOpenChange={setShowGlobalChat} userId={user.id} username={username} />}
