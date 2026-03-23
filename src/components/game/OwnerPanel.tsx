@@ -2169,13 +2169,14 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
                         </div>
                         <Select value={lock.min_role} onValueChange={(val) => updateFeatureLock(lock.feature_key, val)}>
                           <SelectTrigger className="w-32 h-8 text-xs"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="user">User</SelectItem>
-                            <SelectItem value="beta_tester">Beta Tester</SelectItem>
-                            <SelectItem value="teacher">Teacher</SelectItem>
-                            <SelectItem value="admin">Admin</SelectItem>
-                            <SelectItem value="owner">Owner</SelectItem>
-                          </SelectContent>
+                           <SelectContent>
+                             <SelectItem value="user">User</SelectItem>
+                             <SelectItem value="beta_tester">Beta Tester</SelectItem>
+                             <SelectItem value="moderator">Moderator</SelectItem>
+                             <SelectItem value="teacher">Teacher</SelectItem>
+                             <SelectItem value="admin">Admin</SelectItem>
+                             <SelectItem value="owner">Owner</SelectItem>
+                           </SelectContent>
                         </Select>
                         <Button size="sm" variant="destructive" className="h-7 w-7 p-0" onClick={() => deleteFeatureLock(lock.feature_key)}>
                           <X className="w-3 h-3" />
