@@ -582,7 +582,7 @@ const Index = () => {
         <SupportChatWidget
           userId={user.id}
           username={username}
-          roleLabel={isOwner ? "owner" : isAdmin ? "admin" : isTeacher ? "teacher" : isBetaTester ? "beta tester" : "user"}
+          roleLabel={isOwner ? "owner" : isAdmin ? "admin" : isModerator ? "moderator" : isTeacher ? "teacher" : isBetaTester ? "beta tester" : "user"}
         />
       )}
       <PublicScheduleModal open={showEventSchedule} onOpenChange={setShowEventSchedule} />
