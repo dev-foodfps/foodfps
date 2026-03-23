@@ -364,7 +364,7 @@ const SmallButton = ({ icon: Icon, label, onClick, badge }: {
 import {
   Biohazard, Bot, Circle, Crosshair, Dumbbell, Flag, FlipHorizontal, Gauge,
   Ghost, Heart, Mountain, Orbit, Skull, Snowflake,
-  Swords, Target, UserCheck, Users, Zap, Droplets, Shuffle, Star, Box, HeartPulse, Bomb,
+  Swords, Target, UserCheck, Users as UsersIcon, Zap, Droplets, Shuffle, Star, Box, HeartPulse, Bomb,
   Lock, X
 } from "lucide-react";
 
