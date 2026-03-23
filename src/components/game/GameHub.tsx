@@ -390,7 +390,7 @@ const ALL_MODES = [
   { mode: "dodgeball" as GameMode, title: "Dodgeball", desc: "Dodge & throw", icon: Circle, color: "bg-lime-500/30 border-lime-500/50" },
   { mode: "payload" as GameMode, title: "Payload", desc: "Escort cargo", icon: Box, color: "bg-purple-500/30 border-purple-500/50" },
   { mode: "sniper" as GameMode, title: "Sniper Elite", desc: "Sniper only", icon: Crosshair, color: "bg-teal-500/30 border-teal-500/50" },
-  { mode: "tag" as GameMode, title: "Tag", desc: "Don't be IT", icon: Users, color: "bg-yellow-500/30 border-yellow-500/50" },
+  { mode: "tag" as GameMode, title: "Tag", desc: "Don't be IT", icon: UsersIcon, color: "bg-yellow-500/30 border-yellow-500/50" },
   { mode: "bounty" as GameMode, title: "Bounty", desc: "Hunt targets", icon: Coins, color: "bg-amber-500/30 border-amber-500/50" },
   { mode: "demolition" as GameMode, title: "Demolition", desc: "Plant bombs", icon: Bomb, color: "bg-red-600/30 border-red-600/50" },
   { mode: "medic" as GameMode, title: "Medic", desc: "Save allies", icon: HeartPulse, color: "bg-cyan-500/30 border-cyan-500/50" },
