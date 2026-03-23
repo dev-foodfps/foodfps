@@ -1334,7 +1334,16 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       const prevBulletCount = bullets.length;
       tryShoot(time);
       const newBulletsAdded = bullets.length - prevBulletCount;
-      if (newBulletsAdded > 0) shotsFiredRef.current += newBulletsAdded;
+      if (newBulletsAdded > 0) {
+        shotsFiredRef.current += newBulletsAdded;
+        // Broadcast new bullets to party
+        if (partyActive) {
+          const newBullets = bullets.slice(bullets.length - newBulletsAdded).map(b => ({
+            x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, color: b.color, life: b.life,
+          }));
+          broadcastPartyBullets(newBullets);
+        }
+      }
 
       // Update bullets
       const isMultiplayerCoopBullets = (mode === "host" || mode === "join") && coopModeRef.current;
