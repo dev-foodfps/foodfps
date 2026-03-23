@@ -81,6 +81,10 @@ export const GameModeSelector = ({
   const [search, setSearch] = useState("");
   const [favorites, setFavorites] = useState<string[]>([]);
   const [recentModes, setRecentModes] = useState<string[]>([]);
+  const { isLocked } = useFeatureLocks();
+
+  // Determine user role from localStorage or default
+  const userRole = localStorage.getItem("foodfps_user_role") || "user";
 
   useEffect(() => {
     const savedFavorites = localStorage.getItem(FAVORITES_KEY);
