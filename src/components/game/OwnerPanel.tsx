@@ -2003,6 +2003,35 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
                 </div>
               )}
             </TabsContent>
+
+            {/* Background Tab */}
+            <TabsContent value="background" className="mt-0 space-y-4">
+              <Card className="p-4 space-y-4">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <Image className="w-4 h-4" /> Lobby Background
+                </h3>
+                <p className="text-sm text-muted-foreground">Choose the background for the main hub screen that all players see.</p>
+                <div className="grid grid-cols-3 gap-3">
+                  {["default", "sunset", "forest", "ocean", "volcano", "space", "neon", "arctic", "desert"].map(bg => (
+                    <button
+                      key={bg}
+                      onClick={async () => {
+                        await supabase.from("game_settings").update({ lobby_background: bg } as any).eq("id", "00000000-0000-0000-0000-000000000001");
+                        setGameSettings(prev => ({ ...prev, lobby_background: bg }));
+                        toast.success(`Background changed to ${bg}`);
+                      }}
+                      className={`p-3 rounded-lg border text-sm font-medium capitalize transition-all ${
+                        gameSettings.lobby_background === bg
+                          ? "border-primary bg-primary/20 text-primary"
+                          : "border-border bg-secondary/30 hover:border-primary/50"
+                      }`}
+                    >
+                      {bg}
+                    </button>
+                  ))}
+                </div>
+              </Card>
+            </TabsContent>
           </ScrollArea>
         </Tabs>
       </DialogContent>
