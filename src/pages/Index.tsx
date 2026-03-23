@@ -432,6 +432,7 @@ const Index = () => {
           isAdmin={isAdmin}
           isOwner={isOwner}
           isTeacher={isTeacher}
+          isModerator={isModerator}
           isBetaTester={isBetaTester}
           onShowMessages={() => setShowMessages(true)}
           onShowUpdates={() => setShowUpdates(true)}
