@@ -212,7 +212,7 @@ export const GameModeSelector = ({
                   <div className={`w-10 h-10 rounded-lg bg-secondary flex items-center justify-center transition-all ${mode.colorClass}`}><Icon className="w-5 h-5" /></div>
                   <button type="button" className="text-muted-foreground hover:text-yellow-400" onClick={(event) => { event.stopPropagation(); toggleFavorite(mode.mode); }}><Star className={`w-4 h-4 ${isFavorite ? "fill-yellow-400 text-yellow-400" : ""}`} /></button>
                 </div>
-                <div><h3 className="text-lg font-bold">{mode.title}</h3><p className="text-xs text-muted-foreground">{disabled ? "Disabled" : mode.description}</p></div>
+                <div><h3 className="text-lg font-bold">{mode.title}</h3><p className="text-xs text-muted-foreground">{locked ? "🔒 Locked" : disabled ? "Disabled" : mode.description}</p></div>
                 <div className="flex items-center justify-between text-[10px] uppercase tracking-wide text-muted-foreground"><span>{mode.difficulty}</span><span>{mode.estMinutes}</span></div>
               </div>
             </Card>
