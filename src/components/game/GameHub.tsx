@@ -96,7 +96,8 @@ export const GameHub = ({
     if (data) setCurrencies(data);
   };
 
-  const bgStyle = LOBBY_BACKGROUNDS[lobbyBg] || LOBBY_BACKGROUNDS.default;
+  const isCustomImage = lobbyBg.startsWith("http");
+  const bgStyle = isCustomImage ? "transparent" : (LOBBY_BACKGROUNDS[lobbyBg] || LOBBY_BACKGROUNDS.default);
 
   if (isClassMode) {
     return null; // Class mode uses its own selector
