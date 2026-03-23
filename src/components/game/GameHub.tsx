@@ -43,6 +43,7 @@ interface GameHubProps {
   onShowAdminPanel: () => void;
   onShowOwnerPanel: () => void;
   onShowTeacherPanel: () => void;
+  onShowModPanel: () => void;
   onShowParty?: () => void;
   partyCode?: string | null;
   partyMemberCount?: number;
