@@ -343,9 +343,18 @@ export const GameHub = ({
       {showModeSelector && (
         <ModeOverlay
           onClose={() => setShowModeSelector(false)}
-          onModeSelect={(mode) => { setShowModeSelector(false); onModeSelect(mode); }}
+          onModeSelect={(mode) => {
+            const lockKey = `mode_${mode}`;
+            if (isLocked(lockKey, userRole)) {
+              toast.error("🔒 This mode is locked for your role.");
+              return;
+            }
+            setShowModeSelector(false);
+            onModeSelect(mode);
+          }}
           soloDisabled={soloDisabled}
           bossDisabled={bossDisabled}
+          isLocked={(mode) => isLocked(`mode_${mode}`, userRole)}
         />
       )}
     </div>
