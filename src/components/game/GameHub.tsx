@@ -3,7 +3,7 @@ import {
   User, Store, MessageCircle, Sparkles, Utensils, Gamepad2, 
   Palette, Gift, Coins, Trophy, Settings, FlaskConical,
   Mail, Globe, Ticket, CalendarDays, Backpack, Package,
-  Crown, Shield, LogOut, GraduationCap
+  Crown, Shield, LogOut, GraduationCap, Users
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { GameMode } from "@/pages/Index";
