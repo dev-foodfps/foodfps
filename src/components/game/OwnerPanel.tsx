@@ -228,6 +228,8 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
     toast.success("Lock removed");
     loadFeatureLocks();
   };
+
+  const loadPendingGamemodes = async () => {
     const { data } = await supabase
       .from("custom_gamemodes")
       .select("*")
