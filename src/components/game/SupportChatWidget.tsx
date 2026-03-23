@@ -196,7 +196,7 @@ export const SupportChatWidget = ({ userId, username, roleLabel }: SupportChatWi
     <>
       <Button
         onClick={() => setOpen((value) => !value)}
-        className="fixed right-4 bottom-14 z-50 gap-2 rounded-full shadow-lg"
+        className="fixed right-4 bottom-4 z-50 gap-2 rounded-full shadow-lg"
       >
         <MessageCircle className="h-4 w-4" />
         Need help?
