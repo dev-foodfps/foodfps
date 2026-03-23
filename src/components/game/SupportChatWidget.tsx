@@ -61,7 +61,7 @@ const createEncodedTicket = (username: string, message: string, roleLabel: Suppo
 interface SupportChatWidgetProps {
   userId: string;
   username: string;
-  roleLabel: "owner" | "admin" | "user" | "teacher" | "beta tester";
+  roleLabel: "owner" | "admin" | "moderator" | "user" | "teacher" | "beta tester";
 }
 
 export const SupportChatWidget = ({ userId, username, roleLabel }: SupportChatWidgetProps) => {

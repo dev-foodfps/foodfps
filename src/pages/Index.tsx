@@ -25,6 +25,7 @@ import { BountyHunterMode } from "@/components/game/BountyHunterMode";
 import { DemolitionMode } from "@/components/game/DemolitionMode";
 import { MedicMode } from "@/components/game/MedicMode";
 import { AdminPanel } from "@/components/game/AdminPanel";
+import { ModPanel } from "@/components/game/ModPanel";
 import { AdminCodeModal } from "@/components/game/AdminCodeModal";
 import { WebsiteDisabled } from "@/components/game/WebsiteDisabled";
 import { MessagesPanel } from "@/components/game/MessagesPanel";
@@ -84,11 +85,13 @@ const Index = () => {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
   const [isTeacher, setIsTeacher] = useState(false);
+  const [isModerator, setIsModerator] = useState(false);
   const [isBetaTester, setIsBetaTester] = useState(false);
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [showOwnerPanel, setShowOwnerPanel] = useState(false);
   const [showAdminCode, setShowAdminCode] = useState(false);
   const [showTeacherPanel, setShowTeacherPanel] = useState(false);
+  const [showModPanel, setShowModPanel] = useState(false);
   const [showAdSignup, setShowAdSignup] = useState(false);
   const [showMessages, setShowMessages] = useState(false);
   const [showUpdates, setShowUpdates] = useState(false);
@@ -188,7 +191,7 @@ const Index = () => {
   useEffect(() => {
     if (loading) return;
     if (!user) { navigate("/auth"); return; }
-    checkAdminRole(); checkTeacherRole(); checkBetaTester(); checkClassMemberStatus(); loadUserProfile(); loadUnreadMessages();
+    checkAdminRole(); checkTeacherRole(); checkModeratorRole(); checkBetaTester(); checkClassMemberStatus(); loadUserProfile(); loadUnreadMessages();
   }, [user, loading, navigate]);
 
 
@@ -258,6 +261,12 @@ const Index = () => {
     if (!user) return;
     const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "teacher").maybeSingle();
     setIsTeacher(!!data);
+  };
+
+  const checkModeratorRole = async () => {
+    if (!user) return;
+    const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "moderator").maybeSingle();
+    setIsModerator(!!data);
   };
 
   const checkBetaTester = async () => {
@@ -423,6 +432,7 @@ const Index = () => {
           isAdmin={isAdmin}
           isOwner={isOwner}
           isTeacher={isTeacher}
+          isModerator={isModerator}
           isBetaTester={isBetaTester}
           onShowMessages={() => setShowMessages(true)}
           onShowUpdates={() => setShowUpdates(true)}
@@ -445,6 +455,7 @@ const Index = () => {
           onShowAdminPanel={handleAdminClick}
           onShowOwnerPanel={() => setShowOwnerPanel(true)}
           onShowTeacherPanel={() => setShowTeacherPanel(true)}
+          onShowModPanel={() => setShowModPanel(true)}
           onLogout={handleLogout}
           onShowParty={() => setShowParty(true)}
           partyCode={partyCode}
@@ -526,6 +537,7 @@ const Index = () => {
       <UpdatesHub open={showUpdates} onOpenChange={setShowUpdates} />
       <SocialFeed open={showSocial} onOpenChange={setShowSocial} />
       <TeacherPanel open={showTeacherPanel} onClose={() => setShowTeacherPanel(false)} />
+      <ModPanel open={showModPanel} onClose={() => setShowModPanel(false)} />
       <BetaTesterPanel open={showBetaPanel} onOpenChange={setShowBetaPanel} />
       <SkinsShop open={showSkinsShop} onOpenChange={setShowSkinsShop} currentSkin={currentSkin} onSkinSelect={(color) => { setCurrentSkin(color); localStorage.setItem("foodfps_skin", color); }} />
       <PublicLeaderboard open={showLeaderboard} onOpenChange={setShowLeaderboard} />
@@ -570,7 +582,7 @@ const Index = () => {
         <SupportChatWidget
           userId={user.id}
           username={username}
-          roleLabel={isOwner ? "owner" : isAdmin ? "admin" : isTeacher ? "teacher" : isBetaTester ? "beta tester" : "user"}
+          roleLabel={isOwner ? "owner" : isAdmin ? "admin" : isModerator ? "moderator" : isTeacher ? "teacher" : isBetaTester ? "beta tester" : "user"}
         />
       )}
       <PublicScheduleModal open={showEventSchedule} onOpenChange={setShowEventSchedule} />

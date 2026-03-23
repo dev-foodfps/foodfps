@@ -3,7 +3,7 @@ import {
   User, Store, MessageCircle, Sparkles, Utensils, Gamepad2, 
   Palette, Gift, Coins, Trophy, Settings, FlaskConical,
   Mail, Globe, Ticket, CalendarDays, Backpack, Package,
-  Crown, Shield, LogOut, GraduationCap, Users, Lock as LockIcon
+  Crown, Shield, LogOut, GraduationCap, Users, Lock as LockIcon, Gavel
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useFeatureLocks } from "@/hooks/useFeatureLocks";
@@ -20,6 +20,7 @@ interface GameHubProps {
   isAdmin: boolean;
   isOwner: boolean;
   isTeacher: boolean;
+  isModerator: boolean;
   isBetaTester: boolean;
   onShowMessages: () => void;
   onShowUpdates: () => void;
@@ -42,6 +43,7 @@ interface GameHubProps {
   onShowAdminPanel: () => void;
   onShowOwnerPanel: () => void;
   onShowTeacherPanel: () => void;
+  onShowModPanel: () => void;
   onShowParty?: () => void;
   partyCode?: string | null;
   partyMemberCount?: number;
@@ -62,13 +64,13 @@ const LOBBY_BACKGROUNDS: Record<string, string> = {
 
 export const GameHub = ({
   username, onModeSelect, soloDisabled, bossDisabled, isClassMode,
-  unreadMessages, isAdmin, isOwner, isTeacher, isBetaTester,
+  unreadMessages, isAdmin, isOwner, isTeacher, isModerator, isBetaTester,
   onShowMessages, onShowUpdates, onShowSocial, onShowSkinsShop,
   onShowLeaderboard, onShowDailyRewards, onShowBetaPanel, onShowSettings,
   onShowGlobalChat, onShowRedeemCodes, onShowEventSchedule, onShowFoodPass,
   onShowProfile, onShowRanked, onShowInventory, onShowItemShop,
   onShowGamemodeCreator, onShowMysteryBox,
-  onShowAdminPanel, onShowOwnerPanel, onShowTeacherPanel, onLogout,
+  onShowAdminPanel, onShowOwnerPanel, onShowTeacherPanel, onShowModPanel, onLogout,
   onShowParty, partyCode, partyMemberCount,
 }: GameHubProps) => {
   const [lobbyBg, setLobbyBg] = useState("default");
@@ -77,7 +79,7 @@ export const GameHub = ({
   const { isLocked } = useFeatureLocks();
 
   // Determine user's role string for feature lock checks
-  const userRole = isOwner ? "owner" : isAdmin ? "admin" : isTeacher ? "teacher" : isBetaTester ? "beta_tester" : "user";
+  const userRole = isOwner ? "owner" : isAdmin ? "admin" : isModerator ? "moderator" : isTeacher ? "teacher" : isBetaTester ? "beta_tester" : "user";
 
   const guardFeature = (featureKey: string, action: () => void) => {
     if (isLocked(featureKey, userRole)) {
@@ -308,12 +310,13 @@ export const GameHub = ({
           <SmallButton icon={CalendarDays} label="Events" onClick={() => guardFeature("events", onShowEventSchedule)} locked={isLocked("events", userRole)} />
           {onShowGamemodeCreator && <SmallButton icon={Gamepad2} label="Create" onClick={() => guardFeature("gamemode_creator", onShowGamemodeCreator)} locked={isLocked("gamemode_creator", userRole)} />}
           {onShowMysteryBox && <SmallButton icon={Package} label="Mystery" onClick={() => guardFeature("mystery_box", onShowMysteryBox)} locked={isLocked("mystery_box", userRole)} />}
-          {(isBetaTester || isAdmin || isOwner) && <SmallButton icon={FlaskConical} label="Beta" onClick={() => guardFeature("beta_panel", onShowBetaPanel)} locked={isLocked("beta_panel", userRole)} />}
+          {(isBetaTester || isModerator || isAdmin || isOwner) && <SmallButton icon={FlaskConical} label="Beta" onClick={() => guardFeature("beta_panel", onShowBetaPanel)} locked={isLocked("beta_panel", userRole)} />}
           <SmallButton icon={Settings} label="Settings" onClick={onShowSettings} />
           <div className="w-px h-6 bg-white/20 mx-1" />
           {isOwner && <SmallButton icon={Crown} label="Owner" onClick={onShowOwnerPanel} />}
           {isAdmin && <SmallButton icon={Shield} label="Admin" onClick={onShowAdminPanel} />}
-          {isTeacher && !isAdmin && <SmallButton icon={GraduationCap} label="Teacher" onClick={onShowTeacherPanel} />}
+          {isModerator && !isAdmin && <SmallButton icon={Gavel} label="Mod" onClick={onShowModPanel} />}
+          {isTeacher && !isAdmin && !isModerator && <SmallButton icon={GraduationCap} label="Teacher" onClick={onShowTeacherPanel} />}
           <SmallButton icon={LogOut} label="Logout" onClick={onLogout} />
         </div>
 
