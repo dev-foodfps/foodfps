@@ -170,7 +170,7 @@ interface Enemy {
   lastShot: number;
 }
 
-export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSkin = "#FFF3D6", adminAbuseEvents = [] }: RankedModeProps) => {
+export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSkin = "#FFF3D6", adminAbuseEvents = [], partyCode = null }: RankedModeProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [gameState, setGameState] = useState<"ready" | "playing" | "waveComplete" | "victory" | "defeat">("ready");

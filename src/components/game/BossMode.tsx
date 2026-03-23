@@ -56,7 +56,7 @@ const DIFFICULTY_CONFIG: Record<Difficulty, { hpMult: number; dmgMult: number; s
   hard: { hpMult: 1.6, dmgMult: 1.5, speedMult: 1.3, shootMult: 0.7, label: "Hard", color: "#EF4444" },
 };
 
-export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseEvents = [], touchscreenMode = false }: BossModeProps) => {
+export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseEvents = [], touchscreenMode = false, partyCode = null }: BossModeProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [difficulty, setDifficulty] = useState<Difficulty | null>(null);
