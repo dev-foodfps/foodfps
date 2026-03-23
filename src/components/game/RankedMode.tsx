@@ -1046,7 +1046,6 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
       canvas.removeEventListener("mousedown", handleMouseDown);
       canvas.removeEventListener("mouseup", handleMouseUp);
       if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
-      if (spawnIntervalRef.current) clearInterval(spawnIntervalRef.current);
     };
   }, [gameState, unlockedWeapons, currentWave, playerSkin, touchscreenMode]);
 
