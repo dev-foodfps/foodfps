@@ -576,6 +576,7 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
             color: weapon.color,
           });
         }
+        if (partyActive) { broadcastPartyBullets(bullets.slice(-bulletsToFire).map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, color: b.color, life: b.life }))); }
       }
 
       // Update bullets
