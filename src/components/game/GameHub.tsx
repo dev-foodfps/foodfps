@@ -56,12 +56,13 @@ const LOBBY_BACKGROUNDS: Record<string, string> = {
 
 export const GameHub = ({
   username, onModeSelect, soloDisabled, bossDisabled, isClassMode,
-  unreadMessages, isAdmin, isBetaTester,
+  unreadMessages, isAdmin, isOwner, isTeacher, isBetaTester,
   onShowMessages, onShowUpdates, onShowSocial, onShowSkinsShop,
   onShowLeaderboard, onShowDailyRewards, onShowBetaPanel, onShowSettings,
   onShowGlobalChat, onShowRedeemCodes, onShowEventSchedule, onShowFoodPass,
   onShowProfile, onShowRanked, onShowInventory, onShowItemShop,
   onShowGamemodeCreator, onShowMysteryBox,
+  onShowAdminPanel, onShowOwnerPanel, onShowTeacherPanel, onLogout,
 }: GameHubProps) => {
   const [lobbyBg, setLobbyBg] = useState("default");
   const [currencies, setCurrencies] = useState({ coins: 0, gems: 0, gold: 0 });
