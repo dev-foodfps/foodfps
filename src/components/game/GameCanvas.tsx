@@ -1164,6 +1164,12 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       last = now;
       time += dt;
 
+      // Expire spawn immunity after 5 seconds (game-loop based, not setTimeout)
+      if (spawnImmunityRef.current && (now - spawnTimeRef.current) >= 5000) {
+        spawnImmunityRef.current = false;
+        setSpawnImmunity(false);
+      }
+
       // FPS counter for debug
       fpsFrames++;
       fpsTime += dt;
