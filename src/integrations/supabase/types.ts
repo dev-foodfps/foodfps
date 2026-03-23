@@ -812,6 +812,33 @@ export type Database = {
         }
         Relationships: []
       }
+      feature_locks: {
+        Row: {
+          created_at: string
+          feature_key: string
+          id: string
+          label: string
+          min_role: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          feature_key: string
+          id?: string
+          label?: string
+          min_role?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          feature_key?: string
+          id?: string
+          label?: string
+          min_role?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       feedback_messages: {
         Row: {
           content: string
