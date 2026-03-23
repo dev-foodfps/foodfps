@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { 
   User, Store, MessageCircle, Sparkles, Utensils, Gamepad2, 
-  Palette, Gift, Coins, Trophy, Settings, Shield, FlaskConical,
-  Mail, Globe, Ticket, CalendarDays, Backpack, Package
+  Palette, Gift, Coins, Trophy, Settings, FlaskConical,
+  Mail, Globe, Ticket, CalendarDays, Backpack, Package,
+  Crown, Shield, LogOut, GraduationCap
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { GameMode } from "@/pages/Index";
@@ -15,6 +16,8 @@ interface GameHubProps {
   isClassMode?: boolean;
   unreadMessages: number;
   isAdmin: boolean;
+  isOwner: boolean;
+  isTeacher: boolean;
   isBetaTester: boolean;
   onShowMessages: () => void;
   onShowUpdates: () => void;
@@ -34,6 +37,10 @@ interface GameHubProps {
   onShowItemShop?: () => void;
   onShowGamemodeCreator?: () => void;
   onShowMysteryBox?: () => void;
+  onShowAdminPanel: () => void;
+  onShowOwnerPanel: () => void;
+  onShowTeacherPanel: () => void;
+  onLogout: () => void;
 }
 
 const LOBBY_BACKGROUNDS: Record<string, string> = {
@@ -50,12 +57,13 @@ const LOBBY_BACKGROUNDS: Record<string, string> = {
 
 export const GameHub = ({
   username, onModeSelect, soloDisabled, bossDisabled, isClassMode,
-  unreadMessages, isAdmin, isBetaTester,
+  unreadMessages, isAdmin, isOwner, isTeacher, isBetaTester,
   onShowMessages, onShowUpdates, onShowSocial, onShowSkinsShop,
   onShowLeaderboard, onShowDailyRewards, onShowBetaPanel, onShowSettings,
   onShowGlobalChat, onShowRedeemCodes, onShowEventSchedule, onShowFoodPass,
   onShowProfile, onShowRanked, onShowInventory, onShowItemShop,
   onShowGamemodeCreator, onShowMysteryBox,
+  onShowAdminPanel, onShowOwnerPanel, onShowTeacherPanel, onLogout,
 }: GameHubProps) => {
   const [lobbyBg, setLobbyBg] = useState("default");
   const [currencies, setCurrencies] = useState({ coins: 0, gems: 0, gold: 0 });
@@ -263,6 +271,11 @@ export const GameHub = ({
           {onShowMysteryBox && <SmallButton icon={Package} label="Mystery" onClick={onShowMysteryBox} />}
           {(isBetaTester || isAdmin) && <SmallButton icon={FlaskConical} label="Beta" onClick={onShowBetaPanel} />}
           <SmallButton icon={Settings} label="Settings" onClick={onShowSettings} />
+          <div className="w-px h-6 bg-white/20 mx-1" />
+          {isOwner && <SmallButton icon={Crown} label="Owner" onClick={onShowOwnerPanel} />}
+          {isAdmin && <SmallButton icon={Shield} label="Admin" onClick={onShowAdminPanel} />}
+          {isTeacher && !isAdmin && <SmallButton icon={GraduationCap} label="Teacher" onClick={onShowTeacherPanel} />}
+          <SmallButton icon={LogOut} label="Logout" onClick={onLogout} />
         </div>
 
         {/* Skin Shop shortcut - bottom right */}
@@ -332,8 +345,8 @@ const SmallButton = ({ icon: Icon, label, onClick, badge }: {
 
 // Mode selection overlay
 import {
-  Biohazard, Bot, Circle, Crown, Crosshair, Dumbbell, Flag, FlipHorizontal, Gauge,
-  Ghost, GraduationCap, Heart, Mountain, Orbit, Shield as ShieldIcon, Skull, Snowflake,
+  Biohazard, Bot, Circle, Crosshair, Dumbbell, Flag, FlipHorizontal, Gauge,
+  Ghost, Heart, Mountain, Orbit, Skull, Snowflake,
   Swords, Target, UserCheck, Users, Zap, Droplets, Shuffle, Star, Box, HeartPulse, Bomb,
   Lock, X
 } from "lucide-react";
@@ -366,7 +379,7 @@ const ALL_MODES = [
   { mode: "medic" as GameMode, title: "Medic", desc: "Save allies", icon: HeartPulse, color: "bg-cyan-500/30 border-cyan-500/50" },
   { mode: "youvsme" as GameMode, title: "You vs Me", desc: "1v1 AI duel", icon: Bot, color: "bg-accent/30 border-accent/50" },
   { mode: "school" as GameMode, title: "School", desc: "Elemental powers", icon: GraduationCap, color: "bg-green-500/30 border-green-500/50" },
-  { mode: "infection" as GameMode, title: "Infection", desc: "Survive infected", icon: ShieldIcon, color: "bg-purple-500/30 border-purple-500/50" },
+  { mode: "infection" as GameMode, title: "Infection", desc: "Survive infected", icon: Shield, color: "bg-purple-500/30 border-purple-500/50" },
   { mode: "blitz" as GameMode, title: "Blitz Rush", desc: "Fast short bursts", icon: Gauge, color: "bg-indigo-500/30 border-indigo-500/50" },
   { mode: "juggernaut" as GameMode, title: "Juggernaut", desc: "Tank build", icon: Crown, color: "bg-amber-500/30 border-amber-500/50" },
   { mode: "stealth" as GameMode, title: "Stealth Ops", desc: "Low profile", icon: Ghost, color: "bg-violet-500/30 border-violet-500/50" },
