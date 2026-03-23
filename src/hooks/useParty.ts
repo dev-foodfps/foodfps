@@ -12,6 +12,7 @@ export interface PartyState {
   code: string | null;
   members: PartyMember[];
   isLeader: boolean;
+  selectedMode: string | null;
 }
 
 const generatePartyCode = () => {
@@ -23,15 +24,17 @@ export const useParty = (userId: string, username: string) => {
     code: null,
     members: [],
     isLeader: false,
+    selectedMode: null,
   });
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const onModeChangeRef = useRef<((mode: string) => void) | null>(null);
 
   const cleanup = useCallback(() => {
     if (channelRef.current) {
       channelRef.current.unsubscribe();
       channelRef.current = null;
     }
-    setParty({ code: null, members: [], isLeader: false });
+    setParty({ code: null, members: [], isLeader: false, selectedMode: null });
   }, []);
 
   const joinChannel = useCallback((code: string, isLeader: boolean) => {
@@ -73,9 +76,27 @@ export const useParty = (userId: string, username: string) => {
         const members = payload.payload.members as PartyMember[];
         setParty((prev) => ({ ...prev, members }));
       })
+      .on("broadcast", { event: "leader_select_mode" }, (payload) => {
+        const mode = payload.payload.mode as string;
+        const leaderName = payload.payload.leaderName as string;
+        setParty((prev) => ({ ...prev, selectedMode: mode }));
+        // Only notify non-leaders
+        if (!isLeader) {
+          toast.info(`${leaderName} selected ${mode.toUpperCase()} mode!`, { duration: 3000 });
+        }
+      })
+      .on("broadcast", { event: "leader_start_game" }, (payload) => {
+        const mode = payload.payload.mode as string;
+        const leaderName = payload.payload.leaderName as string;
+        setParty((prev) => ({ ...prev, selectedMode: mode }));
+        // Trigger mode change for non-leaders
+        if (!isLeader && onModeChangeRef.current) {
+          toast.success(`${leaderName} started ${mode.toUpperCase()}! Joining...`);
+          onModeChangeRef.current(mode);
+        }
+      })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
-          // Announce join
           channel.send({
             type: "broadcast",
             event: "member_join",
@@ -85,7 +106,7 @@ export const useParty = (userId: string, username: string) => {
       });
 
     channelRef.current = channel;
-    setParty({ code, members: [{ userId, username, joinedAt: Date.now() }], isLeader });
+    setParty({ code, members: [{ userId, username, joinedAt: Date.now() }], isLeader, selectedMode: null });
   }, [userId, username, cleanup]);
 
   const createParty = useCallback(() => {
@@ -125,6 +146,33 @@ export const useParty = (userId: string, username: string) => {
     toast.info("Left the party.");
   }, [party.code, party.isLeader, userId, username, cleanup]);
 
+  /** Leader broadcasts their selected game mode to all party members */
+  const broadcastMode = useCallback((mode: string) => {
+    if (!channelRef.current || !party.isLeader) return;
+    channelRef.current.send({
+      type: "broadcast",
+      event: "leader_select_mode",
+      payload: { mode, leaderName: username },
+    });
+    setParty((prev) => ({ ...prev, selectedMode: mode }));
+  }, [party.isLeader, username]);
+
+  /** Leader starts the game — all party members get switched to the mode */
+  const startPartyGame = useCallback((mode: string) => {
+    if (!channelRef.current || !party.isLeader) return;
+    channelRef.current.send({
+      type: "broadcast",
+      event: "leader_start_game",
+      payload: { mode, leaderName: username },
+    });
+    setParty((prev) => ({ ...prev, selectedMode: mode }));
+  }, [party.isLeader, username]);
+
+  /** Register a callback for when the leader starts a game (used by non-leaders) */
+  const onLeaderStartGame = useCallback((callback: (mode: string) => void) => {
+    onModeChangeRef.current = callback;
+  }, []);
+
   // Cleanup on unmount
   useEffect(() => {
     return () => {
@@ -142,5 +190,9 @@ export const useParty = (userId: string, username: string) => {
     isInParty: !!party.code,
     partyMembers: party.members,
     partyCode: party.code,
+    broadcastMode,
+    startPartyGame,
+    onLeaderStartGame,
+    selectedMode: party.selectedMode,
   };
 };

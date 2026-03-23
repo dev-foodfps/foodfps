@@ -1,9 +1,31 @@
 import { useState } from "react";
-import { Users, Copy, LogOut, Plus, ArrowRight, X, Crown } from "lucide-react";
+import { Users, Copy, LogOut, Plus, ArrowRight, X, Crown, Play, Gamepad2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import type { PartyMember } from "@/hooks/useParty";
+
+const PARTY_GAME_MODES = [
+  { value: "survival", label: "Survival" },
+  { value: "zombie", label: "Zombie" },
+  { value: "boss", label: "Boss" },
+  { value: "ranked", label: "Ranked" },
+  { value: "arena", label: "Arena" },
+  { value: "infection", label: "Infection" },
+  { value: "ctf", label: "Capture the Flag" },
+  { value: "koth", label: "King of the Hill" },
+  { value: "gungame", label: "Gun Game" },
+  { value: "vip", label: "Protect the VIP" },
+  { value: "lms", label: "Last Man Standing" },
+  { value: "dodgeball", label: "Dodgeball" },
+  { value: "payload", label: "Payload" },
+  { value: "sniper", label: "Sniper Elite" },
+  { value: "tag", label: "Tag" },
+  { value: "bounty", label: "Bounty Hunter" },
+  { value: "demolition", label: "Demolition" },
+  { value: "medic", label: "Medic" },
+];
 
 interface PartyModalProps {
   open: boolean;
@@ -16,6 +38,9 @@ interface PartyModalProps {
   onJoinParty: (code: string) => boolean;
   onLeaveParty: () => void;
   currentUserId: string;
+  selectedMode: string | null;
+  onBroadcastMode: (mode: string) => void;
+  onStartPartyGame: (mode: string) => void;
 }
 
 export const PartyModal = ({
@@ -29,8 +54,12 @@ export const PartyModal = ({
   onJoinParty,
   onLeaveParty,
   currentUserId,
+  selectedMode,
+  onBroadcastMode,
+  onStartPartyGame,
 }: PartyModalProps) => {
   const [joinCode, setJoinCode] = useState("");
+  const [chosenMode, setChosenMode] = useState<string>("");
 
   if (!open) return null;
 
@@ -47,6 +76,24 @@ export const PartyModal = ({
       setJoinCode("");
     }
   };
+
+  const handleSelectMode = (mode: string) => {
+    setChosenMode(mode);
+    onBroadcastMode(mode);
+  };
+
+  const handleStartGame = () => {
+    const mode = chosenMode || selectedMode;
+    if (!mode) {
+      toast.error("Select a game mode first!");
+      return;
+    }
+    onStartPartyGame(mode);
+    onClose();
+  };
+
+  const displayMode = selectedMode || chosenMode;
+  const modeLabel = PARTY_GAME_MODES.find(m => m.value === displayMode)?.label || displayMode;
 
   return (
     <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
@@ -101,6 +148,9 @@ export const PartyModal = ({
                       {member.userId === currentUserId && isLeader && (
                         <Crown className="w-4 h-4 text-yellow-500 flex-shrink-0" />
                       )}
+                      {member.userId !== currentUserId && !isLeader && partyMembers[0]?.userId === member.userId && (
+                        <Crown className="w-4 h-4 text-yellow-500 flex-shrink-0" />
+                      )}
                       <span className="text-sm font-medium text-foreground flex-1">
                         {member.username}
                         {member.userId === currentUserId && (
@@ -112,12 +162,52 @@ export const PartyModal = ({
                 </div>
               </div>
 
-              {/* Info about party gameplay */}
-              <div className="bg-primary/10 border border-primary/20 rounded-lg p-3">
-                <p className="text-xs text-primary">
-                  🎮 Party members will be on the same team in team-based game modes like CTF, KOTH, Payload, Infection, and more!
-                </p>
-              </div>
+              {/* Leader: Game Mode Selection */}
+              {isLeader ? (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Gamepad2 className="w-4 h-4 text-primary" />
+                    <h3 className="text-sm font-semibold text-foreground">Choose Game Mode</h3>
+                  </div>
+                  <Select value={chosenMode || selectedMode || ""} onValueChange={handleSelectMode}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select a game mode..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PARTY_GAME_MODES.map((mode) => (
+                        <SelectItem key={mode.value} value={mode.value}>
+                          {mode.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  <Button
+                    className="w-full gap-2"
+                    onClick={handleStartGame}
+                    disabled={!chosenMode && !selectedMode}
+                  >
+                    <Play className="w-4 h-4" />
+                    Start Game{displayMode ? ` — ${modeLabel}` : ""}
+                  </Button>
+                </div>
+              ) : (
+                /* Non-leader: show selected mode */
+                <div className="bg-primary/10 border border-primary/20 rounded-lg p-3">
+                  {displayMode ? (
+                    <p className="text-sm text-primary flex items-center gap-2">
+                      <Gamepad2 className="w-4 h-4" />
+                      Leader selected: <span className="font-bold">{modeLabel}</span>
+                      <br />
+                      <span className="text-xs text-muted-foreground">Waiting for leader to start...</span>
+                    </p>
+                  ) : (
+                    <p className="text-xs text-primary">
+                      🎮 Waiting for party leader to select a game mode...
+                    </p>
+                  )}
+                </div>
+              )}
 
               {/* Leave button */}
               <Button
