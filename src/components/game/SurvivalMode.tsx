@@ -583,7 +583,16 @@ export const SurvivalMode = ({ username, onBack, adminAbuseEvents = [], touchscr
         ))}
       </div>
 
-      <canvas ref={canvasRef} width={960} height={640} className="border-2 border-orange-500/30 rounded-lg shadow-2xl" />
+      <div className="relative">
+        <canvas ref={canvasRef} width={960} height={640} className="border-2 border-orange-500/30 rounded-lg shadow-2xl" />
+        {gameOver && (
+          <div className="absolute inset-0 flex items-center justify-center" style={{ pointerEvents: 'none' }}>
+            <button onClick={revivePlayer} style={{ pointerEvents: 'auto' }} className="mt-32 px-8 py-3 rounded-xl bg-green-600 hover:bg-green-500 text-white font-bold text-lg shadow-lg hover:scale-105 transition-all animate-pulse">
+              🔄 RESPAWN
+            </button>
+          </div>
+        )}
+      </div>
 
       <div className="mt-4 flex gap-2">
         <Button variant="outline" onClick={() => { if (score > 0) saveProgress(scoreRef.current); onBack(); }}><ArrowLeft className="w-4 h-4 mr-2" />Back to Menu</Button>
