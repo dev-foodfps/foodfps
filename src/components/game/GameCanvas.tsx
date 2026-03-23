@@ -858,10 +858,6 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     lastActivityRef.current = Date.now();
     spawnImmunityRef.current = true;
     setSpawnImmunity(true);
-    setTimeout(() => {
-      spawnImmunityRef.current = false;
-      setSpawnImmunity(false);
-    }, 5000);
 
     // Persist keys and mouse across re-initializations to prevent shooting/movement disable
     let keys: Record<string, boolean> = gameStateRef.current.keys || {};
