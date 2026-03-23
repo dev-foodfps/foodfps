@@ -1305,6 +1305,15 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         player.y = Math.max(20, Math.min(H * mult - 20, newY));
       }
 
+      // Sync local state to party members
+      if (partyActive) {
+        updatePartyState({
+          x: player.x, y: player.y, angle: player.angle,
+          hp: player.hp, weapon: player.weapon, skin: playerSkinRef.current,
+          score: player.score || 0,
+        });
+      }
+
       // 2D Aimbot - auto-aim at nearest enemy for owners
       if (aimbotActiveRef.current && enemies.length > 0) {
         let nearest: any = null;
