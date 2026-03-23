@@ -367,7 +367,6 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
       const waveConfig = WAVE_CONFIG[currentWave - 1];
       if (!waveConfig) return;
 
-      // Set game state first - canvas will be rendered
       setGameState("playing");
       keysRef.current = {};
       enemiesRef.current = [];
@@ -376,13 +375,14 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
       pickupsRef.current = [];
       particlesRef.current = [];
       spawnedCountRef.current = 0;
+      lastSpawnTimeRef.current = 0;
+      waveRef.current = currentWave;
       setEnemiesRemaining(0);
 
-      // Initialize player with default canvas size (960x640)
       const startHp = specialPowerRef.current === "shield" ? 125 : 100;
       playerRef.current = {
-        x: 480, // 960 / 2
-        y: 320, // 640 / 2
+        x: 480,
+        y: 320,
         r: 14,
         speed: 180,
         angle: 0,
@@ -398,29 +398,16 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
       setAmmo(WEAPONS[currentWeapon].ammo);
       setMaxAmmo(WEAPONS[currentWeapon].maxAmmo);
 
-      // Spawn immunity
       spawnImmunityRef.current = true;
       setSpawnImmunity(true);
       setTimeout(() => {
         spawnImmunityRef.current = false;
         setSpawnImmunity(false);
       }, 3000);
-
-      // Clear existing spawn interval
-      if (spawnIntervalRef.current) clearInterval(spawnIntervalRef.current);
-      
-      // Spawn enemies over time
-      spawnIntervalRef.current = setInterval(() => {
-        if (spawnedCountRef.current < waveConfig.count) {
-          spawnEnemy(currentWave);
-        } else {
-          if (spawnIntervalRef.current) clearInterval(spawnIntervalRef.current);
-        }
-      }, waveConfig.spawnDelay);
     } catch (error) {
       console.error("Error starting Ranked wave:", error);
     }
-  }, [currentWave, spawnEnemy, currentWeapon]);
+  }, [currentWave, currentWeapon]);
 
   const calculateRank = (wavesCompleted: number): { rank: string; tier: number } | null => {
     if (wavesCompleted === 0) return null;
