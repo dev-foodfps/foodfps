@@ -8,6 +8,7 @@ import { AdminChat } from "./AdminChat";
 import { TouchControls } from "./TouchControls";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { usePartySync } from "@/hooks/usePartySync";
 
 interface RankedModeProps {
   username: string;
@@ -190,6 +191,8 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
   const [enemiesRemaining, setEnemiesRemaining] = useState(0);
 
   const playerRef = useRef<any>(null);
+  const localPartyIdRef = useRef(`party_${crypto.randomUUID()}`);
+  const { updateLocalState: updatePartyState, broadcastBullets: broadcastPartyBullets, drawRemotePlayers: drawPartyPlayers, isActive: partyActive } = usePartySync(partyCode, localPartyIdRef.current, username, "rankedmode");
   const enemiesRef = useRef<Enemy[]>([]);
   const bulletsRef = useRef<any[]>([]);
   const enemyBulletsRef = useRef<any[]>([]);
@@ -693,6 +696,11 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
 
       player.angle = Math.atan2(mouseRef.current.y - player.y, mouseRef.current.x - player.x);
 
+      // Sync to party members
+      if (partyActive) {
+        updatePartyState({ x: player.x, y: player.y, angle: player.angle, hp: player.hp, weapon: player.weapon, skin: playerSkinRef.current || "#FFF3D6", score: player.score || 0 });
+      }
+
       if (dx !== 0 || dy !== 0) {
         const len = Math.hypot(dx, dy);
         dx /= len; dy /= len;
@@ -1011,6 +1019,11 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
         ctx.fillRect(player.r - 2, -6, 18, 12);
       }
       ctx.restore();
+
+      // Draw party members
+      if (partyActive) {
+        drawPartyPlayers(ctx, player.r, WEAPONS as any);
+      }
 
       // Draw particles
       for (const p of particles) {

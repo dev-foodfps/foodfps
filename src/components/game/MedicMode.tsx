@@ -5,6 +5,7 @@ import { AdminChat } from "./AdminChat";
 import { TouchControls } from "./TouchControls";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { usePartySync } from "@/hooks/usePartySync";
 
 interface MedicModeProps { username: string; onBack: () => void; adminAbuseEvents?: { event_type: string; expires_at: string }[]; touchscreenMode?: boolean; playerSkin?: string; partyCode?: string | null; }
 type Weapon = "pistol"|"shotgun"|"minigun"|"sniper"|"sword"|"knife"|"axe"|"rifle"|"smg"|"rpg"|"flamethrower"|"railgun"|"crossbow"|"laser_pistol"|"grenade_launcher"|"katana"|"dual_pistols"|"plasma_rifle"|"boomerang"|"whip"|"freeze_ray"|"harpoon_gun";
@@ -34,6 +35,8 @@ export const MedicMode = ({ username, onBack, adminAbuseEvents = [], touchscreen
   const adminStateRef = useRef({ active: false, godMode: false, speedMultiplier: 1, infiniteAmmo: false });
   const gameStateRef = useRef<any>({ enemies: [], pickups: [] });
   const playerRef = useRef<any>(null);
+  const localPartyIdRef = useRef(`party_${crypto.randomUUID()}`);
+  const { updateLocalState: updatePartyState, broadcastBullets: broadcastPartyBullets, drawRemotePlayers: drawPartyPlayers, isActive: partyActive } = usePartySync(partyCode, localPartyIdRef.current, username, "medicmode");
   const spawnImmunityRef = useRef(true);
   const gameLoopRef = useRef<number | null>(null);
   const touchMoveRef = useRef({ x: 0, y: 0 });
@@ -120,7 +123,12 @@ export const MedicMode = ({ username, onBack, adminAbuseEvents = [], touchscreen
         ctx.fillStyle = "#22D3EE"; ctx.font = "bold 48px sans-serif"; ctx.textAlign = "center"; ctx.fillText("MISSION FAILED", W / 2, H / 2 - 30);
         ctx.fillStyle = "#fff"; ctx.font = "24px sans-serif"; ctx.fillText(`Allies Saved: ${alliesAlive} • Score: ${score}`, W / 2, H / 2 + 20);
         ctx.font = "14px sans-serif"; ctx.fillStyle = "#aaa"; ctx.fillText("Use /revive or press Back", W / 2, H / 2 + 60);
-        gameLoopRef.current = requestAnimationFrame(loop); return;
+        // Draw party members
+      if (partyActive) {
+        drawPartyPlayers(ctx, player.r, WEAPONS as any);
+      }
+
+      gameLoopRef.current = requestAnimationFrame(loop); return;
       }
 
       if (alliesAlive <= 0) {
@@ -135,6 +143,11 @@ export const MedicMode = ({ username, onBack, adminAbuseEvents = [], touchscreen
       if (touchscreenMode) { dx = touchMoveRef.current.x; dy = touchMoveRef.current.y; mouse.x = touchAimRef.current.x; mouse.y = touchAimRef.current.y; mouse.down = touchShootingRef.current; }
       else { if (keys["w"]||keys["arrowup"]) dy -= 1; if (keys["s"]||keys["arrowdown"]) dy += 1; if (keys["a"]||keys["arrowleft"]) dx -= 1; if (keys["d"]||keys["arrowright"]) dx += 1; }
       player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+
+      // Sync to party members
+      if (partyActive) {
+        updatePartyState({ x: player.x, y: player.y, angle: player.angle, hp: player.hp, weapon: player.weapon, skin: playerSkinRef.current || "#FFF3D6", score: player.score || 0 });
+      }
       if (dx !== 0 || dy !== 0) { const len = Math.hypot(dx, dy); dx /= len; dy /= len; player.x = Math.max(20, Math.min(W - 20, player.x + dx * player.speed * adminStateRef.current.speedMultiplier * dt)); player.y = Math.max(20, Math.min(H - 20, player.y + dy * player.speed * adminStateRef.current.speedMultiplier * dt)); }
       tryShoot(time);
 
