@@ -532,6 +532,20 @@ const Index = () => {
       <ServicePanel open={showServicePanel} onOpenChange={setShowServicePanel} />
       <GamemodeCreator open={showGamemodeCreator} onOpenChange={setShowGamemodeCreator} />
       <MysteryBoxModal open={showMysteryBox} onOpenChange={setShowMysteryBox} />
+      {user && (
+        <PartyModal
+          open={showParty}
+          onClose={() => setShowParty(false)}
+          isInParty={isInParty}
+          partyCode={partyCode}
+          partyMembers={partyMembers}
+          isLeader={party.isLeader}
+          onCreateParty={createParty}
+          onJoinParty={joinParty}
+          onLeaveParty={leaveParty}
+          currentUserId={user.id}
+        />
+      )}
       
       {user && username && !gameMode && <LoginStreakTracker userId={user.id} username={username} />}
       {user && username && <GlobalChatModal open={showGlobalChat} onOpenChange={setShowGlobalChat} userId={user.id} username={username} />}
