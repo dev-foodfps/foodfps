@@ -1941,6 +1941,11 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         });
       }
 
+      // Draw party members (co-op via party code)
+      if (partyActive) {
+        drawPartyPlayers(ctx, player.r, WEAPONS as any);
+      }
+
       // Draw particles
       for (const p of particles) {
         ctx.save();
