@@ -15,6 +15,8 @@ interface GameHubProps {
   isClassMode?: boolean;
   unreadMessages: number;
   isAdmin: boolean;
+  isOwner: boolean;
+  isTeacher: boolean;
   isBetaTester: boolean;
   onShowMessages: () => void;
   onShowUpdates: () => void;
@@ -34,6 +36,10 @@ interface GameHubProps {
   onShowItemShop?: () => void;
   onShowGamemodeCreator?: () => void;
   onShowMysteryBox?: () => void;
+  onShowAdminPanel: () => void;
+  onShowOwnerPanel: () => void;
+  onShowTeacherPanel: () => void;
+  onLogout: () => void;
 }
 
 const LOBBY_BACKGROUNDS: Record<string, string> = {
