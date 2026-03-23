@@ -86,6 +86,8 @@ export const GameHub = ({
     }
     action();
   };
+
+  useEffect(() => {
     loadLobbyBackground();
     loadCurrencies();
   }, []);
