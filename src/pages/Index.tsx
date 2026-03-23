@@ -438,6 +438,9 @@ const Index = () => {
           onShowOwnerPanel={() => setShowOwnerPanel(true)}
           onShowTeacherPanel={() => setShowTeacherPanel(true)}
           onLogout={handleLogout}
+          onShowParty={() => setShowParty(true)}
+          partyCode={partyCode}
+          partyMemberCount={partyMembers.length}
         />
       )}
 
