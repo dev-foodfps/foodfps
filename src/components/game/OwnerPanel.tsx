@@ -2010,7 +2010,52 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
                 <h3 className="font-semibold flex items-center gap-2">
                   <Image className="w-4 h-4" /> Lobby Background
                 </h3>
-                <p className="text-sm text-muted-foreground">Choose the background for the main hub screen that all players see.</p>
+                <p className="text-sm text-muted-foreground">Choose a preset or upload a custom image.</p>
+                
+                {/* Upload custom image */}
+                <div className="space-y-2">
+                  <Label>Upload Custom Background (PNG, JPG, WEBP, GIF)</Label>
+                  <Input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      if (file.size > 5 * 1024 * 1024) {
+                        toast.error("File too large (max 5MB)");
+                        return;
+                      }
+                      const ext = file.name.split('.').pop();
+                      const fileName = `lobby-bg-${Date.now()}.${ext}`;
+                      toast.loading("Uploading background...");
+                      const { error: uploadError } = await supabase.storage
+                        .from("lobby-backgrounds")
+                        .upload(fileName, file, { upsert: true });
+                      if (uploadError) {
+                        toast.dismiss();
+                        toast.error("Upload failed: " + uploadError.message);
+                        return;
+                      }
+                      const { data: urlData } = supabase.storage
+                        .from("lobby-backgrounds")
+                        .getPublicUrl(fileName);
+                      const imageUrl = urlData.publicUrl;
+                      await supabase.from("game_settings").update({ lobby_background: imageUrl } as any).eq("id", "00000000-0000-0000-0000-000000000001");
+                      setGameSettings(prev => ({ ...prev, lobby_background: imageUrl }));
+                      toast.dismiss();
+                      toast.success("Custom background uploaded!");
+                    }}
+                  />
+                  {gameSettings.lobby_background.startsWith("http") && (
+                    <div className="mt-2 rounded-lg overflow-hidden border border-primary/50">
+                      <img src={gameSettings.lobby_background} alt="Current background" className="w-full h-24 object-cover" />
+                      <p className="text-xs text-center text-primary p-1">Current custom background</p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Preset backgrounds */}
+                <Label>Or choose a preset</Label>
                 <div className="grid grid-cols-3 gap-3">
                   {["default", "sunset", "forest", "ocean", "volcano", "space", "neon", "arctic", "desert"].map(bg => (
                     <button
