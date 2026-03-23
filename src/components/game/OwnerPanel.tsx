@@ -167,6 +167,12 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
   const aiTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const aiIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  // Feature locks
+  const [featureLocks, setFeatureLocks] = useState<any[]>([]);
+  const [newLockKey, setNewLockKey] = useState("");
+  const [newLockLabel, setNewLockLabel] = useState("");
+  const [newLockRole, setNewLockRole] = useState("user");
+
   useEffect(() => {
     if (open) {
       loadAll();
