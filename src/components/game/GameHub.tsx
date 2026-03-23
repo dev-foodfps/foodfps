@@ -350,19 +350,19 @@ export const GameHub = ({
 };
 
 // Hub button component
-const HubButton = ({ icon: Icon, label, sublabel, onClick, className, badge }: {
-  icon: any; label: string; sublabel: string; onClick: () => void; className: string; badge?: number;
+const HubButton = ({ icon: Icon, label, sublabel, onClick, className, badge, locked }: {
+  icon: any; label: string; sublabel: string; onClick: () => void; className: string; badge?: number; locked?: boolean;
 }) => (
   <button
     onClick={onClick}
-    className={`relative flex items-center gap-3 px-4 py-3 rounded-xl text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm min-w-[140px] ${className}`}
+    className={`relative flex items-center gap-3 px-4 py-3 rounded-xl text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm min-w-[140px] ${className} ${locked ? "opacity-50" : ""}`}
   >
-    <Icon className="w-5 h-5 flex-shrink-0" />
+    {locked ? <LockIcon className="w-5 h-5 flex-shrink-0" /> : <Icon className="w-5 h-5 flex-shrink-0" />}
     <div className="text-left">
       <div className="text-sm font-bold">{label}</div>
-      <div className="text-[10px] opacity-80">{sublabel}</div>
+      <div className="text-[10px] opacity-80">{locked ? "Locked" : sublabel}</div>
     </div>
-    {badge && (
+    {badge && !locked && (
       <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-bold">
         {badge}
       </span>
@@ -371,16 +371,16 @@ const HubButton = ({ icon: Icon, label, sublabel, onClick, className, badge }: {
 );
 
 // Small bottom button
-const SmallButton = ({ icon: Icon, label, onClick, badge }: {
-  icon: any; label: string; onClick: () => void; badge?: number;
+const SmallButton = ({ icon: Icon, label, onClick, badge, locked }: {
+  icon: any; label: string; onClick: () => void; badge?: number; locked?: boolean;
 }) => (
   <button
     onClick={onClick}
-    className="relative flex flex-col items-center gap-1 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all hover:scale-105 backdrop-blur-sm"
+    className={`relative flex flex-col items-center gap-1 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all hover:scale-105 backdrop-blur-sm ${locked ? "opacity-50" : ""}`}
   >
-    <Icon className="w-4 h-4" />
+    {locked ? <LockIcon className="w-4 h-4" /> : <Icon className="w-4 h-4" />}
     <span className="text-[10px] font-medium">{label}</span>
-    {badge && (
+    {badge && !locked && (
       <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">
         {badge}
       </span>
