@@ -398,17 +398,45 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <ImpersonationBanner />
-      {user && !gameMode && !isClassMode && (
-        <GameSidebar
-          unreadMessages={unreadMessages} isAdmin={isAdmin} isBetaTester={isBetaTester}
-          onShowMessages={() => setShowMessages(true)} onShowUpdates={() => setShowUpdates(true)} onShowSocial={() => setShowSocial(true)}
-          onShowSkinsShop={() => setShowSkinsShop(true)} onShowLeaderboard={() => setShowLeaderboard(true)} onShowDailyRewards={() => setShowDailyRewards(true)}
-          onShowBetaPanel={() => setShowBetaPanel(true)} onShowSettings={() => setShowSettings(true)} onShowGlobalChat={() => setShowGlobalChat(true)}
-          onShowInventory={() => setShowInventory(true)} onShowItemShop={() => setShowItemShop(true)} onShowRedeemCodes={() => setShowRedeemCodes(true)}
-          onShowEventSchedule={() => setShowEventSchedule(true)} onShowFoodPass={() => setShowFoodPass(true)} onShowProfile={() => setShowProfile(true)}
+
+      {/* Hub UI replaces sidebar + mode selector when not in game */}
+      {user && !gameMode && !isClassMode && username && !showUsernameModal && (
+        <GameHub
+          username={username}
+          onModeSelect={handleModeSelect}
+          soloDisabled={soloDisabled}
+          bossDisabled={bossDisabled}
+          isClassMode={isClassMode}
+          unreadMessages={unreadMessages}
+          isAdmin={isAdmin}
+          isBetaTester={isBetaTester}
+          onShowMessages={() => setShowMessages(true)}
+          onShowUpdates={() => setShowUpdates(true)}
+          onShowSocial={() => setShowSocial(true)}
+          onShowSkinsShop={() => setShowSkinsShop(true)}
+          onShowLeaderboard={() => setShowLeaderboard(true)}
+          onShowDailyRewards={() => setShowDailyRewards(true)}
+          onShowBetaPanel={() => setShowBetaPanel(true)}
+          onShowSettings={() => setShowSettings(true)}
+          onShowGlobalChat={() => setShowGlobalChat(true)}
+          onShowRedeemCodes={() => setShowRedeemCodes(true)}
+          onShowEventSchedule={() => setShowEventSchedule(true)}
+          onShowFoodPass={() => setShowFoodPass(true)}
+          onShowProfile={() => setShowProfile(true)}
+          onShowRanked={() => setGameMode("ranked")}
+          onShowInventory={() => setShowInventory(true)}
+          onShowItemShop={() => setShowItemShop(true)}
           onShowGamemodeCreator={() => setShowGamemodeCreator(true)}
           onShowMysteryBox={() => setShowMysteryBox(true)}
-          onShowRanked={() => setGameMode("ranked")}
+        />
+      )}
+
+      {/* Class mode selector */}
+      {user && !gameMode && isClassMode && username && !showUsernameModal && (
+        <GameModeSelector
+          username={username} onModeSelect={handleModeSelect}
+          soloDisabled={soloDisabled || isClassMode} bossDisabled={bossDisabled || isClassMode}
+          isClassMode={isClassMode}
         />
       )}
 
@@ -436,14 +464,6 @@ const Index = () => {
 
       <UsernameModal open={showUsernameModal} onUsernameSet={handleUsernameSet} />
       <TutorialModal open={showTutorial} onComplete={handleTutorialComplete} />
-      
-      {!gameMode && !showUsernameModal && username && (
-        <GameModeSelector 
-          username={username} onModeSelect={handleModeSelect}
-          soloDisabled={soloDisabled || isClassMode} bossDisabled={bossDisabled || isClassMode}
-          isClassMode={isClassMode}
-        />
-      )}
 
       {/* 2D mode: render every playable mode in 2D when 3D toggle is off */}
       {gameMode && !threeDMode && all3DModes.includes(gameMode) && !(gameMode === "host" || gameMode === "join" || gameMode === "timed-host" || gameMode === "timed-join") && (
