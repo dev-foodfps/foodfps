@@ -16,6 +16,7 @@ import AdminPasswordReset from "./pages/AdminPasswordReset";
 import PrivateStuff from "./pages/PrivateStuff";
 import CustomGamemodePage from "./pages/CustomGamemodePage";
 import EncoderEdu from "./pages/EncoderEdu";
+import Support from "./pages/Support";
 import { BanCheck } from "./components/BanCheck";
 import { SEOHead, StructuredData } from "./components/SEOHead";
 import { toast } from "sonner";
