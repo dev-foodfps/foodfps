@@ -213,6 +213,8 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
   scoreRef.current = score;
   const killsRef = useRef(kills);
   killsRef.current = kills;
+  const onBackRef = useRef(onBack);
+  onBackRef.current = onBack;
 
   // Load anti-cheat settings from DB
   useEffect(() => {
@@ -297,7 +299,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
 
         toast.error("Anti-cheat: You have been banned for repeated violations.");
         setGameOver(true);
-        onBack();
+        onBackRef.current();
       } else {
         const remaining = antiCheatRef.current.warningsBeforeBan - warningCountRef.current;
         toast.warning(`⚠️ Anti-cheat warning ${warningCountRef.current}/${antiCheatRef.current.warningsBeforeBan}: Do not ${reason} again. ${remaining} warning(s) remaining before permanent ban.`, { duration: 8000 });
@@ -305,7 +307,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     } catch (error) {
       console.error("Anti-cheat warning/ban failed:", error);
     }
-  }, [onBack]);
+  }, []);
 
   // Load special power from localStorage - check both equippedPower and selectedCustomSkin
   useEffect(() => {
