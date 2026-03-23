@@ -203,9 +203,10 @@ export const GameModeSelector = ({
         {filteredModes.map((mode) => {
           const Icon = mode.icon;
           const disabled = isModeDisabled(mode);
+          const locked = isModeLocked(mode.mode);
           const isFavorite = favorites.includes(mode.mode);
           return (
-            <Card key={mode.mode} className={`p-4 bg-card border-border transition-colors ${disabled ? "opacity-50 cursor-not-allowed" : "hover:border-primary cursor-pointer group"}`} onClick={() => !disabled && startMode(mode.mode)}>
+            <Card key={mode.mode} className={`p-4 bg-card border-border transition-colors ${disabled || locked ? "opacity-50 cursor-not-allowed" : "hover:border-primary cursor-pointer group"}`} onClick={() => !disabled && !locked && startMode(mode.mode)}>
               <div className="space-y-3">
                 <div className="flex justify-between items-start gap-2">
                   <div className={`w-10 h-10 rounded-lg bg-secondary flex items-center justify-center transition-all ${mode.colorClass}`}><Icon className="w-5 h-5" /></div>
