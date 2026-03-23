@@ -212,6 +212,9 @@ export const SniperEliteMode = ({ username, onBack, adminAbuseEvents = [], touch
       ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 15, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
 
+      // Draw party members during active gameplay
+      if (partyActive) { drawPartyPlayers(ctx, player.r, WEAPONS as any); }
+
       gameLoopRef.current = requestAnimationFrame(loop);
     };
 

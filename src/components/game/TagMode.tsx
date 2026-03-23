@@ -258,6 +258,9 @@ export const TagMode = ({ username, onBack, adminAbuseEvents = [], touchscreenMo
       ctx.save(); ctx.strokeStyle = player.isIt ? "#FBBF24" : "#22C55E"; ctx.globalAlpha = 0.9; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(mouse.x - 10, mouse.y); ctx.lineTo(mouse.x + 10, mouse.y); ctx.moveTo(mouse.x, mouse.y - 10); ctx.lineTo(mouse.x, mouse.y + 10); ctx.stroke(); ctx.restore();
 
+      // Draw party members during active gameplay
+      if (partyActive) { drawPartyPlayers(ctx, player.r, WEAPONS as any); }
+
       gameLoopRef.current = requestAnimationFrame(loop);
     };
     for (let i = 0; i < 6; i++) spawnEnemy();

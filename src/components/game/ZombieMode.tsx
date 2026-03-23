@@ -362,6 +362,9 @@ export const ZombieMode = ({ username, onBack, adminAbuseEvents = [], touchscree
       ctx.save(); ctx.strokeStyle = "#4CAF50"; ctx.globalAlpha = 0.9; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(mouse.x - 10, mouse.y); ctx.lineTo(mouse.x + 10, mouse.y); ctx.moveTo(mouse.x, mouse.y - 10); ctx.lineTo(mouse.x, mouse.y + 10); ctx.stroke(); ctx.restore();
 
+      // Draw party members during active gameplay
+      if (partyActive) { drawPartyPlayers(ctx, player.r, WEAPONS as any); }
+
       gameLoopRef.current = requestAnimationFrame(loop);
     };
 
