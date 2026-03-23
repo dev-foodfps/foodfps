@@ -133,13 +133,15 @@ export const SurvivalMode = ({ username, onBack, adminAbuseEvents = [], touchscr
 
   const revivePlayer = useCallback(() => {
     if (playerRef.current) {
+      playerRef.current.x = 480;
+      playerRef.current.y = 320;
       playerRef.current.hp = 100;
       setHealth(100);
       setGameOver(false);
       spawnImmunityRef.current = true;
       setSpawnImmunity(true);
       setTimeout(() => { spawnImmunityRef.current = false; setSpawnImmunity(false); }, 5000);
-      toast.success("Player revived!");
+      toast.success("Respawned!");
     }
   }, []);
 
