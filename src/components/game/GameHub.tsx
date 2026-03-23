@@ -67,6 +67,7 @@ export const GameHub = ({
   onShowProfile, onShowRanked, onShowInventory, onShowItemShop,
   onShowGamemodeCreator, onShowMysteryBox,
   onShowAdminPanel, onShowOwnerPanel, onShowTeacherPanel, onLogout,
+  onShowParty, partyCode, partyMemberCount,
 }: GameHubProps) => {
   const [lobbyBg, setLobbyBg] = useState("default");
   const [currencies, setCurrencies] = useState({ coins: 0, gems: 0, gold: 0 });
