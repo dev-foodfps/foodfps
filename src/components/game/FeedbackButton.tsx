@@ -87,7 +87,7 @@ export const FeedbackButton = ({ userId, username }: FeedbackButtonProps) => {
         variant="outline"
         size="sm"
         onClick={() => setOpen(true)}
-        className="fixed bottom-4 left-4 z-40 gap-2"
+        className="fixed bottom-4 left-4 z-30 gap-2"
       >
         <MessageSquare className="w-4 h-4" />
         Feedback

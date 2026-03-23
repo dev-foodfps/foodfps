@@ -440,7 +440,7 @@ const Index = () => {
         />
       )}
 
-      <div className="fixed top-4 right-4 flex gap-2 z-50">
+      <div className={`fixed ${!gameMode && !isClassMode && username ? 'top-14 right-4' : 'top-4 right-4'} flex gap-2 z-50`}>
         {isClassMode && <div className="bg-green-500/20 border border-green-500/50 rounded-lg px-3 py-1.5 flex items-center gap-2 text-sm"><GraduationCap className="w-4 h-4 text-green-500" /><span className="text-green-400">Class Mode</span></div>}
         {isTeacher && !isAdmin && !isClassMode && <Button variant="secondary" size="sm" onClick={() => setShowTeacherPanel(true)} className="gap-2"><GraduationCap className="w-4 h-4" />Teacher</Button>}
         {isOwner && !isClassMode && <Button size="sm" onClick={() => setShowOwnerPanel(true)} className="gap-2 bg-amber-600 hover:bg-amber-700"><Crown className="w-4 h-4" />Owner</Button>}
