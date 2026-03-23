@@ -96,7 +96,8 @@ export const GameHub = ({
     if (data) setCurrencies(data);
   };
 
-  const bgStyle = LOBBY_BACKGROUNDS[lobbyBg] || LOBBY_BACKGROUNDS.default;
+  const isCustomImage = lobbyBg.startsWith("http");
+  const bgStyle = isCustomImage ? "transparent" : (LOBBY_BACKGROUNDS[lobbyBg] || LOBBY_BACKGROUNDS.default);
 
   if (isClassMode) {
     return null; // Class mode uses its own selector
@@ -105,7 +106,15 @@ export const GameHub = ({
   return (
     <div 
       className="fixed inset-0 z-10 flex flex-col"
-      style={{ background: bgStyle }}
+      style={{ 
+        background: bgStyle,
+        ...(isCustomImage ? {
+          backgroundImage: `url(${lobbyBg})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat',
+        } : {})
+      }}
     >
       {/* Top Row: Profile (blue) | Title | Updates (purple) */}
       <div className="flex items-start justify-between p-4">
