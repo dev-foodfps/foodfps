@@ -85,11 +85,13 @@ const Index = () => {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
   const [isTeacher, setIsTeacher] = useState(false);
+  const [isModerator, setIsModerator] = useState(false);
   const [isBetaTester, setIsBetaTester] = useState(false);
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [showOwnerPanel, setShowOwnerPanel] = useState(false);
   const [showAdminCode, setShowAdminCode] = useState(false);
   const [showTeacherPanel, setShowTeacherPanel] = useState(false);
+  const [showModPanel, setShowModPanel] = useState(false);
   const [showAdSignup, setShowAdSignup] = useState(false);
   const [showMessages, setShowMessages] = useState(false);
   const [showUpdates, setShowUpdates] = useState(false);
