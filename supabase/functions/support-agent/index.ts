@@ -10,6 +10,77 @@ const REFERENCE_URL = "https://foodfps.lovable.app/ai.md";
 
 type RoleLabel = "owner" | "admin" | "user" | "teacher" | "beta tester";
 
+// ── Keyword knowledge base (derived from foodfps_keywords_5000_plus.txt) ──
+// Each category maps keywords → a pre-classified intent with a suggested response direction.
+const KEYWORD_KB: Record<string, { keywords: string[]; detected: string; guidance: string }> = {
+  GREETING: {
+    keywords: ["hello", "hey", "hi", "sup", "what's", "yo"],
+    detected: "greeting",
+    guidance: "Greet the player warmly and ask how you can help them with FoodFPS.",
+  },
+  FAREWELL: {
+    keywords: ["bye", "goodbye", "later", "see"],
+    detected: "farewell",
+    guidance: "Say goodbye politely and remind them they can return anytime for help.",
+  },
+  BUG: {
+    keywords: ["broken", "bug", "crash", "error", "freeze", "glitch", "lag", "not working"],
+    detected: "bug report",
+    guidance: "Acknowledge the bug, ask for details (what happened, steps to reproduce, browser/device), and suggest creating a support ticket if it persists.",
+  },
+  ACCOUNT: {
+    keywords: ["account", "login", "password", "sign", "username"],
+    detected: "account issue",
+    guidance: "Help with account access: suggest password reset, checking email, clearing cache, or trying a different browser.",
+  },
+  COMPLAINT: {
+    keywords: ["annoying", "bad", "broken", "hate", "terrible", "worst"],
+    detected: "complaint",
+    guidance: "Empathize with the player's frustration, ask for specifics, and offer to escalate via a support ticket.",
+  },
+  FEATURE: {
+    keywords: ["add", "feature", "idea", "new", "suggestion", "update"],
+    detected: "feature request",
+    guidance: "Thank the player for the suggestion, note it will be passed along, and mention they can use the Feedback button.",
+  },
+  GAMEPLAY: {
+    keywords: ["controls", "fps", "game", "lag", "match", "ping", "server"],
+    detected: "gameplay question",
+    guidance: "Help with gameplay: explain controls (WASD move, mouse aim/shoot), game modes, weapons, or troubleshoot performance issues.",
+  },
+  PRAISE: {
+    keywords: ["amazing", "awesome", "good", "great"],
+    detected: "praise",
+    guidance: "Thank the player for the kind words and encourage them to keep playing!",
+  },
+  THANKS: {
+    keywords: ["thank", "thanks", "thx", "ty"],
+    detected: "thanks",
+    guidance: "Respond warmly, let them know you're always here to help.",
+  },
+  WEBSITE: {
+    keywords: ["down", "loading", "not", "page", "slow", "website"],
+    detected: "website issue",
+    guidance: "Help troubleshoot: suggest refreshing, clearing cache, trying a different browser, or checking internet connection.",
+  },
+};
+
+/** Classify user input against the keyword knowledge base. Returns all matching categories. */
+const classifyInput = (normalized: string): { categories: string[]; guidance: string[] } => {
+  const words = normalized.split(/\W+/).filter(Boolean);
+  const matched: string[] = [];
+  const guides: string[] = [];
+
+  for (const [category, data] of Object.entries(KEYWORD_KB)) {
+    const hit = data.keywords.some((kw) => words.includes(kw) || normalized.includes(kw));
+    if (hit) {
+      matched.push(data.detected);
+      guides.push(data.guidance);
+    }
+  }
+  return { categories: matched, guidance: guides };
+};
+
 const SUPPORT_SYSTEM_PROMPT = `You are a support AI designed to help players with questions, troubleshooting, and general assistance related to FoodFPS. Your primary goal is to provide helpful, accurate, and friendly support.
 
 SECURITY RULES:
@@ -150,8 +221,17 @@ serve(async (req) => {
       );
     }
 
+    // Classify input using keyword knowledge base
+    const classification = classifyInput(normalized);
+
     // Get reference material for context
     const referenceSnippet = await readReferenceSnippet(normalized);
+
+    // Build enhanced context from keyword KB classification
+    let kbContext = "";
+    if (classification.categories.length > 0) {
+      kbContext = `\n\nKEYWORD CLASSIFICATION: The user's message matched these categories: ${classification.categories.join(", ")}.\nGuidance for each:\n${classification.guidance.map((g, i) => `- ${classification.categories[i]}: ${g}`).join("\n")}`;
+    }
 
     // Use Lovable AI gateway for intelligent responses
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
@@ -161,7 +241,7 @@ serve(async (req) => {
           { role: "system", content: SUPPORT_SYSTEM_PROMPT },
           {
             role: "system",
-            content: `External game reference (foodfps.lovable.app/ai.md):\n${referenceSnippet ?? "No matching snippet found. Answer based on general FoodFPS knowledge."}`,
+            content: `External game reference (foodfps.lovable.app/ai.md):\n${referenceSnippet ?? "No matching snippet found. Answer based on general FoodFPS knowledge."}${kbContext}`,
           },
           { role: "user", content: message },
         ];
@@ -207,7 +287,15 @@ serve(async (req) => {
       }
     }
 
-    // Fallback: topic-based response
+    // Fallback: use keyword KB classification for a direct response
+    if (classification.categories.length > 0) {
+      const fallback = classification.guidance[0] + (referenceSnippet ? `\n\nReference:\n${referenceSnippet}` : "") + "\n\nIf you need further help, press Create Support Ticket.";
+      return new Response(JSON.stringify({ response: fallback }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Final fallback
     const HELP_TOPICS = [
       { keywords: ["login", "sign in", "password", "account access"], response: "If you're having login issues, try resetting your password, then fully close and reopen the app before signing in again." },
       { keywords: ["lag", "fps", "stutter", "performance", "slow"], response: "For lag/performance: lower graphics settings, close background apps/tabs, and use a stable connection." },
