@@ -13,6 +13,7 @@ interface BossModeProps {
   playerSkin?: string;
   adminAbuseEvents?: { event_type: string; expires_at: string }[];
   touchscreenMode?: boolean;
+  partyCode?: string | null;
 }
 
 type Weapon = "pistol" | "shotgun" | "minigun" | "sniper" | "sword" | "knife" | "axe" | "rifle" | "smg" | "rpg" | "flamethrower" | "railgun";

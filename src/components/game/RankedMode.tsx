@@ -15,6 +15,7 @@ interface RankedModeProps {
   touchscreenMode?: boolean;
   playerSkin?: string;
   adminAbuseEvents?: { event_type: string; expires_at: string }[];
+  partyCode?: string | null;
 }
 
 interface AdminState {

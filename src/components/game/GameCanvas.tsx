@@ -21,6 +21,7 @@ interface GameCanvasProps {
   adminAbuseEvents?: { event_type: string; expires_at: string }[];
   touchscreenMode?: boolean;
   playerSkin?: string;
+  partyCode?: string | null;
 }
 
 interface AdminState {
