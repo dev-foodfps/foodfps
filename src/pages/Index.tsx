@@ -35,7 +35,7 @@ import { SkinsShop } from "@/components/game/SkinsShop";
 import { PublicLeaderboard } from "@/components/game/PublicLeaderboard";
 import { DailyRewards } from "@/components/game/DailyRewards";
 import { BanModal } from "@/components/game/BanModal";
-import { GameSidebar } from "@/components/game/GameSidebar";
+import { GameHub } from "@/components/game/GameHub";
 import { SettingsModal } from "@/components/game/SettingsModal";
 import { TeacherPanel } from "@/components/game/TeacherPanel";
 import { OwnerPanel } from "@/components/game/OwnerPanel";

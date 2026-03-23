@@ -1,0 +1,453 @@
+import { useState, useEffect } from "react";
+import { 
+  User, Store, MessageCircle, Sparkles, Utensils, Gamepad2, 
+  Palette, Gift, Coins, Trophy, Settings, Shield, FlaskConical,
+  Mail, Globe, Ticket, CalendarDays, Backpack, Package
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import type { GameMode } from "@/pages/Index";
+
+interface GameHubProps {
+  username: string;
+  onModeSelect: (mode: GameMode, roomCode?: string, timedMinutes?: number) => void;
+  soloDisabled?: boolean;
+  bossDisabled?: boolean;
+  isClassMode?: boolean;
+  unreadMessages: number;
+  isAdmin: boolean;
+  isBetaTester: boolean;
+  onShowMessages: () => void;
+  onShowUpdates: () => void;
+  onShowSocial: () => void;
+  onShowSkinsShop: () => void;
+  onShowLeaderboard: () => void;
+  onShowDailyRewards: () => void;
+  onShowBetaPanel: () => void;
+  onShowSettings: () => void;
+  onShowGlobalChat: () => void;
+  onShowRedeemCodes: () => void;
+  onShowEventSchedule: () => void;
+  onShowFoodPass: () => void;
+  onShowProfile: () => void;
+  onShowRanked: () => void;
+  onShowInventory?: () => void;
+  onShowItemShop?: () => void;
+  onShowGamemodeCreator?: () => void;
+  onShowMysteryBox?: () => void;
+}
+
+const LOBBY_BACKGROUNDS: Record<string, string> = {
+  default: "radial-gradient(circle at top, hsl(222 60% 20%), hsl(222 47% 13%) 55%)",
+  sunset: "linear-gradient(135deg, #1a1a2e 0%, #16213e 30%, #0f3460 60%, #e94560 100%)",
+  forest: "linear-gradient(135deg, #0b3d0b 0%, #1a472a 40%, #2d6a4f 70%, #40916c 100%)",
+  ocean: "linear-gradient(135deg, #0a1628 0%, #0d2137 30%, #134e6f 60%, #1a936f 100%)",
+  volcano: "linear-gradient(135deg, #1a0000 0%, #3d0000 30%, #8b0000 60%, #ff4500 100%)",
+  space: "linear-gradient(135deg, #000011 0%, #0a0a2e 30%, #1a0533 60%, #2d1b69 100%)",
+  neon: "linear-gradient(135deg, #0d0221 0%, #150734 30%, #0a4c95 50%, #00ff88 100%)",
+  arctic: "linear-gradient(135deg, #0c1445 0%, #1a3a5c 30%, #4a90b8 60%, #a8d8ea 100%)",
+  desert: "linear-gradient(135deg, #1a0e05 0%, #3d2b1f 30%, #8b6914 60%, #d4a574 100%)",
+};
+
+export const GameHub = ({
+  username, onModeSelect, soloDisabled, bossDisabled, isClassMode,
+  unreadMessages, isAdmin, isBetaTester,
+  onShowMessages, onShowUpdates, onShowSocial, onShowSkinsShop,
+  onShowLeaderboard, onShowDailyRewards, onShowBetaPanel, onShowSettings,
+  onShowGlobalChat, onShowRedeemCodes, onShowEventSchedule, onShowFoodPass,
+  onShowProfile, onShowRanked, onShowInventory, onShowItemShop,
+  onShowGamemodeCreator, onShowMysteryBox,
+}: GameHubProps) => {
+  const [lobbyBg, setLobbyBg] = useState("default");
+  const [currencies, setCurrencies] = useState({ coins: 0, gems: 0, gold: 0 });
+  const [showModeSelector, setShowModeSelector] = useState(false);
+
+  useEffect(() => {
+    loadLobbyBackground();
+    loadCurrencies();
+  }, []);
+
+  const loadLobbyBackground = async () => {
+    const { data } = await supabase
+      .from("game_settings")
+      .select("lobby_background")
+      .limit(1)
+      .single();
+    if (data && (data as any).lobby_background) {
+      setLobbyBg((data as any).lobby_background);
+    }
+  };
+
+  const loadCurrencies = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const { data } = await supabase
+      .from("player_currencies")
+      .select("coins, gems, gold")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (data) setCurrencies(data);
+  };
+
+  const bgStyle = LOBBY_BACKGROUNDS[lobbyBg] || LOBBY_BACKGROUNDS.default;
+
+  if (isClassMode) {
+    return null; // Class mode uses its own selector
+  }
+
+  return (
+    <div 
+      className="fixed inset-0 z-10 flex flex-col"
+      style={{ background: bgStyle }}
+    >
+      {/* Top Row: Profile (blue) | Title | Updates (purple) */}
+      <div className="flex items-start justify-between p-4">
+        {/* Profile - Blue */}
+        <button
+          onClick={onShowProfile}
+          className="flex items-center gap-2 px-4 py-3 rounded-xl bg-blue-600/80 hover:bg-blue-500/90 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
+        >
+          <User className="w-5 h-5" />
+          <div className="text-left">
+            <div className="text-sm font-bold">{username}</div>
+            <div className="text-[10px] opacity-80">View Profile</div>
+          </div>
+        </button>
+
+        {/* Currency - Gray */}
+        <div className="flex items-center gap-3 px-4 py-2 rounded-xl bg-gray-700/70 backdrop-blur-sm shadow-lg">
+          <div className="flex items-center gap-1 text-yellow-400">
+            <Coins className="w-4 h-4" />
+            <span className="text-sm font-bold">{currencies.coins.toLocaleString()}</span>
+          </div>
+          <div className="w-px h-5 bg-gray-500" />
+          <div className="flex items-center gap-1 text-purple-400">
+            <span className="text-sm">💎</span>
+            <span className="text-sm font-bold">{currencies.gems.toLocaleString()}</span>
+          </div>
+          <div className="w-px h-5 bg-gray-500" />
+          <div className="flex items-center gap-1 text-amber-400">
+            <span className="text-sm">🪙</span>
+            <span className="text-sm font-bold">{currencies.gold.toLocaleString()}</span>
+          </div>
+        </div>
+
+        {/* Updates - Purple */}
+        <button
+          onClick={onShowUpdates}
+          className="flex items-center gap-2 px-4 py-3 rounded-xl bg-purple-600/80 hover:bg-purple-500/90 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
+        >
+          <Sparkles className="w-5 h-5" />
+          <div className="text-left">
+            <div className="text-sm font-bold">Updates</div>
+            <div className="text-[10px] opacity-80">What's New</div>
+          </div>
+        </button>
+      </div>
+
+      {/* Middle Row: Left panels | Center | Right panels */}
+      <div className="flex-1 flex items-center justify-between px-4">
+        {/* Left Side: Shop (green), Skin Shop (black) */}
+        <div className="flex flex-col gap-3">
+          <HubButton
+            icon={Store}
+            label="Item Shop"
+            sublabel="Buy Items"
+            onClick={onShowItemShop || (() => {})}
+            className="bg-green-600/80 hover:bg-green-500/90"
+          />
+          <HubButton
+            icon={Palette}
+            label="Skin Shop"
+            sublabel="Customize"
+            onClick={onShowSkinsShop}
+            className="bg-gray-900/80 hover:bg-gray-800/90 border border-gray-600/50"
+          />
+          {onShowInventory && (
+            <HubButton
+              icon={Backpack}
+              label="Inventory"
+              sublabel="Your Items"
+              onClick={onShowInventory}
+              className="bg-gray-700/70 hover:bg-gray-600/80"
+            />
+          )}
+        </div>
+
+        {/* Center: Title + Play button */}
+        <div className="flex flex-col items-center gap-4">
+          <h1 className="text-6xl font-extrabold tracking-tight text-white drop-shadow-[0_0_30px_rgba(255,200,50,0.5)]">
+            Food FPS
+          </h1>
+          <p className="text-white/60 text-sm">Welcome, <span className="text-primary font-semibold">{username}</span></p>
+          
+          <button
+            onClick={() => setShowModeSelector(true)}
+            className="mt-2 px-10 py-4 rounded-2xl bg-gradient-to-r from-primary to-amber-500 text-primary-foreground font-bold text-xl shadow-[0_0_30px_rgba(255,180,50,0.4)] hover:shadow-[0_0_50px_rgba(255,180,50,0.6)] hover:scale-110 transition-all active:scale-95"
+          >
+            <div className="flex items-center gap-3">
+              <Gamepad2 className="w-7 h-7" />
+              PLAY
+            </div>
+          </button>
+
+          {/* Quick mode buttons below */}
+          <div className="flex gap-2 mt-2">
+            {[
+              { label: "Solo", mode: "solo" as GameMode, disabled: soloDisabled },
+              { label: "Boss", mode: "boss" as GameMode, disabled: bossDisabled },
+              { label: "Ranked", mode: "ranked" as GameMode },
+              { label: "Survival", mode: "survival" as GameMode },
+            ].map(q => (
+              <button
+                key={q.label}
+                onClick={() => !q.disabled && onModeSelect(q.mode)}
+                disabled={q.disabled}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold text-white/90 transition-all ${
+                  q.disabled ? "opacity-40 cursor-not-allowed bg-white/10" : "bg-white/15 hover:bg-white/25 hover:scale-105"
+                }`}
+              >
+                {q.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Right Side: Social (yellow), Daily Rewards (cyan) */}
+        <div className="flex flex-col gap-3">
+          <HubButton
+            icon={MessageCircle}
+            label="Social"
+            sublabel="Chat & Posts"
+            onClick={onShowSocial}
+            className="bg-yellow-600/80 hover:bg-yellow-500/90"
+            badge={unreadMessages > 0 ? unreadMessages : undefined}
+          />
+          <HubButton
+            icon={Gift}
+            label="Daily Rewards"
+            sublabel="Claim Now"
+            onClick={onShowDailyRewards}
+            className="bg-cyan-600/80 hover:bg-cyan-500/90"
+          />
+          <HubButton
+            icon={Globe}
+            label="Global Chat"
+            sublabel="Talk to all"
+            onClick={onShowGlobalChat}
+            className="bg-yellow-700/70 hover:bg-yellow-600/80"
+          />
+        </div>
+      </div>
+
+      {/* Bottom Row: Food Pass (orange) | Game Mode Selector (white) | More */}
+      <div className="flex items-end justify-between p-4">
+        {/* Food Pass - Orange */}
+        <button
+          onClick={onShowFoodPass}
+          className="flex items-center gap-2 px-4 py-3 rounded-xl bg-orange-600/80 hover:bg-orange-500/90 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
+        >
+          <Utensils className="w-5 h-5" />
+          <div className="text-left">
+            <div className="text-sm font-bold">Food Pass</div>
+            <div className="text-[10px] opacity-80">Earn Rewards</div>
+          </div>
+        </button>
+
+        {/* Bottom Center: Quick Links */}
+        <div className="flex items-center gap-2">
+          <SmallButton icon={Mail} label="Messages" onClick={onShowMessages} badge={unreadMessages > 0 ? unreadMessages : undefined} />
+          <SmallButton icon={Trophy} label="Leaderboard" onClick={onShowLeaderboard} />
+          <SmallButton icon={Ticket} label="Redeem" onClick={onShowRedeemCodes} />
+          <SmallButton icon={CalendarDays} label="Events" onClick={onShowEventSchedule} />
+          {onShowGamemodeCreator && <SmallButton icon={Gamepad2} label="Create" onClick={onShowGamemodeCreator} />}
+          {onShowMysteryBox && <SmallButton icon={Package} label="Mystery" onClick={onShowMysteryBox} />}
+          {(isBetaTester || isAdmin) && <SmallButton icon={FlaskConical} label="Beta" onClick={onShowBetaPanel} />}
+          <SmallButton icon={Settings} label="Settings" onClick={onShowSettings} />
+        </div>
+
+        {/* Skin Shop shortcut - bottom right */}
+        <button
+          onClick={onShowSkinsShop}
+          className="flex items-center gap-2 px-4 py-3 rounded-xl bg-cyan-700/70 hover:bg-cyan-600/80 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
+        >
+          <Gift className="w-5 h-5" />
+          <div className="text-left">
+            <div className="text-sm font-bold">Rewards</div>
+            <div className="text-[10px] opacity-80">Streak & More</div>
+          </div>
+        </button>
+      </div>
+
+      {/* Mode Selector Modal */}
+      {showModeSelector && (
+        <ModeOverlay
+          onClose={() => setShowModeSelector(false)}
+          onModeSelect={(mode) => { setShowModeSelector(false); onModeSelect(mode); }}
+          soloDisabled={soloDisabled}
+          bossDisabled={bossDisabled}
+        />
+      )}
+    </div>
+  );
+};
+
+// Hub button component
+const HubButton = ({ icon: Icon, label, sublabel, onClick, className, badge }: {
+  icon: any; label: string; sublabel: string; onClick: () => void; className: string; badge?: number;
+}) => (
+  <button
+    onClick={onClick}
+    className={`relative flex items-center gap-3 px-4 py-3 rounded-xl text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm min-w-[140px] ${className}`}
+  >
+    <Icon className="w-5 h-5 flex-shrink-0" />
+    <div className="text-left">
+      <div className="text-sm font-bold">{label}</div>
+      <div className="text-[10px] opacity-80">{sublabel}</div>
+    </div>
+    {badge && (
+      <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-bold">
+        {badge}
+      </span>
+    )}
+  </button>
+);
+
+// Small bottom button
+const SmallButton = ({ icon: Icon, label, onClick, badge }: {
+  icon: any; label: string; onClick: () => void; badge?: number;
+}) => (
+  <button
+    onClick={onClick}
+    className="relative flex flex-col items-center gap-1 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all hover:scale-105 backdrop-blur-sm"
+  >
+    <Icon className="w-4 h-4" />
+    <span className="text-[10px] font-medium">{label}</span>
+    {badge && (
+      <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">
+        {badge}
+      </span>
+    )}
+  </button>
+);
+
+// Mode selection overlay
+import {
+  Biohazard, Bot, Circle, Crown, Crosshair, Dumbbell, Flag, FlipHorizontal, Gauge,
+  Ghost, GraduationCap, Heart, Mountain, Orbit, Shield as ShieldIcon, Skull, Snowflake,
+  Swords, Target, UserCheck, Users, Zap, Droplets, Shuffle, Star, Box, HeartPulse, Bomb,
+  Lock, X
+} from "lucide-react";
+
+interface ModeOverlayProps {
+  onClose: () => void;
+  onModeSelect: (mode: GameMode) => void;
+  soloDisabled?: boolean;
+  bossDisabled?: boolean;
+}
+
+const ALL_MODES = [
+  { mode: "solo" as GameMode, title: "Solo", desc: "Endless waves", icon: User, color: "bg-primary/30 border-primary/50", disabledBy: "solo" },
+  { mode: "boss" as GameMode, title: "Boss", desc: "Fight bosses", icon: Skull, color: "bg-red-500/30 border-red-500/50", disabledBy: "boss" },
+  { mode: "ranked" as GameMode, title: "Ranked", desc: "7 waves, ranks", icon: Swords, color: "bg-amber-500/30 border-amber-500/50" },
+  { mode: "survival" as GameMode, title: "Survival", desc: "Wave-based", icon: Heart, color: "bg-orange-500/30 border-orange-500/50" },
+  { mode: "zombie" as GameMode, title: "Zombie", desc: "Horde mode", icon: Biohazard, color: "bg-emerald-500/30 border-emerald-500/50" },
+  { mode: "arena" as GameMode, title: "Arena", desc: "25-kill win", icon: Target, color: "bg-red-500/30 border-red-500/50" },
+  { mode: "ctf" as GameMode, title: "CTF", desc: "Capture 3 flags", icon: Flag, color: "bg-cyan-500/30 border-cyan-500/50" },
+  { mode: "koth" as GameMode, title: "King of Hill", desc: "Hold the zone", icon: Mountain, color: "bg-amber-600/30 border-amber-600/50" },
+  { mode: "gungame" as GameMode, title: "Gun Game", desc: "Cycle weapons", icon: Crosshair, color: "bg-yellow-500/30 border-yellow-500/50" },
+  { mode: "vip" as GameMode, title: "Protect VIP", desc: "Guard the VIP", icon: UserCheck, color: "bg-blue-500/30 border-blue-500/50" },
+  { mode: "lms" as GameMode, title: "Last Man", desc: "No respawns", icon: Zap, color: "bg-rose-500/30 border-rose-500/50" },
+  { mode: "dodgeball" as GameMode, title: "Dodgeball", desc: "Dodge & throw", icon: Circle, color: "bg-lime-500/30 border-lime-500/50" },
+  { mode: "payload" as GameMode, title: "Payload", desc: "Escort cargo", icon: Box, color: "bg-purple-500/30 border-purple-500/50" },
+  { mode: "sniper" as GameMode, title: "Sniper Elite", desc: "Sniper only", icon: Crosshair, color: "bg-teal-500/30 border-teal-500/50" },
+  { mode: "tag" as GameMode, title: "Tag", desc: "Don't be IT", icon: Users, color: "bg-yellow-500/30 border-yellow-500/50" },
+  { mode: "bounty" as GameMode, title: "Bounty", desc: "Hunt targets", icon: Coins, color: "bg-amber-500/30 border-amber-500/50" },
+  { mode: "demolition" as GameMode, title: "Demolition", desc: "Plant bombs", icon: Bomb, color: "bg-red-600/30 border-red-600/50" },
+  { mode: "medic" as GameMode, title: "Medic", desc: "Save allies", icon: HeartPulse, color: "bg-cyan-500/30 border-cyan-500/50" },
+  { mode: "youvsme" as GameMode, title: "You vs Me", desc: "1v1 AI duel", icon: Bot, color: "bg-accent/30 border-accent/50" },
+  { mode: "school" as GameMode, title: "School", desc: "Elemental powers", icon: GraduationCap, color: "bg-green-500/30 border-green-500/50" },
+  { mode: "infection" as GameMode, title: "Infection", desc: "Survive infected", icon: ShieldIcon, color: "bg-purple-500/30 border-purple-500/50" },
+  { mode: "blitz" as GameMode, title: "Blitz Rush", desc: "Fast short bursts", icon: Gauge, color: "bg-indigo-500/30 border-indigo-500/50" },
+  { mode: "juggernaut" as GameMode, title: "Juggernaut", desc: "Tank build", icon: Crown, color: "bg-amber-500/30 border-amber-500/50" },
+  { mode: "stealth" as GameMode, title: "Stealth Ops", desc: "Low profile", icon: Ghost, color: "bg-violet-500/30 border-violet-500/50" },
+  { mode: "mirror" as GameMode, title: "Mirror Match", desc: "Mirrored controls", icon: FlipHorizontal, color: "bg-sky-500/30 border-sky-500/50" },
+  { mode: "lowgrav" as GameMode, title: "Low Gravity", desc: "Floaty movement", icon: Orbit, color: "bg-fuchsia-500/30 border-fuchsia-500/50" },
+  { mode: "chaos" as GameMode, title: "Chaos", desc: "Unpredictable", icon: Sparkles, color: "bg-pink-500/30 border-pink-500/50" },
+  { mode: "headhunter" as GameMode, title: "Headhunter", desc: "Precision bonus", icon: Crosshair, color: "bg-red-600/30 border-red-600/50" },
+  { mode: "vampire" as GameMode, title: "Vampire", desc: "Drain health", icon: Droplets, color: "bg-rose-600/30 border-rose-600/50" },
+  { mode: "frostbite" as GameMode, title: "Frostbite", desc: "Slow enemies", icon: Snowflake, color: "bg-blue-300/30 border-blue-300/50" },
+  { mode: "titan" as GameMode, title: "Titan Arena", desc: "Big units", icon: Dumbbell, color: "bg-slate-500/30 border-slate-500/50" },
+  { mode: "quickplay" as GameMode, title: "Quick Play", desc: "Team vs Team", icon: Users, color: "bg-teal-500/30 border-teal-500/50" },
+];
+
+const ModeOverlay = ({ onClose, onModeSelect, soloDisabled, bossDisabled }: ModeOverlayProps) => {
+  const [search, setSearch] = useState("");
+  const filtered = ALL_MODES.filter(m => 
+    !search || `${m.title} ${m.desc}`.toLowerCase().includes(search.toLowerCase())
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
+      <div 
+        className="bg-card/95 backdrop-blur-md rounded-2xl border border-border shadow-2xl w-full max-w-4xl max-h-[85vh] flex flex-col"
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between p-4 border-b border-border">
+          <h2 className="text-2xl font-bold text-foreground">Select Game Mode</h2>
+          <div className="flex items-center gap-3">
+            <input
+              type="text"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Search modes..."
+              className="px-3 py-1.5 rounded-lg bg-secondary border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+            <button
+              onClick={() => {
+                const available = ALL_MODES.filter(m => 
+                  !(m.disabledBy === "solo" && soloDisabled) && !(m.disabledBy === "boss" && bossDisabled)
+                );
+                const pick = available[Math.floor(Math.random() * available.length)];
+                onModeSelect(pick.mode);
+              }}
+              className="px-3 py-1.5 rounded-lg bg-accent/20 text-accent hover:bg-accent/30 text-sm font-medium flex items-center gap-1"
+            >
+              <Shuffle className="w-4 h-4" /> Random
+            </button>
+            <button onClick={onClose} className="p-1 rounded-lg hover:bg-secondary text-muted-foreground">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+        <div className="flex-1 overflow-y-auto p-4">
+          <div className="grid grid-cols-3 md:grid-cols-4 gap-3">
+            {filtered.map(m => {
+              const Icon = m.icon;
+              const disabled = (m.disabledBy === "solo" && soloDisabled) || (m.disabledBy === "boss" && bossDisabled);
+              return (
+                <button
+                  key={m.mode}
+                  onClick={() => !disabled && onModeSelect(m.mode)}
+                  disabled={disabled}
+                  className={`p-3 rounded-xl border backdrop-blur-sm text-left transition-all ${
+                    disabled ? "opacity-40 cursor-not-allowed bg-secondary/30 border-border" 
+                    : `${m.color} hover:scale-105 cursor-pointer`
+                  }`}
+                >
+                  <div className="flex items-center gap-2 mb-1">
+                    <Icon className="w-5 h-5 text-foreground" />
+                    {disabled && <Lock className="w-3 h-3 text-muted-foreground" />}
+                  </div>
+                  <div className="text-sm font-bold text-foreground">{m.title}</div>
+                  <div className="text-[10px] text-muted-foreground">{m.desc}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const LOBBY_BACKGROUND_OPTIONS = Object.keys(LOBBY_BACKGROUNDS);
