@@ -695,7 +695,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
 
       // Sync state to party members
       if (partyActive) {
-        updatePartyState({ x: player.x, y: player.y, angle: player.angle, hp: player.hp, weapon: player.weapon, skin: playerSkin || "#FFF3D6", score: player.score || 0 });
+        updatePartyState({ x: player.x, y: player.y, angle: player.angle, hp: player.hp, weapon: player.weapon, skin: playerSkin || "#FFF3D6", score: 0 });
       }
 
       if (dx !== 0 || dy !== 0) {
