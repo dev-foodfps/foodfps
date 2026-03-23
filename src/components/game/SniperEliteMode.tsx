@@ -97,6 +97,7 @@ export const SniperEliteMode = ({ username, onBack, adminAbuseEvents = [], touch
         if (!hasInfinite) { player.ammo--; setAmmo(player.ammo); }
         bullets.push({ x: player.x + Math.cos(player.angle) * player.r * 1.6, y: player.y + Math.sin(player.angle) * player.r * 1.6, vx: Math.cos(player.angle) * 900, vy: Math.sin(player.angle) * 900, r: 4, life: 3, dmg: 200, color: "#14B8A6" });
         spawnParticles(player.x + Math.cos(player.angle) * player.r * 1.6, player.y + Math.sin(player.angle) * player.r * 1.6, "#14B8A6", 8);
+        if (partyActive) { broadcastPartyBullets(bullets.slice(-bulletsToFire || -1).map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, color: b.color, life: b.life }))); }
       }
     };
 
