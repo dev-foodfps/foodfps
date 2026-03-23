@@ -600,12 +600,6 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       spawnTimeRef.current = performance.now();
       spawnImmunityRef.current = true;
       setSpawnImmunity(true);
-      // Re-enable mouse/keys state
-      gameStateRef.current.mouse.down = false;
-      setTimeout(() => {
-        spawnImmunityRef.current = false;
-        setSpawnImmunity(false);
-      }, 5000);
       toast.success("Respawned!");
     }
   }, []);
@@ -864,10 +858,6 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     lastActivityRef.current = Date.now();
     spawnImmunityRef.current = true;
     setSpawnImmunity(true);
-    setTimeout(() => {
-      spawnImmunityRef.current = false;
-      setSpawnImmunity(false);
-    }, 5000);
 
     // Persist keys and mouse across re-initializations to prevent shooting/movement disable
     let keys: Record<string, boolean> = gameStateRef.current.keys || {};
@@ -1173,6 +1163,12 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       const dt = Math.min(0.033, (now - last) / 1000);
       last = now;
       time += dt;
+
+      // Expire spawn immunity after 5 seconds (game-loop based, not setTimeout)
+      if (spawnImmunityRef.current && (now - spawnTimeRef.current) >= 5000) {
+        spawnImmunityRef.current = false;
+        setSpawnImmunity(false);
+      }
 
       // FPS counter for debug
       fpsFrames++;
