@@ -74,8 +74,18 @@ export const GameHub = ({
   const [lobbyBg, setLobbyBg] = useState("default");
   const [currencies, setCurrencies] = useState({ coins: 0, gems: 0, gold: 0 });
   const [showModeSelector, setShowModeSelector] = useState(false);
+  const { isLocked } = useFeatureLocks();
 
-  useEffect(() => {
+  // Determine user's role string for feature lock checks
+  const userRole = isOwner ? "owner" : isAdmin ? "admin" : isTeacher ? "teacher" : isBetaTester ? "beta_tester" : "user";
+
+  const guardFeature = (featureKey: string, action: () => void) => {
+    if (isLocked(featureKey, userRole)) {
+      toast.error("🔒 This feature is locked for your role.");
+      return;
+    }
+    action();
+  };
     loadLobbyBackground();
     loadCurrencies();
   }, []);
