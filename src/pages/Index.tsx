@@ -191,7 +191,7 @@ const Index = () => {
   useEffect(() => {
     if (loading) return;
     if (!user) { navigate("/auth"); return; }
-    checkAdminRole(); checkTeacherRole(); checkBetaTester(); checkClassMemberStatus(); loadUserProfile(); loadUnreadMessages();
+    checkAdminRole(); checkTeacherRole(); checkModeratorRole(); checkBetaTester(); checkClassMemberStatus(); loadUserProfile(); loadUnreadMessages();
   }, [user, loading, navigate]);
 
 
