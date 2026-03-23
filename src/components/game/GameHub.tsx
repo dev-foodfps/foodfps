@@ -192,10 +192,10 @@ export const GameHub = ({
 
         {/* Center: Title + Play button */}
         <div className="flex flex-col items-center gap-4">
-          <h1 className="text-6xl font-extrabold tracking-tight text-white drop-shadow-[0_0_30px_rgba(255,200,50,0.5)]">
+          <h1 className="text-6xl font-extrabold tracking-tight text-black drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)] [text-shadow:_0_0_10px_rgba(255,255,255,0.3)]">
             Food FPS
           </h1>
-          <p className="text-white/60 text-sm">Welcome, <span className="text-primary font-semibold">{username}</span></p>
+          <p className="text-black/70 text-sm font-medium drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)]">Welcome, <span className="text-primary font-semibold drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)]">{username}</span></p>
           
           <button
             onClick={() => setShowModeSelector(true)}
