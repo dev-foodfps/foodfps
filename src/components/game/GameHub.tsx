@@ -494,7 +494,9 @@ const ModeOverlay = ({ onClose, onModeSelect, soloDisabled, bossDisabled, isLock
           <div className="grid grid-cols-3 md:grid-cols-4 gap-3">
             {filtered.map(m => {
               const Icon = m.icon;
-              const disabled = (m.disabledBy === "solo" && soloDisabled) || (m.disabledBy === "boss" && bossDisabled);
+              const settingsDisabled = (m.disabledBy === "solo" && soloDisabled) || (m.disabledBy === "boss" && bossDisabled);
+              const locked = checkLocked?.(m.mode as string) ?? false;
+              const disabled = settingsDisabled || locked;
               return (
                 <button
                   key={m.mode}
@@ -507,10 +509,10 @@ const ModeOverlay = ({ onClose, onModeSelect, soloDisabled, bossDisabled, isLock
                 >
                   <div className="flex items-center gap-2 mb-1">
                     <Icon className="w-5 h-5 text-foreground" />
-                    {disabled && <Lock className="w-3 h-3 text-muted-foreground" />}
+                    {(settingsDisabled || locked) && <Lock className="w-3 h-3 text-muted-foreground" />}
                   </div>
                   <div className="text-sm font-bold text-foreground">{m.title}</div>
-                  <div className="text-[10px] text-muted-foreground">{m.desc}</div>
+                  <div className="text-[10px] text-muted-foreground">{locked ? "🔒 Locked" : m.desc}</div>
                 </button>
               );
             })}

@@ -2159,7 +2159,7 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
                 </div>
 
                 {/* Existing locks */}
-                <ScrollArea className="max-h-[400px]">
+                <ScrollArea className="h-[350px]">
                   <div className="space-y-2 pr-2">
                     {featureLocks.map((lock: any) => (
                       <div key={lock.feature_key} className="flex items-center gap-2 p-2 rounded-lg bg-secondary/30">
