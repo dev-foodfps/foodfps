@@ -409,6 +409,8 @@ const Index = () => {
           isClassMode={isClassMode}
           unreadMessages={unreadMessages}
           isAdmin={isAdmin}
+          isOwner={isOwner}
+          isTeacher={isTeacher}
           isBetaTester={isBetaTester}
           onShowMessages={() => setShowMessages(true)}
           onShowUpdates={() => setShowUpdates(true)}
@@ -428,6 +430,10 @@ const Index = () => {
           onShowItemShop={() => setShowItemShop(true)}
           onShowGamemodeCreator={() => setShowGamemodeCreator(true)}
           onShowMysteryBox={() => setShowMysteryBox(true)}
+          onShowAdminPanel={handleAdminClick}
+          onShowOwnerPanel={() => setShowOwnerPanel(true)}
+          onShowTeacherPanel={() => setShowTeacherPanel(true)}
+          onLogout={handleLogout}
         />
       )}
 
