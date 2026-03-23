@@ -53,12 +53,7 @@ export default function Support() {
   const [tab, setTab] = useState<"chat" | "feedback" | "appeal" | "faq">("chat");
 
   // Fetch username on mount
-  useState(() => {
-    if (user) {
-      supabase.from("profiles").select("username").eq("user_id", user.id).single()
-        .then(({ data }) => { if (data) setUsername(data.username); });
-    }
-  });
+  import { useEffect } from "react";
 
   const sendChat = async () => {
     const msg = chatInput.trim();
