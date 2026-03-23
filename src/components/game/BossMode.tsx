@@ -928,6 +928,9 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
       ctx.stroke();
       ctx.restore();
 
+      // Draw party members during active gameplay
+      if (partyActive) { drawPartyPlayers(ctx, player.r, WEAPONS as any); }
+
       gameLoopRef.current = requestAnimationFrame(loop);
     };
 

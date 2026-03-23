@@ -1044,6 +1044,9 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
       ctx.stroke();
       ctx.restore();
 
+      // Draw party members during active gameplay
+      if (partyActive) { drawPartyPlayers(ctx, player.r, WEAPONS as any); }
+
       animationFrameRef.current = requestAnimationFrame(gameLoop);
     };
 
