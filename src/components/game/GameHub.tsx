@@ -451,7 +451,7 @@ const ALL_MODES = [
   { mode: "quickplay" as GameMode, title: "Quick Play", desc: "Team vs Team", icon: UsersIcon, color: "bg-teal-500/30 border-teal-500/50" },
 ];
 
-const ModeOverlay = ({ onClose, onModeSelect, soloDisabled, bossDisabled }: ModeOverlayProps) => {
+const ModeOverlay = ({ onClose, onModeSelect, soloDisabled, bossDisabled, isLocked: checkLocked }: ModeOverlayProps) => {
   const [search, setSearch] = useState("");
   const filtered = ALL_MODES.filter(m => 
     !search || `${m.title} ${m.desc}`.toLowerCase().includes(search.toLowerCase())
