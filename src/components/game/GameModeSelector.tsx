@@ -117,9 +117,11 @@ export const GameModeSelector = ({
 
   const addRecentMode = (mode: string) => { setRecentModes((current) => [mode, ...current.filter((m) => m !== mode)].slice(0, 5)); };
   const isModeDisabled = (mode: ModeCard) => (mode.disabledBy === "solo" && soloDisabled) || (mode.disabledBy === "boss" && bossDisabled);
+  const isModeLocked = (mode: string) => isLocked(`mode_${mode}`, userRole);
   const startMode = (mode: ModeCard["mode"]) => {
     const found = ALL_MODES.find((m) => m.mode === mode);
     if (!found || isModeDisabled(found)) { toast.error("That mode is currently disabled."); return; }
+    if (isModeLocked(mode)) { toast.error("🔒 This mode is locked for your role."); return; }
     onModeSelect(mode); addRecentMode(mode);
   };
   const toggleFavorite = (mode: string) => { setFavorites((current) => current.includes(mode) ? current.filter((m) => m !== mode) : [...current, mode]); };
