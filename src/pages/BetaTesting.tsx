@@ -5,9 +5,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FlaskConical, Send, Shield, ArrowLeft, Lock, CheckCircle, Clock, AlertTriangle } from "lucide-react";
+import { FlaskConical, Send, Shield, ArrowLeft, Lock, CheckCircle, Clock, AlertTriangle, Eye, Bug } from "lucide-react";
 import { toast } from "sonner";
 
 interface BetaTask {
@@ -20,12 +19,15 @@ interface BetaTask {
   completed_at: string | null;
 }
 
-interface FeatureRequest {
+interface BetaUpdate {
   id: string;
-  title: string;
+  name: string;
   description: string;
-  status: string;
+  summary: string | null;
+  is_released: boolean;
+  is_beta: boolean;
   created_at: string;
+  released_at: string | null;
 }
 
 const BetaTesting = () => {
@@ -34,6 +36,7 @@ const BetaTesting = () => {
   const [authorized, setAuthorized] = useState<boolean | null>(null);
   const [username, setUsername] = useState("");
   const [tasks, setTasks] = useState<BetaTask[]>([]);
+  const [betaUpdates, setBetaUpdates] = useState<BetaUpdate[]>([]);
   const [requestTitle, setRequestTitle] = useState("");
   const [requestDescription, setRequestDescription] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -50,7 +53,6 @@ const BetaTesting = () => {
   const checkAccess = async () => {
     if (!user) return;
 
-    // Check if user is beta tester or higher role
     const { data: roles } = await supabase
       .from("user_roles")
       .select("role")
@@ -72,7 +74,6 @@ const BetaTesting = () => {
 
     setAuthorized(true);
 
-    // Load profile
     const { data: profile } = await supabase
       .from("profiles")
       .select("username")
@@ -80,8 +81,8 @@ const BetaTesting = () => {
       .single();
     if (profile) setUsername(profile.username);
 
-    // Load tasks
     loadTasks();
+    loadBetaUpdates();
   };
 
   const loadTasks = async () => {
@@ -92,6 +93,15 @@ const BetaTesting = () => {
       .eq("tester_user_id", user.id)
       .order("created_at", { ascending: false });
     setTasks((data || []) as BetaTask[]);
+  };
+
+  const loadBetaUpdates = async () => {
+    const { data } = await supabase
+      .from("game_updates")
+      .select("*")
+      .or("is_beta.eq.true,is_released.eq.false")
+      .order("created_at", { ascending: false });
+    setBetaUpdates((data || []) as BetaUpdate[]);
   };
 
   const submitFeedback = async (taskId: string, feedback: string) => {
@@ -118,7 +128,6 @@ const BetaTesting = () => {
 
     setSubmitting(true);
 
-    // Send as a message to all owners
     const { data: owners } = await supabase
       .from("user_roles")
       .select("user_id")
@@ -181,7 +190,6 @@ const BetaTesting = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
       <div className="border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-10">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -203,18 +211,70 @@ const BetaTesting = () => {
       </div>
 
       <div className="max-w-4xl mx-auto p-4">
-        <Tabs defaultValue="tasks" className="space-y-4">
+        <Tabs defaultValue="preview" className="space-y-4">
           <TabsList>
+            <TabsTrigger value="preview">
+              <Eye className="w-3 h-3 mr-1" /> Beta Updates
+            </TabsTrigger>
             <TabsTrigger value="tasks">
               <CheckCircle className="w-3 h-3 mr-1" /> My Tasks
             </TabsTrigger>
             <TabsTrigger value="request">
               <Send className="w-3 h-3 mr-1" /> Request Feature
             </TabsTrigger>
-            <TabsTrigger value="preview">
-              <FlaskConical className="w-3 h-3 mr-1" /> Preview
-            </TabsTrigger>
           </TabsList>
+
+          {/* Beta Updates / Preview tab */}
+          <TabsContent value="preview">
+            <div className="space-y-3">
+              {betaUpdates.length === 0 ? (
+                <Card className="p-8 text-center bg-card border-border">
+                  <FlaskConical className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
+                  <h3 className="text-foreground font-medium mb-1">No beta updates right now</h3>
+                  <p className="text-sm text-muted-foreground">Check back later — new features and changes will appear here before they go public.</p>
+                </Card>
+              ) : (
+                betaUpdates.map(update => (
+                  <Card key={update.id} className="p-4 bg-card border-border">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <h4 className="text-sm font-bold text-foreground">{update.name}</h4>
+                          {update.is_beta && !update.is_released && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded font-medium bg-amber-500/20 text-amber-400">
+                              <Bug className="w-3 h-3 inline mr-0.5" />BETA
+                            </span>
+                          )}
+                          {update.is_released && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded font-medium bg-green-500/20 text-green-400">
+                              RELEASED
+                            </span>
+                          )}
+                          {!update.is_beta && !update.is_released && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded font-medium bg-blue-500/20 text-blue-400">
+                              UNRELEASED
+                            </span>
+                          )}
+                        </div>
+                        {update.summary && (
+                          <p className="text-xs text-muted-foreground mb-1 italic">{update.summary}</p>
+                        )}
+                        <p className="text-xs text-foreground/80 whitespace-pre-wrap">{update.description}</p>
+                      </div>
+                    </div>
+                    <p className="text-[10px] text-muted-foreground mt-2">
+                      Added: {new Date(update.created_at).toLocaleDateString()}
+                      {update.released_at && ` · Released: ${new Date(update.released_at).toLocaleDateString()}`}
+                    </p>
+                  </Card>
+                ))
+              )}
+              <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground pt-2">
+                <AlertTriangle className="w-3 h-3" />
+                These updates may be unstable or incomplete — your feedback helps!
+              </div>
+            </div>
+          </TabsContent>
 
           {/* Tasks tab */}
           <TabsContent value="tasks">
@@ -260,33 +320,12 @@ const BetaTesting = () => {
               </Button>
             </Card>
           </TabsContent>
-
-          {/* Preview tab */}
-          <TabsContent value="preview">
-            <Card className="p-6 bg-card border-border">
-              <div className="text-center space-y-4">
-                <FlaskConical className="w-16 h-16 text-primary mx-auto" />
-                <h3 className="text-xl font-bold text-foreground">Live Preview</h3>
-                <p className="text-sm text-muted-foreground max-w-md mx-auto">
-                  You're already seeing the latest code! This site always runs the newest version from Lovable, even before it's published publicly. Any changes made will appear here first.
-                </p>
-                <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
-                  <AlertTriangle className="w-3 h-3" />
-                  Features here may be unstable or incomplete
-                </div>
-                <Button variant="secondary" onClick={() => navigate("/")}>
-                  Go to Game Hub
-                </Button>
-              </div>
-            </Card>
-          </TabsContent>
         </Tabs>
       </div>
     </div>
   );
 };
 
-// Task card component
 const TaskCard = ({ task, onSubmitFeedback }: { task: BetaTask; onSubmitFeedback: (id: string, feedback: string) => void }) => {
   const [feedback, setFeedback] = useState(task.feedback || "");
   const isCompleted = task.status === "completed";
@@ -298,9 +337,7 @@ const TaskCard = ({ task, onSubmitFeedback }: { task: BetaTask; onSubmitFeedback
           <div className="flex items-center gap-2 mb-1">
             <h4 className="text-sm font-bold text-foreground">{task.title}</h4>
             <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
-              isCompleted
-                ? "bg-green-500/20 text-green-400"
-                : "bg-amber-500/20 text-amber-400"
+              isCompleted ? "bg-green-500/20 text-green-400" : "bg-amber-500/20 text-amber-400"
             }`}>
               {isCompleted ? "DONE" : "PENDING"}
             </span>
@@ -338,7 +375,7 @@ const TaskCard = ({ task, onSubmitFeedback }: { task: BetaTask; onSubmitFeedback
       </div>
       <p className="text-[10px] text-muted-foreground mt-2">
         Assigned: {new Date(task.created_at).toLocaleDateString()}
-        {task.completed_at && ` • Completed: ${new Date(task.completed_at).toLocaleDateString()}`}
+        {task.completed_at && ` · Completed: ${new Date(task.completed_at).toLocaleDateString()}`}
       </p>
     </Card>
   );
