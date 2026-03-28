@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { X, Ban, Gift, Users, FlaskConical, Search } from "lucide-react";
+import { X, Ban, Gift, Users, FlaskConical, Search, Mic, Flag, Check, Eye } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -25,6 +25,17 @@ interface UserData {
   isBetaTester?: boolean;
 }
 
+interface VoiceReport {
+  id: string;
+  reporter_id: string;
+  reported_user_id: string;
+  reported_username: string;
+  channel_id: string | null;
+  reason: string;
+  created_at: string;
+  reviewed: boolean;
+}
+
 export const ModPanel = ({ open, onClose }: ModPanelProps) => {
   const [users, setUsers] = useState<UserData[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
@@ -37,9 +48,13 @@ export const ModPanel = ({ open, onClose }: ModPanelProps) => {
   const [giftCoins, setGiftCoins] = useState("");
   const [giftGems, setGiftGems] = useState("");
   const [giftGold, setGiftGold] = useState("");
+  const [voiceReports, setVoiceReports] = useState<VoiceReport[]>([]);
 
   useEffect(() => {
-    if (open) loadUsers();
+    if (open) {
+      loadUsers();
+      loadVoiceReports();
+    }
   }, [open]);
 
   const loadUsers = async () => {
@@ -67,6 +82,15 @@ export const ModPanel = ({ open, onClose }: ModPanelProps) => {
       isBanned: bannedIds.has(p.user_id),
       isBetaTester: betaIds.has(p.user_id),
     })));
+  };
+
+  const loadVoiceReports = async () => {
+    const { data } = await supabase
+      .from("voice_reports")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    setVoiceReports((data || []) as VoiceReport[]);
   };
 
   const confirmBan = async () => {
@@ -156,9 +180,34 @@ export const ModPanel = ({ open, onClose }: ModPanelProps) => {
     }
   };
 
+  const markReportReviewed = async (reportId: string) => {
+    const { error } = await supabase
+      .from("voice_reports")
+      .update({ reviewed: true })
+      .eq("id", reportId);
+    if (error) { toast.error("Failed to update report"); return; }
+    toast.success("Report marked as reviewed");
+    loadVoiceReports();
+  };
+
+  const banFromReport = (report: VoiceReport) => {
+    // Find the user in the users list, or create a temporary target
+    const found = users.find(u => u.user_id === report.reported_user_id);
+    setBanTarget(found || {
+      id: report.id,
+      user_id: report.reported_user_id,
+      username: report.reported_username,
+      total_score: 0,
+    });
+    setBanReason(`Voice chat violation: ${report.reason}`);
+    setBanModalOpen(true);
+  };
+
   const filteredUsers = users.filter(u =>
     u.username.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  const unreviewedCount = voiceReports.filter(r => !r.reviewed).length;
 
   if (!open) return null;
 
@@ -179,8 +228,16 @@ export const ModPanel = ({ open, onClose }: ModPanelProps) => {
           <Tabs defaultValue="users" className="flex-1 flex flex-col overflow-hidden">
             <TabsList className="mx-4 mt-2">
               <TabsTrigger value="users"><Users className="w-3 h-3 mr-1" />Users</TabsTrigger>
-              <TabsTrigger value="gift"><Gift className="w-3 h-3 mr-1" />Gift Currency</TabsTrigger>
-              <TabsTrigger value="beta"><FlaskConical className="w-3 h-3 mr-1" />Beta Testers</TabsTrigger>
+              <TabsTrigger value="gift"><Gift className="w-3 h-3 mr-1" />Gift</TabsTrigger>
+              <TabsTrigger value="beta"><FlaskConical className="w-3 h-3 mr-1" />Beta</TabsTrigger>
+              <TabsTrigger value="voice" className="relative">
+                <Mic className="w-3 h-3 mr-1" />Voice Reports
+                {unreviewedCount > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground text-[9px] w-4 h-4 rounded-full flex items-center justify-center font-bold">
+                    {unreviewedCount}
+                  </span>
+                )}
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="users" className="flex-1 overflow-hidden px-4 pb-4">
@@ -281,6 +338,74 @@ export const ModPanel = ({ open, onClose }: ModPanelProps) => {
                   {users.filter(u => u.isBetaTester).length === 0 && (
                     <p className="text-sm text-muted-foreground text-center py-4">No beta testers assigned</p>
                   )}
+                </div>
+              </ScrollArea>
+            </TabsContent>
+
+            <TabsContent value="voice" className="flex-1 overflow-hidden px-4 pb-4">
+              <ScrollArea className="h-[50vh]">
+                <div className="space-y-2">
+                  {voiceReports.length === 0 && (
+                    <p className="text-sm text-muted-foreground text-center py-8">No voice chat reports</p>
+                  )}
+                  {voiceReports.map(report => (
+                    <div
+                      key={report.id}
+                      className={`p-3 rounded-lg border ${
+                        report.reviewed
+                          ? "bg-secondary/20 border-border opacity-60"
+                          : "bg-destructive/5 border-destructive/30"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <Flag className="w-3 h-3 text-destructive flex-shrink-0" />
+                            <span className="text-sm font-bold text-foreground">{report.reported_username}</span>
+                            {report.reviewed && (
+                              <span className="text-[9px] bg-green-500/20 text-green-400 px-1.5 py-0.5 rounded">REVIEWED</span>
+                            )}
+                          </div>
+                          <p className="text-xs text-muted-foreground mt-1 break-words">{report.reason}</p>
+                          <p className="text-[10px] text-muted-foreground mt-1">
+                            {new Date(report.created_at).toLocaleString()}
+                          </p>
+                        </div>
+                        <div className="flex flex-col gap-1 flex-shrink-0">
+                          {!report.reviewed && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                className="h-6 text-[10px]"
+                                onClick={() => banFromReport(report)}
+                              >
+                                <Ban className="w-3 h-3 mr-1" /> Ban
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                className="h-6 text-[10px]"
+                                onClick={() => markReportReviewed(report.id)}
+                              >
+                                <Check className="w-3 h-3 mr-1" /> Dismiss
+                              </Button>
+                            </>
+                          )}
+                          {report.reviewed && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-6 text-[10px]"
+                              onClick={() => banFromReport(report)}
+                            >
+                              <Eye className="w-3 h-3 mr-1" /> Re-ban
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </ScrollArea>
             </TabsContent>
