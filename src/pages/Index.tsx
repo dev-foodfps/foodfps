@@ -531,6 +531,7 @@ const Index = () => {
         open={showOwnerPanel}
         onClose={() => setShowOwnerPanel(false)}
         onSetGameMode={(mode: GameMode) => { setShowOwnerPanel(false); setGameMode(mode); }}
+        onJoinPlayer={(mode: GameMode, code: string) => { setShowOwnerPanel(false); setRoomCode(code); setGameMode(mode); }}
         onBackToMenu={handleBackToMenu}
         onOpenGlobalChat={() => { setShowOwnerPanel(false); setShowGlobalChat(true); }}
         onOpenSocial={() => { setShowOwnerPanel(false); setShowSocial(true); }}
