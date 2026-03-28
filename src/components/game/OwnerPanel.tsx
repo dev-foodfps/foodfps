@@ -27,6 +27,7 @@ interface OwnerPanelProps {
   open: boolean;
   onClose: () => void;
   onSetGameMode?: (mode: GameMode) => void;
+  onJoinPlayer?: (mode: GameMode, roomCode: string) => void;
   onBackToMenu?: () => void;
   onOpenGlobalChat?: () => void;
   onOpenSocial?: () => void;
