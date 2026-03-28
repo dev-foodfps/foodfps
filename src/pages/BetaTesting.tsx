@@ -227,20 +227,24 @@ const BetaTesting = () => {
           {/* Beta Updates / Preview tab */}
           <TabsContent value="preview">
             <div className="space-y-4">
-              {/* Play the latest build */}
-              <Card className="p-6 bg-card border-border">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
-                    <FlaskConical className="w-6 h-6 text-primary" />
+              {/* Embedded game preview */}
+              <Card className="bg-card border-border overflow-hidden">
+                <div className="flex items-center justify-between p-3 border-b border-border">
+                  <div className="flex items-center gap-2">
+                    <FlaskConical className="w-4 h-4 text-primary" />
+                    <span className="text-sm font-bold text-foreground">Live Game Preview</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded font-medium bg-amber-500/20 text-amber-400">LATEST BUILD</span>
                   </div>
-                  <div>
-                    <h3 className="text-lg font-bold text-foreground">You're on the latest build</h3>
-                    <p className="text-xs text-muted-foreground">This site always runs the newest code — even before it's published publicly.</p>
-                  </div>
+                  <Button variant="secondary" size="sm" onClick={() => navigate("/")}>
+                    <Eye className="w-3 h-3 mr-1" /> Open Fullscreen
+                  </Button>
                 </div>
-                <Button variant="gaming" className="w-full" onClick={() => navigate("/")}>
-                  <Eye className="w-4 h-4 mr-2" /> Play Latest Build
-                </Button>
+                <iframe
+                  src="/"
+                  className="w-full border-0"
+                  style={{ height: "70vh" }}
+                  title="Beta Game Preview"
+                />
               </Card>
 
               {/* Upcoming / beta changes */}
