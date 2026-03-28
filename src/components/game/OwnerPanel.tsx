@@ -100,6 +100,7 @@ interface GameSettings {
   school_disabled_message: string | null;
   normal_disabled_message: string | null;
   lobby_background: string;
+  beta_preview_url: string | null;
 }
 
 export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenGlobalChat, onOpenSocial, onOpenMessages, onOpenInventory, onOpenProfile, onOpenSkinsShop, onOpenItemShop, onOpenFoodPass, onOpenLeaderboard, onReopenOwnerPanel, currentGameMode }: OwnerPanelProps) => {
@@ -117,7 +118,8 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
     ranked_disabled: false,
     school_disabled_message: null,
     normal_disabled_message: null,
-    lobby_background: "default"
+    lobby_background: "default",
+    beta_preview_url: null
   });
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -344,7 +346,8 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
         ranked_disabled: (data as any).ranked_disabled || false,
         school_disabled_message: (data as any).school_disabled_message || null,
         normal_disabled_message: (data as any).normal_disabled_message || null,
-        lobby_background: (data as any).lobby_background || "default"
+        lobby_background: (data as any).lobby_background || "default",
+        beta_preview_url: (data as any).beta_preview_url || null
       });
       setSchoolDisabledMsg((data as any).school_disabled_message || "");
       setNormalDisabledMsg((data as any).normal_disabled_message || "");
@@ -1659,6 +1662,39 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
                     />
                   </div>
                 </div>
+              </Card>
+
+              {/* Beta Preview URL */}
+              <Card className="p-4 space-y-4">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <Play className="w-4 h-4" /> Beta Testing Preview URL
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Set a URL that beta testers will see embedded in the Beta Testing page. Use the Lovable preview URL to show unpublished changes, or any other hosted URL.
+                </p>
+                <Input
+                  value={gameSettings.beta_preview_url || ""}
+                  onChange={e => setGameSettings(prev => ({ ...prev, beta_preview_url: e.target.value || null }))}
+                  placeholder="https://id-preview--xxxx.lovable.app"
+                  className="text-xs"
+                />
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={async () => {
+                    await supabase.from("game_settings").update({ beta_preview_url: gameSettings.beta_preview_url } as any).eq("id", "00000000-0000-0000-0000-000000000001");
+                    toast.success("Beta preview URL saved!");
+                  }}>Save URL</Button>
+                  <Button size="sm" variant="destructive" onClick={async () => {
+                    setGameSettings(prev => ({ ...prev, beta_preview_url: null }));
+                    await supabase.from("game_settings").update({ beta_preview_url: null } as any).eq("id", "00000000-0000-0000-0000-000000000001");
+                    toast.success("Beta preview URL cleared");
+                  }}>Clear</Button>
+                </div>
+                {gameSettings.beta_preview_url && (
+                  <div className="border border-border rounded-lg p-2">
+                    <p className="text-[10px] text-muted-foreground mb-1">Current URL:</p>
+                    <p className="text-xs text-primary break-all">{gameSettings.beta_preview_url}</p>
+                  </div>
+                )}
               </Card>
             </TabsContent>
 
