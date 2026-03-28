@@ -102,6 +102,7 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
   const adminGunActiveRef = useRef(false);
   const adminStateRef = useRef({ active: false, godMode: false, speedMultiplier: 1, infiniteAmmo: false });
   const playerRef = useRef<any>(null);
+  const deadRef = useRef(false);
   const spawnImmunityRef = useRef(true);
   const gameLoopRef = useRef<number | null>(null);
   const touchMoveRef = useRef({ x: 0, y: 0 });
