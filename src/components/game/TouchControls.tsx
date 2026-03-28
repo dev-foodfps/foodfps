@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useRef, useCallback } from "react";
 
 interface TouchControlsProps {
   onMove: (dx: number, dy: number) => void;
@@ -10,85 +10,119 @@ interface TouchControlsProps {
 }
 
 export const TouchControls = ({ onMove, onAim, onShoot, onReload, canvasWidth, canvasHeight }: TouchControlsProps) => {
-  const [joystickActive, setJoystickActive] = useState(false);
-  const [joystickPos, setJoystickPos] = useState({ x: 80, y: -100 });
-  const [joystickDelta, setJoystickDelta] = useState({ x: 0, y: 0 });
-  const joystickRef = useRef<HTMLDivElement>(null);
+  const joystickTouchIdRef = useRef<number | null>(null);
   const joystickStartRef = useRef({ x: 0, y: 0 });
+  const joystickKnobRef = useRef<HTMLDivElement>(null);
 
-  const handleJoystickStart = (e: React.TouchEvent) => {
-    const touch = e.touches[0];
-    joystickStartRef.current = { x: touch.clientX, y: touch.clientY };
-    setJoystickActive(true);
+  const aimTouchIdRef = useRef<number | null>(null);
+
+  const findTouch = (touches: TouchList, id: number): Touch | null => {
+    for (let i = 0; i < touches.length; i++) {
+      if (touches[i].identifier === id) return touches[i];
+    }
+    return null;
   };
 
-  const handleJoystickMove = (e: React.TouchEvent) => {
-    if (!joystickActive) return;
+  // ---- Joystick (movement) ----
+  const handleJoystickStart = useCallback((e: React.TouchEvent) => {
+    e.preventDefault();
+    if (joystickTouchIdRef.current !== null) return; // already tracking
+    const touch = e.changedTouches[0];
+    joystickTouchIdRef.current = touch.identifier;
+    joystickStartRef.current = { x: touch.clientX, y: touch.clientY };
+  }, []);
 
-    const touch = e.touches[0];
+  const handleJoystickMove = useCallback((e: React.TouchEvent) => {
+    e.preventDefault();
+    if (joystickTouchIdRef.current === null) return;
+    const touch = findTouch(e.touches, joystickTouchIdRef.current);
+    if (!touch) return;
+
     const dx = touch.clientX - joystickStartRef.current.x;
     const dy = touch.clientY - joystickStartRef.current.y;
-
     const maxDist = 40;
     const dist = Math.min(maxDist, Math.hypot(dx, dy));
     const angle = Math.atan2(dy, dx);
-
     const clampedX = Math.cos(angle) * dist;
     const clampedY = Math.sin(angle) * dist;
 
-    setJoystickDelta({ x: clampedX / maxDist, y: clampedY / maxDist });
-    setJoystickPos({ x: 80 + clampedX, y: -100 + clampedY });
+    if (joystickKnobRef.current) {
+      joystickKnobRef.current.style.transform = `translate(${clampedX}px, ${clampedY}px)`;
+    }
 
     onMove(clampedX / maxDist, clampedY / maxDist);
-  };
+  }, [onMove]);
 
-  const handleJoystickEnd = () => {
-    setJoystickActive(false);
-    setJoystickDelta({ x: 0, y: 0 });
-    setJoystickPos({ x: 80, y: -100 });
+  const handleJoystickEnd = useCallback((e: React.TouchEvent) => {
+    e.preventDefault();
+    if (joystickTouchIdRef.current === null) return;
+    // Check if our tracked touch ended
+    const touch = findTouch(e.changedTouches, joystickTouchIdRef.current);
+    if (!touch) return;
+
+    joystickTouchIdRef.current = null;
+    if (joystickKnobRef.current) {
+      joystickKnobRef.current.style.transform = "translate(0px, 0px)";
+    }
     onMove(0, 0);
-  };
+  }, [onMove]);
 
-  const handleAimStart = (e: React.TouchEvent) => {
-    const touch = e.touches[0];
-    const rect = (e.target as HTMLElement).getBoundingClientRect();
+  // ---- Aim / Shoot ----
+  const handleAimStart = useCallback((e: React.TouchEvent) => {
+    e.preventDefault();
+    if (aimTouchIdRef.current !== null) return;
+    const touch = e.changedTouches[0];
+    aimTouchIdRef.current = touch.identifier;
+
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const x = ((touch.clientX - rect.left) / rect.width) * canvasWidth;
     const y = ((touch.clientY - rect.top) / rect.height) * canvasHeight;
     onAim(x, y);
     onShoot(true);
-  };
+  }, [canvasWidth, canvasHeight, onAim, onShoot]);
 
-  const handleAimMove = (e: React.TouchEvent) => {
-    const touch = e.touches[0];
-    const rect = (e.target as HTMLElement).getBoundingClientRect();
+  const handleAimMove = useCallback((e: React.TouchEvent) => {
+    e.preventDefault();
+    if (aimTouchIdRef.current === null) return;
+    const touch = findTouch(e.touches, aimTouchIdRef.current);
+    if (!touch) return;
+
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const x = ((touch.clientX - rect.left) / rect.width) * canvasWidth;
     const y = ((touch.clientY - rect.top) / rect.height) * canvasHeight;
     onAim(x, y);
-  };
+  }, [canvasWidth, canvasHeight, onAim]);
 
-  const handleAimEnd = () => {
+  const handleAimEnd = useCallback((e: React.TouchEvent) => {
+    e.preventDefault();
+    if (aimTouchIdRef.current === null) return;
+    const touch = findTouch(e.changedTouches, aimTouchIdRef.current);
+    if (!touch) return;
+
+    aimTouchIdRef.current = null;
     onShoot(false);
-  };
+  }, [onShoot]);
 
   return (
     <>
       {/* Left side - Movement joystick */}
       <div
-        ref={joystickRef}
         className="fixed left-4 bottom-24 w-40 h-40 touch-none"
         onTouchStart={handleJoystickStart}
         onTouchMove={handleJoystickMove}
         onTouchEnd={handleJoystickEnd}
+        onTouchCancel={handleJoystickEnd}
       >
         {/* Joystick base */}
         <div className="absolute inset-0 rounded-full bg-secondary/50 border-2 border-border" />
 
         {/* Joystick knob */}
         <div
-          className="absolute w-16 h-16 rounded-full bg-primary/80 border-2 border-primary shadow-lg transition-transform duration-75"
+          ref={joystickKnobRef}
+          className="absolute w-16 h-16 rounded-full bg-primary/80 border-2 border-primary shadow-lg"
           style={{
-            left: joystickPos.x - 32,
-            bottom: -joystickPos.y - 32,
+            left: "calc(50% - 32px)",
+            top: "calc(50% - 32px)",
           }}
         />
       </div>
@@ -99,13 +133,14 @@ export const TouchControls = ({ onMove, onAim, onShoot, onReload, canvasWidth, c
         onTouchStart={handleAimStart}
         onTouchMove={handleAimMove}
         onTouchEnd={handleAimEnd}
+        onTouchCancel={handleAimEnd}
       >
         <span className="text-white font-bold text-lg pointer-events-none">FIRE</span>
       </div>
 
       {/* Reload button */}
       <button
-        className="fixed right-40 bottom-24 w-16 h-16 rounded-full bg-blue-500/50 border-2 border-blue-500 flex items-center justify-center"
+        className="fixed right-40 bottom-24 w-16 h-16 rounded-full bg-blue-500/50 border-2 border-blue-500 flex items-center justify-center touch-none"
         onTouchStart={(e) => {
           e.preventDefault();
           onReload();
