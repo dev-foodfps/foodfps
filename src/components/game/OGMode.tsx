@@ -459,7 +459,7 @@ export const OGMode = ({ username, onBack, touchscreenMode = false, playerSkin =
     onBack();
   }, [onBack]);
 
-  const srcdoc = buildGameHTML(playerSkin, touchscreenMode, isAdmin || isOwner);
+  const srcdoc = buildGameHTML(playerSkin, touchscreenMode);
 
   // Prevent parent scroll/touch interference
   useEffect(() => {
