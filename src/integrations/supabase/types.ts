@@ -1493,6 +1493,8 @@ export type Database = {
           updated_at: string
           user_id: string
           username: string
+          voice_terms_accepted: boolean
+          voice_terms_accepted_at: string | null
         }
         Insert: {
           avatar_url?: string | null
@@ -1509,6 +1511,8 @@ export type Database = {
           updated_at?: string
           user_id: string
           username: string
+          voice_terms_accepted?: boolean
+          voice_terms_accepted_at?: string | null
         }
         Update: {
           avatar_url?: string | null
@@ -1525,6 +1529,8 @@ export type Database = {
           updated_at?: string
           user_id?: string
           username?: string
+          voice_terms_accepted?: boolean
+          voice_terms_accepted_at?: string | null
         }
         Relationships: []
       }
@@ -1860,6 +1866,106 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      voice_channel_members: {
+        Row: {
+          channel_id: string
+          id: string
+          invited_by: string
+          joined_at: string
+          user_id: string
+          username: string
+        }
+        Insert: {
+          channel_id: string
+          id?: string
+          invited_by: string
+          joined_at?: string
+          user_id: string
+          username: string
+        }
+        Update: {
+          channel_id?: string
+          id?: string
+          invited_by?: string
+          joined_at?: string
+          user_id?: string
+          username?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "voice_channel_members_channel_id_fkey"
+            columns: ["channel_id"]
+            isOneToOne: false
+            referencedRelation: "voice_channels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      voice_channels: {
+        Row: {
+          created_at: string
+          creator_id: string
+          id: string
+          is_public: boolean
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          creator_id: string
+          id?: string
+          is_public?: boolean
+          name: string
+        }
+        Update: {
+          created_at?: string
+          creator_id?: string
+          id?: string
+          is_public?: boolean
+          name?: string
+        }
+        Relationships: []
+      }
+      voice_reports: {
+        Row: {
+          channel_id: string | null
+          created_at: string
+          id: string
+          reason: string
+          reported_user_id: string
+          reported_username: string
+          reporter_id: string
+          reviewed: boolean
+        }
+        Insert: {
+          channel_id?: string | null
+          created_at?: string
+          id?: string
+          reason: string
+          reported_user_id: string
+          reported_username: string
+          reporter_id: string
+          reviewed?: boolean
+        }
+        Update: {
+          channel_id?: string | null
+          created_at?: string
+          id?: string
+          reason?: string
+          reported_user_id?: string
+          reported_username?: string
+          reporter_id?: string
+          reviewed?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "voice_reports_channel_id_fkey"
+            columns: ["channel_id"]
+            isOneToOne: false
+            referencedRelation: "voice_channels"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
