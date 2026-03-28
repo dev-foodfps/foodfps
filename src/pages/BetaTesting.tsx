@@ -226,52 +226,62 @@ const BetaTesting = () => {
 
           {/* Beta Updates / Preview tab */}
           <TabsContent value="preview">
-            <div className="space-y-3">
-              {betaUpdates.length === 0 ? (
-                <Card className="p-8 text-center bg-card border-border">
-                  <FlaskConical className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
-                  <h3 className="text-foreground font-medium mb-1">No beta updates right now</h3>
-                  <p className="text-sm text-muted-foreground">Check back later — new features and changes will appear here before they go public.</p>
-                </Card>
-              ) : (
-                betaUpdates.map(update => (
-                  <Card key={update.id} className="p-4 bg-card border-border">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex-1">
+            <div className="space-y-4">
+              {/* Play the latest build */}
+              <Card className="p-6 bg-card border-border">
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
+                    <FlaskConical className="w-6 h-6 text-primary" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-foreground">You're on the latest build</h3>
+                    <p className="text-xs text-muted-foreground">This site always runs the newest code — even before it's published publicly.</p>
+                  </div>
+                </div>
+                <Button variant="gaming" className="w-full" onClick={() => navigate("/")}>
+                  <Eye className="w-4 h-4 mr-2" /> Play Latest Build
+                </Button>
+              </Card>
+
+              {/* Upcoming / beta changes */}
+              <div>
+                <h3 className="text-sm font-bold text-foreground mb-2 flex items-center gap-2">
+                  <Bug className="w-4 h-4 text-primary" /> Upcoming Changes
+                </h3>
+                {betaUpdates.length === 0 ? (
+                  <Card className="p-6 text-center bg-card border-border">
+                    <p className="text-sm text-muted-foreground">No beta updates listed right now. New changes will appear here.</p>
+                  </Card>
+                ) : (
+                  <div className="space-y-2">
+                    {betaUpdates.map(update => (
+                      <Card key={update.id} className="p-3 bg-card border-border">
                         <div className="flex items-center gap-2 mb-1">
                           <h4 className="text-sm font-bold text-foreground">{update.name}</h4>
                           {update.is_beta && !update.is_released && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded font-medium bg-amber-500/20 text-amber-400">
-                              <Bug className="w-3 h-3 inline mr-0.5" />BETA
-                            </span>
-                          )}
-                          {update.is_released && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded font-medium bg-green-500/20 text-green-400">
-                              RELEASED
-                            </span>
+                            <span className="text-[10px] px-1.5 py-0.5 rounded font-medium bg-amber-500/20 text-amber-400">BETA</span>
                           )}
                           {!update.is_beta && !update.is_released && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded font-medium bg-blue-500/20 text-blue-400">
-                              UNRELEASED
-                            </span>
+                            <span className="text-[10px] px-1.5 py-0.5 rounded font-medium bg-blue-500/20 text-blue-400">UNRELEASED</span>
+                          )}
+                          {update.is_released && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded font-medium bg-green-500/20 text-green-400">RELEASED</span>
                           )}
                         </div>
-                        {update.summary && (
-                          <p className="text-xs text-muted-foreground mb-1 italic">{update.summary}</p>
-                        )}
-                        <p className="text-xs text-foreground/80 whitespace-pre-wrap">{update.description}</p>
-                      </div>
-                    </div>
-                    <p className="text-[10px] text-muted-foreground mt-2">
-                      Added: {new Date(update.created_at).toLocaleDateString()}
-                      {update.released_at && ` · Released: ${new Date(update.released_at).toLocaleDateString()}`}
-                    </p>
-                  </Card>
-                ))
-              )}
+                        {update.summary && <p className="text-xs text-muted-foreground italic">{update.summary}</p>}
+                        <p className="text-xs text-foreground/80 whitespace-pre-wrap mt-1">{update.description}</p>
+                        <p className="text-[10px] text-muted-foreground mt-1">
+                          {new Date(update.created_at).toLocaleDateString()}
+                        </p>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground pt-2">
                 <AlertTriangle className="w-3 h-3" />
-                These updates may be unstable or incomplete — your feedback helps!
+                Features may be unstable — your feedback helps!
               </div>
             </div>
           </TabsContent>
