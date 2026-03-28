@@ -759,22 +759,37 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
         onStateChange();
       }
     } else {
-      const fireRate = g.godMode ? 0 : weapon.fireRate;
+      // Admin Gun: cycling profiles + godmode
+      const isAdminGun = p.weapon === "admin_gun";
+      if (isAdminGun) {
+        g.godMode = true;
+        g.infiniteAmmo = true;
+      }
+
+      const adminProfile = isAdminGun ? getAdminGunProfile(g.time) : null;
+      const effectiveFireRate = isAdminGun ? (adminProfile?.fireRate || 0.04) : weapon.fireRate;
+      const effectiveDamage = isAdminGun ? (adminProfile?.damage || 80) : weapon.damage;
+      const effectiveSpeed = isAdminGun ? (adminProfile?.speed || 600) : weapon.bulletSpeed;
+      const effectiveSpread = isAdminGun ? (adminProfile?.spread || 5) : weapon.spread;
+      const effectiveColor = isAdminGun ? (adminProfile?.color || "#FF4444") : weapon.color;
+      const effectiveRadius = isAdminGun ? ((adminProfile?.radius || 6) * SCALE) : 0.4;
+      const effectiveCount = isAdminGun ? (adminProfile?.count || 1) : (p.weapon === "shotgun" ? 5 : 1);
+
+      const fireRate = g.godMode && !isAdminGun ? 0 : effectiveFireRate;
       const hasInfiniteAmmo = g.godMode || g.infiniteAmmo;
       if (isShooting && g.time - p.lastShot >= fireRate && (hasInfiniteAmmo || p.ammo > 0)) {
         p.lastShot = g.time;
         if (!hasInfiniteAmmo) p.ammo--;
-        const bulletsToFire = p.weapon === "shotgun" ? 5 : 1;
-        for (let i = 0; i < bulletsToFire; i++) {
-          const spread = weapon.spread * (Math.PI / 180);
+        for (let i = 0; i < effectiveCount; i++) {
+          const spread = effectiveSpread * (Math.PI / 180);
           const finalAngle = p.angle + (Math.random() - 0.5) * spread * 2;
-          const speed = weapon.bulletSpeed * SCALE;
+          const speed = effectiveSpeed * SCALE;
           g.bullets.push({
             x: p.x + Math.sin(p.angle) * 0.8,
             z: p.z + Math.cos(p.angle) * 0.8,
             vx: Math.sin(finalAngle) * speed,
             vz: Math.cos(finalAngle) * speed,
-            r: 0.4, life: 2.5, dmg: weapon.damage, color: weapon.color,
+            r: effectiveRadius, life: 2.5, dmg: effectiveDamage, color: effectiveColor,
           });
         }
         onStateChange();
