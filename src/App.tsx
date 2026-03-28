@@ -73,6 +73,7 @@ const App = () => (
               <Route path="/custom/:slug" element={<CustomGamemodePage />} />
               <Route path="/encoder.edu" element={<EncoderEdu />} />
               <Route path="/support" element={<Support />} />
+              <Route path="/betatesting" element={<BetaTesting />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>
