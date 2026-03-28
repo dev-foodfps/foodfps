@@ -58,6 +58,7 @@ export const useVoiceChat = (userId: string, username: string) => {
     remoteAudiosRef.current.forEach(audio => {
       audio.pause();
       audio.srcObject = null;
+      if (audio.parentNode) audio.parentNode.removeChild(audio);
     });
     remoteAudiosRef.current.clear();
 
