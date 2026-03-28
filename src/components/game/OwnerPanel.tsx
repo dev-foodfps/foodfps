@@ -104,6 +104,7 @@ interface GameSettings {
 }
 
 export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenGlobalChat, onOpenSocial, onOpenMessages, onOpenInventory, onOpenProfile, onOpenSkinsShop, onOpenItemShop, onOpenFoodPass, onOpenLeaderboard, onReopenOwnerPanel, currentGameMode }: OwnerPanelProps) => {
+  const [activePlayers, setActivePlayers] = useState<any[]>([]);
   const [pendingGamemodes, setPendingGamemodes] = useState<any[]>([]);
 
   const [ads, setAds] = useState<Ad[]>([]);
