@@ -1663,6 +1663,39 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
                   </div>
                 </div>
               </Card>
+
+              {/* Beta Preview URL */}
+              <Card className="p-4 space-y-4">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <Play className="w-4 h-4" /> Beta Testing Preview URL
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Set a URL that beta testers will see embedded in the Beta Testing page. Use the Lovable preview URL to show unpublished changes, or any other hosted URL.
+                </p>
+                <Input
+                  value={gameSettings.beta_preview_url || ""}
+                  onChange={e => setGameSettings(prev => ({ ...prev, beta_preview_url: e.target.value || null }))}
+                  placeholder="https://id-preview--xxxx.lovable.app"
+                  className="text-xs"
+                />
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={async () => {
+                    await supabase.from("game_settings").update({ beta_preview_url: gameSettings.beta_preview_url } as any).eq("id", "00000000-0000-0000-0000-000000000001");
+                    toast.success("Beta preview URL saved!");
+                  }}>Save URL</Button>
+                  <Button size="sm" variant="destructive" onClick={async () => {
+                    setGameSettings(prev => ({ ...prev, beta_preview_url: null }));
+                    await supabase.from("game_settings").update({ beta_preview_url: null } as any).eq("id", "00000000-0000-0000-0000-000000000001");
+                    toast.success("Beta preview URL cleared");
+                  }}>Clear</Button>
+                </div>
+                {gameSettings.beta_preview_url && (
+                  <div className="border border-border rounded-lg p-2">
+                    <p className="text-[10px] text-muted-foreground mb-1">Current URL:</p>
+                    <p className="text-xs text-primary break-all">{gameSettings.beta_preview_url}</p>
+                  </div>
+                )}
+              </Card>
             </TabsContent>
 
             {/* Math Problems Tab */}
