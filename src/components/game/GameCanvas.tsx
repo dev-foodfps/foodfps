@@ -381,6 +381,19 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     };
   }, []);
 
+  // Add admin_gun to unlocked weapons for admin/owner users
+  useEffect(() => {
+    const addAdminGun = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).in("role", ["owner", "admin"]);
+      if (data && data.length > 0) {
+        setUnlockedWeapons(prev => prev.includes("admin_gun") ? prev : [...prev, "admin_gun"]);
+      }
+    };
+    addAdminGun();
+  }, []);
+
   // Mobile + device profile detection
   useEffect(() => {
     const checkMobile = () => {
