@@ -100,6 +100,7 @@ interface GameSettings {
   school_disabled_message: string | null;
   normal_disabled_message: string | null;
   lobby_background: string;
+  beta_preview_url: string | null;
 }
 
 export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenGlobalChat, onOpenSocial, onOpenMessages, onOpenInventory, onOpenProfile, onOpenSkinsShop, onOpenItemShop, onOpenFoodPass, onOpenLeaderboard, onReopenOwnerPanel, currentGameMode }: OwnerPanelProps) => {
