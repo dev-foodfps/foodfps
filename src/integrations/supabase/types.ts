@@ -1005,6 +1005,7 @@ export type Database = {
       }
       game_settings: {
         Row: {
+          beta_preview_url: string | null
           boss_disabled: boolean
           created_at: string
           disabled_message: string | null
@@ -1022,6 +1023,7 @@ export type Database = {
           website_enabled: boolean
         }
         Insert: {
+          beta_preview_url?: string | null
           boss_disabled?: boolean
           created_at?: string
           disabled_message?: string | null
@@ -1039,6 +1041,7 @@ export type Database = {
           website_enabled?: boolean
         }
         Update: {
+          beta_preview_url?: string | null
           boss_disabled?: boolean
           created_at?: string
           disabled_message?: string | null

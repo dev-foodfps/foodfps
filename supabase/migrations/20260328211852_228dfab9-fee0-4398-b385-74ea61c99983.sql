@@ -1,0 +1,1 @@
+ALTER TABLE public.game_settings ADD COLUMN beta_preview_url text DEFAULT null;
