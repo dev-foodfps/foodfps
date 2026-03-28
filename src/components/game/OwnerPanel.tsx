@@ -2241,6 +2241,63 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
                 </ScrollArea>
               </Card>
             </TabsContent>
+
+            {/* Live Players Tab */}
+            <TabsContent value="live-players" className="mt-0 space-y-4">
+              <Card className="p-4 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-semibold flex items-center gap-2">
+                    <Eye className="w-4 h-4" />
+                    Live Players
+                  </h3>
+                  <Button size="sm" variant="outline" onClick={loadActivePlayers}>
+                    Refresh
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  See who is playing what mode right now. Click "Join" to jump into their session — even solo modes.
+                </p>
+                <ScrollArea className="h-[400px]">
+                  <div className="space-y-2 pr-2">
+                    {activePlayers.length === 0 && (
+                      <p className="text-center text-muted-foreground text-sm py-8">No players online right now</p>
+                    )}
+                    {activePlayers.map((p: any) => (
+                      <div key={p.id} className="flex items-center justify-between p-3 bg-secondary/50 rounded-lg">
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center">
+                            <Users className="w-4 h-4 text-primary" />
+                          </div>
+                          <div>
+                            <p className="font-medium text-sm">{p.username}</p>
+                            <p className="text-xs text-muted-foreground">
+                              Playing: <span className="text-primary font-semibold">{p.mode}</span>
+                              {p.room_code && <span className="ml-1">(Room: {p.room_code})</span>}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground">
+                              Last seen: {new Date(p.last_seen).toLocaleTimeString()}
+                            </p>
+                          </div>
+                        </div>
+                        <Button
+                          size="sm"
+                          className="gap-1"
+                          onClick={() => {
+                            if (onSetGameMode) {
+                              onSetGameMode(p.mode as GameMode);
+                              onClose();
+                              toast.success(`Joining ${p.username}'s ${p.mode} session!`);
+                            }
+                          }}
+                        >
+                          <Play className="w-3 h-3" /> Join
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </ScrollArea>
+              </Card>
+            </TabsContent>
           </ScrollArea>
         </Tabs>
       </DialogContent>
