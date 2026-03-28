@@ -1,19 +1,40 @@
-import { useState, useEffect } from "react";
-import { Mic } from "lucide-react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { Mic, MicOff, PhoneOff, Volume2, VolumeX, Flag, ChevronUp, ChevronDown, Plus, Globe, Lock, Trash2, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { VoiceTermsModal } from "./VoiceTermsModal";
-import { VoiceChatModal } from "./VoiceChatModal";
+import { useVoiceChat } from "@/hooks/useVoiceChat";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface VoiceChatButtonProps {
   userId: string;
   username: string;
 }
 
+interface VoiceChannel {
+  id: string;
+  name: string;
+  creator_id: string;
+  is_public: boolean;
+}
+
+const PUBLIC_CHANNEL_ID = "public-voice-lobby";
+
 export const VoiceChatButton = ({ userId, username }: VoiceChatButtonProps) => {
   const [voiceTermsAccepted, setVoiceTermsAccepted] = useState<boolean | null>(null);
   const [showVoiceTerms, setShowVoiceTerms] = useState(false);
-  const [showVoiceChat, setShowVoiceChat] = useState(false);
+  const [showPanel, setShowPanel] = useState(false);
+  const [channels, setChannels] = useState<VoiceChannel[]>([]);
+  const [showCreateChannel, setShowCreateChannel] = useState(false);
+  const [newChannelName, setNewChannelName] = useState("");
+  const [newChannelPublic, setNewChannelPublic] = useState(true);
+  const [inviteUsername, setInviteUsername] = useState("");
+  const [reportTarget, setReportTarget] = useState<{ userId: string; username: string } | null>(null);
+  const [reportReason, setReportReason] = useState("");
+
+  const voice = useVoiceChat(userId, username);
 
   useEffect(() => {
     checkVoiceTerms();
@@ -28,12 +49,25 @@ export const VoiceChatButton = ({ userId, username }: VoiceChatButtonProps) => {
     setVoiceTermsAccepted((data as any)?.voice_terms_accepted ?? false);
   };
 
-  const handleClick = () => {
-    if (voiceTermsAccepted === null) return; // still loading
+  const handleMicClick = async () => {
+    if (voiceTermsAccepted === null) return;
     if (!voiceTermsAccepted) {
       setShowVoiceTerms(true);
-    } else {
-      setShowVoiceChat(true);
+      return;
+    }
+
+    // If already connected, toggle mic
+    if (voice.isConnected) {
+      voice.toggleMic();
+      return;
+    }
+
+    // Not connected yet — join public channel
+    try {
+      await voice.joinChannel(PUBLIC_CHANNEL_ID);
+      toast.success("Voice chat connected!");
+    } catch {
+      toast.error("Microphone access denied. Please allow mic access in your browser settings.");
     }
   };
 
@@ -53,8 +87,14 @@ export const VoiceChatButton = ({ userId, username }: VoiceChatButtonProps) => {
 
     setVoiceTermsAccepted(true);
     setShowVoiceTerms(false);
-    setShowVoiceChat(true);
-    toast.success("Voice chat enabled!");
+
+    // Auto-join public channel after accepting
+    try {
+      await voice.joinChannel(PUBLIC_CHANNEL_ID);
+      toast.success("Voice chat enabled and connected!");
+    } catch {
+      toast.error("Microphone access denied. Please allow mic access.");
+    }
   };
 
   const handleDenyTerms = () => {
@@ -62,28 +102,290 @@ export const VoiceChatButton = ({ userId, username }: VoiceChatButtonProps) => {
     toast("Voice chat requires accepting the terms.");
   };
 
+  const loadChannels = async () => {
+    const { data: publicChannels } = await supabase
+      .from("voice_channels")
+      .select("*")
+      .eq("is_public", true)
+      .order("created_at", { ascending: false })
+      .limit(20);
+
+    const { data: memberChannels } = await supabase
+      .from("voice_channel_members")
+      .select("channel_id")
+      .eq("user_id", userId);
+
+    const memberIds = (memberChannels || []).map(m => m.channel_id);
+    let privateChannels: VoiceChannel[] = [];
+    if (memberIds.length > 0) {
+      const { data } = await supabase
+        .from("voice_channels")
+        .select("*")
+        .in("id", memberIds)
+        .eq("is_public", false);
+      privateChannels = (data || []) as VoiceChannel[];
+    }
+
+    const { data: ownChannels } = await supabase
+      .from("voice_channels")
+      .select("*")
+      .eq("creator_id", userId)
+      .eq("is_public", false);
+
+    const all = [...(publicChannels || []), ...privateChannels, ...(ownChannels || [])] as VoiceChannel[];
+    const uniqueMap = new Map<string, VoiceChannel>();
+    all.forEach(c => uniqueMap.set(c.id, c));
+    setChannels(Array.from(uniqueMap.values()));
+  };
+
+  const togglePanel = () => {
+    if (!showPanel) loadChannels();
+    setShowPanel(!showPanel);
+  };
+
+  const createChannel = async () => {
+    const trimmed = newChannelName.trim();
+    if (!trimmed) { toast.error("Channel name required"); return; }
+    if (trimmed.length > 30) { toast.error("Max 30 characters"); return; }
+
+    const { error } = await supabase
+      .from("voice_channels")
+      .insert({ name: trimmed, creator_id: userId, is_public: newChannelPublic });
+
+    if (error) { toast.error("Failed to create channel"); return; }
+    toast.success(`Channel "${trimmed}" created!`);
+    setNewChannelName("");
+    setShowCreateChannel(false);
+    loadChannels();
+  };
+
+  const deleteChannel = async (channelId: string) => {
+    await supabase.from("voice_channels").delete().eq("id", channelId);
+    toast.success("Channel deleted");
+    if (voice.currentChannel === channelId) voice.leaveChannel();
+    loadChannels();
+  };
+
+  const switchToChannel = async (channelId: string) => {
+    if (voice.isConnected) voice.leaveChannel();
+    try {
+      await voice.joinChannel(channelId);
+      toast.success("Switched channel!");
+    } catch {
+      toast.error("Failed to join channel");
+    }
+  };
+
+  const inviteToChannel = async (channelId: string) => {
+    const trimmed = inviteUsername.trim();
+    if (!trimmed) return;
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("user_id, username")
+      .ilike("username", trimmed)
+      .single();
+    if (!profile) { toast.error("User not found"); return; }
+    const { error } = await supabase
+      .from("voice_channel_members")
+      .insert({ channel_id: channelId, user_id: profile.user_id, username: profile.username, invited_by: userId });
+    if (error) {
+      toast.error(error.code === "23505" ? "Already invited" : "Failed to invite");
+      return;
+    }
+    toast.success(`Invited ${profile.username}!`);
+    setInviteUsername("");
+  };
+
+  const submitReport = async () => {
+    if (!reportTarget || !reportReason.trim()) return;
+    const { error } = await supabase.from("voice_reports").insert({
+      reporter_id: userId,
+      reported_user_id: reportTarget.userId,
+      reported_username: reportTarget.username,
+      channel_id: voice.currentChannel,
+      reason: reportReason.trim(),
+    });
+    if (error) { toast.error("Failed to submit report"); return; }
+    toast.success("Report submitted!");
+    setReportTarget(null);
+    setReportReason("");
+  };
+
   return (
     <>
+      {/* Floating mic button — bottom-left to avoid currency bar */}
       <button
-        onClick={handleClick}
-        className="fixed top-4 left-1/2 transform -translate-x-1/2 z-40 flex items-center gap-1.5 px-3 py-2 rounded-full bg-primary/80 hover:bg-primary text-primary-foreground transition-all hover:scale-110 shadow-lg backdrop-blur-sm"
-        title="Voice Chat"
+        onClick={handleMicClick}
+        className={`fixed bottom-20 left-4 z-40 w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-all hover:scale-110 backdrop-blur-sm ${
+          voice.isConnected
+            ? voice.isMicOn
+              ? "bg-green-500/90 hover:bg-green-400"
+              : "bg-red-500/90 hover:bg-red-400"
+            : "bg-primary/80 hover:bg-primary"
+        } text-primary-foreground`}
+        title={voice.isConnected ? (voice.isMicOn ? "Mute mic" : "Unmute mic") : "Open voice chat"}
       >
-        <Mic className="w-4 h-4" />
-        <span className="text-xs font-bold">Voice</span>
+        {voice.isConnected ? (
+          voice.isMicOn ? <Mic className="w-5 h-5" /> : <MicOff className="w-5 h-5" />
+        ) : (
+          <Mic className="w-5 h-5" />
+        )}
       </button>
+
+      {/* Expand panel button when connected */}
+      {voice.isConnected && (
+        <button
+          onClick={togglePanel}
+          className="fixed bottom-20 left-[4.5rem] z-40 w-8 h-8 rounded-full bg-secondary/80 hover:bg-secondary text-foreground flex items-center justify-center shadow backdrop-blur-sm transition-all hover:scale-105"
+          title="Voice chat panel"
+        >
+          {showPanel ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+        </button>
+      )}
+
+      {/* Non-connected: show expand for channels */}
+      {!voice.isConnected && voiceTermsAccepted && (
+        <button
+          onClick={togglePanel}
+          className="fixed bottom-20 left-[4.5rem] z-40 w-8 h-8 rounded-full bg-secondary/80 hover:bg-secondary text-foreground flex items-center justify-center shadow backdrop-blur-sm transition-all hover:scale-105"
+          title="Voice channels"
+        >
+          <Users className="w-3 h-3" />
+        </button>
+      )}
+
+      {/* Expanded voice panel */}
+      {showPanel && voiceTermsAccepted && (
+        <div className="fixed bottom-36 left-4 z-40 w-72 bg-card/95 backdrop-blur-md border border-border rounded-xl shadow-2xl overflow-hidden">
+          {/* Connected info */}
+          {voice.isConnected && (
+            <div className="p-3 border-b border-border">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs text-muted-foreground font-medium">
+                  {voice.currentChannel === PUBLIC_CHANNEL_ID
+                    ? "🌐 Public Voice"
+                    : channels.find(c => c.id === voice.currentChannel)?.name || "Channel"}
+                </span>
+                <Button size="sm" variant="destructive" className="h-6 text-[10px]" onClick={() => { voice.leaveChannel(); }}>
+                  <PhoneOff className="w-3 h-3 mr-1" /> Leave
+                </Button>
+              </div>
+
+              {/* Connected users */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-xs py-1">
+                  <span className="text-foreground font-medium">{username} (You)</span>
+                  {voice.isMicOn ? <Mic className="w-3 h-3 text-green-400" /> : <MicOff className="w-3 h-3 text-red-400" />}
+                </div>
+                {voice.connectedUsers.map(u => (
+                  <div key={u.userId} className="flex items-center justify-between text-xs py-1">
+                    <span className="text-foreground">{u.username}</span>
+                    <div className="flex items-center gap-1">
+                      <button onClick={() => voice.muteUser(u.userId)} className="p-0.5 rounded hover:bg-secondary" title={u.isMuted ? "Unmute" : "Mute"}>
+                        {u.isMuted ? <VolumeX className="w-3 h-3 text-red-400" /> : <Volume2 className="w-3 h-3 text-green-400" />}
+                      </button>
+                      <button onClick={() => setReportTarget({ userId: u.userId, username: u.username })} className="p-0.5 rounded hover:bg-destructive/20">
+                        <Flag className="w-3 h-3 text-muted-foreground" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Invite for private channels */}
+              {voice.currentChannel && voice.currentChannel !== PUBLIC_CHANNEL_ID &&
+                channels.find(c => c.id === voice.currentChannel && !c.is_public && c.creator_id === userId) && (
+                <div className="flex gap-1 mt-2">
+                  <Input placeholder="Invite user..." value={inviteUsername} onChange={e => setInviteUsername(e.target.value)} className="h-7 text-[10px]" maxLength={50} />
+                  <Button size="sm" className="h-7 w-7 p-0" onClick={() => inviteToChannel(voice.currentChannel!)}>
+                    <Plus className="w-3 h-3" />
+                  </Button>
+                </div>
+              )}
+
+              {/* Report panel */}
+              {reportTarget && (
+                <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-2 mt-2 space-y-1">
+                  <div className="text-[10px] font-medium text-foreground">Report {reportTarget.username}</div>
+                  <Input placeholder="Reason..." value={reportReason} onChange={e => setReportReason(e.target.value)} maxLength={200} className="h-6 text-[10px]" />
+                  <div className="flex gap-1">
+                    <Button size="sm" variant="destructive" className="h-6 text-[9px] flex-1" onClick={submitReport} disabled={!reportReason.trim()}>Submit</Button>
+                    <Button size="sm" variant="secondary" className="h-6 text-[9px]" onClick={() => { setReportTarget(null); setReportReason(""); }}>Cancel</Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Channel list */}
+          <div className="p-3">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs text-muted-foreground font-medium">Channels</span>
+              <Button size="sm" variant="secondary" className="h-6 text-[10px]" onClick={() => setShowCreateChannel(!showCreateChannel)}>
+                <Plus className="w-3 h-3 mr-0.5" /> New
+              </Button>
+            </div>
+
+            {showCreateChannel && (
+              <div className="bg-secondary/50 rounded-lg p-2 mb-2 space-y-1">
+                <Input placeholder="Channel name..." value={newChannelName} onChange={e => setNewChannelName(e.target.value)} maxLength={30} className="h-7 text-[10px]" />
+                <div className="flex items-center gap-2">
+                  <button onClick={() => setNewChannelPublic(true)} className={`flex items-center gap-1 text-[10px] px-2 py-0.5 rounded ${newChannelPublic ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"}`}>
+                    <Globe className="w-3 h-3" /> Public
+                  </button>
+                  <button onClick={() => setNewChannelPublic(false)} className={`flex items-center gap-1 text-[10px] px-2 py-0.5 rounded ${!newChannelPublic ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"}`}>
+                    <Lock className="w-3 h-3" /> Private
+                  </button>
+                </div>
+                <Button size="sm" variant="gaming" className="w-full h-6 text-[10px]" onClick={createChannel}>Create</Button>
+              </div>
+            )}
+
+            <ScrollArea className="max-h-[30vh]">
+              <div className="space-y-1">
+                {/* Public lobby always shown */}
+                <button
+                  onClick={() => switchToChannel(PUBLIC_CHANNEL_ID)}
+                  disabled={voice.currentChannel === PUBLIC_CHANNEL_ID}
+                  className={`w-full flex items-center justify-between p-2 rounded-lg text-left transition-colors ${
+                    voice.currentChannel === PUBLIC_CHANNEL_ID ? "bg-primary/20 border border-primary/40" : "bg-secondary/30 hover:bg-secondary/50"
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <Globe className="w-3 h-3 text-green-400" />
+                    <span className="text-xs font-medium text-foreground">Public Lobby</span>
+                  </div>
+                  {voice.currentChannel === PUBLIC_CHANNEL_ID && <span className="text-[9px] text-green-400">Active</span>}
+                </button>
+
+                {channels.map(ch => (
+                  <div key={ch.id} className={`flex items-center justify-between p-2 rounded-lg transition-colors ${
+                    voice.currentChannel === ch.id ? "bg-primary/20 border border-primary/40" : "bg-secondary/30 hover:bg-secondary/50"
+                  }`}>
+                    <button onClick={() => switchToChannel(ch.id)} disabled={voice.currentChannel === ch.id} className="flex items-center gap-2 flex-1 text-left">
+                      {ch.is_public ? <Globe className="w-3 h-3 text-green-400" /> : <Lock className="w-3 h-3 text-amber-400" />}
+                      <span className="text-xs font-medium text-foreground">{ch.name}</span>
+                    </button>
+                    <div className="flex items-center gap-1">
+                      {voice.currentChannel === ch.id && <span className="text-[9px] text-green-400">Active</span>}
+                      {ch.creator_id === userId && (
+                        <button onClick={() => deleteChannel(ch.id)} className="p-0.5 rounded hover:bg-destructive/20">
+                          <Trash2 className="w-3 h-3 text-muted-foreground" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </ScrollArea>
+          </div>
+        </div>
+      )}
 
       <VoiceTermsModal
         open={showVoiceTerms}
         onAccept={handleAcceptTerms}
         onDeny={handleDenyTerms}
-      />
-
-      <VoiceChatModal
-        open={showVoiceChat}
-        onOpenChange={setShowVoiceChat}
-        userId={userId}
-        username={username}
       />
     </>
   );
