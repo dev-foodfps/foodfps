@@ -195,8 +195,19 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
       loadBroadcasts(),
       loadGameSettings(),
       loadPendingGamemodes(),
-      loadFeatureLocks()
+      loadFeatureLocks(),
+      loadActivePlayers()
     ]);
+  };
+
+  const loadActivePlayers = async () => {
+    const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+    const { data } = await supabase
+      .from("active_players")
+      .select("*")
+      .gte("last_seen", fiveMinAgo)
+      .order("last_seen", { ascending: false });
+    if (data) setActivePlayers(data);
   };
 
   const loadFeatureLocks = async () => {
