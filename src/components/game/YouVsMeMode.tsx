@@ -8,6 +8,7 @@ import { AdminChat } from "./AdminChat";
 import { TouchControls } from "./TouchControls";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { getAdminGunProfile } from "@/utils/adminGun";
 
 interface YouVsMeModeProps {
   username: string;
@@ -16,7 +17,7 @@ interface YouVsMeModeProps {
   playerSkin?: string;
 }
 
-type Weapon = "pistol" | "shotgun" | "minigun" | "sniper" | "sword" | "knife" | "axe" | "rifle" | "smg" | "rpg" | "flamethrower" | "railgun";
+type Weapon = "pistol" | "shotgun" | "minigun" | "sniper" | "sword" | "knife" | "axe" | "rifle" | "smg" | "rpg" | "flamethrower" | "railgun"|"admin_gun";
 
 interface WeaponConfig {
   name: string;
@@ -333,13 +334,15 @@ export const YouVsMeMode = ({ username, onBack, touchscreenMode = false, playerS
 
       // Player shooting
       const weapon = WEAPONS[player.weapon as Weapon];
+      const isAdminGun = player.weapon === "admin_gun";
+      const adminProfile = isAdminGun ? getAdminGunProfile(time) : null;
       if (!weapon.isMelee) {
-        if (mouseRef.current.down && time - player.lastShot >= weapon.fireRate && player.ammo > 0) {
+        const effectiveFireRate = isAdminGun ? (adminProfile?.fireRate || 0.04) : weapon.fireRate;
+        if (mouseRef.current.down && time - player.lastShot >= effectiveFireRate && (isAdminGun || player.ammo > 0)) {
           player.lastShot = time;
-          player.ammo--;
-          setAmmo(player.ammo);
+          if (!isAdminGun) { player.ammo--; setAmmo(player.ammo); }
 
-          const bulletsToFire = player.weapon === "shotgun" ? 5 : 1;
+          const bulletsToFire = isAdminGun ? (adminProfile?.count || 1) : (player.weapon === "shotgun" ? 5 : 1);
           for (let i = 0; i < bulletsToFire; i++) {
             const spread = weapon.spread * (Math.PI / 180);
             const finalAngle = player.angle + rand(-spread, spread);

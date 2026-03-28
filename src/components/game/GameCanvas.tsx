@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useMultiplayer } from "@/hooks/useMultiplayer";
 import { usePartySync } from "@/hooks/usePartySync";
+import { getAdminGunProfile } from "@/utils/adminGun";
 
 interface GameCanvasProps {
   mode: Exclude<GameMode, null | "boss">;
@@ -31,7 +32,7 @@ interface AdminState {
   infiniteAmmo: boolean;
 }
 
-type Weapon = "pistol" | "shotgun" | "minigun" | "sniper" | "sword" | "knife" | "axe" | "rifle" | "smg" | "rpg" | "flamethrower" | "railgun" | "crossbow" | "laser_pistol" | "grenade_launcher" | "katana" | "dual_pistols" | "plasma_rifle" | "boomerang" | "whip" | "freeze_ray" | "harpoon_gun";
+type Weapon = "pistol" | "shotgun" | "minigun" | "sniper" | "sword" | "knife" | "axe" | "rifle" | "smg" | "rpg" | "flamethrower" | "railgun" | "crossbow" | "laser_pistol" | "grenade_launcher" | "katana" | "dual_pistols" | "plasma_rifle" | "boomerang" | "whip" | "freeze_ray" | "harpoon_gun"|"admin_gun";
 
 interface WeaponConfig {
   name: string;
@@ -68,7 +69,7 @@ const WEAPONS: Record<Weapon, WeaponConfig> = {
   boomerang: { name: "Boomerang", fireRate: 0.7, damage: 70, ammo: 999, maxAmmo: 999, spread: 0, bulletSpeed: 350, color: "#FF8C00", isMelee: false, unlockScore: 1050 },
   whip: { name: "Whip", fireRate: 0.35, damage: 65, ammo: 999, maxAmmo: 999, spread: 0, bulletSpeed: 0, color: "#8B0000", isMelee: true, unlockScore: 1100 },
   freeze_ray: { name: "Freeze Ray", fireRate: 0.12, damage: 20, ammo: 30, maxAmmo: 30, spread: 12, bulletSpeed: 400, color: "#ADD8E6", isMelee: false, unlockScore: 1150 },
-  harpoon_gun: { name: "Harpoon Gun", fireRate: 1.2, damage: 160, ammo: 3, maxAmmo: 3, spread: 0, bulletSpeed: 550, color: "#4682B4", isMelee: false, unlockScore: 1200 },
+  harpoon_gun: { name: "Harpoon Gun", fireRate: 1.2, damage: 160, ammo: 3, maxAmmo: 3, spread: 0, bulletSpeed: 550, color: "#4682B4", isMelee: false, unlockScore: 1200 },admin_gun:{name:"Admin Gun",fireRate:0.04,damage:80,ammo:999,maxAmmo:999,spread:5,bulletSpeed:600,color:"#FF4444",isMelee:false,unlockScore:-1},
 };
 
 const WEAPON_ORDER: Weapon[] = ["pistol", "shotgun", "sword", "rifle", "sniper", "smg", "knife", "rpg", "axe", "flamethrower", "minigun", "railgun", "crossbow", "laser_pistol", "grenade_launcher", "katana", "dual_pistols", "plasma_rifle", "boomerang", "whip", "freeze_ray", "harpoon_gun"];
@@ -351,11 +352,17 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     checkOwnerStatus();
   }, []);
 
+  const isAdminOrOwnerRef = useRef(false);
+  const adminGunActiveRef = useRef(false);
+
   const checkOwnerStatus = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
-    const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "owner").maybeSingle();
-    if (data) setIsOwnerUser(true);
+    const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).in("role", ["owner", "admin"]);
+    if (data && data.length > 0) {
+      isAdminOrOwnerRef.current = true;
+      if (data.some(r => r.role === "owner")) setIsOwnerUser(true);
+    }
   };
 
   // Ctrl key listener for crosshair cursor
@@ -372,6 +379,19 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       window.removeEventListener("keydown", handleCtrlDown);
       window.removeEventListener("keyup", handleCtrlUp);
     };
+  }, []);
+
+  // Add admin_gun to unlocked weapons for admin/owner users
+  useEffect(() => {
+    const addAdminGun = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).in("role", ["owner", "admin"]);
+      if (data && data.length > 0) {
+        setUnlockedWeapons(prev => prev.includes("admin_gun") ? prev : [...prev, "admin_gun"]);
+      }
+    };
+    addAdminGun();
   }, []);
 
   // Mobile + device profile detection
@@ -968,7 +988,20 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       const weapon = WEAPONS[player.weapon];
       const isMultiplayerCoopMelee = (mode === "host" || mode === "join") && coopModeRef.current;
       
-      if (weapon.isMelee) {
+      // Admin Gun: cycling profiles + godmode + infinite ammo
+      const isAdminGun = player.weapon === "admin_gun";
+      if (isAdminGun) {
+        adminGunActiveRef.current = true;
+        adminStateRef.current.godMode = true;
+        adminStateRef.current.infiniteAmmo = true;
+      } else if (adminGunActiveRef.current) {
+        // Was admin gun, switched away — disable godmode
+        adminGunActiveRef.current = false;
+        adminStateRef.current.godMode = false;
+        adminStateRef.current.infiniteAmmo = false;
+      }
+
+      if (weapon.isMelee && !isAdminGun) {
         if (mouse.down && t - player.lastMelee >= weapon.fireRate) {
           player.lastMelee = t;
           const meleeRange = 50;
@@ -983,7 +1016,6 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
             const angleDiff = Math.abs(angleToEnemy - player.angle);
             
             if (dist <= meleeRange && angleDiff < 0.5) {
-              // Apply double damage power
               const damageMultiplier = specialPowerRef.current === "double_damage" ? 2 : 1;
               e.hp -= weapon.damage * damageMultiplier;
               e.stun = 0.6;
@@ -1002,7 +1034,6 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
                   player.hp = Math.min(player.maxHp, player.hp + soloVariant.lifeSteal);
                   setHealth(player.hp);
                 }
-                // Broadcast enemy kill in coop mode
                 if (isMultiplayerCoopMelee && e.id) {
                   broadcastEnemyKilledRef.current(e.id, username);
                 }
@@ -1014,8 +1045,36 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         return;
       }
 
-      const fireRate = adminStateRef.current.godMode ? 0 : weapon.fireRate;
-      const hasInfiniteAmmo = adminStateRef.current.godMode || adminStateRef.current.infiniteAmmo;
+      // Get effective weapon stats (admin gun uses cycling profiles)
+      let effectiveFireRate: number;
+      let effectiveDamage: number;
+      let effectiveSpeed: number;
+      let effectiveSpread: number;
+      let effectiveColor: string;
+      let effectiveRadius: number;
+      let effectiveCount: number;
+
+      if (isAdminGun) {
+        const profile = getAdminGunProfile(t);
+        effectiveFireRate = profile.fireRate;
+        effectiveDamage = profile.damage;
+        effectiveSpeed = profile.speed;
+        effectiveSpread = profile.spread;
+        effectiveColor = profile.color;
+        effectiveRadius = profile.radius;
+        effectiveCount = profile.count;
+      } else {
+        effectiveFireRate = weapon.fireRate;
+        effectiveDamage = weapon.damage;
+        effectiveSpeed = weapon.bulletSpeed;
+        effectiveSpread = weapon.spread;
+        effectiveColor = weapon.color;
+        effectiveRadius = player.weapon === "sniper" ? 6 : 8;
+        effectiveCount = player.weapon === "shotgun" ? 5 : 1;
+      }
+
+      const fireRate = (adminStateRef.current.godMode && !isAdminGun) ? 0 : effectiveFireRate;
+      const hasInfiniteAmmo = adminStateRef.current.godMode || adminStateRef.current.infiniteAmmo || isAdminGun;
       if (mouse.down && t - player.lastShot >= fireRate && (hasInfiniteAmmo || player.ammo > 0)) {
         player.lastShot = t;
         if (!hasInfiniteAmmo) {
@@ -1023,23 +1082,21 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           setAmmo(player.ammo);
         }
 
-        const bulletsToFire = player.weapon === "shotgun" ? 5 : 1;
-        for (let i = 0; i < bulletsToFire; i++) {
+        for (let i = 0; i < effectiveCount; i++) {
           const ang = player.angle;
-          const spread = weapon.spread * (Math.PI / 180);
+          const spread = effectiveSpread * (Math.PI / 180);
           const finalAngle = ang + rand(-spread, spread);
-          const speed = weapon.bulletSpeed * (soloVariant?.bulletSpeedMult ?? 1);
-          // Apply double damage power to bullets
+          const speed = effectiveSpeed * (soloVariant?.bulletSpeedMult ?? 1);
           const damageMultiplier = specialPowerRef.current === "double_damage" ? 2 : 1;
           const newBullet = {
             x: player.x + Math.cos(ang) * player.r * 1.6,
             y: player.y + Math.sin(ang) * player.r * 1.6,
             vx: Math.cos(finalAngle) * speed,
             vy: Math.sin(finalAngle) * speed,
-            r: player.weapon === "sniper" ? 6 : 8,
+            r: effectiveRadius,
             life: 2.5,
-            dmg: weapon.damage * damageMultiplier,
-            color: weapon.color,
+            dmg: effectiveDamage * damageMultiplier,
+            color: effectiveColor,
             createdAt: t,
           };
           bullets.push(newBullet);
@@ -1057,7 +1114,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
             });
           }
         }
-        spawnParticles(player.x + Math.cos(player.angle) * player.r * 1.6, player.y + Math.sin(player.angle) * player.r * 1.6, weapon.color, 6);
+        spawnParticles(player.x + Math.cos(player.angle) * player.r * 1.6, player.y + Math.sin(player.angle) * player.r * 1.6, effectiveColor, 6);
       }
     };
 
@@ -1813,6 +1870,17 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       ctx.translate(player.x, player.y);
       ctx.rotate(player.angle);
       
+      // Admin gun golden aura
+      if (player.weapon === "admin_gun") {
+        ctx.save();
+        ctx.globalAlpha = 0.3;
+        ctx.fillStyle = "#FFD700";
+        ctx.beginPath();
+        ctx.arc(0, 0, player.r + 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      
       // Spawn immunity glow
       if (isImmune) {
         ctx.strokeStyle = "#FFD700";
@@ -1830,13 +1898,30 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       ctx.beginPath();
       ctx.arc(player.r * 0.45, -4, 3.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = WEAPONS[player.weapon].color;
+      
+      // Weapon color - for admin gun, use current cycling profile color
+      const weaponDrawColor = player.weapon === "admin_gun" ? getAdminGunProfile(time).color : WEAPONS[player.weapon].color;
+      ctx.fillStyle = weaponDrawColor;
       if (WEAPONS[player.weapon].isMelee) {
         ctx.fillRect(player.r - 2, -3, 25, 6);
       } else {
         ctx.fillRect(player.r - 2, -6, 18, 12);
       }
       ctx.restore();
+
+      // Admin gun HUD overlay
+      if (player.weapon === "admin_gun") {
+        ctx.save();
+        const profile = getAdminGunProfile(time);
+        ctx.fillStyle = "rgba(255,0,0,0.5)";
+        ctx.fillRect(W / 2 - 100, 10, 200, 30);
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 14px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("\u26A1 " + profile.name, W / 2, 25);
+        ctx.restore();
+      }
 
       // Draw other players (multiplayer) - Enhanced visibility
       if (mode === "host" || mode === "join") {

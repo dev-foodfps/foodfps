@@ -7,6 +7,7 @@ import type { GameMode } from "@/pages/Index";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { usePartySync } from "@/hooks/usePartySync";
+import { getAdminGunProfile } from "@/utils/adminGun";
 
 interface BossModeProps {
   username: string;
@@ -17,7 +18,7 @@ interface BossModeProps {
   partyCode?: string | null;
 }
 
-type Weapon = "pistol" | "shotgun" | "minigun" | "sniper" | "sword" | "knife" | "axe" | "rifle" | "smg" | "rpg" | "flamethrower" | "railgun";
+type Weapon = "pistol" | "shotgun" | "minigun" | "sniper" | "sword" | "knife" | "axe" | "rifle" | "smg" | "rpg" | "flamethrower" | "railgun"|"admin_gun";
 
 interface WeaponConfig {
   name: string;
@@ -80,6 +81,7 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
   const [hasPermission, setHasPermission] = useState(false);
   const [earnedRewards, setEarnedRewards] = useState({ gems: 0, coins: 0, gold: 0 });
 
+  const adminGunActiveRef = useRef(false);
   const adminStateRef = useRef({ active: false, godMode: false, speedMultiplier: 1, infiniteAmmo: false });
   
   // Touch controls refs
@@ -117,6 +119,19 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
     loadWeapons();
     loadBossLevel();
   }, []);
+  // Add admin_gun to unlocked weapons for admin/owner users
+  useEffect(() => {
+    const addAdminGun = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).in("role", ["owner", "admin"]);
+      if (data && data.length > 0) {
+        setUnlockedWeapons(prev => prev.includes("admin_gun") ? prev : [...prev, "admin_gun"]);
+      }
+    };
+    addAdminGun();
+  }, []);
+
 
   const loadBossLevel = async () => {
     try {
@@ -553,15 +568,19 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
 
       // Shooting
       const weapon = WEAPONS[player.weapon];
+      const isAdminGun = player.weapon === "admin_gun";
+      if (isAdminGun) { adminStateRef.current.godMode = true; adminStateRef.current.infiniteAmmo = true; }
       const hasInfiniteAmmo = adminStateRef.current.godMode || adminStateRef.current.infiniteAmmo;
-      if (mouse.down && time - player.lastShot >= weapon.fireRate && (hasInfiniteAmmo || player.ammo > 0) && !weapon.isMelee) {
+      const adminProfile = isAdminGun ? getAdminGunProfile(time) : null;
+      const effectiveFireRate = isAdminGun ? (adminProfile?.fireRate || 0.04) : weapon.fireRate;
+      if (mouse.down && time - player.lastShot >= effectiveFireRate && (hasInfiniteAmmo || player.ammo > 0) && !weapon.isMelee) {
         player.lastShot = time;
         if (!hasInfiniteAmmo) {
           player.ammo--;
           setAmmo(player.ammo);
         }
 
-        const bulletsToFire = player.weapon === "shotgun" ? 5 : 1;
+        const bulletsToFire = isAdminGun ? (adminProfile?.count || 1) : (player.weapon === "shotgun" ? 5 : 1);
         for (let i = 0; i < bulletsToFire; i++) {
           const spread = weapon.spread * (Math.PI / 180);
           const finalAngle = player.angle + rand(-spread, spread);

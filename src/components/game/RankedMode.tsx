@@ -9,6 +9,7 @@ import { TouchControls } from "./TouchControls";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { usePartySync } from "@/hooks/usePartySync";
+import { getAdminGunProfile } from "@/utils/adminGun";
 
 interface RankedModeProps {
   username: string;
@@ -26,7 +27,7 @@ interface AdminState {
   infiniteAmmo: boolean;
 }
 
-type Weapon = "pistol" | "shotgun" | "minigun" | "sniper" | "sword" | "knife" | "axe" | "rifle" | "smg" | "rpg" | "flamethrower" | "railgun" | "crossbow" | "laser_pistol" | "grenade_launcher" | "katana" | "dual_pistols" | "plasma_rifle" | "boomerang" | "whip" | "freeze_ray" | "harpoon_gun";
+type Weapon = "pistol" | "shotgun" | "minigun" | "sniper" | "sword" | "knife" | "axe" | "rifle" | "smg" | "rpg" | "flamethrower" | "railgun" | "crossbow" | "laser_pistol" | "grenade_launcher" | "katana" | "dual_pistols" | "plasma_rifle" | "boomerang" | "whip" | "freeze_ray" | "harpoon_gun"|"admin_gun";
 
 interface WeaponConfig {
   name: string;
@@ -63,7 +64,7 @@ const WEAPONS: Record<Weapon, WeaponConfig> = {
   boomerang: { name: "Boomerang", fireRate: 0.7, damage: 70, ammo: 999, maxAmmo: 999, spread: 0, bulletSpeed: 350, color: "#FF8C00", isMelee: false, unlockScore: 1050 },
   whip: { name: "Whip", fireRate: 0.35, damage: 65, ammo: 999, maxAmmo: 999, spread: 0, bulletSpeed: 0, color: "#8B0000", isMelee: true, unlockScore: 1100 },
   freeze_ray: { name: "Freeze Ray", fireRate: 0.12, damage: 20, ammo: 30, maxAmmo: 30, spread: 12, bulletSpeed: 400, color: "#ADD8E6", isMelee: false, unlockScore: 1150 },
-  harpoon_gun: { name: "Harpoon Gun", fireRate: 1.2, damage: 160, ammo: 3, maxAmmo: 3, spread: 0, bulletSpeed: 550, color: "#4682B4", isMelee: false, unlockScore: 1200 },
+  harpoon_gun: { name: "Harpoon Gun", fireRate: 1.2, damage: 160, ammo: 3, maxAmmo: 3, spread: 0, bulletSpeed: 550, color: "#4682B4", isMelee: false, unlockScore: 1200 },admin_gun:{name:"Admin Gun",fireRate:0.04,damage:80,ammo:999,maxAmmo:999,spread:5,bulletSpeed:600,color:"#FF4444",isMelee:false,unlockScore:-1},
 };
 
 const WEAPON_ORDER: Weapon[] = ["pistol", "shotgun", "sword", "rifle", "sniper", "smg", "knife", "rpg", "axe", "flamethrower", "minigun", "railgun", "crossbow", "laser_pistol", "grenade_launcher", "katana", "dual_pistols", "plasma_rifle", "boomerang", "whip", "freeze_ray", "harpoon_gun"];
@@ -203,6 +204,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
   const spawnedCountRef = useRef(0);
   const animationFrameRef = useRef<number>();
   const lastSpawnTimeRef = useRef(0);
+  const adminGunActiveRef = useRef(false);
   const adminStateRef = useRef<AdminState>({ active: false, godMode: false, speedMultiplier: 1, infiniteAmmo: false });
   const specialPowerRef = useRef<string | null>(null);
   const teleportCooldownRef = useRef(0);
@@ -742,14 +744,18 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
           }
         }
       } else {
-        if (mouseRef.current.down && time - player.lastShot >= weapon.fireRate && (hasInfiniteAmmo || player.ammo > 0)) {
+        const isAdminGun = player.weapon === "admin_gun";
+        if (isAdminGun) { adminStateRef.current.godMode = true; adminStateRef.current.infiniteAmmo = true; }
+        const adminProfile = isAdminGun ? getAdminGunProfile(time) : null;
+        const effectiveFireRate = isAdminGun ? (adminProfile?.fireRate || 0.04) : weapon.fireRate;
+        if (mouseRef.current.down && time - player.lastShot >= effectiveFireRate && (hasInfiniteAmmo || player.ammo > 0)) {
           player.lastShot = time;
           if (!hasInfiniteAmmo) {
             player.ammo--;
             setAmmo(player.ammo);
           }
 
-          const bulletsToFire = player.weapon === "shotgun" ? 5 : 1;
+          const bulletsToFire = isAdminGun ? (adminProfile?.count || 1) : (player.weapon === "shotgun" ? 5 : 1);
           const dmgMult = specialPowerRef.current === "double_damage" ? 2 : 1;
           
           for (let i = 0; i < bulletsToFire; i++) {

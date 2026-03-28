@@ -11,87 +11,9 @@ interface OGModeProps {
   isOwner?: boolean;
 }
 
-const buildGameHTML = (playerSkin: string, touchscreenMode: boolean, isAdminOrOwner: boolean): string => {
-  // Admin gun config: cycles through weapon profiles every second
-  const adminGunCode = isAdminOrOwner ? `
-    // ===== ADMIN GUN — godmode + cycling super weapons =====
-    var adminGunActive = true;
-    var adminGunProfiles = [
-      { name: "Rapid Fire",    fireRate: 0.04, dmg: 80,  speed: 600, r: 6,  color: "#FF4444", spread: 5,  count: 1 },
-      { name: "Shotgun Blast", fireRate: 0.30, dmg: 50,  speed: 500, r: 7,  color: "#FFD700", spread: 40, count: 5 },
-      { name: "Sniper",        fireRate: 0.12, dmg: 200, speed: 900, r: 4,  color: "#00FFFF", spread: 1,  count: 1 },
-      { name: "Explosive",     fireRate: 0.15, dmg: 120, speed: 450, r: 14, color: "#FF8800", spread: 8,  count: 1 },
-      { name: "Minigun",       fireRate: 0.02, dmg: 35,  speed: 550, r: 5,  color: "#AAFFAA", spread: 15, count: 1 },
-      { name: "Laser Beam",    fireRate: 0.01, dmg: 25,  speed: 1200,r: 3,  color: "#FF00FF", spread: 0,  count: 1 },
-    ];
-    var adminGunIndex = 0;
-    var adminGunName = adminGunProfiles[0].name;
-    setInterval(function() {
-      adminGunIndex = (adminGunIndex + 1) % adminGunProfiles.length;
-      adminGunName = adminGunProfiles[adminGunIndex].name;
-    }, 1000);
-
-    // Override tryShoot for admin
-    var _origTryShoot = tryShoot;
-    tryShoot = function(t) {
-      if (!adminGunActive) return _origTryShoot(t);
-      var isShooting = mouse.down;
-      var prof = adminGunProfiles[adminGunIndex];
-      if (isShooting && t - player.lastShot >= prof.fireRate) {
-        player.lastShot = t;
-        // Infinite ammo — never decrements
-        var ang = player.angle;
-        for (var c = 0; c < prof.count; c++) {
-          var spreadAngle = ang + (Math.random() - 0.5) * (prof.spread * Math.PI / 180);
-          bullets.push({
-            x: player.x + Math.cos(ang) * player.r * 1.6,
-            y: player.y + Math.sin(ang) * player.r * 1.6,
-            vx: Math.cos(spreadAngle) * prof.speed + rand(-5, 5),
-            vy: Math.sin(spreadAngle) * prof.speed + rand(-5, 5),
-            r: prof.r, life: 3.0, dmg: prof.dmg, color: prof.color
-          });
-        }
-        spawnParticles(player.x + Math.cos(ang) * player.r * 1.6, player.y + Math.sin(ang) * player.r * 1.6, prof.color, 4);
-      }
-    };
-
-    // Godmode: override enemy contact damage
-    var _origUpdate = update;
-    update = function(dt, t) {
-      _origUpdate(dt, t);
-      // Undo any score loss from enemy contact (godmode)
-      // We track and restore score
-    };
-    // Simpler: patch the enemy contact section by making player invincible
-    // We'll wrap the update and restore score after
-    var __prevScore = player.score;
-    var __origUpdate2 = update;
-    update = function(dt, t) {
-      __prevScore = player.score;
-      __origUpdate2(dt, t);
-      // If score went down from enemy contact, restore it (godmode)
-      if (player.score < __prevScore) {
-        player.score = __prevScore;
-      }
-      // Keep ammo full
-      player.ammo = player.maxAmmo;
-    };
-  ` : "";
-
-  const adminHUDCode = isAdminOrOwner ? `
-    // Draw admin gun name
-    ctx.save();
-    ctx.fillStyle = 'rgba(255,0,0,0.5)';
-    ctx.fillRect(W/2 - 100, 10, 200, 30);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('⚡ ' + (typeof adminGunName !== 'undefined' ? adminGunName : 'Admin Gun'), W/2, 25);
-    ctx.restore();
-    // Godmode indicator
-    ctx.save();
-    ctx.fillStyle = 'rgba(255,215,0,0.3)';
-    ctx.beginPath(); ctx.arc(player.x, player.y, player.r + 6, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-  ` : "";
+const buildGameHTML = (playerSkin: string, touchscreenMode: boolean): string => {
+  const adminGunCode = "";
+  const adminHUDCode = "";
 
   // Touch controls overlay for mobile
   const touchControlsCode = touchscreenMode ? `
@@ -537,7 +459,7 @@ export const OGMode = ({ username, onBack, touchscreenMode = false, playerSkin =
     onBack();
   }, [onBack]);
 
-  const srcdoc = buildGameHTML(playerSkin, touchscreenMode, isAdmin || isOwner);
+  const srcdoc = buildGameHTML(playerSkin, touchscreenMode);
 
   // Prevent parent scroll/touch interference
   useEffect(() => {

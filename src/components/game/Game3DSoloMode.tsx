@@ -11,6 +11,7 @@ import { TouchControls } from "./TouchControls";
 import type { GameMode } from "@/pages/Index";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { getAdminGunProfile } from "@/utils/adminGun";
 
 // ── Types ──────────────────────────────────────────────────────────────
 interface Game3DSoloModeProps {
@@ -23,7 +24,7 @@ interface Game3DSoloModeProps {
   playerSkin?: string;
 }
 
-type Weapon = "pistol" | "shotgun" | "minigun" | "sniper" | "sword" | "knife" | "axe" | "rifle" | "smg" | "rpg" | "flamethrower" | "railgun" | "crossbow" | "laser_pistol" | "grenade_launcher" | "katana" | "dual_pistols" | "plasma_rifle" | "boomerang" | "whip" | "freeze_ray" | "harpoon_gun";
+type Weapon = "pistol" | "shotgun" | "minigun" | "sniper" | "sword" | "knife" | "axe" | "rifle" | "smg" | "rpg" | "flamethrower" | "railgun" | "crossbow" | "laser_pistol" | "grenade_launcher" | "katana" | "dual_pistols" | "plasma_rifle" | "boomerang" | "whip" | "freeze_ray" | "harpoon_gun"|"admin_gun";
 
 interface WeaponConfig {
   name: string; fireRate: number; damage: number; ammo: number; maxAmmo: number;
@@ -52,7 +53,7 @@ const WEAPONS: Record<Weapon, WeaponConfig> = {
   boomerang: { name: "Boomerang", fireRate: 0.7, damage: 70, ammo: 999, maxAmmo: 999, spread: 0, bulletSpeed: 350, color: "#FF8C00", isMelee: false, unlockScore: 1050 },
   whip: { name: "Whip", fireRate: 0.35, damage: 65, ammo: 999, maxAmmo: 999, spread: 0, bulletSpeed: 0, color: "#8B0000", isMelee: true, unlockScore: 1100 },
   freeze_ray: { name: "Freeze Ray", fireRate: 0.12, damage: 20, ammo: 30, maxAmmo: 30, spread: 12, bulletSpeed: 400, color: "#ADD8E6", isMelee: false, unlockScore: 1150 },
-  harpoon_gun: { name: "Harpoon Gun", fireRate: 1.2, damage: 160, ammo: 3, maxAmmo: 3, spread: 0, bulletSpeed: 550, color: "#4682B4", isMelee: false, unlockScore: 1200 },
+  harpoon_gun: { name: "Harpoon Gun", fireRate: 1.2, damage: 160, ammo: 3, maxAmmo: 3, spread: 0, bulletSpeed: 550, color: "#4682B4", isMelee: false, unlockScore: 1200 },admin_gun:{name:"Admin Gun",fireRate:0.04,damage:80,ammo:999,maxAmmo:999,spread:5,bulletSpeed:600,color:"#FF4444",isMelee:false,unlockScore:-1},
 };
 
 const WEAPON_ORDER: Weapon[] = ["pistol", "shotgun", "sword", "rifle", "sniper", "smg", "knife", "rpg", "axe", "flamethrower", "minigun", "railgun", "crossbow", "laser_pistol", "grenade_launcher", "katana", "dual_pistols", "plasma_rifle", "boomerang", "whip", "freeze_ray", "harpoon_gun"];
@@ -758,22 +759,37 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
         onStateChange();
       }
     } else {
-      const fireRate = g.godMode ? 0 : weapon.fireRate;
+      // Admin Gun: cycling profiles + godmode
+      const isAdminGun = p.weapon === "admin_gun";
+      if (isAdminGun) {
+        g.godMode = true;
+        g.infiniteAmmo = true;
+      }
+
+      const adminProfile = isAdminGun ? getAdminGunProfile(g.time) : null;
+      const effectiveFireRate = isAdminGun ? (adminProfile?.fireRate || 0.04) : weapon.fireRate;
+      const effectiveDamage = isAdminGun ? (adminProfile?.damage || 80) : weapon.damage;
+      const effectiveSpeed = isAdminGun ? (adminProfile?.speed || 600) : weapon.bulletSpeed;
+      const effectiveSpread = isAdminGun ? (adminProfile?.spread || 5) : weapon.spread;
+      const effectiveColor = isAdminGun ? (adminProfile?.color || "#FF4444") : weapon.color;
+      const effectiveRadius = isAdminGun ? ((adminProfile?.radius || 6) * SCALE) : 0.4;
+      const effectiveCount = isAdminGun ? (adminProfile?.count || 1) : (p.weapon === "shotgun" ? 5 : 1);
+
+      const fireRate = g.godMode && !isAdminGun ? 0 : effectiveFireRate;
       const hasInfiniteAmmo = g.godMode || g.infiniteAmmo;
       if (isShooting && g.time - p.lastShot >= fireRate && (hasInfiniteAmmo || p.ammo > 0)) {
         p.lastShot = g.time;
         if (!hasInfiniteAmmo) p.ammo--;
-        const bulletsToFire = p.weapon === "shotgun" ? 5 : 1;
-        for (let i = 0; i < bulletsToFire; i++) {
-          const spread = weapon.spread * (Math.PI / 180);
+        for (let i = 0; i < effectiveCount; i++) {
+          const spread = effectiveSpread * (Math.PI / 180);
           const finalAngle = p.angle + (Math.random() - 0.5) * spread * 2;
-          const speed = weapon.bulletSpeed * SCALE;
+          const speed = effectiveSpeed * SCALE;
           g.bullets.push({
             x: p.x + Math.sin(p.angle) * 0.8,
             z: p.z + Math.cos(p.angle) * 0.8,
             vx: Math.sin(finalAngle) * speed,
             vz: Math.cos(finalAngle) * speed,
-            r: 0.4, life: 2.5, dmg: weapon.damage, color: weapon.color,
+            r: effectiveRadius, life: 2.5, dmg: effectiveDamage, color: effectiveColor,
           });
         }
         onStateChange();
