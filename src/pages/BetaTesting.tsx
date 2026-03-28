@@ -37,6 +37,7 @@ const BetaTesting = () => {
   const [username, setUsername] = useState("");
   const [tasks, setTasks] = useState<BetaTask[]>([]);
   const [betaUpdates, setBetaUpdates] = useState<BetaUpdate[]>([]);
+  const [betaPreviewUrl, setBetaPreviewUrl] = useState<string | null>(null);
   const [requestTitle, setRequestTitle] = useState("");
   const [requestDescription, setRequestDescription] = useState("");
   const [submitting, setSubmitting] = useState(false);
