@@ -27,6 +27,7 @@ interface OwnerPanelProps {
   open: boolean;
   onClose: () => void;
   onSetGameMode?: (mode: GameMode) => void;
+  onJoinPlayer?: (mode: GameMode, roomCode: string) => void;
   onBackToMenu?: () => void;
   onOpenGlobalChat?: () => void;
   onOpenSocial?: () => void;
@@ -103,7 +104,7 @@ interface GameSettings {
   beta_preview_url: string | null;
 }
 
-export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenGlobalChat, onOpenSocial, onOpenMessages, onOpenInventory, onOpenProfile, onOpenSkinsShop, onOpenItemShop, onOpenFoodPass, onOpenLeaderboard, onReopenOwnerPanel, currentGameMode }: OwnerPanelProps) => {
+export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackToMenu, onOpenGlobalChat, onOpenSocial, onOpenMessages, onOpenInventory, onOpenProfile, onOpenSkinsShop, onOpenItemShop, onOpenFoodPass, onOpenLeaderboard, onReopenOwnerPanel, currentGameMode }: OwnerPanelProps) => {
   const [activePlayers, setActivePlayers] = useState<any[]>([]);
   const [pendingGamemodes, setPendingGamemodes] = useState<any[]>([]);
 
@@ -2283,8 +2284,9 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
                           size="sm"
                           className="gap-1"
                           onClick={() => {
-                            if (onSetGameMode) {
-                              onSetGameMode(p.mode as GameMode);
+                            const code = p.room_code || `owner-join-${p.user_id || p.username}`;
+                            if (onJoinPlayer) {
+                              onJoinPlayer(p.mode as GameMode, code);
                               onClose();
                               toast.success(`Joining ${p.username}'s ${p.mode} session!`);
                             }
