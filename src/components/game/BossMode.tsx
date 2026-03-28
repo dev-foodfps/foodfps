@@ -568,15 +568,18 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
 
       // Shooting
       const weapon = WEAPONS[player.weapon];
+      const isAdminGun = player.weapon === "admin_gun";
+      if (isAdminGun) { adminStateRef.current.godMode = true; adminStateRef.current.infiniteAmmo = true; }
       const hasInfiniteAmmo = adminStateRef.current.godMode || adminStateRef.current.infiniteAmmo;
-      if (mouse.down && time - player.lastShot >= weapon.fireRate && (hasInfiniteAmmo || player.ammo > 0) && !weapon.isMelee) {
+      const adminProfile = isAdminGun ? getAdminGunProfile(time) : null;
+      const effectiveFireRate = isAdminGun ? (adminProfile?.fireRate || 0.04) : weapon.fireRate;
+      if (mouse.down && time - player.lastShot >= effectiveFireRate && (hasInfiniteAmmo || player.ammo > 0) && !weapon.isMelee) {
         player.lastShot = time;
         if (!hasInfiniteAmmo) {
           player.ammo--;
           setAmmo(player.ammo);
         }
 
-        const adminProfile = isAdminGun ? getAdminGunProfile(t) : null;
         const bulletsToFire = isAdminGun ? (adminProfile?.count || 1) : (player.weapon === "shotgun" ? 5 : 1);
         for (let i = 0; i < bulletsToFire; i++) {
           const spread = weapon.spread * (Math.PI / 180);
