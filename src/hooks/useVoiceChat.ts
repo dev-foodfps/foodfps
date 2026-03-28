@@ -125,7 +125,12 @@ export const useVoiceChat = (userId: string, username: string) => {
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === "disconnected" || pc.connectionState === "failed") {
         peerConnectionsRef.current.delete(remoteUserId);
-        remoteAudiosRef.current.get(remoteUserId)?.pause();
+        const remoteAudio = remoteAudiosRef.current.get(remoteUserId);
+        if (remoteAudio) {
+          remoteAudio.pause();
+          remoteAudio.srcObject = null;
+          if (remoteAudio.parentNode) remoteAudio.parentNode.removeChild(remoteAudio);
+        }
         remoteAudiosRef.current.delete(remoteUserId);
         setConnectedUsers(prev => prev.filter(u => u.userId !== remoteUserId));
       }
