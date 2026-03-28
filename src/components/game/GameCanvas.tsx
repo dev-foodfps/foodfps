@@ -352,11 +352,17 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     checkOwnerStatus();
   }, []);
 
+  const isAdminOrOwnerRef = useRef(false);
+  const adminGunActiveRef = useRef(false);
+
   const checkOwnerStatus = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
-    const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "owner").maybeSingle();
-    if (data) setIsOwnerUser(true);
+    const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).in("role", ["owner", "admin"]);
+    if (data && data.length > 0) {
+      isAdminOrOwnerRef.current = true;
+      if (data.some(r => r.role === "owner")) setIsOwnerUser(true);
+    }
   };
 
   // Ctrl key listener for crosshair cursor
