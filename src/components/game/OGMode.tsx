@@ -420,6 +420,8 @@ export const OGMode = ({ username, onBack, touchscreenMode, playerSkin = "#FFF3D
           onShoot={handleTouchShoot}
           onAim={handleTouchAim}
           onReload={handleReload}
+          canvasWidth={window.innerWidth}
+          canvasHeight={window.innerHeight}
         />
       )}
     </div>
