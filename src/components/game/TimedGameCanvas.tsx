@@ -32,6 +32,7 @@ const WEAPONS: Record<Weapon, { name: string; fireRate: number; damage: number; 
   sword: { name: "Sword", fireRate: 0.4, damage: 80, ammo: 999, maxAmmo: 999, spread: 0, bulletSpeed: 0, color: "#C0C0C0", isMelee: true },
   sniper: { name: "Sniper", fireRate: 1.0, damage: 120, ammo: 5, maxAmmo: 5, spread: 0, bulletSpeed: 800, color: "#A6FFB3", isMelee: false },
   minigun: { name: "Minigun", fireRate: 0.05, damage: 20, ammo: 100, maxAmmo: 100, spread: 20, bulletSpeed: 500, color: "#6BAFFF", isMelee: false },
+  admin_gun: { name: "Admin Gun", fireRate: 0.04, damage: 80, ammo: 999, maxAmmo: 999, spread: 5, bulletSpeed: 600, color: "#FF4444", isMelee: false },
 };
 
 const WEAPON_ORDER: Weapon[] = ["pistol", "shotgun", "sword", "sniper", "minigun"];
