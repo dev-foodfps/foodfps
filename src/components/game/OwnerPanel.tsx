@@ -2284,8 +2284,9 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
                           size="sm"
                           className="gap-1"
                           onClick={() => {
-                            if (onSetGameMode) {
-                              onSetGameMode(p.mode as GameMode);
+                            const code = p.room_code || `owner-join-${p.user_id || p.username}`;
+                            if (onJoinPlayer) {
+                              onJoinPlayer(p.mode as GameMode, code);
                               onClose();
                               toast.success(`Joining ${p.username}'s ${p.mode} session!`);
                             }
