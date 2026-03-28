@@ -346,7 +346,8 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
         ranked_disabled: (data as any).ranked_disabled || false,
         school_disabled_message: (data as any).school_disabled_message || null,
         normal_disabled_message: (data as any).normal_disabled_message || null,
-        lobby_background: (data as any).lobby_background || "default"
+        lobby_background: (data as any).lobby_background || "default",
+        beta_preview_url: (data as any).beta_preview_url || null
       });
       setSchoolDisabledMsg((data as any).school_disabled_message || "");
       setNormalDisabledMsg((data as any).normal_disabled_message || "");
