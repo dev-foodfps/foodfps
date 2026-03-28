@@ -1870,6 +1870,17 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       ctx.translate(player.x, player.y);
       ctx.rotate(player.angle);
       
+      // Admin gun golden aura
+      if (player.weapon === "admin_gun") {
+        ctx.save();
+        ctx.globalAlpha = 0.3;
+        ctx.fillStyle = "#FFD700";
+        ctx.beginPath();
+        ctx.arc(0, 0, player.r + 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      
       // Spawn immunity glow
       if (isImmune) {
         ctx.strokeStyle = "#FFD700";
@@ -1887,13 +1898,30 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       ctx.beginPath();
       ctx.arc(player.r * 0.45, -4, 3.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = WEAPONS[player.weapon].color;
+      
+      // Weapon color - for admin gun, use current cycling profile color
+      const weaponDrawColor = player.weapon === "admin_gun" ? getAdminGunProfile(time).color : WEAPONS[player.weapon].color;
+      ctx.fillStyle = weaponDrawColor;
       if (WEAPONS[player.weapon].isMelee) {
         ctx.fillRect(player.r - 2, -3, 25, 6);
       } else {
         ctx.fillRect(player.r - 2, -6, 18, 12);
       }
       ctx.restore();
+
+      // Admin gun HUD overlay
+      if (player.weapon === "admin_gun") {
+        ctx.save();
+        const profile = getAdminGunProfile(time);
+        ctx.fillStyle = "rgba(255,0,0,0.5)";
+        ctx.fillRect(W / 2 - 100, 10, 200, 30);
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 14px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("\u26A1 " + profile.name, W / 2, 25);
+        ctx.restore();
+      }
 
       // Draw other players (multiplayer) - Enhanced visibility
       if (mode === "host" || mode === "join") {
