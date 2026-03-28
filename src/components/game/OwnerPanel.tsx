@@ -104,7 +104,7 @@ interface GameSettings {
   beta_preview_url: string | null;
 }
 
-export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenGlobalChat, onOpenSocial, onOpenMessages, onOpenInventory, onOpenProfile, onOpenSkinsShop, onOpenItemShop, onOpenFoodPass, onOpenLeaderboard, onReopenOwnerPanel, currentGameMode }: OwnerPanelProps) => {
+export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackToMenu, onOpenGlobalChat, onOpenSocial, onOpenMessages, onOpenInventory, onOpenProfile, onOpenSkinsShop, onOpenItemShop, onOpenFoodPass, onOpenLeaderboard, onReopenOwnerPanel, currentGameMode }: OwnerPanelProps) => {
   const [activePlayers, setActivePlayers] = useState<any[]>([]);
   const [pendingGamemodes, setPendingGamemodes] = useState<any[]>([]);
 
