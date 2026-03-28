@@ -171,11 +171,23 @@ export const VoiceChatButton = ({ userId, username, userRole = "user" }: VoiceCh
     if (!trimmed) { toast.error("Channel name required"); return; }
     if (trimmed.length > 30) { toast.error("Max 30 characters"); return; }
 
+    const { data: authData } = await supabase.auth.getUser();
+    const creatorId = authData.user?.id;
+    if (!creatorId) {
+      toast.error("You must be logged in to create a channel");
+      return;
+    }
+
     const { error } = await supabase
       .from("voice_channels")
-      .insert({ name: trimmed, creator_id: userId, is_public: newChannelPublic });
+      .insert({ name: trimmed, creator_id: creatorId, is_public: newChannelPublic });
 
-    if (error) { toast.error("Failed to create channel"); return; }
+    if (error) {
+      console.error("voice channel create failed", error);
+      toast.error(error.message || "Failed to create channel");
+      return;
+    }
+
     toast.success(`Channel "${trimmed}" created!`);
     setNewChannelName("");
     setShowCreateChannel(false);
