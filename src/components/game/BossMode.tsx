@@ -18,7 +18,7 @@ interface BossModeProps {
   partyCode?: string | null;
 }
 
-type Weapon = "pistol" | "shotgun" | "minigun" | "sniper" | "sword" | "knife" | "axe" | "rifle" | "smg" | "rpg" | "flamethrower" | "railgun";
+type Weapon = "pistol" | "shotgun" | "minigun" | "sniper" | "sword" | "knife" | "axe" | "rifle" | "smg" | "rpg" | "flamethrower" | "railgun"|"admin_gun";
 
 interface WeaponConfig {
   name: string;

@@ -24,7 +24,7 @@ interface GameResult {
   isWinner: boolean;
 }
 
-type Weapon = "pistol" | "shotgun" | "minigun" | "sniper" | "sword";
+type Weapon = "pistol" | "shotgun" | "minigun" | "sniper" | "sword"|"admin_gun";
 
 const WEAPONS: Record<Weapon, { name: string; fireRate: number; damage: number; ammo: number; maxAmmo: number; spread: number; bulletSpeed: number; color: string; isMelee: boolean }> = {
   pistol: { name: "Pistol", fireRate: 0.18, damage: 40, ammo: 10, maxAmmo: 10, spread: 10, bulletSpeed: 420, color: "#FFB84D", isMelee: false },
