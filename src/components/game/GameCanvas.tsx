@@ -988,7 +988,20 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       const weapon = WEAPONS[player.weapon];
       const isMultiplayerCoopMelee = (mode === "host" || mode === "join") && coopModeRef.current;
       
-      if (weapon.isMelee) {
+      // Admin Gun: cycling profiles + godmode + infinite ammo
+      const isAdminGun = player.weapon === "admin_gun";
+      if (isAdminGun) {
+        adminGunActiveRef.current = true;
+        adminStateRef.current.godMode = true;
+        adminStateRef.current.infiniteAmmo = true;
+      } else if (adminGunActiveRef.current) {
+        // Was admin gun, switched away — disable godmode
+        adminGunActiveRef.current = false;
+        adminStateRef.current.godMode = false;
+        adminStateRef.current.infiniteAmmo = false;
+      }
+
+      if (weapon.isMelee && !isAdminGun) {
         if (mouse.down && t - player.lastMelee >= weapon.fireRate) {
           player.lastMelee = t;
           const meleeRange = 50;
@@ -1003,7 +1016,6 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
             const angleDiff = Math.abs(angleToEnemy - player.angle);
             
             if (dist <= meleeRange && angleDiff < 0.5) {
-              // Apply double damage power
               const damageMultiplier = specialPowerRef.current === "double_damage" ? 2 : 1;
               e.hp -= weapon.damage * damageMultiplier;
               e.stun = 0.6;
@@ -1022,7 +1034,6 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
                   player.hp = Math.min(player.maxHp, player.hp + soloVariant.lifeSteal);
                   setHealth(player.hp);
                 }
-                // Broadcast enemy kill in coop mode
                 if (isMultiplayerCoopMelee && e.id) {
                   broadcastEnemyKilledRef.current(e.id, username);
                 }
@@ -1034,8 +1045,36 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         return;
       }
 
-      const fireRate = adminStateRef.current.godMode ? 0 : weapon.fireRate;
-      const hasInfiniteAmmo = adminStateRef.current.godMode || adminStateRef.current.infiniteAmmo;
+      // Get effective weapon stats (admin gun uses cycling profiles)
+      let effectiveFireRate: number;
+      let effectiveDamage: number;
+      let effectiveSpeed: number;
+      let effectiveSpread: number;
+      let effectiveColor: string;
+      let effectiveRadius: number;
+      let effectiveCount: number;
+
+      if (isAdminGun) {
+        const profile = getAdminGunProfile(t);
+        effectiveFireRate = profile.fireRate;
+        effectiveDamage = profile.damage;
+        effectiveSpeed = profile.speed;
+        effectiveSpread = profile.spread;
+        effectiveColor = profile.color;
+        effectiveRadius = profile.radius;
+        effectiveCount = profile.count;
+      } else {
+        effectiveFireRate = weapon.fireRate;
+        effectiveDamage = weapon.damage;
+        effectiveSpeed = weapon.bulletSpeed;
+        effectiveSpread = weapon.spread;
+        effectiveColor = weapon.color;
+        effectiveRadius = player.weapon === "sniper" ? 6 : 8;
+        effectiveCount = player.weapon === "shotgun" ? 5 : 1;
+      }
+
+      const fireRate = (adminStateRef.current.godMode && !isAdminGun) ? 0 : effectiveFireRate;
+      const hasInfiniteAmmo = adminStateRef.current.godMode || adminStateRef.current.infiniteAmmo || isAdminGun;
       if (mouse.down && t - player.lastShot >= fireRate && (hasInfiniteAmmo || player.ammo > 0)) {
         player.lastShot = t;
         if (!hasInfiniteAmmo) {
@@ -1043,23 +1082,21 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           setAmmo(player.ammo);
         }
 
-        const bulletsToFire = player.weapon === "shotgun" ? 5 : 1;
-        for (let i = 0; i < bulletsToFire; i++) {
+        for (let i = 0; i < effectiveCount; i++) {
           const ang = player.angle;
-          const spread = weapon.spread * (Math.PI / 180);
+          const spread = effectiveSpread * (Math.PI / 180);
           const finalAngle = ang + rand(-spread, spread);
-          const speed = weapon.bulletSpeed * (soloVariant?.bulletSpeedMult ?? 1);
-          // Apply double damage power to bullets
+          const speed = effectiveSpeed * (soloVariant?.bulletSpeedMult ?? 1);
           const damageMultiplier = specialPowerRef.current === "double_damage" ? 2 : 1;
           const newBullet = {
             x: player.x + Math.cos(ang) * player.r * 1.6,
             y: player.y + Math.sin(ang) * player.r * 1.6,
             vx: Math.cos(finalAngle) * speed,
             vy: Math.sin(finalAngle) * speed,
-            r: player.weapon === "sniper" ? 6 : 8,
+            r: effectiveRadius,
             life: 2.5,
-            dmg: weapon.damage * damageMultiplier,
-            color: weapon.color,
+            dmg: effectiveDamage * damageMultiplier,
+            color: effectiveColor,
             createdAt: t,
           };
           bullets.push(newBullet);
@@ -1077,7 +1114,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
             });
           }
         }
-        spawnParticles(player.x + Math.cos(player.angle) * player.r * 1.6, player.y + Math.sin(player.angle) * player.r * 1.6, weapon.color, 6);
+        spawnParticles(player.x + Math.cos(player.angle) * player.r * 1.6, player.y + Math.sin(player.angle) * player.r * 1.6, effectiveColor, 6);
       }
     };
 
