@@ -6,6 +6,7 @@ import { TouchControls } from "./TouchControls";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useMultiplayer } from "@/hooks/useMultiplayer";
+import { getAdminGunProfile } from "@/utils/adminGun";
 
 interface TimedGameCanvasProps {
   username: string;

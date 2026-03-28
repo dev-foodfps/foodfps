@@ -8,6 +8,7 @@ import { AdminChat } from "./AdminChat";
 import { TouchControls } from "./TouchControls";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { getAdminGunProfile } from "@/utils/adminGun";
 
 interface YouVsMeModeProps {
   username: string;
@@ -339,7 +340,8 @@ export const YouVsMeMode = ({ username, onBack, touchscreenMode = false, playerS
           player.ammo--;
           setAmmo(player.ammo);
 
-          const bulletsToFire = player.weapon === "shotgun" ? 5 : 1;
+          const adminProfile = isAdminGun ? getAdminGunProfile(t) : null;
+        const bulletsToFire = isAdminGun ? (adminProfile?.count || 1) : (player.weapon === "shotgun" ? 5 : 1);
           for (let i = 0; i < bulletsToFire; i++) {
             const spread = weapon.spread * (Math.PI / 180);
             const finalAngle = player.angle + rand(-spread, spread);

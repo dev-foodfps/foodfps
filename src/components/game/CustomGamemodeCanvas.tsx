@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Shield } from "lucide-react";
+import { getAdminGunProfile } from "@/utils/adminGun";
 
 interface CustomGamemodeConfig {
   name: string;

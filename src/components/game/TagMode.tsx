@@ -6,6 +6,7 @@ import { TouchControls } from "./TouchControls";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { usePartySync } from "@/hooks/usePartySync";
+import { getAdminGunProfile } from "@/utils/adminGun";
 
 interface TagModeProps { username: string; onBack: () => void; adminAbuseEvents?: { event_type: string; expires_at: string }[]; touchscreenMode?: boolean; playerSkin?: string; partyCode?: string | null; }
 type Weapon = "pistol"|"shotgun"|"minigun"|"sniper"|"sword"|"knife"|"axe"|"rifle"|"smg"|"rpg"|"flamethrower"|"railgun"|"crossbow"|"laser_pistol"|"grenade_launcher"|"katana"|"dual_pistols"|"plasma_rifle"|"boomerang"|"whip"|"freeze_ray"|"harpoon_gun"|"admin_gun";
@@ -33,6 +34,7 @@ export const TagMode = ({ username, onBack, adminAbuseEvents = [], touchscreenMo
   const [isIt, setIsIt] = useState(true);
   const [hasPermission, setHasPermission] = useState(false);
 
+  const adminGunActiveRef = useRef(false);
   const adminStateRef = useRef({ active: false, godMode: false, speedMultiplier: 1, infiniteAmmo: false });
   const gameStateRef = useRef<any>({ enemies: [], pickups: [] });
   const playerRef = useRef<any>(null);
@@ -86,6 +88,17 @@ export const TagMode = ({ username, onBack, adminAbuseEvents = [], touchscreenMo
     const spawnParticles = (x: number, y: number, color: string, count = 10) => { for (let i = 0; i < count; i++) particles.push({ x, y, vx: rand(-120, 120), vy: rand(-120, 120), life: rand(0.3, 0.9), color }); };
 
     const tryShoot = (t: number) => {
+      // Admin Gun: cycling profiles + godmode + infinite ammo
+      const isAdminGun = player.weapon === "admin_gun";
+      if (isAdminGun) {
+        adminGunActiveRef.current = true;
+        adminStateRef.current.godMode = true;
+        adminStateRef.current.infiniteAmmo = true;
+      } else if (adminGunActiveRef.current) {
+        adminGunActiveRef.current = false;
+        adminStateRef.current.godMode = false;
+        adminStateRef.current.infiniteAmmo = false;
+      }
       const weapon = WEAPONS[player.weapon];
       if (weapon.isMelee) {
         if (mouse.down && t - player.lastMelee >= weapon.fireRate) {
@@ -106,7 +119,8 @@ export const TagMode = ({ username, onBack, adminAbuseEvents = [], touchscreenMo
       if (mouse.down && t - player.lastShot >= fireRate && (hasInfinite || player.ammo > 0)) {
         player.lastShot = t;
         if (!hasInfinite) { player.ammo--; setAmmo(player.ammo); }
-        const count = player.weapon === "shotgun" ? 5 : 1;
+        const adminProfile = isAdminGun ? getAdminGunProfile(t) : null;
+        const count = isAdminGun ? (adminProfile?.count || 1) : (player.weapon === "shotgun" ? 5 : 1);
         for (let i = 0; i < count; i++) {
           const spread = weapon.spread * (Math.PI / 180);
           const ang = player.angle + rand(-spread, spread);

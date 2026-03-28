@@ -6,6 +6,7 @@ import { TouchControls } from "./TouchControls";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { usePartySync } from "@/hooks/usePartySync";
+import { getAdminGunProfile } from "@/utils/adminGun";
 
 interface InfectionModeProps {
   username: string;
@@ -68,6 +69,7 @@ export const InfectionMode = ({ username, onBack, adminAbuseEvents = [], touchsc
   const [survivors, setSurvivors] = useState(8);
   const [hasPermission, setHasPermission] = useState(false);
 
+  const adminGunActiveRef = useRef(false);
   const adminStateRef = useRef({ active: false, godMode: false, speedMultiplier: 1, infiniteAmmo: false });
   const gameStateRef = useRef<any>({ enemies: [], pickups: [], W: 960, H: 640 });
   const playerRef = useRef<any>(null);
@@ -216,6 +218,17 @@ export const InfectionMode = ({ username, onBack, adminAbuseEvents = [], touchsc
     };
 
     const tryShoot = (t: number) => {
+      // Admin Gun: cycling profiles + godmode + infinite ammo
+      const isAdminGun = player.weapon === "admin_gun";
+      if (isAdminGun) {
+        adminGunActiveRef.current = true;
+        adminStateRef.current.godMode = true;
+        adminStateRef.current.infiniteAmmo = true;
+      } else if (adminGunActiveRef.current) {
+        adminGunActiveRef.current = false;
+        adminStateRef.current.godMode = false;
+        adminStateRef.current.infiniteAmmo = false;
+      }
       const weapon = WEAPONS[player.weapon];
       if (weapon.isMelee) {
         if (mouse.down && t - player.lastMelee >= weapon.fireRate) {
@@ -246,7 +259,8 @@ export const InfectionMode = ({ username, onBack, adminAbuseEvents = [], touchsc
       if (mouse.down && t - player.lastShot >= fireRate && (hasInfinite || player.ammo > 0)) {
         player.lastShot = t;
         if (!hasInfinite) { player.ammo--; setAmmo(player.ammo); }
-        const bulletsToFire = player.weapon === "shotgun" ? 5 : 1;
+        const adminProfile = isAdminGun ? getAdminGunProfile(t) : null;
+        const bulletsToFire = isAdminGun ? (adminProfile?.count || 1) : (player.weapon === "shotgun" ? 5 : 1);
         for (let i = 0; i < bulletsToFire; i++) {
           const spread = weapon.spread * (Math.PI / 180);
           const finalAngle = player.angle + rand(-spread, spread);

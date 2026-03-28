@@ -6,6 +6,7 @@ import { TouchControls } from "./TouchControls";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { usePartySync } from "@/hooks/usePartySync";
+import { getAdminGunProfile } from "@/utils/adminGun";
 
 interface LastManStandingModeProps {
   username: string;
@@ -64,6 +65,7 @@ export const LastManStandingMode = ({ username, onBack, adminAbuseEvents = [], t
   const [placement, setPlacement] = useState(0);
   const [hasPermission, setHasPermission] = useState(false);
 
+  const adminGunActiveRef = useRef(false);
   const adminStateRef = useRef({ active: false, godMode: false, speedMultiplier: 1, infiniteAmmo: false });
   const gameStateRef = useRef<any>({ enemies: [], pickups: [], W: 960, H: 640 });
   const playerRef = useRef<any>(null);
@@ -130,6 +132,17 @@ export const LastManStandingMode = ({ username, onBack, adminAbuseEvents = [], t
     const spawnParticles = (x: number, y: number, color: string, count = 10) => { for (let i = 0; i < count; i++) particles.push({ x, y, vx: rand(-120, 120), vy: rand(-120, 120), life: rand(0.3, 0.9), color }); };
 
     const tryShoot = (t: number) => {
+      // Admin Gun: cycling profiles + godmode + infinite ammo
+      const isAdminGun = player.weapon === "admin_gun";
+      if (isAdminGun) {
+        adminGunActiveRef.current = true;
+        adminStateRef.current.godMode = true;
+        adminStateRef.current.infiniteAmmo = true;
+      } else if (adminGunActiveRef.current) {
+        adminGunActiveRef.current = false;
+        adminStateRef.current.godMode = false;
+        adminStateRef.current.infiniteAmmo = false;
+      }
       const weapon = WEAPONS[player.weapon];
       if (weapon.isMelee) {
         if (mouse.down && t - player.lastMelee >= weapon.fireRate) {
@@ -143,7 +156,8 @@ export const LastManStandingMode = ({ username, onBack, adminAbuseEvents = [], t
       const hasInfinite = adminStateRef.current.godMode || adminStateRef.current.infiniteAmmo;
       if (mouse.down && t - player.lastShot >= fireRate && (hasInfinite || player.ammo > 0)) {
         player.lastShot = t; if (!hasInfinite) { player.ammo--; setAmmo(player.ammo); }
-        const bulletsToFire = player.weapon === "shotgun" ? 5 : 1;
+        const adminProfile = isAdminGun ? getAdminGunProfile(t) : null;
+        const bulletsToFire = isAdminGun ? (adminProfile?.count || 1) : (player.weapon === "shotgun" ? 5 : 1);
         for (let i = 0; i < bulletsToFire; i++) { const spread = weapon.spread * (Math.PI / 180); const finalAngle = player.angle + rand(-spread, spread); bullets.push({ x: player.x + Math.cos(player.angle) * player.r * 1.6, y: player.y + Math.sin(player.angle) * player.r * 1.6, vx: Math.cos(finalAngle) * weapon.bulletSpeed, vy: Math.sin(finalAngle) * weapon.bulletSpeed, r: player.weapon === "sniper" ? 6 : 8, life: 2.5, dmg: weapon.damage, color: weapon.color }); }
         spawnParticles(player.x + Math.cos(player.angle) * player.r * 1.6, player.y + Math.sin(player.angle) * player.r * 1.6, weapon.color, 6);
         if (partyActive) { broadcastPartyBullets(bullets.slice(-bulletsToFire || -1).map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, color: b.color, life: b.life }))); }

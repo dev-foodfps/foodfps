@@ -6,6 +6,7 @@ import { TouchControls } from "./TouchControls";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { usePartySync } from "@/hooks/usePartySync";
+import { getAdminGunProfile } from "@/utils/adminGun";
 
 interface DodgeballModeProps {
   username: string;
@@ -65,6 +66,7 @@ export const DodgeballMode = ({ username, onBack, adminAbuseEvents = [], touchsc
   const [dodges, setDodges] = useState(0);
   const [hasPermission, setHasPermission] = useState(false);
 
+  const adminGunActiveRef = useRef(false);
   const adminStateRef = useRef({ active: false, godMode: false, speedMultiplier: 1, infiniteAmmo: false });
   const gameStateRef = useRef<any>({ enemies: [], pickups: [], W: 960, H: 640 });
   const playerRef = useRef<any>(null);

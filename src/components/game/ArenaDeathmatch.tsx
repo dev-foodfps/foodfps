@@ -5,6 +5,7 @@ import { AdminChat } from "./AdminChat";
 import { TouchControls } from "./TouchControls";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { getAdminGunProfile } from "@/utils/adminGun";
 
 interface ArenaDeathmatchProps {
   username: string;
@@ -98,6 +99,7 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
   const [opponentName, setOpponentName] = useState<string | null>(null);
   const [opponentKills, setOpponentKills] = useState(0);
 
+  const adminGunActiveRef = useRef(false);
   const adminStateRef = useRef({ active: false, godMode: false, speedMultiplier: 1, infiniteAmmo: false });
   const playerRef = useRef<any>(null);
   const spawnImmunityRef = useRef(true);
@@ -437,6 +439,17 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
     for (let i = 0; i < 3; i++) spawnPickup();
 
     const tryShoot = (t: number) => {
+      // Admin Gun: cycling profiles + godmode + infinite ammo
+      const isAdminGun = player.weapon === "admin_gun";
+      if (isAdminGun) {
+        adminGunActiveRef.current = true;
+        adminStateRef.current.godMode = true;
+        adminStateRef.current.infiniteAmmo = true;
+      } else if (adminGunActiveRef.current) {
+        adminGunActiveRef.current = false;
+        adminStateRef.current.godMode = false;
+        adminStateRef.current.infiniteAmmo = false;
+      }
       const weapon = WEAPONS[player.weapon];
       if (weapon.isMelee) {
         if (mouse.down && t - player.lastMelee >= weapon.fireRate) {
@@ -470,7 +483,8 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
       if (mouse.down && t - player.lastShot >= weapon.fireRate && (hasInfinite || player.ammo > 0)) {
         player.lastShot = t;
         if (!hasInfinite) { player.ammo--; setAmmo(player.ammo); }
-        const count = player.weapon === "shotgun" ? 5 : 1;
+        const adminProfile = isAdminGun ? getAdminGunProfile(t) : null;
+        const count = isAdminGun ? (adminProfile?.count || 1) : (player.weapon === "shotgun" ? 5 : 1);
         const newBullets: any[] = [];
         for (let i = 0; i < count; i++) {
           const spread = weapon.spread * (Math.PI / 180);

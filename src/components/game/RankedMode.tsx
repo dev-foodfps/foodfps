@@ -9,6 +9,7 @@ import { TouchControls } from "./TouchControls";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { usePartySync } from "@/hooks/usePartySync";
+import { getAdminGunProfile } from "@/utils/adminGun";
 
 interface RankedModeProps {
   username: string;
@@ -203,6 +204,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
   const spawnedCountRef = useRef(0);
   const animationFrameRef = useRef<number>();
   const lastSpawnTimeRef = useRef(0);
+  const adminGunActiveRef = useRef(false);
   const adminStateRef = useRef<AdminState>({ active: false, godMode: false, speedMultiplier: 1, infiniteAmmo: false });
   const specialPowerRef = useRef<string | null>(null);
   const teleportCooldownRef = useRef(0);
@@ -749,7 +751,8 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
             setAmmo(player.ammo);
           }
 
-          const bulletsToFire = player.weapon === "shotgun" ? 5 : 1;
+          const adminProfile = isAdminGun ? getAdminGunProfile(t) : null;
+        const bulletsToFire = isAdminGun ? (adminProfile?.count || 1) : (player.weapon === "shotgun" ? 5 : 1);
           const dmgMult = specialPowerRef.current === "double_damage" ? 2 : 1;
           
           for (let i = 0; i < bulletsToFire; i++) {
