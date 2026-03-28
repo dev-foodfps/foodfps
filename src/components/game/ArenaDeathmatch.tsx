@@ -349,8 +349,17 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
   const checkPermissions = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
-    const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").single();
-    if (data) { setHasPermission(true); adminStateRef.current.active = true; }
+    const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
+    if (data) {
+      const roles = data.map(r => r.role);
+      const isAdminOrOwner = roles.includes("admin") || roles.includes("owner");
+      if (isAdminOrOwner) {
+        setHasPermission(true);
+        adminStateRef.current.active = true;
+        // Add admin_gun to unlocked weapons
+        setUnlockedWeapons(prev => prev.includes("admin_gun") ? prev : [...prev, "admin_gun"]);
+      }
+    }
   };
 
   const loadUserProgress = async () => {
