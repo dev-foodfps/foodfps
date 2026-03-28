@@ -744,15 +744,18 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
           }
         }
       } else {
-        if (mouseRef.current.down && time - player.lastShot >= weapon.fireRate && (hasInfiniteAmmo || player.ammo > 0)) {
+        const isAdminGun = player.weapon === "admin_gun";
+        if (isAdminGun) { adminStateRef.current.godMode = true; adminStateRef.current.infiniteAmmo = true; }
+        const adminProfile = isAdminGun ? getAdminGunProfile(time) : null;
+        const effectiveFireRate = isAdminGun ? (adminProfile?.fireRate || 0.04) : weapon.fireRate;
+        if (mouseRef.current.down && time - player.lastShot >= effectiveFireRate && (hasInfiniteAmmo || player.ammo > 0)) {
           player.lastShot = time;
           if (!hasInfiniteAmmo) {
             player.ammo--;
             setAmmo(player.ammo);
           }
 
-          const adminProfile = isAdminGun ? getAdminGunProfile(t) : null;
-        const bulletsToFire = isAdminGun ? (adminProfile?.count || 1) : (player.weapon === "shotgun" ? 5 : 1);
+          const bulletsToFire = isAdminGun ? (adminProfile?.count || 1) : (player.weapon === "shotgun" ? 5 : 1);
           const dmgMult = specialPowerRef.current === "double_damage" ? 2 : 1;
           
           for (let i = 0; i < bulletsToFire; i++) {

@@ -334,14 +334,15 @@ export const YouVsMeMode = ({ username, onBack, touchscreenMode = false, playerS
 
       // Player shooting
       const weapon = WEAPONS[player.weapon as Weapon];
+      const isAdminGun = player.weapon === "admin_gun";
+      const adminProfile = isAdminGun ? getAdminGunProfile(time) : null;
       if (!weapon.isMelee) {
-        if (mouseRef.current.down && time - player.lastShot >= weapon.fireRate && player.ammo > 0) {
+        const effectiveFireRate = isAdminGun ? (adminProfile?.fireRate || 0.04) : weapon.fireRate;
+        if (mouseRef.current.down && time - player.lastShot >= effectiveFireRate && (isAdminGun || player.ammo > 0)) {
           player.lastShot = time;
-          player.ammo--;
-          setAmmo(player.ammo);
+          if (!isAdminGun) { player.ammo--; setAmmo(player.ammo); }
 
-          const adminProfile = isAdminGun ? getAdminGunProfile(t) : null;
-        const bulletsToFire = isAdminGun ? (adminProfile?.count || 1) : (player.weapon === "shotgun" ? 5 : 1);
+          const bulletsToFire = isAdminGun ? (adminProfile?.count || 1) : (player.weapon === "shotgun" ? 5 : 1);
           for (let i = 0; i < bulletsToFire; i++) {
             const spread = weapon.spread * (Math.PI / 180);
             const finalAngle = player.angle + rand(-spread, spread);
