@@ -84,6 +84,16 @@ const BetaTesting = () => {
 
     loadTasks();
     loadBetaUpdates();
+    loadBetaPreviewUrl();
+  };
+
+  const loadBetaPreviewUrl = async () => {
+    const { data } = await supabase
+      .from("game_settings")
+      .select("*")
+      .limit(1)
+      .single();
+    if (data) setBetaPreviewUrl((data as any).beta_preview_url || null);
   };
 
   const loadTasks = async () => {
