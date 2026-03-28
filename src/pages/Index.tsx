@@ -594,6 +594,7 @@ const Index = () => {
         />
       )}
       <PublicScheduleModal open={showEventSchedule} onOpenChange={setShowEventSchedule} />
+      {user && username && <VoiceChatButton userId={user.id} username={username} />}
     </div>
   );
 };
