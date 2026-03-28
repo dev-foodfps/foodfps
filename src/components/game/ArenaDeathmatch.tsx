@@ -490,6 +490,11 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
       }
 
       const hasInfinite = adminStateRef.current.godMode || adminStateRef.current.infiniteAmmo;
+      if (mouse.down && !hasInfinite && player.ammo <= 0 && !weapon.isMelee) {
+        player.ammo = player.maxAmmo;
+        setAmmo(player.ammo);
+      }
+
       if (mouse.down && t - player.lastShot >= weapon.fireRate && (hasInfinite || player.ammo > 0)) {
         player.lastShot = t;
         if (!hasInfinite) { player.ammo--; setAmmo(player.ammo); }
@@ -526,15 +531,23 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
       }
     };
     const handleKeyUp = (e: KeyboardEvent) => { keys[e.key.toLowerCase()] = false; };
-    const handleMouseMove = (e: MouseEvent) => { const r = canvas.getBoundingClientRect(); mouse.x = (e.clientX - r.left) * (W / r.width); mouse.y = (e.clientY - r.top) * (H / r.height); };
+    const handleMouseMove = (e: MouseEvent) => {
+      const r = canvas.getBoundingClientRect();
+      mouse.x = (e.clientX - r.left) * (W / r.width);
+      mouse.y = (e.clientY - r.top) * (H / r.height);
+      mouse.down = (e.buttons & 1) === 1;
+    };
     const handleMouseDown = (e: MouseEvent) => { if (e.button === 0) mouse.down = true; };
     const handleMouseUp = (e: MouseEvent) => { if (e.button === 0) mouse.down = false; };
+    const resetMouseDown = () => { mouse.down = false; };
 
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
-    canvas.addEventListener("mousemove", handleMouseMove);
-    canvas.addEventListener("mousedown", handleMouseDown);
-    canvas.addEventListener("mouseup", handleMouseUp);
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mousedown", handleMouseDown);
+    window.addEventListener("mouseup", handleMouseUp);
+    window.addEventListener("blur", resetMouseDown);
+    document.addEventListener("visibilitychange", resetMouseDown);
     canvas.addEventListener("contextmenu", e => e.preventDefault());
 
     const loop = (now: number) => {
@@ -930,9 +943,11 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
-      canvas.removeEventListener("mousemove", handleMouseMove);
-      canvas.removeEventListener("mousedown", handleMouseDown);
-      canvas.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mousedown", handleMouseDown);
+      window.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener("blur", resetMouseDown);
+      document.removeEventListener("visibilitychange", resetMouseDown);
       if (gameLoopRef.current) cancelAnimationFrame(gameLoopRef.current);
     };
   }, [unlockedWeapons, playerSkin, touchscreenMode, username]);
