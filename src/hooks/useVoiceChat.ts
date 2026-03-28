@@ -106,9 +106,18 @@ export const useVoiceChat = (userId: string, username: string) => {
         if (!audio) {
           audio = new Audio();
           audio.autoplay = true;
+          // Some browsers need the element in the DOM
+          audio.style.display = "none";
+          document.body.appendChild(audio);
           remoteAudiosRef.current.set(remoteUserId, audio);
         }
         audio.srcObject = remoteStream;
+        // Explicitly play to bypass autoplay restrictions (user already clicked mic button)
+        audio.play().catch(err => {
+          console.warn("Audio play failed, retrying:", err);
+          // Retry after a short delay
+          setTimeout(() => audio!.play().catch(() => {}), 500);
+        });
       }
     };
 
