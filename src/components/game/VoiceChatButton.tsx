@@ -72,6 +72,7 @@ export const VoiceChatButton = ({ userId, username, userRole = "user" }: VoiceCh
   };
 
   const handleMicClick = async () => {
+    if (featureLocked) { toast.error("🔒 Voice chat is locked for your role."); return; }
     if (voiceTermsAccepted === null) return;
     if (!voiceTermsAccepted) {
       setShowVoiceTerms(true);
