@@ -102,6 +102,7 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
   const adminGunActiveRef = useRef(false);
   const adminStateRef = useRef({ active: false, godMode: false, speedMultiplier: 1, infiniteAmmo: false });
   const playerRef = useRef<any>(null);
+  const deadRef = useRef(false);
   const spawnImmunityRef = useRef(true);
   const gameLoopRef = useRef<number | null>(null);
   const touchMoveRef = useRef({ x: 0, y: 0 });
@@ -594,7 +595,8 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
       }
 
       // ── Death ──
-      if (player.hp <= 0 && !adminStateRef.current.godMode && !gameOverRef.current) {
+      if (player.hp <= 0 && !adminStateRef.current.godMode && !gameOverRef.current && !deadRef.current) {
+        deadRef.current = true;
         // Notify opponent they got the kill
         matchChannelRef.current?.send({
           type: "broadcast",
@@ -612,6 +614,7 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
             const nx = rand(60, W - 60);
             const ny = rand(60, H - 60);
             player.x = nx; player.y = ny; player.hp = 100;
+            deadRef.current = false;
             setHealth(100);
             spawnImmunityRef.current = true; setSpawnImmunity(true);
             setTimeout(() => { spawnImmunityRef.current = false; setSpawnImmunity(false); }, 5000);
