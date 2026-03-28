@@ -11,6 +11,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 interface VoiceChatButtonProps {
   userId: string;
   username: string;
+  userRole?: string;
 }
 
 interface VoiceChannel {
@@ -22,7 +23,7 @@ interface VoiceChannel {
 
 const PUBLIC_CHANNEL_ID = "public-voice-lobby";
 
-export const VoiceChatButton = ({ userId, username }: VoiceChatButtonProps) => {
+export const VoiceChatButton = ({ userId, username, userRole = "user" }: VoiceChatButtonProps) => {
   const [voiceTermsAccepted, setVoiceTermsAccepted] = useState<boolean | null>(null);
   const [showVoiceTerms, setShowVoiceTerms] = useState(false);
   const [showPanel, setShowPanel] = useState(false);
@@ -33,8 +34,29 @@ export const VoiceChatButton = ({ userId, username }: VoiceChatButtonProps) => {
   const [inviteUsername, setInviteUsername] = useState("");
   const [reportTarget, setReportTarget] = useState<{ userId: string; username: string } | null>(null);
   const [reportReason, setReportReason] = useState("");
+  const [featureLocked, setFeatureLocked] = useState(false);
 
   const voice = useVoiceChat(userId, username);
+
+  const ROLE_HIERARCHY: Record<string, number> = { user: 0, beta_tester: 1, moderator: 2, teacher: 3, admin: 4, owner: 5 };
+
+  useEffect(() => {
+    checkFeatureLock();
+  }, [userRole]);
+
+  const checkFeatureLock = async () => {
+    const { data } = await (supabase.from("feature_locks" as any) as any)
+      .select("min_role")
+      .eq("feature_key", "voice_chat")
+      .maybeSingle();
+    if (data) {
+      const userLevel = ROLE_HIERARCHY[userRole] ?? 0;
+      const requiredLevel = ROLE_HIERARCHY[data.min_role] ?? 0;
+      setFeatureLocked(userLevel < requiredLevel);
+    } else {
+      setFeatureLocked(false);
+    }
+  };
 
   useEffect(() => {
     checkVoiceTerms();
@@ -50,6 +72,7 @@ export const VoiceChatButton = ({ userId, username }: VoiceChatButtonProps) => {
   };
 
   const handleMicClick = async () => {
+    if (featureLocked) { toast.error("🔒 Voice chat is locked for your role."); return; }
     if (voiceTermsAccepted === null) return;
     if (!voiceTermsAccepted) {
       setShowVoiceTerms(true);
