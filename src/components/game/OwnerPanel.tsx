@@ -1177,6 +1177,9 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onBackToMenu, onOpenG
             <TabsTrigger value="feature-locks" className="gap-1 text-xs">
               <Lock className="w-3 h-3" /> Feature Locks
             </TabsTrigger>
+            <TabsTrigger value="live-players" className="gap-1 text-xs">
+              <Eye className="w-3 h-3" /> Live Players ({activePlayers.length})
+            </TabsTrigger>
           </TabsList>
 
           <ScrollArea className="flex-1 p-4">
