@@ -239,24 +239,38 @@ const BetaTesting = () => {
           <TabsContent value="preview">
             <div className="space-y-4">
               {/* Embedded game preview */}
-              <Card className="bg-card border-border overflow-hidden">
-                <div className="flex items-center justify-between p-3 border-b border-border">
-                  <div className="flex items-center gap-2">
-                    <FlaskConical className="w-4 h-4 text-primary" />
-                    <span className="text-sm font-bold text-foreground">Live Game Preview</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded font-medium bg-amber-500/20 text-amber-400">LATEST BUILD</span>
+              {betaPreviewUrl ? (
+                <Card className="bg-card border-border overflow-hidden">
+                  <div className="flex items-center justify-between p-3 border-b border-border">
+                    <div className="flex items-center gap-2">
+                      <FlaskConical className="w-4 h-4 text-primary" />
+                      <span className="text-sm font-bold text-foreground">Live Game Preview</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded font-medium bg-amber-500/20 text-amber-400">LATEST BUILD</span>
+                    </div>
+                    <Button variant="secondary" size="sm" onClick={() => window.open(betaPreviewUrl, "_blank")}>
+                      <Eye className="w-3 h-3 mr-1" /> Open Fullscreen
+                    </Button>
                   </div>
-                  <Button variant="secondary" size="sm" onClick={() => navigate("/")}>
-                    <Eye className="w-3 h-3 mr-1" /> Open Fullscreen
+                  <iframe
+                    src={betaPreviewUrl}
+                    className="w-full border-0"
+                    style={{ height: "70vh" }}
+                    title="Beta Game Preview"
+                    sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+                  />
+                </Card>
+              ) : (
+                <Card className="p-8 text-center bg-card border-border">
+                  <FlaskConical className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
+                  <h3 className="text-foreground font-medium mb-1">No preview configured</h3>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    An owner needs to set a beta preview URL in the Owner Panel → Mode Settings to enable the live preview.
+                  </p>
+                  <Button variant="secondary" onClick={() => navigate("/")}>
+                    <ArrowLeft className="w-4 h-4 mr-2" /> Go to Game
                   </Button>
-                </div>
-                <iframe
-                  src="/"
-                  className="w-full border-0"
-                  style={{ height: "70vh" }}
-                  title="Beta Game Preview"
-                />
-              </Card>
+                </Card>
+              )}
 
               {/* Upcoming / beta changes */}
               <div>
