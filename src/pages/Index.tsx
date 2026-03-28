@@ -58,6 +58,7 @@ import { ImpersonationBanner } from "@/components/game/ImpersonationBanner";
 import { GamemodeCreator } from "@/components/game/GamemodeCreator";
 import { MysteryBoxModal } from "@/components/game/MysteryBoxModal";
 import { PartyModal } from "@/components/game/PartyModal";
+import { VoiceChatButton } from "@/components/game/VoiceChatButton";
 import { useParty } from "@/hooks/useParty";
 import { LoginStreakTracker } from "@/components/game/LoginStreakTracker";
 import { TermsModal } from "@/components/game/TermsModal";
@@ -593,6 +594,7 @@ const Index = () => {
         />
       )}
       <PublicScheduleModal open={showEventSchedule} onOpenChange={setShowEventSchedule} />
+      {user && username && <VoiceChatButton userId={user.id} username={username} />}
     </div>
   );
 };
