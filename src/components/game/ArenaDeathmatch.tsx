@@ -334,7 +334,7 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
   }, [isQueueing, username, playerSkin]);
 
   // ── Load user data ──
-  useEffect(() => { checkPermissions(); loadUserProgress(); }, []);
+  useEffect(() => { loadUserProgress().then(() => checkPermissions()); }, []);
 
   useEffect(() => {
     const now = new Date();
