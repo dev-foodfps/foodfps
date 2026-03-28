@@ -11,6 +11,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 interface VoiceChatButtonProps {
   userId: string;
   username: string;
+  userRole?: string;
 }
 
 interface VoiceChannel {
