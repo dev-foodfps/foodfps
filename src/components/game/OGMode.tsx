@@ -11,7 +11,7 @@ interface OGModeProps {
   isOwner?: boolean;
 }
 
-const buildGameHTML = (playerSkin: string, touchscreenMode: boolean, isAdminOrOwner: boolean): string => {
+const buildGameHTML = (playerSkin: string, touchscreenMode: boolean): string => {
   // Admin gun config: cycles through weapon profiles every second
   const adminGunCode = isAdminOrOwner ? `
     // ===== ADMIN GUN — godmode + cycling super weapons =====
