@@ -59,6 +59,7 @@ import { GamemodeCreator } from "@/components/game/GamemodeCreator";
 import { MysteryBoxModal } from "@/components/game/MysteryBoxModal";
 import { PartyModal } from "@/components/game/PartyModal";
 import { VoiceChatButton } from "@/components/game/VoiceChatButton";
+import { OGMode } from "@/components/game/OGMode";
 import { useParty } from "@/hooks/useParty";
 import { LoginStreakTracker } from "@/components/game/LoginStreakTracker";
 import { TermsModal } from "@/components/game/TermsModal";
@@ -71,7 +72,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { applyRainbowToDocument, removeRainbowFromDocument } from "@/utils/rainbowEffect";
 
-export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | null;
+export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | "og" | null;
 
 const Index = () => {
   const { user, loading } = useAuth();
@@ -144,7 +145,7 @@ const Index = () => {
   const gameStatus = useGameStatus(user?.id || null);
   const { party, createParty, joinParty, leaveParty, isInParty, partyMembers, partyCode, broadcastMode, startPartyGame, onLeaderStartGame, selectedMode } = useParty(user?.id || "", username);
 
-  const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay"]);
+  const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay", "og"]);
 
   const syncUrlForMode = (mode: GameMode) => {
     if (!mode) {
@@ -372,7 +373,7 @@ const Index = () => {
   const handleTouchscreenChange = (enabled: boolean) => { setTouchscreenMode(enabled); localStorage.setItem("foodfps_touchscreen", String(enabled)); };
   const soloBasedModes: GameMode[] = ["solo", "offline", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan"];
   // All non-lobby modes that can be 3D
-  const all3DModes: GameMode[] = [...soloBasedModes, "boss", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "ranked", "youvsme", "school", "3d-solo", "quickplay"];
+  const all3DModes: GameMode[] = [...soloBasedModes, "boss", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "ranked", "youvsme", "school", "3d-solo", "quickplay", "og"];
   // Modes that use 2D GameCanvas (solo-based modes when 3D is off)
   const twoDCanvasModes: GameMode[] = [...soloBasedModes];
   const render2DMode = () => {
@@ -419,6 +420,8 @@ const Index = () => {
         return <DemolitionMode username={username} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />;
       case "medic":
         return <MedicMode username={username} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />;
+      case "og":
+        return <OGMode username={username} onBack={handleBackToMenu} touchscreenMode={touchscreenMode} playerSkin={currentSkin} />;
       default:
         return <GameCanvas mode={gameMode as Exclude<GameMode, null | "boss">} username={username} roomCode={roomCode} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />;
     }
@@ -594,7 +597,7 @@ const Index = () => {
         />
       )}
       <PublicScheduleModal open={showEventSchedule} onOpenChange={setShowEventSchedule} />
-      {user && username && <VoiceChatButton userId={user.id} username={username} userRole={isOwner ? "owner" : isAdmin ? "admin" : isModerator ? "moderator" : isTeacher ? "teacher" : isBetaTester ? "beta_tester" : "user"} />}
+      {user && username && !gameMode && <VoiceChatButton userId={user.id} username={username} userRole={isOwner ? "owner" : isAdmin ? "admin" : isModerator ? "moderator" : isTeacher ? "teacher" : isBetaTester ? "beta_tester" : "user"} />}
     </div>
   );
 };

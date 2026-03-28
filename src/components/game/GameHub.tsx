@@ -800,6 +800,13 @@ const ALL_MODES = [
     icon: UsersIcon,
     color: "bg-teal-500/30 border-teal-500/50",
   },
+  {
+    mode: "og" as GameMode,
+    title: "OG Mode",
+    desc: "Classic top-down",
+    icon: Gamepad2,
+    color: "bg-amber-500/30 border-amber-500/50",
+  },
 ];
 
 const ModeOverlay = ({
