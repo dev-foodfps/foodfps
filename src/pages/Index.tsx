@@ -594,13 +594,7 @@ const Index = () => {
         />
       )}
       <PublicScheduleModal open={showEventSchedule} onOpenChange={setShowEventSchedule} />
-      {user && username && (() => {
-        const userRole = isOwner ? "owner" : isAdmin ? "admin" : isModerator ? "moderator" : isTeacher ? "teacher" : isBetaTester ? "beta_tester" : "user";
-        const voiceLock = gameStatus.featureLocks?.find?.((l: any) => l.feature_key === "voice_chat");
-        const ROLE_HIERARCHY: Record<string, number> = { user: 0, beta_tester: 1, moderator: 2, teacher: 3, admin: 4, owner: 5 };
-        if (voiceLock && (ROLE_HIERARCHY[userRole] ?? 0) < (ROLE_HIERARCHY[voiceLock.min_role] ?? 0)) return null;
-        return <VoiceChatButton userId={user.id} username={username} />;
-      })()}
+      {user && username && <VoiceChatButton userId={user.id} username={username} userRole={isOwner ? "owner" : isAdmin ? "admin" : isModerator ? "moderator" : isTeacher ? "teacher" : isBetaTester ? "beta_tester" : "user"} />}
     </div>
   );
 };
