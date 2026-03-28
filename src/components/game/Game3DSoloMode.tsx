@@ -11,6 +11,7 @@ import { TouchControls } from "./TouchControls";
 import type { GameMode } from "@/pages/Index";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { getAdminGunProfile } from "@/utils/adminGun";
 
 // ── Types ──────────────────────────────────────────────────────────────
 interface Game3DSoloModeProps {
