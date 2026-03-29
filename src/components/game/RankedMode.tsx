@@ -69,58 +69,65 @@ const WEAPONS: Record<Weapon, WeaponConfig> = {
 
 const WEAPON_ORDER: Weapon[] = ["pistol", "shotgun", "sword", "rifle", "sniper", "smg", "knife", "rpg", "axe", "flamethrower", "minigun", "railgun", "crossbow", "laser_pistol", "grenade_launcher", "katana", "dual_pistols", "plasma_rifle", "boomerang", "whip", "freeze_ray", "harpoon_gun"];
 
-const WAVE_CONFIG = [
-  { count: 8, types: ["normal"], spawnDelay: 1000, hpMultiplier: 1 },
-  { count: 12, types: ["normal", "fast"], spawnDelay: 800, hpMultiplier: 1.2 },
-  { count: 15, types: ["normal", "fast", "tank"], spawnDelay: 600, hpMultiplier: 1.4 },
-  { count: 18, types: ["normal", "fast", "tank"], spawnDelay: 500, hpMultiplier: 1.6 },
-  { count: 20, types: ["fast", "tank", "elite"], spawnDelay: 400, hpMultiplier: 1.8 },
-  { count: 25, types: ["fast", "tank", "elite"], spawnDelay: 350, hpMultiplier: 2.0 },
-  { count: 30, types: ["tank", "elite"], spawnDelay: 300, hpMultiplier: 2.5 },
-  { count: 35, types: ["tank", "elite"], spawnDelay: 250, hpMultiplier: 3.0 },
-  { count: 40, types: ["elite"], spawnDelay: 200, hpMultiplier: 3.5 },
-  { count: 50, types: ["elite"], spawnDelay: 180, hpMultiplier: 4.0 },
-];
+const TOTAL_WAVES = 100;
+
+const generateWaveConfig = (wave: number) => {
+  if (wave === 100) {
+    // Ultimate Boss wave
+    return { count: 1, types: ["ultimate_boss"], spawnDelay: 100, hpMultiplier: 1 };
+  }
+  const baseCount = Math.min(8 + wave * 2, 80);
+  const spawnDelay = Math.max(100, 1000 - wave * 9);
+  const hpMult = 1 + (wave - 1) * 0.15;
+  let types: string[];
+  if (wave <= 5) types = ["normal"];
+  else if (wave <= 15) types = ["normal", "fast"];
+  else if (wave <= 30) types = ["normal", "fast", "tank"];
+  else if (wave <= 50) types = ["fast", "tank", "elite"];
+  else if (wave <= 75) types = ["tank", "elite"];
+  else types = ["elite"];
+  return { count: baseCount, types, spawnDelay, hpMultiplier: hpMult };
+};
 
 const RANK_THRESHOLDS = [
   { rank: "unranked", minWaves: 0, tier: 1 },
   { rank: "rookie", minWaves: 1, tier: 1 },
-  { rank: "rookie", minWaves: 1, tier: 2 },
-  { rank: "rookie", minWaves: 1, tier: 3 },
-  { rank: "iron", minWaves: 2, tier: 1 },
-  { rank: "iron", minWaves: 2, tier: 2 },
-  { rank: "iron", minWaves: 2, tier: 3 },
-  { rank: "bronze", minWaves: 3, tier: 1 },
-  { rank: "bronze", minWaves: 3, tier: 2 },
-  { rank: "bronze", minWaves: 3, tier: 3 },
-  { rank: "silver", minWaves: 4, tier: 1 },
-  { rank: "silver", minWaves: 4, tier: 2 },
-  { rank: "silver", minWaves: 4, tier: 3 },
-  { rank: "gold", minWaves: 5, tier: 1 },
-  { rank: "gold", minWaves: 5, tier: 2 },
-  { rank: "gold", minWaves: 5, tier: 3 },
-  { rank: "platinum", minWaves: 6, tier: 1 },
-  { rank: "platinum", minWaves: 6, tier: 2 },
-  { rank: "platinum", minWaves: 6, tier: 3 },
-  { rank: "diamond", minWaves: 7, tier: 1 },
-  { rank: "diamond", minWaves: 7, tier: 2 },
-  { rank: "diamond", minWaves: 7, tier: 3 },
-  { rank: "master", minWaves: 8, tier: 1 },
-  { rank: "master", minWaves: 8, tier: 2 },
-  { rank: "master", minWaves: 8, tier: 3 },
-  { rank: "grandmaster", minWaves: 9, tier: 1 },
-  { rank: "grandmaster", minWaves: 9, tier: 2 },
-  { rank: "grandmaster", minWaves: 9, tier: 3 },
-  { rank: "champion", minWaves: 10, tier: 1 },
-  { rank: "champion", minWaves: 10, tier: 2 },
-  { rank: "champion", minWaves: 10, tier: 3 },
-  { rank: "pro", minWaves: 10, tier: 4 },
-  { rank: "legend", minWaves: 10, tier: 5 },
-  { rank: "mythic", minWaves: 10, tier: 6 },
-  { rank: "immortal", minWaves: 10, tier: 7 },
-  { rank: "titan", minWaves: 10, tier: 8 },
-  { rank: "apex", minWaves: 10, tier: 9 },
-  { rank: "transcendent", minWaves: 10, tier: 10 },
+  { rank: "rookie", minWaves: 2, tier: 2 },
+  { rank: "rookie", minWaves: 3, tier: 3 },
+  { rank: "iron", minWaves: 5, tier: 1 },
+  { rank: "iron", minWaves: 7, tier: 2 },
+  { rank: "iron", minWaves: 9, tier: 3 },
+  { rank: "bronze", minWaves: 11, tier: 1 },
+  { rank: "bronze", minWaves: 13, tier: 2 },
+  { rank: "bronze", minWaves: 15, tier: 3 },
+  { rank: "silver", minWaves: 18, tier: 1 },
+  { rank: "silver", minWaves: 20, tier: 2 },
+  { rank: "silver", minWaves: 22, tier: 3 },
+  { rank: "gold", minWaves: 25, tier: 1 },
+  { rank: "gold", minWaves: 28, tier: 2 },
+  { rank: "gold", minWaves: 30, tier: 3 },
+  { rank: "platinum", minWaves: 33, tier: 1 },
+  { rank: "platinum", minWaves: 36, tier: 2 },
+  { rank: "platinum", minWaves: 40, tier: 3 },
+  { rank: "diamond", minWaves: 43, tier: 1 },
+  { rank: "diamond", minWaves: 46, tier: 2 },
+  { rank: "diamond", minWaves: 50, tier: 3 },
+  { rank: "master", minWaves: 53, tier: 1 },
+  { rank: "master", minWaves: 56, tier: 2 },
+  { rank: "master", minWaves: 60, tier: 3 },
+  { rank: "grandmaster", minWaves: 63, tier: 1 },
+  { rank: "grandmaster", minWaves: 66, tier: 2 },
+  { rank: "grandmaster", minWaves: 70, tier: 3 },
+  { rank: "champion", minWaves: 73, tier: 1 },
+  { rank: "champion", minWaves: 76, tier: 2 },
+  { rank: "champion", minWaves: 80, tier: 3 },
+  { rank: "pro", minWaves: 83, tier: 1 },
+  { rank: "legend", minWaves: 86, tier: 1 },
+  { rank: "mythic", minWaves: 89, tier: 1 },
+  { rank: "immortal", minWaves: 92, tier: 1 },
+  { rank: "titan", minWaves: 95, tier: 1 },
+  { rank: "apex", minWaves: 98, tier: 1 },
+  { rank: "transcendent", minWaves: 100, tier: 1 },
 ];
 
 // Ranks at or above master earn weekly rewards
@@ -167,7 +174,7 @@ interface Enemy {
   hp: number;
   maxHp: number;
   color: string;
-  type: "normal" | "fast" | "tank" | "elite";
+  type: "normal" | "fast" | "tank" | "elite" | "ultimate_boss";
   stun: number;
   lastShot: number;
 }
@@ -311,8 +318,12 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
   };
 
   const getEnemyStats = (type: string, wave: number) => {
-    const config = WAVE_CONFIG[wave - 1] || WAVE_CONFIG[0];
+    const config = generateWaveConfig(wave);
     const hpMult = config.hpMultiplier;
+    if (type === "ultimate_boss") {
+      // Level 15 hard boss: massive HP, moderate speed, huge size
+      return { hp: Math.floor(15000 * hpMult), speed: 35, color: "#FF0000", r: 50 };
+    }
     switch (type) {
       case "fast":
         return { hp: Math.floor(40 * hpMult), speed: 120, color: "#00FF00", r: 14 };
@@ -326,8 +337,8 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
   };
 
   const spawnEnemy = useCallback((wave: number) => {
-    const waveConfig = WAVE_CONFIG[wave - 1];
-    if (!waveConfig || spawnedCountRef.current >= waveConfig.count) return;
+    const waveConfig = generateWaveConfig(wave);
+    if (spawnedCountRef.current >= waveConfig.count) return;
 
     // Use fixed canvas dimensions instead of checking canvas ref
     const W = 960;
@@ -366,7 +377,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
 
   const startWave = useCallback(() => {
     try {
-      const waveConfig = WAVE_CONFIG[currentWave - 1];
+      const waveConfig = generateWaveConfig(currentWave);
       if (!waveConfig) return;
 
       setGameState("playing");
@@ -426,7 +437,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
   const endMatch = async (victory: boolean) => {
     if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
 
-    const wavesCompleted = victory ? 10 : currentWave - 1;
+    const wavesCompleted = victory ? TOTAL_WAVES : currentWave - 1;
     const rankResult = calculateRank(wavesCompleted);
 
     if (rankResult) {
@@ -489,7 +500,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
   };
 
   const nextWave = () => {
-    if (currentWave < 10) {
+    if (currentWave < TOTAL_WAVES) {
       setCurrentWave(prev => prev + 1);
       setGameState("ready");
     } else {
@@ -663,8 +674,8 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
 
       // Spawn enemies inside game loop (timer-based)
       const wave = waveRef.current;
-      const waveConfig = WAVE_CONFIG[wave - 1];
-      if (waveConfig && spawnedCountRef.current < waveConfig.count) {
+      const waveConfig = generateWaveConfig(wave);
+      if (spawnedCountRef.current < waveConfig.count) {
         const spawnDelaySeconds = waveConfig.spawnDelay / 1000;
         if (time - lastSpawnTimeRef.current >= spawnDelaySeconds) {
           lastSpawnTimeRef.current = time;
@@ -673,7 +684,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
       }
 
       // Check wave complete
-      if (waveConfig && spawnedCountRef.current >= waveConfig.count && enemies.length === 0) {
+      if (spawnedCountRef.current >= waveConfig.count && enemies.length === 0) {
         setGameState("waveComplete");
         return;
       }
@@ -862,21 +873,27 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
         }
 
         // Enemy shooting
-        if (d < 350 && time - e.lastShot >= 3.5) {
+        const shootInterval = e.type === "ultimate_boss" ? 1.0 : 3.5;
+        const shootRange = e.type === "ultimate_boss" ? 600 : 350;
+        if (d < shootRange && time - e.lastShot >= shootInterval) {
           e.lastShot = time;
           const ang = Math.atan2(player.y - e.y, player.x - e.x);
-          // Invisibility power reduces accuracy
           const spreadMod = specialPowerRef.current === "invisibility" ? rand(-0.5, 0.5) : 0;
-          enemyBullets.push({
-            x: e.x,
-            y: e.y,
-            vx: Math.cos(ang + spreadMod) * 200,
-            vy: Math.sin(ang + spreadMod) * 200,
-            r: 6,
-            life: 3,
-            dmg: 10,
-            color: "#FF4444",
-          });
+          const bulletCount = e.type === "ultimate_boss" ? 5 : 1;
+          const bulletDmg = e.type === "ultimate_boss" ? 25 : 10;
+          for (let b = 0; b < bulletCount; b++) {
+            const bSpread = e.type === "ultimate_boss" ? rand(-0.4, 0.4) : 0;
+            enemyBullets.push({
+              x: e.x,
+              y: e.y,
+              vx: Math.cos(ang + spreadMod + bSpread) * 250,
+              vy: Math.sin(ang + spreadMod + bSpread) * 250,
+              r: e.type === "ultimate_boss" ? 10 : 6,
+              life: 3,
+              dmg: bulletDmg,
+              color: e.type === "ultimate_boss" ? "#FF0000" : "#FF4444",
+            });
+          }
         }
       }
 
@@ -974,16 +991,38 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
         ctx.beginPath();
         ctx.arc(0, 0, e.r, 0, Math.PI * 2);
         ctx.fill();
-        const hpW = 28;
-        ctx.fillStyle = "#333";
-        ctx.fillRect(-hpW / 2, -e.r - 12, hpW, 6);
-        ctx.fillStyle = e.color;
-        ctx.fillRect(-hpW / 2, -e.r - 12, hpW * Math.max(0, e.hp / e.maxHp), 6);
-        // Type indicator
-        ctx.font = "8px sans-serif";
-        ctx.fillStyle = "#fff";
-        ctx.textAlign = "center";
-        ctx.fillText(e.type[0].toUpperCase(), 0, 4);
+        // Ultimate boss gets special rendering
+        if (e.type === "ultimate_boss") {
+          // Pulsing red glow
+          ctx.save();
+          ctx.globalAlpha = 0.3 + Math.sin(time * 4) * 0.2;
+          ctx.fillStyle = "#FF0000";
+          ctx.beginPath();
+          ctx.arc(0, 0, e.r + 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          // Boss label
+          ctx.font = "bold 14px sans-serif";
+          ctx.fillStyle = "#FFD700";
+          ctx.textAlign = "center";
+          ctx.fillText("⚠ ULTIMATE BOSS ⚠", 0, -e.r - 20);
+          // Wide HP bar
+          const bossHpW = 80;
+          ctx.fillStyle = "#333";
+          ctx.fillRect(-bossHpW / 2, -e.r - 14, bossHpW, 8);
+          ctx.fillStyle = "#FF0000";
+          ctx.fillRect(-bossHpW / 2, -e.r - 14, bossHpW * Math.max(0, e.hp / e.maxHp), 8);
+        } else {
+          const hpW = 28;
+          ctx.fillStyle = "#333";
+          ctx.fillRect(-hpW / 2, -e.r - 12, hpW, 6);
+          ctx.fillStyle = e.color;
+          ctx.fillRect(-hpW / 2, -e.r - 12, hpW * Math.max(0, e.hp / e.maxHp), 6);
+          ctx.font = "8px sans-serif";
+          ctx.fillStyle = "#fff";
+          ctx.textAlign = "center";
+          ctx.fillText(e.type[0].toUpperCase(), 0, 4);
+        }
         ctx.restore();
       }
 
@@ -1088,10 +1127,10 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
           </div>
           <div className="space-y-2">
             <Badge variant="secondary" className="text-lg px-4 py-2">
-              Wave {currentWave} of 7
+              Wave {currentWave} of {TOTAL_WAVES}
             </Badge>
             <p className="text-muted-foreground">
-              {currentWave === 1 ? "Survive 7 waves to earn Pro rank!" : "Get ready for the next wave..."}
+              {currentWave === 1 ? `Survive ${TOTAL_WAVES} waves to earn Transcendent rank!` : currentWave === TOTAL_WAVES ? "⚠️ ULTIMATE BOSS AWAITS!" : "Get ready for the next wave..."}
             </p>
           </div>
           <div className="grid grid-cols-2 gap-4 text-sm">
@@ -1138,7 +1177,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
             </div>
           </div>
           <Button variant="gaming" onClick={nextWave} className="w-full">
-            {currentWave < 7 ? `Continue to Wave ${currentWave + 1}` : "Claim Victory!"}
+            {currentWave < TOTAL_WAVES ? `Continue to Wave ${currentWave + 1}${currentWave + 1 === TOTAL_WAVES ? " (ULTIMATE BOSS)" : ""}` : "Claim Victory!"}
           </Button>
         </Card>
       </div>
@@ -1184,7 +1223,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
           <div className="grid grid-cols-3 gap-4 text-sm">
             <div className="bg-secondary/50 p-3 rounded-lg">
               <p className="text-muted-foreground">Waves</p>
-              <p className="text-xl font-bold">{gameState === "victory" ? 7 : currentWave - 1}</p>
+              <p className="text-xl font-bold">{gameState === "victory" ? TOTAL_WAVES : currentWave - 1}</p>
             </div>
             <div className="bg-secondary/50 p-3 rounded-lg">
               <p className="text-muted-foreground">Score</p>
@@ -1224,7 +1263,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
       {/* HUD - Right */}
       <div className="fixed right-4 top-4 bg-card/80 backdrop-blur-sm border border-border rounded-lg p-4 space-y-3 min-w-[180px]">
         <div className="flex items-center gap-2">
-          <Badge variant="secondary">Wave {currentWave}/7</Badge>
+          <Badge variant="secondary">Wave {currentWave}/{TOTAL_WAVES}</Badge>
           <span className="text-sm text-muted-foreground">{enemiesRemaining} left</span>
         </div>
         
@@ -1270,12 +1309,12 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
       </div>
 
       {/* Weapon Hotbar - Organized layout */}
-      <div className="fixed bottom-4 left-4 right-4 flex justify-center">
+      <div className="fixed bottom-4 left-4 right-4 flex justify-center z-10">
         <div className="bg-card/90 backdrop-blur-sm border border-border rounded-lg p-2 flex gap-1 flex-wrap justify-center max-w-[600px]">
           {unlockedWeapons.slice(0, 8).map((weapon, index) => (
             <div
               key={weapon}
-              className={`w-12 h-12 rounded-lg flex flex-col items-center justify-center cursor-pointer transition-all ${
+              className={`w-10 h-10 rounded-lg flex flex-col items-center justify-center cursor-pointer transition-all ${
                 currentWeapon === weapon
                   ? "bg-primary text-primary-foreground ring-2 ring-primary"
                   : "bg-secondary hover:bg-secondary/80"
@@ -1292,15 +1331,15 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
                 }
               }}
             >
-              <span className="text-[10px] opacity-70">{index + 1}</span>
-              <span className="text-[10px] font-medium text-center leading-tight">{WEAPONS[weapon].name.slice(0, 4)}</span>
+              <span className="text-[9px] opacity-70">{index + 1}</span>
+              <span className="text-[9px] font-medium text-center leading-tight">{WEAPONS[weapon].name.slice(0, 4)}</span>
             </div>
           ))}
         </div>
       </div>
 
       {/* Buttons above hotbar */}
-      <div className="fixed bottom-20 left-1/2 -translate-x-1/2 flex gap-2">
+      <div className="fixed bottom-[72px] left-1/2 -translate-x-1/2 flex gap-2 z-20">
         <Button variant="outline" size="sm" onClick={onBack}>
           <ArrowLeft className="w-4 h-4 mr-1" />
           Exit

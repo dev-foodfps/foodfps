@@ -152,7 +152,7 @@ const Index = () => {
       await supabase.from("profiles").update({ status: "active" as any }).eq("user_id", user.id);
     };
     setActive();
-    const interval = setInterval(setActive, 60000); // heartbeat every minute
+    const interval = setInterval(setActive, 5000); // heartbeat every 5 seconds
     const setOffline = async () => {
       await supabase.from("profiles").update({ status: "offline" as any }).eq("user_id", user.id);
     };
@@ -164,25 +164,36 @@ const Index = () => {
     };
   }, [user]);
 
+  // Auto-create invisible party code for owner panel tracking
+  const [autoPartyCode, setAutoPartyCode] = useState<string | null>(null);
+  useEffect(() => {
+    if (!gameMode) { setAutoPartyCode(null); return; }
+    // Only create auto-party if not already in a real party
+    if (!isInParty) {
+      setAutoPartyCode(`auto-${Math.floor(10000 + Math.random() * 90000)}`);
+    }
+  }, [gameMode, isInParty]);
+
   // Track active game mode in active_players table
   useEffect(() => {
     if (!user || !gameMode || !username) return;
+    const effectiveRoomCode = isInParty ? partyCode : autoPartyCode;
     const upsertActive = async () => {
       await supabase.from("active_players").upsert({
         user_id: user.id,
         username,
         mode: gameMode,
+        room_code: effectiveRoomCode,
         last_seen: new Date().toISOString(),
       }, { onConflict: "user_id" });
     };
     upsertActive();
-    const interval = setInterval(upsertActive, 30000);
+    const interval = setInterval(upsertActive, 5000);
     return () => {
       clearInterval(interval);
-      // Clean up when leaving game mode
       supabase.from("active_players").delete().eq("user_id", user.id).then(() => {});
     };
-  }, [user, gameMode, username]);
+  }, [user, gameMode, username, autoPartyCode, isInParty, partyCode]);
 
   const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay", "og"]);
 
