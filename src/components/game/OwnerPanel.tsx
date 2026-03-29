@@ -203,13 +203,34 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
   };
 
   const loadActivePlayers = async () => {
-    const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
-    const { data } = await supabase
-      .from("active_players")
-      .select("*")
-      .gte("last_seen", fiveMinAgo)
-      .order("last_seen", { ascending: false });
-    if (data) setActivePlayers(data);
+    // Query profiles with status 'active', then get their active_players entry for mode info
+    const { data: activeProfiles } = await supabase
+      .from("profiles")
+      .select("user_id, username, status")
+      .eq("status", "active" as any);
+    
+    if (activeProfiles && activeProfiles.length > 0) {
+      const userIds = activeProfiles.map(p => p.user_id);
+      const { data: playerData } = await supabase
+        .from("active_players")
+        .select("*")
+        .in("user_id", userIds);
+      
+      const playerMap = new Map((playerData || []).map(p => [p.user_id, p]));
+      
+      const merged = activeProfiles.map(p => ({
+        id: p.user_id,
+        user_id: p.user_id,
+        username: p.username,
+        mode: playerMap.get(p.user_id)?.mode || "lobby",
+        room_code: playerMap.get(p.user_id)?.room_code || null,
+        last_seen: playerMap.get(p.user_id)?.last_seen || new Date().toISOString(),
+        status: p.status,
+      }));
+      setActivePlayers(merged);
+    } else {
+      setActivePlayers([]);
+    }
   };
 
   const loadFeatureLocks = async () => {
