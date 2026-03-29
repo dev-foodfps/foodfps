@@ -325,7 +325,6 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
       return { hp: Math.floor(15000 * hpMult), speed: 35, color: "#FF0000", r: 50 };
     }
     switch (type) {
-    switch (type) {
       case "fast":
         return { hp: Math.floor(40 * hpMult), speed: 120, color: "#00FF00", r: 14 };
       case "tank":
