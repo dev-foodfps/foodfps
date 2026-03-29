@@ -377,7 +377,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
 
   const startWave = useCallback(() => {
     try {
-      const waveConfig = WAVE_CONFIG[currentWave - 1];
+      const waveConfig = generateWaveConfig(currentWave);
       if (!waveConfig) return;
 
       setGameState("playing");
