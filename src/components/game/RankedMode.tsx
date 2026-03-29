@@ -986,7 +986,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
         ctx.arc(0, 0, e.r, 0, Math.PI * 2);
         ctx.fill();
         // Ultimate boss gets special rendering
-        if (e.type === "ultimate_boss" as any) {
+        if (e.type === "ultimate_boss") {
           // Pulsing red glow
           ctx.save();
           ctx.globalAlpha = 0.3 + Math.sin(time * 4) * 0.2;
