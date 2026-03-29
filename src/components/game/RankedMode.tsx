@@ -684,7 +684,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
       }
 
       // Check wave complete
-      if (waveConfig && spawnedCountRef.current >= waveConfig.count && enemies.length === 0) {
+      if (spawnedCountRef.current >= waveConfig.count && enemies.length === 0) {
         setGameState("waveComplete");
         return;
       }
