@@ -318,8 +318,13 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
   };
 
   const getEnemyStats = (type: string, wave: number) => {
-    const config = WAVE_CONFIG[wave - 1] || WAVE_CONFIG[0];
+    const config = generateWaveConfig(wave);
     const hpMult = config.hpMultiplier;
+    if (type === "ultimate_boss") {
+      // Level 15 hard boss: massive HP, moderate speed, huge size
+      return { hp: Math.floor(15000 * hpMult), speed: 35, color: "#FF0000", r: 50 };
+    }
+    switch (type) {
     switch (type) {
       case "fast":
         return { hp: Math.floor(40 * hpMult), speed: 120, color: "#00FF00", r: 14 };
