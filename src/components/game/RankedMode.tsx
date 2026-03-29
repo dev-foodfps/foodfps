@@ -500,7 +500,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
   };
 
   const nextWave = () => {
-    if (currentWave < 10) {
+    if (currentWave < TOTAL_WAVES) {
       setCurrentWave(prev => prev + 1);
       setGameState("ready");
     } else {
