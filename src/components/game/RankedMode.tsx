@@ -1235,7 +1235,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
       {/* HUD - Right */}
       <div className="fixed right-4 top-4 bg-card/80 backdrop-blur-sm border border-border rounded-lg p-4 space-y-3 min-w-[180px]">
         <div className="flex items-center gap-2">
-          <Badge variant="secondary">Wave {currentWave}/7</Badge>
+          <Badge variant="secondary">Wave {currentWave}/{TOTAL_WAVES}</Badge>
           <span className="text-sm text-muted-foreground">{enemiesRemaining} left</span>
         </div>
         
