@@ -2299,8 +2299,12 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
                             </p>
                             <p className="text-xs text-muted-foreground">
                               Playing: <span className="text-primary font-semibold">{p.mode}</span>
-                              {p.room_code && <span className="ml-1">(Room: {p.room_code})</span>}
                             </p>
+                            {p.room_code && (
+                              <p className="text-xs text-muted-foreground">
+                                Party: <span className="font-mono text-amber-400">{p.room_code}</span>
+                              </p>
+                            )}
                           </div>
                         </div>
                         <div className="flex gap-1">

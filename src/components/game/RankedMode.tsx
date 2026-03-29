@@ -69,18 +69,25 @@ const WEAPONS: Record<Weapon, WeaponConfig> = {
 
 const WEAPON_ORDER: Weapon[] = ["pistol", "shotgun", "sword", "rifle", "sniper", "smg", "knife", "rpg", "axe", "flamethrower", "minigun", "railgun", "crossbow", "laser_pistol", "grenade_launcher", "katana", "dual_pistols", "plasma_rifle", "boomerang", "whip", "freeze_ray", "harpoon_gun"];
 
-const WAVE_CONFIG = [
-  { count: 8, types: ["normal"], spawnDelay: 1000, hpMultiplier: 1 },
-  { count: 12, types: ["normal", "fast"], spawnDelay: 800, hpMultiplier: 1.2 },
-  { count: 15, types: ["normal", "fast", "tank"], spawnDelay: 600, hpMultiplier: 1.4 },
-  { count: 18, types: ["normal", "fast", "tank"], spawnDelay: 500, hpMultiplier: 1.6 },
-  { count: 20, types: ["fast", "tank", "elite"], spawnDelay: 400, hpMultiplier: 1.8 },
-  { count: 25, types: ["fast", "tank", "elite"], spawnDelay: 350, hpMultiplier: 2.0 },
-  { count: 30, types: ["tank", "elite"], spawnDelay: 300, hpMultiplier: 2.5 },
-  { count: 35, types: ["tank", "elite"], spawnDelay: 250, hpMultiplier: 3.0 },
-  { count: 40, types: ["elite"], spawnDelay: 200, hpMultiplier: 3.5 },
-  { count: 50, types: ["elite"], spawnDelay: 180, hpMultiplier: 4.0 },
-];
+const TOTAL_WAVES = 100;
+
+const generateWaveConfig = (wave: number) => {
+  if (wave === 100) {
+    // Ultimate Boss wave
+    return { count: 1, types: ["ultimate_boss"], spawnDelay: 100, hpMultiplier: 1 };
+  }
+  const baseCount = Math.min(8 + wave * 2, 80);
+  const spawnDelay = Math.max(100, 1000 - wave * 9);
+  const hpMult = 1 + (wave - 1) * 0.15;
+  let types: string[];
+  if (wave <= 5) types = ["normal"];
+  else if (wave <= 15) types = ["normal", "fast"];
+  else if (wave <= 30) types = ["normal", "fast", "tank"];
+  else if (wave <= 50) types = ["fast", "tank", "elite"];
+  else if (wave <= 75) types = ["tank", "elite"];
+  else types = ["elite"];
+  return { count: baseCount, types, spawnDelay, hpMultiplier: hpMult };
+};
 
 const RANK_THRESHOLDS = [
   { rank: "unranked", minWaves: 0, tier: 1 },
