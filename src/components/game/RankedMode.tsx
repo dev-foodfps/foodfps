@@ -985,16 +985,38 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
         ctx.beginPath();
         ctx.arc(0, 0, e.r, 0, Math.PI * 2);
         ctx.fill();
-        const hpW = 28;
-        ctx.fillStyle = "#333";
-        ctx.fillRect(-hpW / 2, -e.r - 12, hpW, 6);
-        ctx.fillStyle = e.color;
-        ctx.fillRect(-hpW / 2, -e.r - 12, hpW * Math.max(0, e.hp / e.maxHp), 6);
-        // Type indicator
-        ctx.font = "8px sans-serif";
-        ctx.fillStyle = "#fff";
-        ctx.textAlign = "center";
-        ctx.fillText(e.type[0].toUpperCase(), 0, 4);
+        // Ultimate boss gets special rendering
+        if (e.type === "ultimate_boss" as any) {
+          // Pulsing red glow
+          ctx.save();
+          ctx.globalAlpha = 0.3 + Math.sin(time * 4) * 0.2;
+          ctx.fillStyle = "#FF0000";
+          ctx.beginPath();
+          ctx.arc(0, 0, e.r + 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          // Boss label
+          ctx.font = "bold 14px sans-serif";
+          ctx.fillStyle = "#FFD700";
+          ctx.textAlign = "center";
+          ctx.fillText("⚠ ULTIMATE BOSS ⚠", 0, -e.r - 20);
+          // Wide HP bar
+          const bossHpW = 80;
+          ctx.fillStyle = "#333";
+          ctx.fillRect(-bossHpW / 2, -e.r - 14, bossHpW, 8);
+          ctx.fillStyle = "#FF0000";
+          ctx.fillRect(-bossHpW / 2, -e.r - 14, bossHpW * Math.max(0, e.hp / e.maxHp), 8);
+        } else {
+          const hpW = 28;
+          ctx.fillStyle = "#333";
+          ctx.fillRect(-hpW / 2, -e.r - 12, hpW, 6);
+          ctx.fillStyle = e.color;
+          ctx.fillRect(-hpW / 2, -e.r - 12, hpW * Math.max(0, e.hp / e.maxHp), 6);
+          ctx.font = "8px sans-serif";
+          ctx.fillStyle = "#fff";
+          ctx.textAlign = "center";
+          ctx.fillText(e.type[0].toUpperCase(), 0, 4);
+        }
         ctx.restore();
       }
 
