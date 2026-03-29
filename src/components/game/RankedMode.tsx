@@ -1149,7 +1149,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
             </div>
           </div>
           <Button variant="gaming" onClick={nextWave} className="w-full">
-            {currentWave < 7 ? `Continue to Wave ${currentWave + 1}` : "Claim Victory!"}
+            {currentWave < TOTAL_WAVES ? `Continue to Wave ${currentWave + 1}${currentWave + 1 === TOTAL_WAVES ? " (ULTIMATE BOSS)" : ""}` : "Claim Victory!"}
           </Button>
         </Card>
       </div>
