@@ -437,7 +437,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
   const endMatch = async (victory: boolean) => {
     if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
 
-    const wavesCompleted = victory ? 10 : currentWave - 1;
+    const wavesCompleted = victory ? TOTAL_WAVES : currentWave - 1;
     const rankResult = calculateRank(wavesCompleted);
 
     if (rankResult) {
