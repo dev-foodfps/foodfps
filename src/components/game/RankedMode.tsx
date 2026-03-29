@@ -1099,10 +1099,10 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
           </div>
           <div className="space-y-2">
             <Badge variant="secondary" className="text-lg px-4 py-2">
-              Wave {currentWave} of 7
+              Wave {currentWave} of {TOTAL_WAVES}
             </Badge>
             <p className="text-muted-foreground">
-              {currentWave === 1 ? "Survive 7 waves to earn Pro rank!" : "Get ready for the next wave..."}
+              {currentWave === 1 ? `Survive ${TOTAL_WAVES} waves to earn Transcendent rank!` : currentWave === TOTAL_WAVES ? "⚠️ ULTIMATE BOSS AWAITS!" : "Get ready for the next wave..."}
             </p>
           </div>
           <div className="grid grid-cols-2 gap-4 text-sm">
