@@ -1195,7 +1195,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
           <div className="grid grid-cols-3 gap-4 text-sm">
             <div className="bg-secondary/50 p-3 rounded-lg">
               <p className="text-muted-foreground">Waves</p>
-              <p className="text-xl font-bold">{gameState === "victory" ? 7 : currentWave - 1}</p>
+              <p className="text-xl font-bold">{gameState === "victory" ? TOTAL_WAVES : currentWave - 1}</p>
             </div>
             <div className="bg-secondary/50 p-3 rounded-lg">
               <p className="text-muted-foreground">Score</p>
