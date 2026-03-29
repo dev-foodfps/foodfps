@@ -338,8 +338,8 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
   };
 
   const spawnEnemy = useCallback((wave: number) => {
-    const waveConfig = WAVE_CONFIG[wave - 1];
-    if (!waveConfig || spawnedCountRef.current >= waveConfig.count) return;
+    const waveConfig = generateWaveConfig(wave);
+    if (spawnedCountRef.current >= waveConfig.count) return;
 
     // Use fixed canvas dimensions instead of checking canvas ref
     const W = 960;
