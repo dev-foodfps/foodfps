@@ -176,6 +176,7 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
   const [newLockKey, setNewLockKey] = useState("");
   const [newLockLabel, setNewLockLabel] = useState("");
   const [newLockRole, setNewLockRole] = useState("user");
+  const [activeTab, setActiveTab] = useState("ads");
 
   useEffect(() => {
     if (open) {
