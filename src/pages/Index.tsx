@@ -176,7 +176,7 @@ const Index = () => {
       }, { onConflict: "user_id" });
     };
     upsertActive();
-    const interval = setInterval(upsertActive, 30000);
+    const interval = setInterval(upsertActive, 5000);
     return () => {
       clearInterval(interval);
       // Clean up when leaving game mode
