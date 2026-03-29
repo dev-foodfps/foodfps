@@ -1489,6 +1489,7 @@ export type Database = {
           id: string
           ranked_rank: string | null
           ranked_tier: number | null
+          status: Database["public"]["Enums"]["user_status"] | null
           terms_accepted: boolean
           terms_accepted_at: string | null
           total_score: number
@@ -1507,6 +1508,7 @@ export type Database = {
           id?: string
           ranked_rank?: string | null
           ranked_tier?: number | null
+          status?: Database["public"]["Enums"]["user_status"] | null
           terms_accepted?: boolean
           terms_accepted_at?: string | null
           total_score?: number
@@ -1525,6 +1527,7 @@ export type Database = {
           id?: string
           ranked_rank?: string | null
           ranked_tier?: number | null
+          status?: Database["public"]["Enums"]["user_status"] | null
           terms_accepted?: boolean
           terms_accepted_at?: string | null
           total_score?: number
@@ -2038,6 +2041,7 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "moderator" | "user" | "teacher" | "owner"
+      user_status: "active" | "offline"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2166,6 +2170,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "moderator", "user", "teacher", "owner"],
+      user_status: ["active", "offline"],
     },
   },
 } as const
