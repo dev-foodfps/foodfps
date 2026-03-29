@@ -174,7 +174,7 @@ interface Enemy {
   hp: number;
   maxHp: number;
   color: string;
-  type: "normal" | "fast" | "tank" | "elite";
+  type: "normal" | "fast" | "tank" | "elite" | "ultimate_boss";
   stun: number;
   lastShot: number;
 }
