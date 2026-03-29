@@ -1303,12 +1303,12 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
       </div>
 
       {/* Weapon Hotbar - Organized layout */}
-      <div className="fixed bottom-4 left-4 right-4 flex justify-center">
+      <div className="fixed bottom-4 left-4 right-4 flex justify-center z-10">
         <div className="bg-card/90 backdrop-blur-sm border border-border rounded-lg p-2 flex gap-1 flex-wrap justify-center max-w-[600px]">
           {unlockedWeapons.slice(0, 8).map((weapon, index) => (
             <div
               key={weapon}
-              className={`w-12 h-12 rounded-lg flex flex-col items-center justify-center cursor-pointer transition-all ${
+              className={`w-10 h-10 rounded-lg flex flex-col items-center justify-center cursor-pointer transition-all ${
                 currentWeapon === weapon
                   ? "bg-primary text-primary-foreground ring-2 ring-primary"
                   : "bg-secondary hover:bg-secondary/80"
@@ -1325,15 +1325,15 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
                 }
               }}
             >
-              <span className="text-[10px] opacity-70">{index + 1}</span>
-              <span className="text-[10px] font-medium text-center leading-tight">{WEAPONS[weapon].name.slice(0, 4)}</span>
+              <span className="text-[9px] opacity-70">{index + 1}</span>
+              <span className="text-[9px] font-medium text-center leading-tight">{WEAPONS[weapon].name.slice(0, 4)}</span>
             </div>
           ))}
         </div>
       </div>
 
       {/* Buttons above hotbar */}
-      <div className="fixed bottom-20 left-1/2 -translate-x-1/2 flex gap-2">
+      <div className="fixed bottom-[72px] left-1/2 -translate-x-1/2 flex gap-2 z-20">
         <Button variant="outline" size="sm" onClick={onBack}>
           <ArrowLeft className="w-4 h-4 mr-1" />
           Exit
