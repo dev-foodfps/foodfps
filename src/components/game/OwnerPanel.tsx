@@ -2288,34 +2288,50 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
                     {activePlayers.map((p: any) => (
                       <div key={p.id} className="flex items-center justify-between p-3 bg-secondary/50 rounded-lg">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center">
+                          <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center relative">
                             <Users className="w-4 h-4 text-primary" />
+                            <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-green-500 border-2 border-background" />
                           </div>
                           <div>
-                            <p className="font-medium text-sm">{p.username}</p>
+                            <p className="font-medium text-sm flex items-center gap-2">
+                              {p.username}
+                              <span className="text-[10px] bg-green-500/20 text-green-400 px-1.5 py-0.5 rounded">ONLINE</span>
+                            </p>
                             <p className="text-xs text-muted-foreground">
                               Playing: <span className="text-primary font-semibold">{p.mode}</span>
                               {p.room_code && <span className="ml-1">(Room: {p.room_code})</span>}
                             </p>
-                            <p className="text-[10px] text-muted-foreground">
-                              Last seen: {new Date(p.last_seen).toLocaleTimeString()}
-                            </p>
                           </div>
                         </div>
-                        <Button
-                          size="sm"
-                          className="gap-1"
-                          onClick={() => {
-                            const code = p.room_code || `owner-join-${p.user_id || p.username}`;
-                            if (onJoinPlayer) {
-                              onJoinPlayer(p.mode as GameMode, code);
-                              onClose();
-                              toast.success(`Joining ${p.username}'s ${p.mode} session!`);
-                            }
-                          }}
-                        >
-                          <Play className="w-3 h-3" /> Join
-                        </Button>
+                        <div className="flex gap-1">
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            className="gap-1 text-xs"
+                            onClick={() => {
+                              setBanIP("");
+                              setBanReason(`Banned from Live Players - was playing ${p.mode}`);
+                              setActiveTab("ipban");
+                              toast.info(`Switch to IP Bans tab — fill in the IP for ${p.username}`);
+                            }}
+                          >
+                            <Ban className="w-3 h-3" /> Ban IP
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="gap-1"
+                            onClick={() => {
+                              const code = p.room_code || `owner-join-${p.user_id || p.username}`;
+                              if (onJoinPlayer) {
+                                onJoinPlayer(p.mode as GameMode, code);
+                                onClose();
+                                toast.success(`Joining ${p.username}'s ${p.mode} session!`);
+                              }
+                            }}
+                          >
+                            <Play className="w-3 h-3" /> Join
+                          </Button>
+                        </div>
                       </div>
                     ))}
                   </div>
