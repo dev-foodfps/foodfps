@@ -152,7 +152,7 @@ const Index = () => {
       await supabase.from("profiles").update({ status: "active" as any }).eq("user_id", user.id);
     };
     setActive();
-    const interval = setInterval(setActive, 60000); // heartbeat every minute
+    const interval = setInterval(setActive, 5000); // heartbeat every 5 seconds
     const setOffline = async () => {
       await supabase.from("profiles").update({ status: "offline" as any }).eq("user_id", user.id);
     };
