@@ -873,21 +873,27 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
         }
 
         // Enemy shooting
-        if (d < 350 && time - e.lastShot >= 3.5) {
+        const shootInterval = e.type === "ultimate_boss" ? 1.0 : 3.5;
+        const shootRange = e.type === "ultimate_boss" ? 600 : 350;
+        if (d < shootRange && time - e.lastShot >= shootInterval) {
           e.lastShot = time;
           const ang = Math.atan2(player.y - e.y, player.x - e.x);
-          // Invisibility power reduces accuracy
           const spreadMod = specialPowerRef.current === "invisibility" ? rand(-0.5, 0.5) : 0;
-          enemyBullets.push({
-            x: e.x,
-            y: e.y,
-            vx: Math.cos(ang + spreadMod) * 200,
-            vy: Math.sin(ang + spreadMod) * 200,
-            r: 6,
-            life: 3,
-            dmg: 10,
-            color: "#FF4444",
-          });
+          const bulletCount = e.type === "ultimate_boss" ? 5 : 1;
+          const bulletDmg = e.type === "ultimate_boss" ? 25 : 10;
+          for (let b = 0; b < bulletCount; b++) {
+            const bSpread = e.type === "ultimate_boss" ? rand(-0.4, 0.4) : 0;
+            enemyBullets.push({
+              x: e.x,
+              y: e.y,
+              vx: Math.cos(ang + spreadMod + bSpread) * 250,
+              vy: Math.sin(ang + spreadMod + bSpread) * 250,
+              r: e.type === "ultimate_boss" ? 10 : 6,
+              life: 3,
+              dmg: bulletDmg,
+              color: e.type === "ultimate_boss" ? "#FF0000" : "#FF4444",
+            });
+          }
         }
       }
 
