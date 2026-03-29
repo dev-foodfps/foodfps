@@ -674,8 +674,8 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
 
       // Spawn enemies inside game loop (timer-based)
       const wave = waveRef.current;
-      const waveConfig = WAVE_CONFIG[wave - 1];
-      if (waveConfig && spawnedCountRef.current < waveConfig.count) {
+      const waveConfig = generateWaveConfig(wave);
+      if (spawnedCountRef.current < waveConfig.count) {
         const spawnDelaySeconds = waveConfig.spawnDelay / 1000;
         if (time - lastSpawnTimeRef.current >= spawnDelaySeconds) {
           lastSpawnTimeRef.current = time;
