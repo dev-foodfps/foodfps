@@ -203,7 +203,6 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
   };
 
   const loadActivePlayers = async () => {
-    // Query profiles with status 'active', then get their active_players entry for mode info
     const { data: activeProfiles } = await supabase
       .from("profiles")
       .select("user_id, username, status")
@@ -224,6 +223,7 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
         username: p.username,
         mode: playerMap.get(p.user_id)?.mode || "lobby",
         room_code: playerMap.get(p.user_id)?.room_code || null,
+        ip_address: (playerMap.get(p.user_id) as any)?.ip_address || null,
         last_seen: playerMap.get(p.user_id)?.last_seen || new Date().toISOString(),
         status: p.status,
       }));
@@ -2298,8 +2298,13 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
                               <span className="text-[10px] bg-green-500/20 text-green-400 px-1.5 py-0.5 rounded">ONLINE</span>
                             </p>
                             <p className="text-xs text-muted-foreground">
-                              Playing: <span className="text-primary font-semibold">{p.mode}</span>
+                              Playing: <span className="text-primary font-semibold">{p.mode?.toUpperCase() || "LOBBY"}</span>
                             </p>
+                            {p.ip_address && (
+                              <p className="text-xs text-muted-foreground">
+                                IP: <span className="font-mono text-orange-400">{p.ip_address}</span>
+                              </p>
+                            )}
                             {p.room_code && (
                               <p className="text-xs text-muted-foreground">
                                 Party: <span className="font-mono text-amber-400">{p.room_code}</span>
@@ -2313,10 +2318,15 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
                             variant="destructive"
                             className="gap-1 text-xs"
                             onClick={() => {
-                              setBanIP("");
-                              setBanReason(`Banned from Live Players - was playing ${p.mode}`);
+                              const playerIP = p.ip_address || "";
+                              setBanIP(playerIP);
+                              setBanReason(`Banned from Live Players - ${p.username} was playing ${p.mode}`);
                               setActiveTab("ipban");
-                              toast.info(`Switch to IP Bans tab — fill in the IP for ${p.username}`);
+                              if (playerIP) {
+                                toast.info(`IP ${playerIP} auto-filled for ${p.username}`);
+                              } else {
+                                toast.warning(`No IP found for ${p.username} — fill it manually`);
+                              }
                             }}
                           >
                             <Ban className="w-3 h-3" /> Ban IP
@@ -2325,8 +2335,8 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
                             size="sm"
                             className="gap-1"
                             onClick={() => {
-                              const code = p.room_code || `owner-join-${p.user_id || p.username}`;
                               if (onJoinPlayer) {
+                                const code = p.room_code || `owner-join-${p.user_id || p.username}`;
                                 onJoinPlayer(p.mode as GameMode, code);
                                 onClose();
                                 toast.success(`Joining ${p.username}'s ${p.mode} session!`);

@@ -174,6 +174,19 @@ const Index = () => {
     }
   }, [gameMode, isInParty]);
 
+  // Fetch client IP once on mount
+  const [clientIP, setClientIP] = useState<string | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    const fetchIP = async () => {
+      try {
+        const { data } = await supabase.functions.invoke("get-my-ip");
+        if (data?.ip) setClientIP(data.ip);
+      } catch {}
+    };
+    fetchIP();
+  }, [user]);
+
   // Track active game mode in active_players table
   useEffect(() => {
     if (!user || !gameMode || !username) return;
@@ -185,7 +198,8 @@ const Index = () => {
         mode: gameMode,
         room_code: effectiveRoomCode,
         last_seen: new Date().toISOString(),
-      }, { onConflict: "user_id" });
+        ip_address: clientIP,
+      } as any, { onConflict: "user_id" });
     };
     upsertActive();
     const interval = setInterval(upsertActive, 5000);
@@ -193,7 +207,7 @@ const Index = () => {
       clearInterval(interval);
       supabase.from("active_players").delete().eq("user_id", user.id).then(() => {});
     };
-  }, [user, gameMode, username, autoPartyCode, isInParty, partyCode]);
+  }, [user, gameMode, username, autoPartyCode, isInParty, partyCode, clientIP]);
 
   const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay", "og"]);
 
