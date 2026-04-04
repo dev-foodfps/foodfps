@@ -1,0 +1,1 @@
+ALTER TABLE public.active_players ADD COLUMN IF NOT EXISTS ip_address text;
