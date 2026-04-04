@@ -203,7 +203,6 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
   };
 
   const loadActivePlayers = async () => {
-    // Query profiles with status 'active', then get their active_players entry for mode info
     const { data: activeProfiles } = await supabase
       .from("profiles")
       .select("user_id, username, status")
@@ -224,6 +223,7 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
         username: p.username,
         mode: playerMap.get(p.user_id)?.mode || "lobby",
         room_code: playerMap.get(p.user_id)?.room_code || null,
+        ip_address: (playerMap.get(p.user_id) as any)?.ip_address || null,
         last_seen: playerMap.get(p.user_id)?.last_seen || new Date().toISOString(),
         status: p.status,
       }));
