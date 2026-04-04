@@ -2298,8 +2298,13 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
                               <span className="text-[10px] bg-green-500/20 text-green-400 px-1.5 py-0.5 rounded">ONLINE</span>
                             </p>
                             <p className="text-xs text-muted-foreground">
-                              Playing: <span className="text-primary font-semibold">{p.mode}</span>
+                              Playing: <span className="text-primary font-semibold">{p.mode?.toUpperCase() || "LOBBY"}</span>
                             </p>
+                            {p.ip_address && (
+                              <p className="text-xs text-muted-foreground">
+                                IP: <span className="font-mono text-orange-400">{p.ip_address}</span>
+                              </p>
+                            )}
                             {p.room_code && (
                               <p className="text-xs text-muted-foreground">
                                 Party: <span className="font-mono text-amber-400">{p.room_code}</span>
