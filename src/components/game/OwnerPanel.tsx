@@ -2313,10 +2313,15 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
                             variant="destructive"
                             className="gap-1 text-xs"
                             onClick={() => {
-                              setBanIP("");
-                              setBanReason(`Banned from Live Players - was playing ${p.mode}`);
+                              const playerIP = p.ip_address || "";
+                              setBanIP(playerIP);
+                              setBanReason(`Banned from Live Players - ${p.username} was playing ${p.mode}`);
                               setActiveTab("ipban");
-                              toast.info(`Switch to IP Bans tab — fill in the IP for ${p.username}`);
+                              if (playerIP) {
+                                toast.info(`IP ${playerIP} auto-filled for ${p.username}`);
+                              } else {
+                                toast.warning(`No IP found for ${p.username} — fill it manually`);
+                              }
                             }}
                           >
                             <Ban className="w-3 h-3" /> Ban IP
@@ -2325,8 +2330,8 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
                             size="sm"
                             className="gap-1"
                             onClick={() => {
-                              const code = p.room_code || `owner-join-${p.user_id || p.username}`;
                               if (onJoinPlayer) {
+                                const code = p.room_code || `owner-join-${p.user_id || p.username}`;
                                 onJoinPlayer(p.mode as GameMode, code);
                                 onClose();
                                 toast.success(`Joining ${p.username}'s ${p.mode} session!`);
