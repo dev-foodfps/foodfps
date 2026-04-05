@@ -394,7 +394,37 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     addAdminGun();
   }, []);
 
-  // Mobile + device profile detection
+  // ALL HAIL OWNER - listen for owner joining this game session
+  const ownerHailActiveRef = useRef(false);
+  const ownerHailTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [ownerHailOverlay, setOwnerHailOverlay] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Listen on the room code channel for owner_joined event
+    const effectiveRoom = partyCode || roomCode;
+    if (!effectiveRoom) return;
+
+    const channel = supabase.channel(`owner-join-${effectiveRoom}`);
+    channel.on("broadcast", { event: "owner_joined" }, (payload) => {
+      const ownerName = payload.payload?.ownerName || "Owner";
+      ownerHailActiveRef.current = true;
+      setOwnerHailOverlay(`ALL HAIL ${ownerName.toUpperCase()}`);
+      toast.success(`👑 ${ownerName} has entered the game!`, { duration: 4000 });
+
+      // Clear after 3 seconds
+      if (ownerHailTimerRef.current) clearTimeout(ownerHailTimerRef.current);
+      ownerHailTimerRef.current = setTimeout(() => {
+        ownerHailActiveRef.current = false;
+        setOwnerHailOverlay(null);
+      }, 3000);
+    }).subscribe();
+
+    return () => {
+      channel.unsubscribe();
+      if (ownerHailTimerRef.current) clearTimeout(ownerHailTimerRef.current);
+    };
+  }, [partyCode, roomCode]);
+
   useEffect(() => {
     const checkMobile = () => {
       setIsMobile('ontouchstart' in window || navigator.maxTouchPoints > 0);
