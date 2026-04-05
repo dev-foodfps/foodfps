@@ -618,7 +618,28 @@ const Index = () => {
         open={showOwnerPanel}
         onClose={() => setShowOwnerPanel(false)}
         onSetGameMode={(mode: GameMode) => { setShowOwnerPanel(false); setGameMode(mode); }}
-        onJoinPlayer={(mode: GameMode, code: string) => { setShowOwnerPanel(false); setRoomCode(code); setGameMode(mode); }}
+        onJoinPlayer={(mode: GameMode, code: string) => {
+          setShowOwnerPanel(false);
+          // Join their party/room code
+          if (code.startsWith("auto-") || code.match(/^\d{5}$/)) {
+            joinParty(code.match(/^\d{5}$/) ? code : code.replace("auto-", ""));
+          }
+          setRoomCode(code);
+          setGameMode(mode);
+          // Broadcast "ALL HAIL OWNER" via realtime
+          const ownerChannel = supabase.channel(`owner-join-${code}`);
+          ownerChannel.subscribe((status) => {
+            if (status === "SUBSCRIBED") {
+              ownerChannel.send({
+                type: "broadcast",
+                event: "owner_joined",
+                payload: { ownerName: username, timestamp: Date.now() },
+              });
+              // Unsubscribe after sending
+              setTimeout(() => ownerChannel.unsubscribe(), 2000);
+            }
+          });
+        }}
         onBackToMenu={handleBackToMenu}
         onOpenGlobalChat={() => { setShowOwnerPanel(false); setShowGlobalChat(true); }}
         onOpenSocial={() => { setShowOwnerPanel(false); setShowSocial(true); }}
