@@ -394,7 +394,37 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     addAdminGun();
   }, []);
 
-  // Mobile + device profile detection
+  // ALL HAIL OWNER - listen for owner joining this game session
+  const ownerHailActiveRef = useRef(false);
+  const ownerHailTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [ownerHailOverlay, setOwnerHailOverlay] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Listen on the room code channel for owner_joined event
+    const effectiveRoom = partyCode || roomCode;
+    if (!effectiveRoom) return;
+
+    const channel = supabase.channel(`owner-join-${effectiveRoom}`);
+    channel.on("broadcast", { event: "owner_joined" }, (payload) => {
+      const ownerName = payload.payload?.ownerName || "Owner";
+      ownerHailActiveRef.current = true;
+      setOwnerHailOverlay(`ALL HAIL ${ownerName.toUpperCase()}`);
+      toast.success(`👑 ${ownerName} has entered the game!`, { duration: 4000 });
+
+      // Clear after 3 seconds
+      if (ownerHailTimerRef.current) clearTimeout(ownerHailTimerRef.current);
+      ownerHailTimerRef.current = setTimeout(() => {
+        ownerHailActiveRef.current = false;
+        setOwnerHailOverlay(null);
+      }, 3000);
+    }).subscribe();
+
+    return () => {
+      channel.unsubscribe();
+      if (ownerHailTimerRef.current) clearTimeout(ownerHailTimerRef.current);
+    };
+  }, [partyCode, roomCode]);
+
   useEffect(() => {
     const checkMobile = () => {
       setIsMobile('ontouchstart' in window || navigator.maxTouchPoints > 0);
@@ -1523,7 +1553,10 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           enemySpeedMult = 0.4;
         }
         
-        if (d > 0 && dbgHostile) {
+        // Freeze enemies during ALL HAIL OWNER
+        if (ownerHailActiveRef.current) {
+          // Enemies don't move during hail
+        } else if (d > 0 && dbgHostile) {
           e.x += (vx / d) * e.speed * enemySpeedMult * dt;
           e.y += (vy / d) * e.speed * enemySpeedMult * dt;
         }
@@ -1536,7 +1569,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           }
         }
 
-        if (d < 350 && time - e.lastShot >= 3.5 && dbgHostile) {
+        if (d < 350 && time - e.lastShot >= 3.5 && dbgHostile && !ownerHailActiveRef.current) {
           e.lastShot = time;
           const ang = Math.atan2(player.y - e.y, player.x - e.x);
           const enemyBulletSpeed = soloVariant?.enemyBulletSlow ? 140 : 200;
@@ -1854,6 +1887,14 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         const enemyMaxHp = e.maxHp || getEnemyHp();
         ctx.fillStyle = "#FF6B6B";
         ctx.fillRect(-hpW / 2, -e.r - 12, hpW * Math.max(0, e.hp / enemyMaxHp), 6);
+        // ALL HAIL OWNER text above enemies
+        if (ownerHailActiveRef.current) {
+          ctx.fillStyle = "#FFD700";
+          ctx.font = "bold 10px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("ALL HAIL", 0, -e.r - 18);
+          ctx.fillText("OWNER", 0, -e.r - 28);
+        }
         ctx.restore();
       }
 
@@ -2098,6 +2139,19 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
 
   return (
     <div className="relative">
+      {/* ALL HAIL OWNER overlay */}
+      {ownerHailOverlay && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center pointer-events-none">
+          <div className="text-center animate-pulse">
+            <div className="text-6xl font-black drop-shadow-lg" style={{ color: "#FFD700", textShadow: "0 0 30px #FFD700, 0 0 60px #FF8C00" }}>
+              👑 {ownerHailOverlay} 👑
+            </div>
+            <div className="text-2xl mt-4 font-bold" style={{ color: "#FFD700" }}>
+              Enemies bow before the Owner!
+            </div>
+          </div>
+        </div>
+      )}
       <div className="fixed left-4 top-4 bg-card/80 backdrop-blur-sm border border-border rounded-lg p-4 space-y-2"
         style={{ transform: `scale(${deviceProfile.hudScale})`, transformOrigin: "top left" }}>
         <div className="font-bold text-lg">Food FPS · {soloVariant?.label ?? mode.toUpperCase()}</div>

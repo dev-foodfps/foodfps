@@ -184,6 +184,15 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
     }
   }, [open]);
 
+  // Auto-refresh live players every 5 seconds when panel is open and on live-players tab
+  useEffect(() => {
+    if (!open) return;
+    const interval = setInterval(() => {
+      loadActivePlayers();
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [open]);
+
   const loadAll = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (user) setUserId(user.id);
@@ -2335,11 +2344,12 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
                             size="sm"
                             className="gap-1"
                             onClick={() => {
+                              const playerMode = (p.mode || "solo") as GameMode;
+                              const playerRoom = p.room_code || null;
                               if (onJoinPlayer) {
-                                const code = p.room_code || `owner-join-${p.user_id || p.username}`;
-                                onJoinPlayer(p.mode as GameMode, code);
+                                onJoinPlayer(playerMode, playerRoom || `owner-join-${Date.now()}`);
                                 onClose();
-                                toast.success(`Joining ${p.username}'s ${p.mode} session!`);
+                                toast.success(`Joining ${p.username}'s ${playerMode.toUpperCase()} session!`);
                               }
                             }}
                           >
