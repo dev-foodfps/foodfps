@@ -1553,7 +1553,10 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           enemySpeedMult = 0.4;
         }
         
-        if (d > 0 && dbgHostile) {
+        // Freeze enemies during ALL HAIL OWNER
+        if (ownerHailActiveRef.current) {
+          // Enemies don't move during hail
+        } else if (d > 0 && dbgHostile) {
           e.x += (vx / d) * e.speed * enemySpeedMult * dt;
           e.y += (vy / d) * e.speed * enemySpeedMult * dt;
         }
