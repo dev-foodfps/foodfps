@@ -1887,6 +1887,14 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         const enemyMaxHp = e.maxHp || getEnemyHp();
         ctx.fillStyle = "#FF6B6B";
         ctx.fillRect(-hpW / 2, -e.r - 12, hpW * Math.max(0, e.hp / enemyMaxHp), 6);
+        // ALL HAIL OWNER text above enemies
+        if (ownerHailActiveRef.current) {
+          ctx.fillStyle = "#FFD700";
+          ctx.font = "bold 10px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("ALL HAIL", 0, -e.r - 18);
+          ctx.fillText("OWNER", 0, -e.r - 28);
+        }
         ctx.restore();
       }
 
