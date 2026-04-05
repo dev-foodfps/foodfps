@@ -145,14 +145,37 @@ const Index = () => {
   const gameStatus = useGameStatus(user?.id || null);
   const { party, createParty, joinParty, leaveParty, isInParty, partyMembers, partyCode, broadcastMode, startPartyGame, onLeaderStartGame, selectedMode } = useParty(user?.id || "", username);
 
-  // Set profile status to active on mount, offline on unmount
+  // Idle detection: if no mouse/keyboard/touch for 60s, set offline
+  const [isIdle, setIsIdle] = useState(false);
   useEffect(() => {
     if (!user) return;
-    const setActive = async () => {
-      await supabase.from("profiles").update({ status: "active" as any }).eq("user_id", user.id);
+    let idleTimer: ReturnType<typeof setTimeout>;
+    const resetIdle = () => {
+      setIsIdle(false);
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => setIsIdle(true), 60000); // 1 minute
     };
-    setActive();
-    const interval = setInterval(setActive, 5000); // heartbeat every 5 seconds
+    resetIdle();
+    window.addEventListener("mousemove", resetIdle);
+    window.addEventListener("keydown", resetIdle);
+    window.addEventListener("touchstart", resetIdle);
+    return () => {
+      clearTimeout(idleTimer);
+      window.removeEventListener("mousemove", resetIdle);
+      window.removeEventListener("keydown", resetIdle);
+      window.removeEventListener("touchstart", resetIdle);
+    };
+  }, [user]);
+
+  // Set profile status to active on mount, offline on unmount or idle
+  useEffect(() => {
+    if (!user) return;
+    const statusValue = isIdle ? "offline" : "active";
+    const setStatus = async () => {
+      await supabase.from("profiles").update({ status: statusValue as any }).eq("user_id", user.id);
+    };
+    setStatus();
+    const interval = setInterval(setStatus, 5000); // heartbeat every 5 seconds
     const setOffline = async () => {
       await supabase.from("profiles").update({ status: "offline" as any }).eq("user_id", user.id);
     };
@@ -162,7 +185,7 @@ const Index = () => {
       window.removeEventListener("beforeunload", setOffline);
       setOffline();
     };
-  }, [user]);
+  }, [user, isIdle]);
 
   // Auto-create invisible party code for owner panel tracking
   const [autoPartyCode, setAutoPartyCode] = useState<string | null>(null);
