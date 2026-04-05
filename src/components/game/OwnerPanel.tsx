@@ -184,6 +184,15 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
     }
   }, [open]);
 
+  // Auto-refresh live players every 5 seconds when panel is open and on live-players tab
+  useEffect(() => {
+    if (!open) return;
+    const interval = setInterval(() => {
+      loadActivePlayers();
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [open]);
+
   const loadAll = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (user) setUserId(user.id);
