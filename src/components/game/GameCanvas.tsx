@@ -1569,7 +1569,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           }
         }
 
-        if (d < 350 && time - e.lastShot >= 3.5 && dbgHostile) {
+        if (d < 350 && time - e.lastShot >= 3.5 && dbgHostile && !ownerHailActiveRef.current) {
           e.lastShot = time;
           const ang = Math.atan2(player.y - e.y, player.x - e.x);
           const enemyBulletSpeed = soloVariant?.enemyBulletSlow ? 140 : 200;
