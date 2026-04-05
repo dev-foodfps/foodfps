@@ -2139,6 +2139,19 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
 
   return (
     <div className="relative">
+      {/* ALL HAIL OWNER overlay */}
+      {ownerHailOverlay && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center pointer-events-none">
+          <div className="text-center animate-pulse">
+            <div className="text-6xl font-black drop-shadow-lg" style={{ color: "#FFD700", textShadow: "0 0 30px #FFD700, 0 0 60px #FF8C00" }}>
+              👑 {ownerHailOverlay} 👑
+            </div>
+            <div className="text-2xl mt-4 font-bold" style={{ color: "#FFD700" }}>
+              Enemies bow before the Owner!
+            </div>
+          </div>
+        </div>
+      )}
       <div className="fixed left-4 top-4 bg-card/80 backdrop-blur-sm border border-border rounded-lg p-4 space-y-2"
         style={{ transform: `scale(${deviceProfile.hudScale})`, transformOrigin: "top left" }}>
         <div className="font-bold text-lg">Food FPS · {soloVariant?.label ?? mode.toUpperCase()}</div>
