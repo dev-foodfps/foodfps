@@ -2344,11 +2344,12 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
                             size="sm"
                             className="gap-1"
                             onClick={() => {
+                              const playerMode = (p.mode || "solo") as GameMode;
+                              const playerRoom = p.room_code || null;
                               if (onJoinPlayer) {
-                                const code = p.room_code || `owner-join-${p.user_id || p.username}`;
-                                onJoinPlayer(p.mode as GameMode, code);
+                                onJoinPlayer(playerMode, playerRoom || `owner-join-${Date.now()}`);
                                 onClose();
-                                toast.success(`Joining ${p.username}'s ${p.mode} session!`);
+                                toast.success(`Joining ${p.username}'s ${playerMode.toUpperCase()} session!`);
                               }
                             }}
                           >
