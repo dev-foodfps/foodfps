@@ -233,7 +233,7 @@ const DebugPanel = () => {
               </Button>
               <div>
                 <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
-                  <Shield className="w-5 h-5 text-red-500" />
+                  <Shield className="w-5 h-5 text-destructive" />
                   Debug Panel
                 </h1>
                 <p className="text-sm text-muted-foreground">
