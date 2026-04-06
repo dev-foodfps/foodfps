@@ -18,6 +18,7 @@ import CustomGamemodePage from "./pages/CustomGamemodePage";
 import EncoderEdu from "./pages/EncoderEdu";
 import Support from "./pages/Support";
 import BetaTesting from "./pages/BetaTesting";
+import DebugPanel from "./pages/DebugPanel";
 import { BanCheck } from "./components/BanCheck";
 import { SEOHead, StructuredData } from "./components/SEOHead";
 import { toast } from "sonner";
@@ -74,6 +75,7 @@ const App = () => (
               <Route path="/encoder.edu" element={<EncoderEdu />} />
               <Route path="/support" element={<Support />} />
               <Route path="/betatesting" element={<BetaTesting />} />
+              <Route path="/debug-panel" element={<DebugPanel />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>
