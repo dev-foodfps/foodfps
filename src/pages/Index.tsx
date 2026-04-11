@@ -145,7 +145,7 @@ const Index = () => {
   const gameStatus = useGameStatus(user?.id || null);
   const { party, createParty, joinParty, leaveParty, isInParty, partyMembers, partyCode, broadcastMode, startPartyGame, onLeaderStartGame, selectedMode } = useParty(user?.id || "", username);
 
-  // Idle detection: if no mouse/keyboard/touch for 60s, set offline
+  // Idle detection: if no mouse/keyboard/touch for 30s, set offline
   const [isIdle, setIsIdle] = useState(false);
   useEffect(() => {
     if (!user) return;
@@ -153,7 +153,7 @@ const Index = () => {
     const resetIdle = () => {
       setIsIdle(false);
       clearTimeout(idleTimer);
-      idleTimer = setTimeout(() => setIsIdle(true), 60000); // 1 minute
+      idleTimer = setTimeout(() => setIsIdle(true), 30000);
     };
     resetIdle();
     window.addEventListener("mousemove", resetIdle);
@@ -175,7 +175,7 @@ const Index = () => {
       await supabase.from("profiles").update({ status: statusValue as any }).eq("user_id", user.id);
     };
     setStatus();
-    const interval = setInterval(setStatus, 5000); // heartbeat every 5 seconds
+    const interval = setInterval(setStatus, 5000);
     const setOffline = async () => {
       await supabase.from("profiles").update({ status: "offline" as any }).eq("user_id", user.id);
     };
@@ -190,8 +190,10 @@ const Index = () => {
   // Auto-create invisible party code for owner panel tracking
   const [autoPartyCode, setAutoPartyCode] = useState<string | null>(null);
   useEffect(() => {
-    if (!gameMode) { setAutoPartyCode(null); return; }
-    // Only create auto-party if not already in a real party
+    if (!gameMode) {
+      setAutoPartyCode(null);
+      return;
+    }
     if (!isInParty) {
       setAutoPartyCode(`auto-${Math.floor(10000 + Math.random() * 90000)}`);
     }
@@ -210,27 +212,41 @@ const Index = () => {
     fetchIP();
   }, [user]);
 
-  // Track active game mode in active_players table
+  // Track live player presence in active_players table
   useEffect(() => {
-    if (!user || !gameMode || !username) return;
-    const effectiveRoomCode = isInParty ? partyCode : autoPartyCode;
+    if (!user || !username) return;
+
+    const trackedMode = gameMode || "lobby";
+    const effectiveRoomCode = gameMode ? (isInParty ? partyCode : autoPartyCode) : (isInParty ? partyCode : null);
+
+    const removeActive = async () => {
+      await supabase.from("active_players").delete().eq("user_id", user.id);
+    };
+
+    if (isIdle) {
+      removeActive();
+      return;
+    }
+
     const upsertActive = async () => {
       await supabase.from("active_players").upsert({
         user_id: user.id,
         username,
-        mode: gameMode,
+        mode: trackedMode,
         room_code: effectiveRoomCode,
         last_seen: new Date().toISOString(),
         ip_address: clientIP,
       } as any, { onConflict: "user_id" });
     };
+
     upsertActive();
     const interval = setInterval(upsertActive, 5000);
+
     return () => {
       clearInterval(interval);
-      supabase.from("active_players").delete().eq("user_id", user.id).then(() => {});
+      removeActive().then(() => {});
     };
-  }, [user, gameMode, username, autoPartyCode, isInParty, partyCode, clientIP]);
+  }, [user, username, gameMode, autoPartyCode, isInParty, partyCode, clientIP, isIdle]);
 
   const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay", "og"]);
 

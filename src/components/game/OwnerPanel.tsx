@@ -212,34 +212,30 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
   };
 
   const loadActivePlayers = async () => {
-    const { data: activeProfiles } = await supabase
-      .from("profiles")
-      .select("user_id, username, status")
-      .eq("status", "active" as any);
-    
-    if (activeProfiles && activeProfiles.length > 0) {
-      const userIds = activeProfiles.map(p => p.user_id);
-      const { data: playerData } = await supabase
-        .from("active_players")
-        .select("*")
-        .in("user_id", userIds);
-      
-      const playerMap = new Map((playerData || []).map(p => [p.user_id, p]));
-      
-      const merged = activeProfiles.map(p => ({
-        id: p.user_id,
-        user_id: p.user_id,
-        username: p.username,
-        mode: playerMap.get(p.user_id)?.mode || "lobby",
-        room_code: playerMap.get(p.user_id)?.room_code || null,
-        ip_address: (playerMap.get(p.user_id) as any)?.ip_address || null,
-        last_seen: playerMap.get(p.user_id)?.last_seen || new Date().toISOString(),
-        status: p.status,
-      }));
-      setActivePlayers(merged);
-    } else {
+    const recentCutoff = new Date(Date.now() - 15000).toISOString();
+    const { data, error } = await supabase
+      .from("active_players")
+      .select("*")
+      .gt("last_seen", recentCutoff)
+      .order("last_seen", { ascending: false });
+
+    if (error || !data) {
       setActivePlayers([]);
+      return;
     }
+
+    const normalizedPlayers = data.map((player: any) => ({
+      id: player.user_id || player.id,
+      user_id: player.user_id,
+      username: player.username,
+      mode: player.mode || "lobby",
+      room_code: player.room_code || null,
+      ip_address: player.ip_address || null,
+      last_seen: player.last_seen,
+      status: "active",
+    }));
+
+    setActivePlayers(normalizedPlayers);
   };
 
   const loadFeatureLocks = async () => {
