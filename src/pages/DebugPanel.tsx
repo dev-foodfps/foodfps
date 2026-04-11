@@ -586,7 +586,7 @@ const DebugPanel = () => {
                       <Button variant="outline" size="sm" onClick={handleUnbanUser}>Unban Player</Button>
                     </div>
                   ) : (
-                    <p className="text-sm text-green-500">✓ Not currently banned</p>
+                    <p className="text-sm text-primary">✓ Not currently banned</p>
                   )}
                   <div className="space-y-2">
                     <label className="text-xs text-muted-foreground">Ban Duration (hours)</label>
