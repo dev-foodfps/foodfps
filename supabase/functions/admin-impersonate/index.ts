@@ -12,7 +12,7 @@ serve(async (req) => {
   }
 
   try {
-    const { adminEmail, adminPassword, adminUsername, targetUsername } = await req.json();
+    const { targetUsername } = await req.json();
 
     if (!targetUsername) {
       return new Response(
@@ -23,72 +23,31 @@ serve(async (req) => {
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
 
-    // Check admin/owner role using service role client
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
-    const anonClient = createClient(supabaseUrl, anonKey);
-    let adminUserId: string | null = null;
 
+    // Authenticate the caller via Bearer token
     const authHeader = req.headers.get("authorization") ?? req.headers.get("Authorization");
     const bearerToken = authHeader?.replace(/^Bearer\s+/i, "").trim();
 
-    if (bearerToken) {
-      const { data: userData, error: tokenUserError } = await adminClient.auth.getUser(bearerToken);
-      if (tokenUserError || !userData.user) {
-        return new Response(
-          JSON.stringify({ error: "Invalid admin session token" }),
-          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-      adminUserId = userData.user.id;
- codex/add-admin.debuglogin-function-uawrq8
-    } else if (adminUsername && adminPassword) {
-      if (adminUsername !== "ADMINYUNUS" || adminPassword !== "ADMIN1082698") {
-        return new Response(
-          JSON.stringify({ error: "Invalid admin username or password" }),
-          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
-      const { data: adminProfile } = await adminClient
-        .from("profiles")
-        .select("user_id")
-        .ilike("username", adminUsername)
-        .maybeSingle();
-
-      if (!adminProfile?.user_id) {
-        return new Response(
-          JSON.stringify({ error: "Admin account not found" }),
-          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
-      adminUserId = adminProfile.user_id;
-main
-    } else {
-      if (!adminEmail || !adminPassword) {
-        return new Response(
-          JSON.stringify({ error: "Missing admin credentials" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
-      const { data: authData, error: authError } = await anonClient.auth.signInWithPassword({
-        email: adminEmail,
-        password: adminPassword,
-      });
-
-      if (authError || !authData.user) {
-        return new Response(
-          JSON.stringify({ error: "Invalid admin credentials" }),
-          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
-      adminUserId = authData.user.id;
+    if (!bearerToken) {
+      return new Response(
+        JSON.stringify({ error: "Missing authorization token" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
+    const { data: userData, error: tokenUserError } = await adminClient.auth.getUser(bearerToken);
+    if (tokenUserError || !userData.user) {
+      return new Response(
+        JSON.stringify({ error: "Invalid admin session token" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const adminUserId = userData.user.id;
+
+    // Check admin/owner role
     const { data: roles } = await adminClient
       .from("user_roles")
       .select("role")
