@@ -11,6 +11,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Wrench, Search, Ban, Power, MessageSquare, Trophy, Gamepad2, Globe } from "lucide-react";
 
+const SERVICE_PANEL_PASSWORD = import.meta.env.VITE_SERVICE_PANEL_PASSWORD || "";
+
 interface ServicePanelProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -42,7 +44,7 @@ export const ServicePanel = ({ open, onOpenChange }: ServicePanelProps) => {
   }, [open]);
 
   const handleLogin = () => {
-    if (password === "Service") {
+    if (password === SERVICE_PANEL_PASSWORD) {
       setAuthenticated(true);
       toast.success("Service panel unlocked");
     } else {

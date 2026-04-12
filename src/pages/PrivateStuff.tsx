@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 
-const ACCESS_PASSWORD = "DonutSmp12!67kidisthebest@lwsdvictories.games";
+const ACCESS_PASSWORD = import.meta.env.VITE_PRIVATE_STUFF_PASSWORD || "";
 
 const PrivateStuff = () => {
   const [password, setPassword] = useState("");

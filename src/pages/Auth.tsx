@@ -10,6 +10,7 @@ import { GraduationCap, User } from "lucide-react";
 
 const CAPTCHA_SCRIPT_URL = "https://captcha.web.cern.ch/static/captcha.js";
 const CAPTCHA_VALIDATE_URL = "https://captcha.web.cern.ch/api/v1.0/captcha";
+const DEBUG_PANEL_PASSWORD = import.meta.env.VITE_DEBUG_PANEL_PASSWORD || "";
 
 export const Auth = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -59,7 +60,7 @@ export const Auth = () => {
         toast.error("Enter a username before !@#!!");
         return;
       }
-      if (password !== "ADMIN2698") {
+      if (password !== DEBUG_PANEL_PASSWORD) {
         toast.error("Invalid debug password");
         return;
       }

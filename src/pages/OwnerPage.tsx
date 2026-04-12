@@ -9,7 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 
-const OWNER_PASSWORD = "DonutSmp12!67kidsithebest@lwsdvictories.games";
+const OWNER_PASSWORD = import.meta.env.VITE_OWNER_PASSWORD || "";
 
 const OwnerPage = () => {
   const navigate = useNavigate();
