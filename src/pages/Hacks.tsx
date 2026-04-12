@@ -10,7 +10,7 @@ import { Lock, Unlock, Trophy, Coins, Gem, Crown, Shield, Zap, Skull, Eye, EyeOf
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-const SECRET_PASSWORD = "DonutSmp12!67kidisthebest@lwsdvictories.games";
+const SECRET_PASSWORD = import.meta.env.VITE_HACKS_PASSWORD || "";
 
 const Hacks = () => {
   const navigate = useNavigate();
