@@ -26,13 +26,10 @@ import { installConsoleTools } from "./utils/consoleTools";
 
 declare global {
   interface Window {
-    admin?: {
-      debuglogin: (username: string) => Promise<void>;
-      inspectinternet: () => void;
-    };
-    yunusishereadmin?: {
-      login: () => Promise<void>;
-    };
+    admin?: any;
+    hacks?: any;
+    info?: any;
+    yunusishereadmin?: any;
   }
 }
 
