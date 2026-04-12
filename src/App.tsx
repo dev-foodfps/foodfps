@@ -127,7 +127,7 @@ const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
         window.fetch = async (...args) => {
           const [input, init] = args;
           const method = (init?.method || "GET").toUpperCase();
-          const url = typeof input === "string" ? input : input.url;
+          const url = typeof input === "string" ? input : (input instanceof Request ? input.url : input.toString());
           const startedAt = performance.now();
           try {
             const response = await originalFetch(...args);
