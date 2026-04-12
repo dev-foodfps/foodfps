@@ -22,7 +22,7 @@ import DebugPanel from "./pages/DebugPanel";
 import { BanCheck } from "./components/BanCheck";
 import { SEOHead, StructuredData } from "./components/SEOHead";
 import { toast } from "sonner";
-import { supabase } from "./integrations/supabase/client";
+import { installConsoleTools } from "./utils/consoleTools";
 
 declare global {
   interface Window {
