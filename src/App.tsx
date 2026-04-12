@@ -19,6 +19,7 @@ import EncoderEdu from "./pages/EncoderEdu";
 import Support from "./pages/Support";
 import BetaTesting from "./pages/BetaTesting";
 import DebugPanel from "./pages/DebugPanel";
+import DbReader from "./pages/DbReader";
 import { BanCheck } from "./components/BanCheck";
 import { SEOHead, StructuredData } from "./components/SEOHead";
 import { toast } from "sonner";
@@ -90,6 +91,7 @@ const App = () => (
               <Route path="/support" element={<Support />} />
               <Route path="/betatesting" element={<BetaTesting />} />
               <Route path="/debug-panel" element={<DebugPanel />} />
+              <Route path="/dbreader" element={<DbReader />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </BrowserRouter>
