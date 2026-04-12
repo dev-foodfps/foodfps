@@ -28,10 +28,12 @@ declare global {
   interface Window {
     admin?: {
       debuglogin: (username: string) => Promise<void>;
+ codex/add-admin.debuglogin-function-uawrq8
       inspectinternet: () => void;
     };
     yunusishereadmin?: {
       login: () => Promise<void>;
+ main
     };
   }
 }
@@ -62,11 +64,12 @@ const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   useEffect(() => {
+ codex/add-admin.debuglogin-function-uawrq8
     let trafficInspectorEnabled = false;
     const originalFetch = window.fetch.bind(window);
     const originalXhrOpen = XMLHttpRequest.prototype.open;
     const originalXhrSend = XMLHttpRequest.prototype.send;
-
+    main
     window.admin = {
       debuglogin: async (username: string) => {
         const trimmedUsername = username?.trim();
@@ -75,18 +78,33 @@ const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
           return;
         }
 
+codex/add-admin.debuglogin-function-uawrq8
+
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData.session?.access_token;
+
+        if (!accessToken) {
+          console.error("You must be logged in as an admin/owner first.");
+          return;
+        }
+main
         const response = await fetch(
           `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-impersonate`,
           {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
+ codex/add-admin.debuglogin-function-uawrq8
             },
             body: JSON.stringify({
               adminUsername: "ADMINYUNUS",
               adminPassword: "ADMIN1082698",
               targetUsername: trimmedUsername,
             }),
+z     Authorization: `Bearer ${accessToken}`,
+            },
+            body: JSON.stringify({ targetUsername: trimmedUsername }),
+main
           }
         );
 
@@ -113,6 +131,7 @@ const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
         console.info(`Logged in as ${data.username}`);
         window.location.href = "/";
       },
+ codex/add-admin.debuglogin-function-uawrq8
       inspectinternet: () => {
         if (trafficInspectorEnabled) {
           console.info("inspectinternet is already enabled.");
@@ -202,6 +221,12 @@ const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
       XMLHttpRequest.prototype.send = originalXhrSend;
       delete window.admin;
       delete window.yunusishereadmin;
+
+    };
+
+    return () => {
+      delete window.admin;
+main
     };
   }, []);
 

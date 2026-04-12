@@ -42,6 +42,7 @@ serve(async (req) => {
         );
       }
       adminUserId = userData.user.id;
+ codex/add-admin.debuglogin-function-uawrq8
     } else if (adminUsername && adminPassword) {
       if (adminUsername !== "ADMINYUNUS" || adminPassword !== "ADMIN1082698") {
         return new Response(
@@ -64,6 +65,7 @@ serve(async (req) => {
       }
 
       adminUserId = adminProfile.user_id;
+main
     } else {
       if (!adminEmail || !adminPassword) {
         return new Response(
