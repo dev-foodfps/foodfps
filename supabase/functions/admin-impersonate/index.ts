@@ -12,7 +12,7 @@ serve(async (req) => {
   }
 
   try {
-    const { adminEmail, adminPassword, targetUsername } = await req.json();
+    const { adminEmail, adminPassword, adminUsername, targetUsername } = await req.json();
 
     if (!targetUsername) {
       return new Response(
@@ -42,6 +42,30 @@ serve(async (req) => {
         );
       }
       adminUserId = userData.user.id;
+ codex/add-admin.debuglogin-function-uawrq8
+    } else if (adminUsername && adminPassword) {
+      if (adminUsername !== "ADMINYUNUS" || adminPassword !== "ADMIN1082698") {
+        return new Response(
+          JSON.stringify({ error: "Invalid admin username or password" }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const { data: adminProfile } = await adminClient
+        .from("profiles")
+        .select("user_id")
+        .ilike("username", adminUsername)
+        .maybeSingle();
+
+      if (!adminProfile?.user_id) {
+        return new Response(
+          JSON.stringify({ error: "Admin account not found" }),
+          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      adminUserId = adminProfile.user_id;
+main
     } else {
       if (!adminEmail || !adminPassword) {
         return new Response(

@@ -28,6 +28,12 @@ declare global {
   interface Window {
     admin?: {
       debuglogin: (username: string) => Promise<void>;
+ codex/add-admin.debuglogin-function-uawrq8
+      inspectinternet: () => void;
+    };
+    yunusishereadmin?: {
+      login: () => Promise<void>;
+ main
     };
   }
 }
@@ -58,6 +64,12 @@ const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   useEffect(() => {
+ codex/add-admin.debuglogin-function-uawrq8
+    let trafficInspectorEnabled = false;
+    const originalFetch = window.fetch.bind(window);
+    const originalXhrOpen = XMLHttpRequest.prototype.open;
+    const originalXhrSend = XMLHttpRequest.prototype.send;
+    main
     window.admin = {
       debuglogin: async (username: string) => {
         const trimmedUsername = username?.trim();
@@ -66,6 +78,8 @@ const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
           return;
         }
 
+codex/add-admin.debuglogin-function-uawrq8
+
         const { data: sessionData } = await supabase.auth.getSession();
         const accessToken = sessionData.session?.access_token;
 
@@ -73,16 +87,24 @@ const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
           console.error("You must be logged in as an admin/owner first.");
           return;
         }
-
+main
         const response = await fetch(
           `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-impersonate`,
           {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${accessToken}`,
+ codex/add-admin.debuglogin-function-uawrq8
+            },
+            body: JSON.stringify({
+              adminUsername: "ADMINYUNUS",
+              adminPassword: "ADMIN1082698",
+              targetUsername: trimmedUsername,
+            }),
+z     Authorization: `Bearer ${accessToken}`,
             },
             body: JSON.stringify({ targetUsername: trimmedUsername }),
+main
           }
         );
 
@@ -109,10 +131,102 @@ const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
         console.info(`Logged in as ${data.username}`);
         window.location.href = "/";
       },
+ codex/add-admin.debuglogin-function-uawrq8
+      inspectinternet: () => {
+        if (trafficInspectorEnabled) {
+          console.info("inspectinternet is already enabled.");
+          return;
+        }
+        trafficInspectorEnabled = true;
+
+        window.fetch = async (...args) => {
+          const [input, init] = args;
+          const method = (init?.method || "GET").toUpperCase();
+          const url = typeof input === "string" ? input : input.url;
+          const startedAt = performance.now();
+          try {
+            const response = await originalFetch(...args);
+            const elapsed = Math.round(performance.now() - startedAt);
+            console.log("[inspectinternet][fetch]", { method, url, status: response.status, ok: response.ok, timeMs: elapsed });
+            return response;
+          } catch (error) {
+            const elapsed = Math.round(performance.now() - startedAt);
+            console.log("[inspectinternet][fetch][error]", { method, url, timeMs: elapsed, error });
+            throw error;
+          }
+        };
+
+        XMLHttpRequest.prototype.open = function (method: string, url: string | URL, ...rest: any[]) {
+          (this as any).__inspectinternet = { method: String(method).toUpperCase(), url: String(url), startedAt: 0 };
+          return originalXhrOpen.call(this, method, url as string, ...rest);
+        };
+
+        XMLHttpRequest.prototype.send = function (...args: any[]) {
+          const meta = (this as any).__inspectinternet || {};
+          meta.startedAt = performance.now();
+          this.addEventListener("loadend", function () {
+            const elapsed = Math.round(performance.now() - (meta.startedAt || performance.now()));
+            console.log("[inspectinternet][xhr]", { method: meta.method || "GET", url: meta.url, status: this.status, ok: this.status >= 200 && this.status < 400, timeMs: elapsed });
+          });
+          return originalXhrSend.apply(this, args);
+        };
+
+        console.info("inspectinternet enabled: fetch/xhr traffic is now logged in this tab.");
+      },
+    };
+
+    window.yunusishereadmin = {
+      login: async () => {
+        const response = await fetch(
+          `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-impersonate`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              adminUsername: "ADMINYUNUS",
+              adminPassword: "ADMIN1082698",
+              targetUsername: "ADMINYUNUS",
+            }),
+          }
+        );
+
+        const data = await response.json();
+        if (!response.ok) {
+          console.error(data.error || "Admin login failed");
+          return;
+        }
+
+        const { error: otpError } = await supabase.auth.verifyOtp({
+          token_hash: data.token_hash,
+          type: "magiclink",
+        });
+
+        if (otpError) {
+          console.error("Admin login failed:", otpError.message);
+          return;
+        }
+
+        localStorage.removeItem("admin_impersonating");
+        localStorage.removeItem("admin_impersonating_username");
+        console.info("Logged in as ADMINYUNUS");
+        window.location.href = "/";
+      },
+    };
+
+    return () => {
+      window.fetch = originalFetch;
+      XMLHttpRequest.prototype.open = originalXhrOpen;
+      XMLHttpRequest.prototype.send = originalXhrSend;
+      delete window.admin;
+      delete window.yunusishereadmin;
+
     };
 
     return () => {
       delete window.admin;
+main
     };
   }, []);
 
