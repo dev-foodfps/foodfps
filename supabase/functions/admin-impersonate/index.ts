@@ -12,11 +12,11 @@ serve(async (req) => {
   }
 
   try {
-    const { adminEmail, adminPassword, targetUsername } = await req.json();
+    const { adminEmail, adminPassword, adminUsername, targetUsername } = await req.json();
 
-    if (!adminEmail || !adminPassword || !targetUsername) {
+    if (!targetUsername) {
       return new Response(
-        JSON.stringify({ error: "Missing required fields" }),
+        JSON.stringify({ error: "Missing target username" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -24,27 +24,82 @@ serve(async (req) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-
-    // Verify admin credentials
-    const anonClient = createClient(supabaseUrl, anonKey);
-    const { data: authData, error: authError } = await anonClient.auth.signInWithPassword({
-      email: adminEmail,
-      password: adminPassword,
-    });
-
-    if (authError || !authData.user) {
-      return new Response(
-        JSON.stringify({ error: "Invalid admin credentials" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
+    const debugAdminUsername = Deno.env.get("DEBUG_ADMIN_USERNAME");
+    const debugAdminPassword = Deno.env.get("DEBUG_ADMIN_PASSWORD");
 
     // Check admin/owner role using service role client
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
+    const anonClient = createClient(supabaseUrl, anonKey);
+    let adminUserId: string | null = null;
+
+    const authHeader = req.headers.get("authorization") ?? req.headers.get("Authorization");
+    const bearerToken = authHeader?.replace(/^Bearer\s+/i, "").trim();
+
+    if (bearerToken) {
+      const { data: userData, error: tokenUserError } = await adminClient.auth.getUser(bearerToken);
+      if (tokenUserError || !userData.user) {
+        return new Response(
+          JSON.stringify({ error: "Invalid admin session token" }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      adminUserId = userData.user.id;
+    } else if (adminUsername && adminPassword) {
+      if (!debugAdminUsername || !debugAdminPassword) {
+        return new Response(
+          JSON.stringify({ error: "Debug admin credentials are not configured" }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (adminUsername !== debugAdminUsername || adminPassword !== debugAdminPassword) {
+        return new Response(
+          JSON.stringify({ error: "Invalid admin username or password" }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const { data: adminProfile } = await adminClient
+        .from("profiles")
+        .select("user_id")
+        .ilike("username", adminUsername)
+        .maybeSingle();
+
+      if (!adminProfile?.user_id) {
+        return new Response(
+          JSON.stringify({ error: "Admin account not found" }),
+          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      adminUserId = adminProfile.user_id;
+    } else {
+      if (!adminEmail || !adminPassword) {
+        return new Response(
+          JSON.stringify({ error: "Missing admin credentials" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const { data: authData, error: authError } = await anonClient.auth.signInWithPassword({
+        email: adminEmail,
+        password: adminPassword,
+      });
+
+      if (authError || !authData.user) {
+        return new Response(
+          JSON.stringify({ error: "Invalid admin credentials" }),
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      adminUserId = authData.user.id;
+    }
+
     const { data: roles } = await adminClient
       .from("user_roles")
       .select("role")
-      .eq("user_id", authData.user.id)
+      .eq("user_id", adminUserId)
       .in("role", ["admin", "owner"]);
 
     if (!roles || roles.length === 0) {
