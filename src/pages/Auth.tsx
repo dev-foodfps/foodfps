@@ -6,7 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { GraduationCap, User } from "lucide-react";
+import { GraduationCap, RefreshCw, User } from "lucide-react";
+
+const CAPTCHA_API_URL = import.meta.env.VITE_CAPTCHA_API_URL || "http://localhost:5000";
 
 export const Auth = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -15,6 +17,10 @@ export const Auth = () => {
   const [classCode, setClassCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [authMode, setAuthMode] = useState<"regular" | "class">("regular");
+  const [captchaId, setCaptchaId] = useState("");
+  const [captchaAnswer, setCaptchaAnswer] = useState("");
+  const [captchaImage, setCaptchaImage] = useState("");
+  const [captchaLoading, setCaptchaLoading] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -22,6 +28,29 @@ export const Auth = () => {
       if (session) navigate("/");
     });
   }, [navigate]);
+
+  const loadCaptcha = async () => {
+    setCaptchaLoading(true);
+    try {
+      const response = await fetch(`${CAPTCHA_API_URL}/captcha/new`);
+      if (!response.ok) throw new Error("Captcha API returned an error");
+      const data = await response.json();
+      setCaptchaId(data.captchaId || "");
+      setCaptchaImage(data.imageData || "");
+      setCaptchaAnswer("");
+    } catch (error) {
+      console.error("Failed to load captcha:", error);
+      toast.error("Could not load captcha. Please try again.");
+    } finally {
+      setCaptchaLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (authMode === "regular" && isLogin) {
+      void loadCaptcha();
+    }
+  }, [authMode, isLogin]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,6 +75,38 @@ export const Auth = () => {
     if (!username || !password || password.length < 6) {
       toast.error("Username and password (min 6 chars) required");
       return;
+    }
+
+    if (isLogin) {
+      if (!captchaId || !captchaAnswer) {
+        toast.error("Please complete the captcha before logging in");
+        return;
+      }
+
+      try {
+        const captchaValidationResponse = await fetch(`${CAPTCHA_API_URL}/captcha/verify`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ captchaId, captchaAnswer }),
+        });
+
+        if (!captchaValidationResponse.ok) {
+          toast.error("Captcha validation failed.");
+          await loadCaptcha();
+          return;
+        }
+
+        const captchaValidationData = await captchaValidationResponse.json();
+        if (!captchaValidationData.valid) {
+          toast.error("Captcha answer is incorrect. Try again.");
+          await loadCaptcha();
+          return;
+        }
+      } catch (captchaError) {
+        console.error("Captcha validation request failed:", captchaError);
+        toast.error("Captcha service is unavailable. Please try again.");
+        return;
+      }
     }
 
     setLoading(true);
@@ -232,6 +293,41 @@ export const Auth = () => {
                   minLength={6}
                 />
               </div>
+
+              {isLogin && (
+                <div className="space-y-2 rounded-md border border-border p-3">
+                  <label className="text-sm text-muted-foreground">Captcha</label>
+                  {captchaImage ? (
+                    <img
+                      src={captchaImage}
+                      alt="Login captcha"
+                      className="h-16 w-full rounded border border-border bg-muted object-contain"
+                    />
+                  ) : (
+                    <div className="flex h-16 items-center justify-center rounded border border-dashed border-border text-sm text-muted-foreground">
+                      {captchaLoading ? "Loading captcha..." : "Captcha unavailable"}
+                    </div>
+                  )}
+
+                  <div className="flex gap-2">
+                    <Input
+                      value={captchaAnswer}
+                      onChange={(e) => setCaptchaAnswer(e.target.value)}
+                      placeholder="Type captcha text"
+                      className="bg-input border-border"
+                      disabled={loading || captchaLoading}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => void loadCaptcha()}
+                      disabled={loading || captchaLoading}
+                    >
+                      <RefreshCw className={`h-4 w-4 ${captchaLoading ? "animate-spin" : ""}`} />
+                    </Button>
+                  </div>
+                </div>
+              )}
 
               <Button
                 type="submit"
