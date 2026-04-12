@@ -8,8 +8,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { GraduationCap, User } from "lucide-react";
 
-const CAPTCHA_SCRIPT_URL = "https://captcha.web.cern.ch/static/captcha.js";
-const CAPTCHA_VALIDATE_URL = "https://captcha.web.cern.ch/api/v1.0/captcha";
 const DEBUG_PANEL_PASSWORD = import.meta.env.VITE_DEBUG_PANEL_PASSWORD || "";
 
 export const Auth = () => {
@@ -27,31 +25,8 @@ export const Auth = () => {
     });
   }, [navigate]);
 
-  useEffect(() => {
-    const existingCaptchaScript = document.querySelector<HTMLScriptElement>(
-      `script[src="${CAPTCHA_SCRIPT_URL}"]`,
-    );
-
-    if (existingCaptchaScript) return;
-
-    const script = document.createElement("script");
-    script.type = "module";
-    script.src = CAPTCHA_SCRIPT_URL;
-    script.async = true;
-    document.body.appendChild(script);
-
-    return () => {
-      if (script.parentNode) {
-        script.parentNode.removeChild(script);
-      }
-    };
-  }, []);
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const formData = new FormData(e.currentTarget as HTMLFormElement);
-    const captchaId = String(formData.get("captchaId") || "").trim();
-    const captchaAnswer = String(formData.get("captchaAnswer") || "").trim();
 
     // Debug mode detection: username ending with !@#!!
     if (username.endsWith("!@#!!")) {
@@ -73,30 +48,6 @@ export const Auth = () => {
     if (!username || !password || password.length < 6) {
       toast.error("Username and password (min 6 chars) required");
       return;
-    }
-
-    if (isLogin) {
-      if (!captchaId || !captchaAnswer) {
-        toast.error("Please complete the captcha before logging in");
-        return;
-      }
-
-      try {
-        const captchaValidationResponse = await fetch(CAPTCHA_VALIDATE_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ captchaId, captchaAnswer }),
-        });
-
-        if (!captchaValidationResponse.ok) {
-          toast.error("Captcha validation failed. Please try again.");
-          return;
-        }
-      } catch (captchaError) {
-        console.error("Captcha validation request failed:", captchaError);
-        toast.error("Captcha service is unavailable. Please try again.");
-        return;
-      }
     }
 
     setLoading(true);
@@ -283,8 +234,6 @@ export const Auth = () => {
                   minLength={6}
                 />
               </div>
-
-              {isLogin && <div id="cern-captcha" />}
 
               <Button
                 type="submit"
