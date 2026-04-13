@@ -67,7 +67,9 @@ const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     let isOwner = false;
     let blocked = false;
+codex/restrict-devtools-access-for-non-owners-3xyymp
     let devtoolsCheckTimer: number | null = null;
+main
 
     const denyAndClose = () => {
       if (blocked || isOwner) return;
@@ -105,6 +107,7 @@ const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
       }
     };
 
+codex/restrict-devtools-access-for-non-owners-3xyymp
     const onResize = () => {
       if (isOwner) return;
       const widthGap = window.outerWidth - window.innerWidth;
@@ -144,6 +147,13 @@ const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
       if (devtoolsCheckTimer !== null) {
         window.clearInterval(devtoolsCheckTimer);
       }
+
+    void loadRole();
+    window.addEventListener("keydown", onKeyDown, true);
+
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+main
     };
   }, []);
 
