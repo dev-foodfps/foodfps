@@ -104,22 +104,11 @@ const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
       }
     };
 
-    const onResize = () => {
-      if (isOwner) return;
-      const widthGap = window.outerWidth - window.innerWidth;
-      const heightGap = window.outerHeight - window.innerHeight;
-      if (widthGap > 160 || heightGap > 160) {
-        denyAndClose();
-      }
-    };
-
     void loadRole();
     window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("resize", onResize);
 
     return () => {
       window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("resize", onResize);
     };
   }, []);
 
