@@ -356,9 +356,9 @@ const Index = () => {
         headers: { "Content-Type": "application/json" },
       });
       const data = await res.json();
-      if (data.banned) {
+      if (res.status === 401 || data.banned) {
         setIpBanned(true);
-        setIpBanReason(data.reason || "Your IP has been banned.");
+        setIpBanReason(data.reason || "Unauthorized: your IP has been banned.");
       }
     } catch (error) {
       console.error("Error checking IP ban:", error);
@@ -470,7 +470,17 @@ const Index = () => {
     );
   }
 
-  if (ipBanned) { return <WebsiteDisabled message={ipBanReason} />; }
+  if (ipBanned) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center px-4">
+        <Card className="max-w-lg w-full p-8 text-center space-y-3">
+          <h1 className="text-4xl font-extrabold text-destructive">401</h1>
+          <p className="text-lg font-semibold">Unauthorized</p>
+          <p className="text-muted-foreground">{ipBanReason}</p>
+        </Card>
+      </div>
+    );
+  }
   if (gameStatus.isBanned && gameStatus.banInfo) { return <BanModal open={true} onOpenChange={() => {}} banInfo={gameStatus.banInfo} />; }
   if (!websiteEnabled && !isAdmin) { return <WebsiteDisabled message={disabledMessage} />; }
   if (!termsAccepted) { return <TermsModal open={true} onAccept={handleAcceptTerms} onDeny={handleDenyTerms} />; }

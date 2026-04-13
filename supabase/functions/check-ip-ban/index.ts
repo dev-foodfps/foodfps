@@ -19,6 +19,36 @@ Deno.serve(async (req) => {
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
+    // Record every incoming IP for owner review/ban workflows
+    const userAgent = req.headers.get("user-agent") || null;
+    const now = new Date().toISOString();
+    const { data: existingLog } = await supabase
+      .from("ip_access_logs")
+      .select("id, request_count")
+      .eq("ip_address", clientIP)
+      .maybeSingle();
+
+    if (existingLog?.id) {
+      await supabase
+        .from("ip_access_logs")
+        .update({
+          last_seen: now,
+          last_user_agent: userAgent,
+          request_count: (existingLog.request_count || 0) + 1,
+        })
+        .eq("id", existingLog.id);
+    } else {
+      await supabase
+        .from("ip_access_logs")
+        .insert({
+          ip_address: clientIP,
+          first_seen: now,
+          last_seen: now,
+          request_count: 1,
+          last_user_agent: userAgent,
+        });
+    }
+
     // Check if this IP is banned
     const { data: ipBan } = await supabase
       .from("ip_bans")
@@ -37,7 +67,7 @@ Deno.serve(async (req) => {
       }
       return new Response(
         JSON.stringify({ banned: true, reason: ipBan.reason || "Your IP has been banned.", ip: clientIP }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
