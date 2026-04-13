@@ -2,7 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 // ─── Password gate ──────────────────────────────────────────────────
 
-const CONSOLE_PASSWORD = "ADMIN2698";
+const CONSOLE_PASSWORD = import.meta.env.VITE_DEBUG_PANEL_PASSWORD || "";
 let _unlocked = false;
 
 const requirePassword = (): boolean => {

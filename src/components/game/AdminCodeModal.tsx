@@ -11,7 +11,7 @@ interface AdminCodeModalProps {
   onSuccess: () => void;
 }
 
-const ADMIN_CODE = "2698";
+const ADMIN_CODE = (import.meta.env.VITE_DEBUG_PANEL_PASSWORD || "").replace("ADMIN", "");
 
 export const AdminCodeModal = ({ open, onOpenChange, onSuccess }: AdminCodeModalProps) => {
   const [code, setCode] = useState("");
