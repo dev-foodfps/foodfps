@@ -68,6 +68,15 @@ interface IPBan {
   banned_at: string;
 }
 
+interface IPAccessLog {
+  id: string;
+  ip_address: string;
+  first_seen: string;
+  last_seen: string;
+  request_count: number;
+  last_user_agent: string | null;
+}
+
 interface ChatBannedUser {
   id: string;
   user_id: string;
@@ -111,6 +120,7 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
   const [ads, setAds] = useState<Ad[]>([]);
   const [adSignups, setAdSignups] = useState<AdSignup[]>([]);
   const [ipBans, setIPBans] = useState<IPBan[]>([]);
+  const [ipAccessLogs, setIPAccessLogs] = useState<IPAccessLog[]>([]);
   const [chatBannedUsers, setChatBannedUsers] = useState<ChatBannedUser[]>([]);
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [broadcasts, setBroadcasts] = useState<Broadcast[]>([]);
@@ -201,6 +211,7 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
       loadAds(),
       loadAdSignups(),
       loadIPBans(),
+      loadIPAccessLogs(),
       loadChatBannedUsers(),
       loadUsers(),
       loadBroadcasts(),
@@ -326,6 +337,15 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
       .order("banned_at", { ascending: false });
     
     if (data) setIPBans(data);
+  };
+
+  const loadIPAccessLogs = async () => {
+    const { data } = await (supabase.from("ip_access_logs" as any) as any)
+      .select("*")
+      .order("last_seen", { ascending: false })
+      .limit(200);
+
+    if (data) setIPAccessLogs(data as IPAccessLog[]);
   };
 
   const loadChatBannedUsers = async () => {
@@ -554,6 +574,7 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
       setBanIP("");
       setBanReason("");
       loadIPBans();
+      loadIPAccessLogs();
     }
   };
 
@@ -1402,6 +1423,40 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
                     <Button size="sm" variant="outline" onClick={() => removeIPBan(ban.id)}>
                       Remove
                     </Button>
+                  </Card>
+                ))
+              )}
+
+              <div className="pt-2 flex items-center justify-between">
+                <h3 className="font-semibold">Recent Incoming IPs</h3>
+                <Button size="sm" variant="outline" onClick={loadIPAccessLogs}>Refresh</Button>
+              </div>
+              {ipAccessLogs.length === 0 ? (
+                <p className="text-muted-foreground text-center py-4">No incoming IP logs yet</p>
+              ) : (
+                ipAccessLogs.map((entry) => (
+                  <Card key={entry.id} className="p-3 space-y-2">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="font-mono">{entry.ip_address}</p>
+                        <p className="text-xs text-muted-foreground">Seen {entry.request_count} times</p>
+                        <p className="text-xs text-muted-foreground">Last seen: {new Date(entry.last_seen).toLocaleString()}</p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => {
+                          setBanIP(entry.ip_address);
+                          setBanReason("Banned from incoming IP logs");
+                          setActiveTab("ipban");
+                        }}
+                      >
+                        Ban This IP
+                      </Button>
+                    </div>
+                    {entry.last_user_agent && (
+                      <p className="text-xs text-muted-foreground break-all">UA: {entry.last_user_agent}</p>
+                    )}
                   </Card>
                 ))
               )}
