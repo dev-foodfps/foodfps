@@ -24,6 +24,8 @@ import { TagMode } from "@/components/game/TagMode";
 import { BountyHunterMode } from "@/components/game/BountyHunterMode";
 import { DemolitionMode } from "@/components/game/DemolitionMode";
 import { MedicMode } from "@/components/game/MedicMode";
+import { FreezeTagMode } from "@/components/game/FreezeTagMode";
+import { BattleRoyaleMode } from "@/components/game/BattleRoyaleMode";
 import { AdminPanel } from "@/components/game/AdminPanel";
 import { ModPanel } from "@/components/game/ModPanel";
 import { AdminCodeModal } from "@/components/game/AdminCodeModal";
@@ -72,7 +74,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { applyRainbowToDocument, removeRainbowFromDocument } from "@/utils/rainbowEffect";
 
-export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | "og" | null;
+export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | "og" | "freezetag" | "battleroyale" | null;
 
 const Index = () => {
   const { user, loading } = useAuth();
@@ -525,6 +527,10 @@ const Index = () => {
         return <MedicMode username={username} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />;
       case "og":
         return <OGMode username={username} onBack={handleBackToMenu} touchscreenMode={touchscreenMode} playerSkin={currentSkin} isAdmin={isAdmin} isOwner={isOwner} />;
+      case "freezetag":
+        return <FreezeTagMode username={username} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />;
+      case "battleroyale":
+        return <BattleRoyaleMode username={username} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />;
       default:
         return <GameCanvas mode={gameMode as Exclude<GameMode, null | "boss">} username={username} roomCode={roomCode} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />;
     }

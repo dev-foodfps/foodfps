@@ -65,6 +65,8 @@ const ALL_MODES: ModeCard[] = [
   { mode: "frostbite", title: "Frostbite", description: "Slow enemies", difficulty: "Medium", estMinutes: "6-10m", colorClass: "group-hover:bg-blue-300", icon: Snowflake },
   { mode: "titan", title: "Titan Arena", description: "Big units, big hits", difficulty: "Hard", estMinutes: "9-14m", colorClass: "group-hover:bg-slate-500", icon: Dumbbell },
   { mode: "quickplay" as any, title: "Quick Play", description: "Team vs Team bots", difficulty: "Medium", estMinutes: "5-10m", colorClass: "group-hover:bg-teal-500", icon: Users },
+  { mode: "freezetag" as any, title: "Freeze Tag", description: "Freeze all enemies", difficulty: "Medium", estMinutes: "6-10m", colorClass: "group-hover:bg-cyan-400", icon: Snowflake },
+  { mode: "battleroyale" as any, title: "Battle Royale", description: "Last one alive", difficulty: "Hard", estMinutes: "5-10m", colorClass: "group-hover:bg-orange-500", icon: Crown },
 ];
 
 const FAVORITES_KEY = "foodfps_mode_favorites";
