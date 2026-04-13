@@ -67,6 +67,9 @@ const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     let isOwner = false;
     let blocked = false;
+codex/restrict-devtools-access-for-non-owners-3xyymp
+    let devtoolsCheckTimer: number | null = null;
+main
 
     const denyAndClose = () => {
       if (blocked || isOwner) return;
@@ -104,11 +107,53 @@ const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
       }
     };
 
+codex/restrict-devtools-access-for-non-owners-3xyymp
+    const onResize = () => {
+      if (isOwner) return;
+      const widthGap = window.outerWidth - window.innerWidth;
+      const heightGap = window.outerHeight - window.innerHeight;
+      if (widthGap > 160 || heightGap > 160) {
+        denyAndClose();
+      }
+    };
+
+    const startDevtoolsTimingCheck = () => {
+      if (devtoolsCheckTimer !== null) {
+        window.clearInterval(devtoolsCheckTimer);
+      }
+
+      devtoolsCheckTimer = window.setInterval(() => {
+        if (isOwner || blocked) return;
+        const started = performance.now();
+        // If DevTools is open, this statement may pause and create a large timing gap.
+        debugger;
+        const elapsed = performance.now() - started;
+        if (elapsed > 120) {
+          denyAndClose();
+        }
+      }, 1000);
+    };
+
+    void loadRole();
+    startDevtoolsTimingCheck();
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("resize", onResize);
+    window.addEventListener("contextmenu", denyAndClose);
+
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("contextmenu", denyAndClose);
+      if (devtoolsCheckTimer !== null) {
+        window.clearInterval(devtoolsCheckTimer);
+      }
+
     void loadRole();
     window.addEventListener("keydown", onKeyDown, true);
 
     return () => {
       window.removeEventListener("keydown", onKeyDown, true);
+main
     };
   }, []);
 
