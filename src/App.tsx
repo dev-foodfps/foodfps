@@ -24,6 +24,7 @@ import { BanCheck } from "./components/BanCheck";
 import { SEOHead, StructuredData } from "./components/SEOHead";
 import { toast } from "sonner";
 import { installConsoleTools } from "./utils/consoleTools";
+import { supabase } from "./integrations/supabase/client";
 
 declare global {
   interface Window {
@@ -61,6 +62,65 @@ const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     const cleanup = installConsoleTools();
     return cleanup;
+  }, []);
+
+  useEffect(() => {
+    let isOwner = false;
+    let blocked = false;
+
+    const denyAndClose = () => {
+      if (blocked || isOwner) return;
+      blocked = true;
+      alert("Access Denied");
+      window.open("", "_self");
+      window.close();
+      window.location.replace("about:blank");
+    };
+
+    const loadRole = async () => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) return;
+      const { data: roles } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", auth.user.id)
+        .eq("role", "owner")
+        .maybeSingle();
+
+      isOwner = Boolean(roles);
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      const triesToOpenDevtools =
+        key === "f12" ||
+        (event.ctrlKey && event.shiftKey && ["i", "j", "c"].includes(key)) ||
+        (event.ctrlKey && key === "u");
+
+      if (triesToOpenDevtools && !isOwner) {
+        event.preventDefault();
+        event.stopPropagation();
+        denyAndClose();
+      }
+    };
+
+    const onResize = () => {
+      if (isOwner) return;
+      const widthGap = window.outerWidth - window.innerWidth;
+      const heightGap = window.outerHeight - window.innerHeight;
+      if (widthGap > 160 || heightGap > 160) {
+        denyAndClose();
+      }
+    };
+
+    void loadRole();
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("resize", onResize);
+
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("resize", onResize);
+    };
   }, []);
 
   return <>{children}</>;
