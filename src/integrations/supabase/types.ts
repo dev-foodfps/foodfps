@@ -280,6 +280,24 @@ export type Database = {
         }
         Relationships: []
       }
+      app_config: {
+        Row: {
+          created_at: string
+          key: string
+          value: string
+        }
+        Insert: {
+          created_at?: string
+          key: string
+          value: string
+        }
+        Update: {
+          created_at?: string
+          key?: string
+          value?: string
+        }
+        Relationships: []
+      }
       bans: {
         Row: {
           banned_at: string
@@ -1779,6 +1797,39 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      session_recordings: {
+        Row: {
+          created_at: string
+          duration_seconds: number
+          file_size: number
+          id: string
+          page_url: string | null
+          recording_data: Json
+          user_id: string
+          username: string
+        }
+        Insert: {
+          created_at?: string
+          duration_seconds?: number
+          file_size?: number
+          id?: string
+          page_url?: string | null
+          recording_data?: Json
+          user_id: string
+          username: string
+        }
+        Update: {
+          created_at?: string
+          duration_seconds?: number
+          file_size?: number
+          id?: string
+          page_url?: string | null
+          recording_data?: Json
+          user_id?: string
+          username?: string
+        }
+        Relationships: []
       }
       shop_items: {
         Row: {
