@@ -67,9 +67,7 @@ const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     let isOwner = false;
     let blocked = false;
-codex/restrict-devtools-access-for-non-owners-3xyymp
     let devtoolsCheckTimer: number | null = null;
-main
 
     const denyAndClose = () => {
       if (blocked || isOwner) return;
@@ -107,7 +105,6 @@ main
       }
     };
 
-codex/restrict-devtools-access-for-non-owners-3xyymp
     const onResize = () => {
       if (isOwner) return;
       const widthGap = window.outerWidth - window.innerWidth;
@@ -125,7 +122,6 @@ codex/restrict-devtools-access-for-non-owners-3xyymp
       devtoolsCheckTimer = window.setInterval(() => {
         if (isOwner || blocked) return;
         const started = performance.now();
-        // If DevTools is open, this statement may pause and create a large timing gap.
         debugger;
         const elapsed = performance.now() - started;
         if (elapsed > 120) {
@@ -147,13 +143,6 @@ codex/restrict-devtools-access-for-non-owners-3xyymp
       if (devtoolsCheckTimer !== null) {
         window.clearInterval(devtoolsCheckTimer);
       }
-
-    void loadRole();
-    window.addEventListener("keydown", onKeyDown, true);
-
-    return () => {
-      window.removeEventListener("keydown", onKeyDown, true);
-main
     };
   }, []);
 
