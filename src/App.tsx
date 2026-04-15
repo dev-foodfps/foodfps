@@ -164,7 +164,7 @@ const App = () => (
     <TooltipProvider>
       <GlobalErrorHandler>
         <SessionRecorder />
-        <Toaster />
+        <RecoveryQuestionCheck />
         <Sonner />
         <BanCheck>
           <BrowserRouter>
