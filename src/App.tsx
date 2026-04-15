@@ -165,6 +165,7 @@ const App = () => (
       <GlobalErrorHandler>
         <SessionRecorder />
         <RecoveryQuestionCheck />
+        <Toaster />
         <Sonner />
         <BanCheck>
           <BrowserRouter>
