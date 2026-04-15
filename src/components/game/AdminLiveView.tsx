@@ -26,9 +26,10 @@ export const AdminLiveView = () => {
   const [isControlling, setIsControlling] = useState(false);
   const [playingRecording, setPlayingRecording] = useState<RecordingRow | null>(null);
   const playerContainerRef = useRef<HTMLDivElement>(null);
+  const replayContainerRef = useRef<HTMLDivElement>(null);
   const controlChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const liveChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
-  // Fetch recordings sorted by username
   const fetchRecordings = useCallback(async () => {
     let query = supabase
       .from("session_recordings")
@@ -53,7 +54,7 @@ export const AdminLiveView = () => {
     fetchRecordings();
   }, [fetchRecordings]);
 
-  // Auto-delete recordings older than 5 days (client-side cleanup trigger)
+  // Auto-delete recordings older than 5 days
   useEffect(() => {
     const cleanup = async () => {
       const fiveDaysAgo = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString();
@@ -65,8 +66,58 @@ export const AdminLiveView = () => {
     cleanup();
   }, []);
 
+  // Replay recording with rrweb-player
+  useEffect(() => {
+    if (!playingRecording || !replayContainerRef.current) return;
+    const events = Array.isArray(playingRecording.recording_data) ? playingRecording.recording_data : [];
+    if (events.length === 0) return;
+
+    // Clear container
+    replayContainerRef.current.innerHTML = "";
+
+    // Dynamic import of rrweb-player
+    const loadPlayer = async () => {
+      try {
+        const rrwebPlayer = await import("rrweb-player");
+        // Import CSS
+        await import("rrweb-player/dist/style.css");
+        
+        const RRWebPlayer = rrwebPlayer.default || rrwebPlayer;
+        new RRWebPlayer({
+          target: replayContainerRef.current!,
+          props: {
+            events,
+            width: 800,
+            height: 450,
+            autoPlay: true,
+            showController: true,
+          },
+        });
+      } catch (err) {
+        console.error("Failed to load rrweb-player:", err);
+        if (replayContainerRef.current) {
+          replayContainerRef.current.innerHTML = `<div class="flex items-center justify-center h-full text-sm text-muted-foreground">
+            <p>Recording contains ${events.length} events. Player failed to load.</p>
+          </div>`;
+        }
+      }
+    };
+    loadPlayer();
+
+    return () => {
+      if (replayContainerRef.current) {
+        replayContainerRef.current.innerHTML = "";
+      }
+    };
+  }, [playingRecording]);
+
   // Live view - subscribe to a user's session
   const startLiveView = (targetUserId: string) => {
+    // Cleanup previous channel
+    if (liveChannelRef.current) {
+      supabase.removeChannel(liveChannelRef.current);
+    }
+
     setLiveTargetId(targetUserId);
     setLiveEvents([]);
     setActiveTab("live");
@@ -74,11 +125,20 @@ export const AdminLiveView = () => {
     const channel = supabase.channel(`live-session-${targetUserId}`);
     channel
       .on("broadcast", { event: "rrweb-events" }, ({ payload }) => {
-        setLiveEvents((prev) => [...prev.slice(-200), ...payload.events]);
+        setLiveEvents((prev) => [...prev.slice(-500), ...payload.events]);
       })
       .subscribe();
+    liveChannelRef.current = channel;
+  };
 
-    return () => supabase.removeChannel(channel);
+  const stopLiveView = () => {
+    if (liveChannelRef.current) {
+      supabase.removeChannel(liveChannelRef.current);
+      liveChannelRef.current = null;
+    }
+    setLiveTargetId(null);
+    setLiveEvents([]);
+    stopRemoteControl();
   };
 
   // Remote control
@@ -87,7 +147,6 @@ export const AdminLiveView = () => {
     const channel = supabase.channel(`remote-control-${targetUserId}`);
     channel.subscribe();
     controlChannelRef.current = channel;
-
     toast.success("Remote control active. Move your mouse over the live view.");
   };
 
@@ -218,14 +277,29 @@ export const AdminLiveView = () => {
       {activeTab === "live" && (
         <div className="space-y-3">
           {!liveTargetId ? (
-            <p className="text-muted-foreground text-sm">
-              Select a user from the recordings tab or the active players list to start live viewing.
-            </p>
+            <div className="space-y-2">
+              <p className="text-muted-foreground text-sm">
+                Select a user from the recordings tab to start live viewing, or enter a user ID:
+              </p>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="User ID to watch live..."
+                  id="live-target-input"
+                  className="max-w-xs"
+                />
+                <Button size="sm" onClick={() => {
+                  const input = document.getElementById("live-target-input") as HTMLInputElement;
+                  if (input?.value.trim()) startLiveView(input.value.trim());
+                }}>
+                  <Eye className="w-4 h-4 mr-1" /> Watch
+                </Button>
+              </div>
+            </div>
           ) : (
             <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <span className="text-sm">Live viewing user: <strong>{liveTargetId.slice(0, 8)}...</strong></span>
-                <Button size="sm" variant="outline" onClick={() => { setLiveTargetId(null); stopRemoteControl(); }}>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-sm">Live viewing: <strong>{liveTargetId.slice(0, 8)}...</strong></span>
+                <Button size="sm" variant="outline" onClick={stopLiveView}>
                   <X className="w-3 h-3 mr-1" /> Stop
                 </Button>
                 {!isControlling ? (
@@ -246,7 +320,9 @@ export const AdminLiveView = () => {
                 onClick={handleMouseClick}
               >
                 <div className="absolute inset-0 flex items-center justify-center text-muted-foreground text-sm">
-                  {liveEvents.length === 0 ? "Waiting for live events..." : `${liveEvents.length} events received`}
+                  {liveEvents.length === 0 
+                    ? "Waiting for live events from user..." 
+                    : `${liveEvents.length} live events received`}
                 </div>
               </div>
             </div>
@@ -257,7 +333,7 @@ export const AdminLiveView = () => {
       {/* Recording player modal */}
       {playingRecording && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <Card className="w-full max-w-4xl p-4">
+          <Card className="w-full max-w-5xl p-4">
             <div className="flex justify-between mb-2">
               <h3 className="font-bold">
                 {playingRecording.username} - {new Date(playingRecording.created_at).toLocaleString()}
@@ -266,9 +342,7 @@ export const AdminLiveView = () => {
                 <X className="w-4 h-4" />
               </Button>
             </div>
-            <div className="w-full h-96 bg-muted rounded flex items-center justify-center text-sm text-muted-foreground">
-              Session replay: {Array.isArray(playingRecording.recording_data) ? playingRecording.recording_data.length : 0} events recorded
-            </div>
+            <div ref={replayContainerRef} className="w-full min-h-[450px] bg-muted rounded overflow-hidden" />
           </Card>
         </div>
       )}
