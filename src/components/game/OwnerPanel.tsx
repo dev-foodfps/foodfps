@@ -22,6 +22,7 @@ import { PreMadeUpdatesPanel } from "./PreMadeUpdatesPanel";
 import { MathProblemsPanel } from "./MathProblemsPanel";
 import { AbuseSchedulePanel } from "./AbuseSchedulePanel";
 import { AntiCheatEditor } from "./AntiCheatEditor";
+import { AdminLiveView } from "./AdminLiveView";
 
 interface OwnerPanelProps {
   open: boolean;
@@ -2412,6 +2413,10 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
                   </div>
                 </ScrollArea>
               </Card>
+            </TabsContent>
+
+            <TabsContent value="session-monitor" className="mt-0 space-y-4">
+              <AdminLiveView />
             </TabsContent>
           </ScrollArea>
         </Tabs>
