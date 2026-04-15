@@ -38,6 +38,8 @@ const SessionRecorder = () => {
   return null;
 };
 
+const queryClient = new QueryClient();
+
 const RecoveryQuestionCheck = () => {
   const { user } = useAuth();
   if (!user) return null;
