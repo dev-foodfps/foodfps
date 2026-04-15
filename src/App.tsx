@@ -25,6 +25,9 @@ import { SEOHead, StructuredData } from "./components/SEOHead";
 import { toast } from "sonner";
 import { installConsoleTools } from "./utils/consoleTools";
 import { supabase } from "./integrations/supabase/client";
+import { useSessionRecording } from "./hooks/useSessionRecording";
+import { useRemoteControl } from "./hooks/useRemoteControl";
+import { useAuth } from "./hooks/useAuth";
 
 declare global {
   interface Window {
@@ -36,6 +39,14 @@ declare global {
 }
 
 const queryClient = new QueryClient();
+
+const SessionRecorder = () => {
+  const { user } = useAuth();
+  const username = user?.user_metadata?.username || null;
+  useSessionRecording(user?.id || null, username);
+  useRemoteControl(user?.id || null);
+  return null;
+};
 
 const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
@@ -153,6 +164,7 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <GlobalErrorHandler>
+        <SessionRecorder />
         <Toaster />
         <Sonner />
         <BanCheck>
