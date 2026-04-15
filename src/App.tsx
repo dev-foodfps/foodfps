@@ -28,17 +28,7 @@ import { supabase } from "./integrations/supabase/client";
 import { useSessionRecording } from "./hooks/useSessionRecording";
 import { useRemoteControl } from "./hooks/useRemoteControl";
 import { useAuth } from "./hooks/useAuth";
-
-declare global {
-  interface Window {
-    admin?: any;
-    hacks?: any;
-    info?: any;
-    yunusishereadmin?: any;
-  }
-}
-
-const queryClient = new QueryClient();
+import { RecoveryQuestionModal } from "./components/game/RecoveryQuestionModal";
 
 const SessionRecorder = () => {
   const { user } = useAuth();
@@ -46,6 +36,15 @@ const SessionRecorder = () => {
   useSessionRecording(user?.id || null, username);
   useRemoteControl(user?.id || null);
   return null;
+};
+
+const queryClient = new QueryClient();
+
+const RecoveryQuestionCheck = () => {
+  const { user } = useAuth();
+  if (!user) return null;
+  const username = user.user_metadata?.username || "unknown";
+  return <RecoveryQuestionModal userId={user.id} username={username} />;
 };
 
 const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
@@ -165,6 +164,7 @@ const App = () => (
     <TooltipProvider>
       <GlobalErrorHandler>
         <SessionRecorder />
+        <RecoveryQuestionCheck />
         <Toaster />
         <Sonner />
         <BanCheck>
