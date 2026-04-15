@@ -655,7 +655,7 @@ const Index = () => {
           setShowOwnerPanel(false);
           // Join their party/room code
           if (code.startsWith("auto-") || code.match(/^\d{5}$/)) {
-            joinParty(code.match(/^\d{5}$/) ? code : code.replace("auto-", ""));
+            joinParty(code);
           }
           setRoomCode(code);
           setGameMode(mode);
