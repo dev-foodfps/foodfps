@@ -78,12 +78,12 @@ export const AdminLiveView = () => {
     // Dynamic import of rrweb-player
     const loadPlayer = async () => {
       try {
-        const rrwebPlayer = await import("rrweb-player");
+        const rrwebPlayerModule = await import("rrweb-player");
         // Import CSS
         await import("rrweb-player/dist/style.css");
         
-        const RRWebPlayer = rrwebPlayer.default || rrwebPlayer;
-        new RRWebPlayer({
+        const RRWebPlayer = rrwebPlayerModule.default;
+        new (RRWebPlayer as any)({
           target: replayContainerRef.current!,
           props: {
             events,
