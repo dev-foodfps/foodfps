@@ -1230,6 +1230,9 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
             <TabsTrigger value="live-players" className="gap-1 text-xs">
               <Eye className="w-3 h-3" /> Live Players ({activePlayers.length})
             </TabsTrigger>
+            <TabsTrigger value="session-monitor" className="gap-1 text-xs">
+              <Eye className="w-3 h-3" /> Session Monitor
+            </TabsTrigger>
           </TabsList>
 
           <ScrollArea className="flex-1 p-4">
