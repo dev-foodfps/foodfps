@@ -164,6 +164,7 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <GlobalErrorHandler>
+        <SessionRecorder />
         <Toaster />
         <Sonner />
         <BanCheck>
