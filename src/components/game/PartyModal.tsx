@@ -70,9 +70,12 @@ export const PartyModal = ({
     }
   };
 
+  const normalizedJoinCode = joinCode.trim().toLowerCase();
+  const canJoin = /^\d{5}$/.test(normalizedJoinCode) || /^auto-[a-z0-9-]+$/.test(normalizedJoinCode);
+
   const handleJoin = () => {
-    const trimmed = joinCode.trim();
-    if (onJoinParty(trimmed)) {
+    if (!canJoin) return;
+    if (onJoinParty(normalizedJoinCode)) {
       setJoinCode("");
     }
   };
@@ -242,18 +245,19 @@ export const PartyModal = ({
               {/* Join party */}
               <div className="space-y-2">
                 <label className="text-sm font-medium text-foreground">Enter Party Code</label>
+                <p className="text-xs text-muted-foreground">Supports 5-digit codes or auto-partycode.</p>
                 <div className="flex gap-2">
                   <Input
                     value={joinCode}
-                    onChange={(e) => setJoinCode(e.target.value.replace(/\D/g, "").slice(0, 5))}
-                    placeholder="12345"
-                    maxLength={5}
+                    onChange={(e) => setJoinCode(e.target.value.slice(0, 40))}
+                    placeholder="12345 or auto-partycode"
+                    maxLength={40}
                     className="text-center text-lg font-mono tracking-widest"
                     onKeyDown={(e) => {
                       if (e.key === "Enter") handleJoin();
                     }}
                   />
-                  <Button onClick={handleJoin} disabled={joinCode.length !== 5}>
+                  <Button onClick={handleJoin} disabled={!canJoin}>
                     <ArrowRight className="w-4 h-4" />
                   </Button>
                 </div>

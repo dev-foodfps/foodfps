@@ -19,6 +19,12 @@ const generatePartyCode = () => {
   return Math.floor(10000 + Math.random() * 90000).toString();
 };
 
+const normalizePartyCode = (code: string) => code.trim().toLowerCase();
+
+const isValidPartyCode = (code: string) => {
+  return /^\d{5}$/.test(code) || /^auto-[a-z0-9-]+$/.test(code);
+};
+
 export const useParty = (userId: string, username: string) => {
   const [party, setParty] = useState<PartyState>({
     code: null,
@@ -117,11 +123,12 @@ export const useParty = (userId: string, username: string) => {
   }, [joinChannel]);
 
   const joinParty = useCallback((code: string) => {
-    if (code.length !== 5 || !/^\d{5}$/.test(code)) {
-      toast.error("Invalid party code. Must be 5 digits.");
+    const normalizedCode = normalizePartyCode(code);
+    if (!isValidPartyCode(normalizedCode)) {
+      toast.error("Invalid party code. Use 5 digits or auto-partycode.");
       return false;
     }
-    joinChannel(code, false);
+    joinChannel(normalizedCode, false);
     return true;
   }, [joinChannel]);
 
