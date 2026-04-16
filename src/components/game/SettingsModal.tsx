@@ -401,6 +401,35 @@ export const SettingsModal = ({
             </div>
           </Card>
 
+          {/* Disable Forgot Password */}
+          <Card className="p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <KeyRound className="w-5 h-5 text-primary" />
+                <div>
+                  <Label className="font-medium">Disable Forgot Password</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Prevent password recovery on this account
+                  </p>
+                </div>
+              </div>
+              <Switch 
+                checked={forgotPasswordDisabled} 
+                onCheckedChange={async (enabled) => {
+                  setForgotPasswordDisabled(enabled);
+                  const { data: { user } } = await supabase.auth.getUser();
+                  if (user) {
+                    await supabase
+                      .from("profiles")
+                      .update({ forgot_password_disabled: enabled } as any)
+                      .eq("user_id", user.id);
+                    toast.success(enabled ? "Forgot password disabled" : "Forgot password enabled");
+                  }
+                }}
+              />
+            </div>
+          </Card>
+
           {/* Cursor Color */}
           <Card className="p-4">
             <div className="flex items-center gap-3 mb-3">
