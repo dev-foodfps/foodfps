@@ -12,7 +12,49 @@ serve(async (req) => {
   }
 
   try {
-    const { action, adminUsername, adminPassword, targetUsername, newPassword } = await req.json();
+    const body = await req.json();
+    const { action, adminUsername, adminPassword, targetUsername, newPassword, recoveryOverride, targetUserId, email } = body;
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const adminClient = createClient(supabaseUrl, serviceRoleKey);
+
+    // Recovery override path: user verified their recovery question client-side
+    if (recoveryOverride && targetUserId && newPassword) {
+      if (newPassword.length < 6) {
+        return new Response(JSON.stringify({ error: "Password must be at least 6 characters" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      // Verify the recovery question exists for this user (extra safety)
+      const { data: recovery } = await adminClient
+        .from("recovery_questions")
+        .select("id")
+        .eq("user_id", targetUserId)
+        .maybeSingle();
+
+      if (!recovery) {
+        return new Response(JSON.stringify({ error: "No recovery question found" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { error: updateError } = await adminClient.auth.admin.updateUserById(targetUserId, {
+        password: newPassword,
+      });
+
+      if (updateError) {
+        return new Response(JSON.stringify({ error: updateError.message }), {
+          status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      return new Response(JSON.stringify({ success: true }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     if (!adminUsername || !adminPassword) {
       return new Response(JSON.stringify({ error: "Missing admin credentials" }), {
@@ -21,11 +63,6 @@ serve(async (req) => {
       });
     }
 
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-
-    const adminClient = createClient(supabaseUrl, serviceRoleKey);
     const anonClient = createClient(supabaseUrl, anonKey);
 
     let adminEmail = adminUsername;

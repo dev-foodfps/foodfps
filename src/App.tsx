@@ -29,12 +29,14 @@ import { useSessionRecording } from "./hooks/useSessionRecording";
 import { useRemoteControl } from "./hooks/useRemoteControl";
 import { useAuth } from "./hooks/useAuth";
 import { RecoveryQuestionModal } from "./components/game/RecoveryQuestionModal";
+import { useAltDetection } from "./hooks/useAltDetection";
 
 const SessionRecorder = () => {
   const { user } = useAuth();
   const username = user?.user_metadata?.username || null;
   useSessionRecording(user?.id || null, username);
   useRemoteControl(user?.id || null);
+  useAltDetection(user?.id || null, username);
   return null;
 };
 
