@@ -37,7 +37,7 @@ export const ForgotPasswordModal = ({ open, onOpenChange }: ForgotPasswordModalP
         .maybeSingle();
 
       if (profileError || !profile) {
-        toast.error("Username not found or recovery question is not set or enabled");
+        toast.error("User not found or recovery question is not set or enabled");
         setLoading(false);
         return;
       }
