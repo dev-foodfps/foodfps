@@ -56,7 +56,7 @@ export const ForgotPasswordModal = ({ open, onOpenChange }: ForgotPasswordModalP
         .maybeSingle();
 
       if (recoveryError || !recovery) {
-        toast.error("No recovery question set for this account");
+        toast.error("User does not exist or recovery is not set or is disabled");
         setLoading(false);
         return;
       }
@@ -137,7 +137,13 @@ export const ForgotPasswordModal = ({ open, onOpenChange }: ForgotPasswordModalP
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) resetState(); }}>
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        onOpenChange(v);
+        if (!v) resetState();
+      }}
+    >
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -179,7 +185,9 @@ export const ForgotPasswordModal = ({ open, onOpenChange }: ForgotPasswordModalP
               <p className="text-xs text-muted-foreground">Not case-sensitive.</p>
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setStep("username")} className="flex-1">Back</Button>
+              <Button variant="outline" onClick={() => setStep("username")} className="flex-1">
+                Back
+              </Button>
               <Button onClick={handleVerifyAnswer} disabled={loading} className="flex-1">
                 {loading ? "Verifying..." : "Verify"}
               </Button>
