@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { GraduationCap, User, Chrome } from "lucide-react";
+import { GraduationCap, User, Chrome, KeyRound } from "lucide-react";
+import { ForgotPasswordModal } from "@/components/game/ForgotPasswordModal";
 
 const DEBUG_PANEL_PASSWORD = import.meta.env.VITE_DEBUG_PANEL_PASSWORD || "";
 
@@ -18,6 +19,7 @@ export const Auth = () => {
   const [classCode, setClassCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [authMode, setAuthMode] = useState<"regular" | "class">("regular");
+  const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -282,16 +284,26 @@ export const Auth = () => {
               Continue with Google
             </Button>
 
-            <div className="mt-4 text-center">
+            <div className="mt-4 text-center space-y-2">
               <button
                 onClick={() => setIsLogin(!isLogin)}
-                className="text-sm text-primary hover:underline"
+                className="text-sm text-primary hover:underline block w-full"
                 disabled={loading}
               >
                 {isLogin
                   ? "Don't have an account? Sign up"
                   : "Already have an account? Login"}
               </button>
+              {isLogin && (
+                <button
+                  onClick={() => setForgotPasswordOpen(true)}
+                  className="text-sm text-muted-foreground hover:text-primary hover:underline flex items-center justify-center gap-1 w-full"
+                  disabled={loading}
+                >
+                  <KeyRound className="w-3 h-3" />
+                  Forgot Password?
+                </button>
+              )}
             </div>
           </TabsContent>
 
@@ -350,6 +362,8 @@ export const Auth = () => {
           .
         </p>
       </Card>
+
+      <ForgotPasswordModal open={forgotPasswordOpen} onOpenChange={setForgotPasswordOpen} />
     </div>
   );
 };
