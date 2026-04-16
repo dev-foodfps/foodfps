@@ -161,6 +161,7 @@ export const SettingsModal = ({
   const [cursorColor, setCursorColor] = useState("default");
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [notifPermission, setNotifPermission] = useState<NotificationPermission>("default");
+  const [forgotPasswordDisabled, setForgotPasswordDisabled] = useState(false);
 
 
   useEffect(() => {
@@ -201,6 +202,20 @@ export const SettingsModal = ({
       setNotifPermission(Notification.permission);
       setNotificationsEnabled(Notification.permission === "granted");
     }
+
+    // Load forgot password disabled setting
+    const loadForgotPwSetting = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data } = await supabase
+          .from("profiles")
+          .select("forgot_password_disabled")
+          .eq("user_id", user.id)
+          .single();
+        if (data) setForgotPasswordDisabled((data as any).forgot_password_disabled || false);
+      }
+    };
+    loadForgotPwSetting();
   }, []);
 
   const handleSoundChange = (enabled: boolean) => {
