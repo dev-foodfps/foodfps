@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Eye, MousePointer, X, Search, Play, Trash2 } from "lucide-react";
+import { Eye, MousePointer, X, Search, Play, Trash2, Users, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 
 interface RecordingRow {
@@ -17,18 +17,33 @@ interface RecordingRow {
   recording_data: any;
 }
 
+interface AltDetection {
+  id: string;
+  primary_username: string;
+  alt_username: string;
+  primary_user_id: string;
+  alt_user_id: string;
+  detection_method: string;
+  detection_details: any;
+  status: string;
+  created_at: string;
+}
+
 export const AdminLiveView = () => {
-  const [activeTab, setActiveTab] = useState<"live" | "recordings">("recordings");
+  const [activeTab, setActiveTab] = useState<"live" | "recordings" | "alts">("recordings");
   const [recordings, setRecordings] = useState<RecordingRow[]>([]);
   const [searchUsername, setSearchUsername] = useState("");
   const [liveTargetId, setLiveTargetId] = useState<string | null>(null);
+  const [liveTargetUsername, setLiveTargetUsername] = useState<string>("");
   const [liveEvents, setLiveEvents] = useState<any[]>([]);
   const [isControlling, setIsControlling] = useState(false);
   const [playingRecording, setPlayingRecording] = useState<RecordingRow | null>(null);
-  const playerContainerRef = useRef<HTMLDivElement>(null);
+  const [altDetections, setAltDetections] = useState<AltDetection[]>([]);
   const replayContainerRef = useRef<HTMLDivElement>(null);
+  const liveReplayContainerRef = useRef<HTMLDivElement>(null);
   const controlChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const liveChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const livePlayerRef = useRef<any>(null);
 
   const fetchRecordings = useCallback(async () => {
     let query = supabase
@@ -50,9 +65,18 @@ export const AdminLiveView = () => {
     setRecordings(data || []);
   }, [searchUsername]);
 
+  const fetchAltDetections = useCallback(async () => {
+    const { data } = await (supabase.from("alt_detections" as any) as any)
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (data) setAltDetections(data);
+  }, []);
+
   useEffect(() => {
     fetchRecordings();
-  }, [fetchRecordings]);
+    fetchAltDetections();
+  }, [fetchRecordings, fetchAltDetections]);
 
   // Auto-delete recordings older than 5 days
   useEffect(() => {
@@ -72,14 +96,11 @@ export const AdminLiveView = () => {
     const events = Array.isArray(playingRecording.recording_data) ? playingRecording.recording_data : [];
     if (events.length === 0) return;
 
-    // Clear container
     replayContainerRef.current.innerHTML = "";
 
-    // Dynamic import of rrweb-player
     const loadPlayer = async () => {
       try {
         const rrwebPlayerModule = await import("rrweb-player");
-        // Import CSS
         await import("rrweb-player/dist/style.css");
         
         const RRWebPlayer = rrwebPlayerModule.default;
@@ -111,24 +132,58 @@ export const AdminLiveView = () => {
     };
   }, [playingRecording]);
 
-  // Live view - subscribe to a user's session
-  const startLiveView = (targetUserId: string) => {
-    // Cleanup previous channel
+  // Live view - subscribe to a user's session and render with rrweb-player
+  const startLiveView = (targetUserId: string, targetUsername?: string) => {
     if (liveChannelRef.current) {
       supabase.removeChannel(liveChannelRef.current);
     }
 
     setLiveTargetId(targetUserId);
+    setLiveTargetUsername(targetUsername || targetUserId.slice(0, 8));
     setLiveEvents([]);
     setActiveTab("live");
+
+    const allEvents: any[] = [];
 
     const channel = supabase.channel(`live-session-${targetUserId}`);
     channel
       .on("broadcast", { event: "rrweb-events" }, ({ payload }) => {
-        setLiveEvents((prev) => [...prev.slice(-500), ...payload.events]);
+        if (payload?.events) {
+          allEvents.push(...payload.events);
+          setLiveEvents([...allEvents]);
+
+          // Try to render live replay
+          if (liveReplayContainerRef.current && allEvents.length > 2) {
+            renderLiveReplay(allEvents);
+          }
+        }
       })
       .subscribe();
     liveChannelRef.current = channel;
+  };
+
+  const renderLiveReplay = async (events: any[]) => {
+    if (!liveReplayContainerRef.current) return;
+    try {
+      const rrwebPlayerModule = await import("rrweb-player");
+      await import("rrweb-player/dist/style.css");
+      
+      liveReplayContainerRef.current.innerHTML = "";
+      const RRWebPlayer = rrwebPlayerModule.default;
+      livePlayerRef.current = new (RRWebPlayer as any)({
+        target: liveReplayContainerRef.current,
+        props: {
+          events: [...events],
+          width: 800,
+          height: 450,
+          autoPlay: true,
+          showController: false,
+          liveMode: true,
+        },
+      });
+    } catch (err) {
+      // Silently fail - will retry on next event batch
+    }
   };
 
   const stopLiveView = () => {
@@ -137,7 +192,12 @@ export const AdminLiveView = () => {
       liveChannelRef.current = null;
     }
     setLiveTargetId(null);
+    setLiveTargetUsername("");
     setLiveEvents([]);
+    livePlayerRef.current = null;
+    if (liveReplayContainerRef.current) {
+      liveReplayContainerRef.current.innerHTML = "";
+    }
     stopRemoteControl();
   };
 
@@ -189,6 +249,47 @@ export const AdminLiveView = () => {
     toast.success("Recording deleted");
   };
 
+  const handleDeleteAlt = async (detection: AltDetection) => {
+    try {
+      // Soft-delete the alt account
+      const { data: altProfile } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("user_id", detection.alt_user_id)
+        .single();
+
+      if (altProfile) {
+        const { data: { user } } = await supabase.auth.getUser();
+        // Store in deleted_accounts
+        await (supabase.from("deleted_accounts" as any) as any).insert({
+          original_user_id: detection.alt_user_id,
+          username: detection.alt_username,
+          account_data: altProfile,
+          deletion_reason: `Alt account of ${detection.primary_username}`,
+          deleted_by: user?.id,
+        });
+      }
+
+      // Mark detection as resolved
+      await (supabase.from("alt_detections" as any) as any)
+        .update({ status: "deleted", reviewed_at: new Date().toISOString() })
+        .eq("id", detection.id);
+
+      toast.success(`Account ${detection.alt_username} marked for deletion`);
+      fetchAltDetections();
+    } catch (err) {
+      toast.error("Failed to delete alt account");
+    }
+  };
+
+  const dismissAlt = async (id: string) => {
+    await (supabase.from("alt_detections" as any) as any)
+      .update({ status: "dismissed", reviewed_at: new Date().toISOString() })
+      .eq("id", id);
+    toast.success("Detection dismissed");
+    fetchAltDetections();
+  };
+
   const formatSize = (bytes: number) => {
     if (bytes < 1024) return `${bytes}B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`;
@@ -208,22 +309,31 @@ export const AdminLiveView = () => {
     return acc;
   }, {});
 
+  const pendingAlts = altDetections.filter(a => a.status === "pending");
+
   return (
     <div className="space-y-4">
-      <div className="flex gap-2">
+      <div className="flex gap-2 flex-wrap">
         <Button
           variant={activeTab === "recordings" ? "default" : "outline"}
           onClick={() => setActiveTab("recordings")}
           size="sm"
         >
-          <Eye className="w-4 h-4 mr-1" /> Recordings
+          <Play className="w-4 h-4 mr-1" /> Recordings
         </Button>
         <Button
           variant={activeTab === "live" ? "default" : "outline"}
           onClick={() => setActiveTab("live")}
           size="sm"
         >
-          <MousePointer className="w-4 h-4 mr-1" /> Live View
+          <Eye className="w-4 h-4 mr-1" /> Live View
+        </Button>
+        <Button
+          variant={activeTab === "alts" ? "default" : "outline"}
+          onClick={() => setActiveTab("alts")}
+          size="sm"
+        >
+          <AlertTriangle className="w-4 h-4 mr-1" /> Alt Detections {pendingAlts.length > 0 && `(${pendingAlts.length})`}
         </Button>
       </div>
 
@@ -245,25 +355,35 @@ export const AdminLiveView = () => {
             <Card key={username} className="p-3">
               <h4 className="font-bold text-sm mb-2">{username} ({recs.length} recordings)</h4>
               <div className="space-y-1 max-h-40 overflow-y-auto">
-                {recs.map((rec) => (
-                  <div key={rec.id} className="flex items-center justify-between text-xs bg-secondary/30 rounded px-2 py-1">
-                    <span>{new Date(rec.created_at).toLocaleString()}</span>
-                    <span>{rec.page_url || "/"}</span>
-                    <span>{formatDuration(rec.duration_seconds)}</span>
-                    <span>{formatSize(rec.file_size)}</span>
-                    <div className="flex gap-1">
-                      <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => setPlayingRecording(rec)}>
-                        <Play className="w-3 h-3" />
-                      </Button>
-                      <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => startLiveView(rec.user_id)}>
-                        <Eye className="w-3 h-3" />
-                      </Button>
-                      <Button size="sm" variant="ghost" className="h-6 w-6 p-0 text-destructive" onClick={() => deleteRecording(rec.id)}>
-                        <Trash2 className="w-3 h-3" />
-                      </Button>
+                {recs.map((rec) => {
+                  const events = Array.isArray(rec.recording_data) ? rec.recording_data : [];
+                  return (
+                    <div key={rec.id} className="flex items-center justify-between text-xs bg-secondary/30 rounded px-2 py-1">
+                      <span>{new Date(rec.created_at).toLocaleString()}</span>
+                      <span>{rec.page_url || "/"}</span>
+                      <span>{formatDuration(rec.duration_seconds)}</span>
+                      <span>{formatSize(rec.file_size)} ({events.length} events)</span>
+                      <div className="flex gap-1">
+                        <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => setPlayingRecording(rec)} title="Play recording">
+                          <Play className="w-3 h-3" />
+                        </Button>
+                        <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => startLiveView(rec.user_id, username)} title="Watch live">
+                          <Eye className="w-3 h-3" />
+                        </Button>
+                        <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => {
+                          setIsControlling(false);
+                          startLiveView(rec.user_id, username);
+                          setTimeout(() => startRemoteControl(rec.user_id), 500);
+                        }} title="Take control">
+                          <MousePointer className="w-3 h-3" />
+                        </Button>
+                        <Button size="sm" variant="ghost" className="h-6 w-6 p-0 text-destructive" onClick={() => deleteRecording(rec.id)} title="Delete">
+                          <Trash2 className="w-3 h-3" />
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </Card>
           ))}
@@ -294,11 +414,14 @@ export const AdminLiveView = () => {
                   <Eye className="w-4 h-4 mr-1" /> Watch
                 </Button>
               </div>
+              {/* Quick-start from active players */}
+              <ActivePlayersList onSelect={(uid, uname) => startLiveView(uid, uname)} />
             </div>
           ) : (
             <div className="space-y-2">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm">Live viewing: <strong>{liveTargetId.slice(0, 8)}...</strong></span>
+                <span className="text-sm">Live viewing: <strong>{liveTargetUsername}</strong></span>
+                <span className="text-xs text-muted-foreground">({liveEvents.length} events received)</span>
                 <Button size="sm" variant="outline" onClick={stopLiveView}>
                   <X className="w-3 h-3 mr-1" /> Stop
                 </Button>
@@ -314,18 +437,64 @@ export const AdminLiveView = () => {
               </div>
 
               <div
-                ref={playerContainerRef}
-                className="w-full h-96 bg-black rounded border border-border overflow-hidden relative"
+                ref={liveReplayContainerRef}
+                className="w-full min-h-[450px] bg-black rounded border border-border overflow-hidden relative"
                 onMouseMove={handleMouseMove}
                 onClick={handleMouseClick}
               >
-                <div className="absolute inset-0 flex items-center justify-center text-muted-foreground text-sm">
-                  {liveEvents.length === 0 
-                    ? "Waiting for live events from user..." 
-                    : `${liveEvents.length} live events received`}
-                </div>
+                {liveEvents.length === 0 && (
+                  <div className="absolute inset-0 flex items-center justify-center text-muted-foreground text-sm">
+                    Waiting for live events from user...
+                  </div>
+                )}
               </div>
+
+              {isControlling && (
+                <p className="text-xs text-yellow-400">⚠️ Remote control active — your mouse movements and clicks are being sent to the user's browser.</p>
+              )}
             </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === "alts" && (
+        <div className="space-y-3">
+          <h3 className="font-semibold flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-yellow-500" />
+            Suspected Alt Accounts
+          </h3>
+          {altDetections.length === 0 ? (
+            <p className="text-muted-foreground text-sm">No alt accounts detected.</p>
+          ) : (
+            altDetections.map((det) => (
+              <Card key={det.id} className={`p-3 ${det.status === "pending" ? "border-yellow-500/50" : "opacity-60"}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-medium">
+                      <span className="text-primary">{det.primary_username}</span>
+                      {" ↔ "}
+                      <span className="text-destructive">{det.alt_username}</span>
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Method: {det.detection_method} • {new Date(det.created_at).toLocaleString()}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Status: <span className={det.status === "pending" ? "text-yellow-400" : det.status === "deleted" ? "text-red-400" : "text-green-400"}>{det.status}</span>
+                    </p>
+                  </div>
+                  {det.status === "pending" && (
+                    <div className="flex gap-1">
+                      <Button size="sm" variant="destructive" onClick={() => handleDeleteAlt(det)}>
+                        Delete Alt
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => dismissAlt(det.id)}>
+                        Dismiss
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </Card>
+            ))
           )}
         </div>
       )}
@@ -346,6 +515,40 @@ export const AdminLiveView = () => {
           </Card>
         </div>
       )}
+    </div>
+  );
+};
+
+// Sub-component: list active players for quick live view
+const ActivePlayersList = ({ onSelect }: { onSelect: (userId: string, username: string) => void }) => {
+  const [players, setPlayers] = useState<any[]>([]);
+
+  useEffect(() => {
+    const load = async () => {
+      const recentCutoff = new Date(Date.now() - 30000).toISOString();
+      const { data } = await supabase
+        .from("active_players")
+        .select("user_id, username")
+        .gt("last_seen", recentCutoff)
+        .order("last_seen", { ascending: false })
+        .limit(20);
+      if (data) setPlayers(data.filter(p => p.user_id));
+    };
+    load();
+  }, []);
+
+  if (players.length === 0) return null;
+
+  return (
+    <div className="space-y-1">
+      <p className="text-xs text-muted-foreground font-medium">Online Players:</p>
+      <div className="flex flex-wrap gap-1">
+        {players.map((p) => (
+          <Button key={p.user_id} size="sm" variant="outline" className="text-xs h-7" onClick={() => onSelect(p.user_id, p.username)}>
+            <Users className="w-3 h-3 mr-1" /> {p.username}
+          </Button>
+        ))}
+      </div>
     </div>
   );
 };
