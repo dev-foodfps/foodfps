@@ -280,6 +280,105 @@ export type Database = {
         }
         Relationships: []
       }
+      alt_detections: {
+        Row: {
+          alt_user_id: string
+          alt_username: string
+          created_at: string
+          detection_details: Json | null
+          detection_method: string
+          id: string
+          primary_user_id: string
+          primary_username: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+        }
+        Insert: {
+          alt_user_id: string
+          alt_username: string
+          created_at?: string
+          detection_details?: Json | null
+          detection_method: string
+          id?: string
+          primary_user_id: string
+          primary_username: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+        }
+        Update: {
+          alt_user_id?: string
+          alt_username?: string
+          created_at?: string
+          detection_details?: Json | null
+          detection_method?: string
+          id?: string
+          primary_user_id?: string
+          primary_username?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
+      anti_cheat_settings: {
+        Row: {
+          ban_hours: number
+          enabled: boolean
+          id: string
+          max_accuracy_percent: number
+          max_afk_ms: number
+          max_flamethrower_kills: number
+          max_map_bounds_multiplier: number
+          max_score_per_minute: number
+          max_session_score: number
+          rapid_kill_threshold: number
+          rapid_kill_window_seconds: number
+          speed_hack_threshold: number
+          teleport_distance_threshold: number
+          updated_at: string
+          updated_by: string | null
+          warnings_before_ban: number
+        }
+        Insert: {
+          ban_hours?: number
+          enabled?: boolean
+          id?: string
+          max_accuracy_percent?: number
+          max_afk_ms?: number
+          max_flamethrower_kills?: number
+          max_map_bounds_multiplier?: number
+          max_score_per_minute?: number
+          max_session_score?: number
+          rapid_kill_threshold?: number
+          rapid_kill_window_seconds?: number
+          speed_hack_threshold?: number
+          teleport_distance_threshold?: number
+          updated_at?: string
+          updated_by?: string | null
+          warnings_before_ban?: number
+        }
+        Update: {
+          ban_hours?: number
+          enabled?: boolean
+          id?: string
+          max_accuracy_percent?: number
+          max_afk_ms?: number
+          max_flamethrower_kills?: number
+          max_map_bounds_multiplier?: number
+          max_score_per_minute?: number
+          max_session_score?: number
+          rapid_kill_threshold?: number
+          rapid_kill_window_seconds?: number
+          speed_hack_threshold?: number
+          teleport_distance_threshold?: number
+          updated_at?: string
+          updated_by?: string | null
+          warnings_before_ban?: number
+        }
+        Relationships: []
+      }
       app_config: {
         Row: {
           created_at: string
@@ -794,6 +893,39 @@ export type Database = {
           reward_type?: string
           reward_value?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      deleted_accounts: {
+        Row: {
+          account_data: Json | null
+          deleted_at: string
+          deleted_by: string
+          deletion_reason: string | null
+          expires_at: string
+          id: string
+          original_user_id: string
+          username: string
+        }
+        Insert: {
+          account_data?: Json | null
+          deleted_at?: string
+          deleted_by: string
+          deletion_reason?: string | null
+          expires_at?: string
+          id?: string
+          original_user_id: string
+          username: string
+        }
+        Update: {
+          account_data?: Json | null
+          deleted_at?: string
+          deleted_by?: string
+          deletion_reason?: string | null
+          expires_at?: string
+          id?: string
+          original_user_id?: string
+          username?: string
         }
         Relationships: []
       }
@@ -1507,6 +1639,7 @@ export type Database = {
           bio: string | null
           boss_level: number
           created_at: string
+          forgot_password_disabled: boolean
           id: string
           ranked_rank: string | null
           ranked_tier: number | null
@@ -1526,6 +1659,7 @@ export type Database = {
           bio?: string | null
           boss_level?: number
           created_at?: string
+          forgot_password_disabled?: boolean
           id?: string
           ranked_rank?: string | null
           ranked_tier?: number | null
@@ -1545,6 +1679,7 @@ export type Database = {
           bio?: string | null
           boss_level?: number
           created_at?: string
+          forgot_password_disabled?: boolean
           id?: string
           ranked_rank?: string | null
           ranked_tier?: number | null
