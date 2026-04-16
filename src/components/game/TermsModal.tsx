@@ -26,7 +26,7 @@ export const TermsModal = ({ open, onAccept, onDeny }: TermsModalProps) => {
         <DialogHeader>
           <DialogTitle className="text-2xl font-bold text-center bg-gradient-primary bg-clip-text text-transparent flex items-center justify-center gap-2">
             <FileText className="w-6 h-6 text-primary" />
-            Terms & Privacy Policy
+            New Terms & Privacy Policy
           </DialogTitle>
         </DialogHeader>
 
@@ -37,7 +37,8 @@ export const TermsModal = ({ open, onAccept, onDeny }: TermsModalProps) => {
         <ScrollArea className="flex-1 max-h-[40vh] border border-border rounded-md p-4 bg-background">
           <div className="space-y-4 text-sm text-foreground leading-relaxed">
             <p>
-              Please open and review the full Terms of Service and Privacy Policy PDF before choosing whether to continue.
+              Please open and review the full Terms of Service and Privacy Policy PDF before choosing whether to
+              continue.
             </p>
             <Button variant="secondary" className="w-full" onClick={handleOpenTerms}>
               Open Terms & Privacy PDF
@@ -61,27 +62,17 @@ export const TermsModal = ({ open, onAccept, onDeny }: TermsModalProps) => {
         </div>
 
         <div className="grid grid-cols-2 gap-2 mt-2">
-          <Button
-            variant="destructive"
-            onClick={onDeny}
-            disabled={!hasOpenedTerms}
-          >
+          <Button variant="destructive" onClick={onDeny} disabled={!hasOpenedTerms}>
             Deny
           </Button>
 
-          <Button
-            variant="gaming"
-            disabled={!agreed || !hasOpenedTerms}
-            onClick={onAccept}
-          >
+          <Button variant="gaming" disabled={!agreed || !hasOpenedTerms} onClick={onAccept}>
             Accept
           </Button>
         </div>
 
         {!hasOpenedTerms && (
-          <p className="text-xs text-center text-muted-foreground">
-            Open the PDF first to enable Accept or Deny.
-          </p>
+          <p className="text-xs text-center text-muted-foreground">Open the PDF first to enable Accept or Deny.</p>
         )}
       </DialogContent>
     </Dialog>
