@@ -34,34 +34,64 @@ interface DropTier {
 
 const DROP_TIERS: DropTier[] = [
   {
-    id: "basic", name: "Basic Drop", subtitle: "Starter rewards",
-    costCoins: 500, costGems: 500, costGold: 500,
+    id: "basic",
+    name: "Basic Drop",
+    subtitle: "Starter rewards",
+    costCoins: 500,
+    costGems: 500,
+    costGold: 500,
     weights: { common: 50, uncommon: 30, rare: 14, epic: 5, legendary: 1 },
-    boxColor: "#2a3a5c", accentColor: "#60a5fa", glowColor: "#3b82f6",
+    boxColor: "#2a3a5c",
+    accentColor: "#60a5fa",
+    glowColor: "#3b82f6",
   },
   {
-    id: "rare", name: "Rare Drop", subtitle: "Better odds",
-    costCoins: 1500, costGems: 1500, costGold: 1500,
+    id: "rare",
+    name: "Rare Drop",
+    subtitle: "Better odds",
+    costCoins: 1500,
+    costGems: 1500,
+    costGold: 1500,
     weights: { common: 30, uncommon: 30, rare: 24, epic: 12, legendary: 4 },
-    boxColor: "#1e3a5f", accentColor: "#38bdf8", glowColor: "#0ea5e9",
+    boxColor: "#1e3a5f",
+    accentColor: "#38bdf8",
+    glowColor: "#0ea5e9",
   },
   {
-    id: "epic", name: "Epic Drop", subtitle: "High value",
-    costCoins: 3000, costGems: 3000, costGold: 3000,
+    id: "epic",
+    name: "Epic Drop",
+    subtitle: "High value",
+    costCoins: 3000,
+    costGems: 3000,
+    costGold: 3000,
     weights: { common: 15, uncommon: 25, rare: 30, epic: 20, legendary: 10 },
-    boxColor: "#3b1f6e", accentColor: "#c084fc", glowColor: "#a855f7",
+    boxColor: "#3b1f6e",
+    accentColor: "#c084fc",
+    glowColor: "#a855f7",
   },
   {
-    id: "legendary", name: "Legendary Drop", subtitle: "Premium loot",
-    costCoins: 5000, costGems: 5000, costGold: 5000,
+    id: "legendary",
+    name: "Legendary Drop",
+    subtitle: "Premium loot",
+    costCoins: 5000,
+    costGems: 5000,
+    costGold: 5000,
     weights: { common: 5, uncommon: 15, rare: 30, epic: 28, legendary: 22 },
-    boxColor: "#5c3a0e", accentColor: "#fbbf24", glowColor: "#f59e0b",
+    boxColor: "#5c3a0e",
+    accentColor: "#fbbf24",
+    glowColor: "#f59e0b",
   },
   {
-    id: "chaos", name: "Chaos Drop", subtitle: "Maximum chaos",
-    costCoins: 10000, costGems: 10000, costGold: 10000,
+    id: "chaos",
+    name: "Chaos Drop",
+    subtitle: "Maximum chaos",
+    costCoins: 10000,
+    costGems: 10000,
+    costGold: 10000,
     weights: { common: 0, uncommon: 5, rare: 20, epic: 35, legendary: 40 },
-    boxColor: "#4c0519", accentColor: "#fb7185", glowColor: "#f43f5e",
+    boxColor: "#4c0519",
+    accentColor: "#fb7185",
+    glowColor: "#f43f5e",
   },
 ];
 
@@ -79,12 +109,16 @@ const REWARDS_BY_RARITY: BoxReward[] = [
   { type: "gems", name: "1200 Gems", amount: 1200, rarity: "epic" },
   { type: "gold", name: "600 Gold", amount: 600, rarity: "epic" },
   { type: "coins", name: "12000 Coins", amount: 12000, rarity: "legendary" },
-  { type: "gems", name: "6000 Gems", amount: 6000, rarity: "legendary" },
-  { type: "gold", name: "3000 Gold", amount: 3000, rarity: "legendary" },
+  { type: "gems", name: "12000 Gems", amount: 6000, rarity: "legendary" },
+  { type: "gold", name: "12000 Gold", amount: 3000, rarity: "legendary" },
 ];
 
 const RARITY_COLORS: Record<string, string> = {
-  common: "#9CA3AF", uncommon: "#22C55E", rare: "#3B82F6", epic: "#A855F7", legendary: "#F59E0B",
+  common: "#9CA3AF",
+  uncommon: "#22C55E",
+  rare: "#3B82F6",
+  epic: "#A855F7",
+  legendary: "#F59E0B",
 };
 
 const RARITY_BACKGROUNDS: Record<string, string> = {
@@ -101,9 +135,12 @@ function pickReward(weights: Record<string, number>): BoxReward {
   let chosenRarity = "common";
   for (const [rarity, weight] of Object.entries(weights)) {
     roll -= weight;
-    if (roll <= 0) { chosenRarity = rarity; break; }
+    if (roll <= 0) {
+      chosenRarity = rarity;
+      break;
+    }
   }
-  const pool = REWARDS_BY_RARITY.filter(r => r.rarity === chosenRarity);
+  const pool = REWARDS_BY_RARITY.filter((r) => r.rarity === chosenRarity);
   if (pool.length === 0) return REWARDS_BY_RARITY[0];
   return pool[Math.floor(Math.random() * pool.length)];
 }
@@ -112,17 +149,32 @@ function pickReward(weights: Record<string, number>): BoxReward {
 function StarConfetti({ active, color, burst }: { active: boolean; color: string; burst: boolean }) {
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const count = 120;
-  const pRef = useRef<{ pos: THREE.Vector3; vel: THREE.Vector3; rot: THREE.Vector3; rotSpd: THREE.Vector3; life: number; max: number; scale: number }[]>([]);
+  const pRef = useRef<
+    {
+      pos: THREE.Vector3;
+      vel: THREE.Vector3;
+      rot: THREE.Vector3;
+      rotSpd: THREE.Vector3;
+      life: number;
+      max: number;
+      scale: number;
+    }[]
+  >([]);
   const dummy = useRef(new THREE.Object3D());
   const col = useRef(new THREE.Color(color));
   const starColors = useRef<THREE.Color[]>([]);
 
-  useEffect(() => { col.current.set(color); }, [color]);
+  useEffect(() => {
+    col.current.set(color);
+  }, [color]);
 
   useEffect(() => {
     if (burst && meshRef.current) {
       const palette = [color, "#FFD700", "#FF6B6B", "#4ECDC4", "#FFE66D", "#FF8A5C", "#A78BFA"];
-      starColors.current = Array.from({ length: count }, () => new THREE.Color(palette[Math.floor(Math.random() * palette.length)]));
+      starColors.current = Array.from(
+        { length: count },
+        () => new THREE.Color(palette[Math.floor(Math.random() * palette.length)]),
+      );
       pRef.current = Array.from({ length: count }, () => {
         const theta = Math.random() * Math.PI * 2;
         const phi = Math.random() * Math.PI;
@@ -132,7 +184,7 @@ function StarConfetti({ active, color, burst }: { active: boolean; color: string
           vel: new THREE.Vector3(
             Math.sin(phi) * Math.cos(theta) * speed,
             Math.abs(Math.sin(phi) * Math.sin(theta)) * speed + 3,
-            Math.cos(phi) * speed * 0.5
+            Math.cos(phi) * speed * 0.5,
           ),
           rot: new THREE.Vector3(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI),
           rotSpd: new THREE.Vector3((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10),
@@ -238,14 +290,25 @@ function ImpactRing({ active, color }: { active: boolean; color: string }) {
     (meshRef.current.material as THREE.MeshStandardMaterial).opacity = Math.max(0, 1 - tRef.current * 0.5);
   });
 
-  useEffect(() => { tRef.current = 0; }, [active]);
+  useEffect(() => {
+    tRef.current = 0;
+  }, [active]);
 
   const ringColor = useMemo(() => new THREE.Color(color), [color]);
 
   return (
     <mesh ref={meshRef} position={[0, -1.3, 0]} rotation={[-Math.PI / 2, 0, 0]}>
       <ringGeometry args={[0.5, 0.7, 32]} />
-      <meshStandardMaterial color={ringColor} emissive={ringColor} emissiveIntensity={3} transparent opacity={0} side={THREE.DoubleSide} toneMapped={false} depthWrite={false} />
+      <meshStandardMaterial
+        color={ringColor}
+        emissive={ringColor}
+        emissiveIntensity={3}
+        transparent
+        opacity={0}
+        side={THREE.DoubleSide}
+        toneMapped={false}
+        depthWrite={false}
+      />
     </mesh>
   );
 }
@@ -271,7 +334,12 @@ function CameraShake({ intensity }: { intensity: number }) {
 /* ───── Main 3D Drop Scene (Brawl Stars style) ───── */
 type DropPhase = "idle" | "falling" | "impact" | "shaking" | "cracking" | "exploding" | "reveal";
 
-function BrawlStarsDrop({ phase, tier, rarityColor, onPhaseAuto }: {
+function BrawlStarsDrop({
+  phase,
+  tier,
+  rarityColor,
+  onPhaseAuto,
+}: {
   phase: DropPhase;
   tier: DropTier;
   rarityColor: string;
@@ -338,9 +406,7 @@ function BrawlStarsDrop({ phase, tier, rarityColor, onPhaseAuto }: {
         (crackGlowRef.current.material as THREE.MeshStandardMaterial).opacity = 0;
       }
       setShakeIntensity(0);
-    }
-
-    else if (currentPhase === "falling") {
+    } else if (currentPhase === "falling") {
       // Drop from above with slight spin
       const fallProgress = Math.min(t * 2.5, 1);
       const eased = 1 - Math.pow(1 - fallProgress, 3); // ease-out cubic
@@ -354,17 +420,14 @@ function BrawlStarsDrop({ phase, tier, rarityColor, onPhaseAuto }: {
       if (fallProgress >= 1) {
         onPhaseAuto("impact");
       }
-    }
-
-    else if (currentPhase === "impact") {
+    } else if (currentPhase === "impact") {
       // Squash & stretch on landing
       const impactT = Math.min(t * 4, 1);
-      const squash = impactT < 0.3
-        ? 1 - impactT * 1.5  // squash down
-        : 1 - 0.45 + (impactT - 0.3) * 0.64; // bounce back
-      const stretch = impactT < 0.3
-        ? 1 + impactT * 1.2
-        : 1 + 0.36 - (impactT - 0.3) * 0.51;
+      const squash =
+        impactT < 0.3
+          ? 1 - impactT * 1.5 // squash down
+          : 1 - 0.45 + (impactT - 0.3) * 0.64; // bounce back
+      const stretch = impactT < 0.3 ? 1 + impactT * 1.2 : 1 + 0.36 - (impactT - 0.3) * 0.51;
       boxGroupRef.current.scale.set(stretch, squash, stretch);
       groupRef.current.position.y = 0;
       boxGroupRef.current.rotation.y += dt * 0.5;
@@ -375,9 +438,7 @@ function BrawlStarsDrop({ phase, tier, rarityColor, onPhaseAuto }: {
       if (impactT >= 1) {
         onPhaseAuto("shaking");
       }
-    }
-
-    else if (currentPhase === "shaking") {
+    } else if (currentPhase === "shaking") {
       // Violent shake, building intensity
       groupRef.current.position.y = 0;
       boxGroupRef.current.scale.setScalar(1);
@@ -399,9 +460,7 @@ function BrawlStarsDrop({ phase, tier, rarityColor, onPhaseAuto }: {
       if (t > 1.8) {
         onPhaseAuto("cracking");
       }
-    }
-
-    else if (currentPhase === "cracking") {
+    } else if (currentPhase === "cracking") {
       // Light leaks through cracks, building to burst
       const crackT = Math.min(t * 1.5, 1);
       boxGroupRef.current.position.x = Math.sin(t * 60) * 0.1 * (1 - crackT * 0.5);
@@ -421,9 +480,7 @@ function BrawlStarsDrop({ phase, tier, rarityColor, onPhaseAuto }: {
       if (crackT >= 1) {
         onPhaseAuto("exploding");
       }
-    }
-
-    else if (currentPhase === "exploding") {
+    } else if (currentPhase === "exploding") {
       // Box pieces fly apart, massive light burst
       const explodeT = Math.min(t * 2, 1);
       if (!showConfetti) setShowConfetti(true);
@@ -452,9 +509,7 @@ function BrawlStarsDrop({ phase, tier, rarityColor, onPhaseAuto }: {
       if (explodeT >= 1) {
         onPhaseAuto("reveal");
       }
-    }
-
-    else if (currentPhase === "reveal") {
+    } else if (currentPhase === "reveal") {
       // Reward glow orbiting gently
       boxGroupRef.current.scale.setScalar(0);
       if (glowRef.current) {
@@ -498,7 +553,11 @@ function BrawlStarsDrop({ phase, tier, rarityColor, onPhaseAuto }: {
             [0, 0, 0.52, 0, Math.PI / 2, 0],
             [0, 0, -0.52, 0, Math.PI / 2, 0],
           ].map(([x, y, z, rx, ry, rz], i) => (
-            <mesh key={`edge-${i}`} position={[x as number, y as number, z as number]} rotation={[rx as number, ry as number, rz as number]}>
+            <mesh
+              key={`edge-${i}`}
+              position={[x as number, y as number, z as number]}
+              rotation={[rx as number, ry as number, rz as number]}
+            >
               <boxGeometry args={[0.04, 0.9, 0.04]} />
               <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={2} toneMapped={false} />
             </mesh>
@@ -523,12 +582,24 @@ function BrawlStarsDrop({ phase, tier, rarityColor, onPhaseAuto }: {
           {/* Star emblem on front face */}
           <mesh position={[0, 0, 0.52]}>
             <circleGeometry args={[0.22, 6]} />
-            <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={3} toneMapped={false} side={THREE.DoubleSide} />
+            <meshStandardMaterial
+              color={accent}
+              emissive={accent}
+              emissiveIntensity={3}
+              toneMapped={false}
+              side={THREE.DoubleSide}
+            />
           </mesh>
           {/* Inner star */}
           <mesh position={[0, 0, 0.525]}>
             <circleGeometry args={[0.12, 6]} />
-            <meshStandardMaterial color={glow} emissive={glow} emissiveIntensity={4} toneMapped={false} side={THREE.DoubleSide} />
+            <meshStandardMaterial
+              color={glow}
+              emissive={glow}
+              emissiveIntensity={4}
+              toneMapped={false}
+              side={THREE.DoubleSide}
+            />
           </mesh>
 
           {/* Lid group */}
@@ -622,9 +693,18 @@ export const MysteryBoxModal = ({ open, onOpenChange }: MysteryBoxModalProps) =>
 
   const loadCurrencies = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { setLoading(false); return; }
-      const { data } = await supabase.from("player_currencies").select("coins, gems, gold").eq("user_id", user.id).maybeSingle();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) {
+        setLoading(false);
+        return;
+      }
+      const { data } = await supabase
+        .from("player_currencies")
+        .select("coins, gems, gold")
+        .eq("user_id", user.id)
+        .maybeSingle();
       if (data) {
         setCurrencies({ coins: data.coins, gems: data.gems, gold: data.gold });
       } else {
@@ -650,10 +730,19 @@ export const MysteryBoxModal = ({ open, onOpenChange }: MysteryBoxModalProps) =>
     if (!canAfford || purchasing || !currencies) return;
     setPurchasing(true);
 
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setPurchasing(false); return; }
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      setPurchasing(false);
+      return;
+    }
 
-    const { data: fresh } = await supabase.from("player_currencies").select("coins, gems, gold").eq("user_id", user.id).maybeSingle();
+    const { data: fresh } = await supabase
+      .from("player_currencies")
+      .select("coins, gems, gold")
+      .eq("user_id", user.id)
+      .maybeSingle();
     if (!fresh || fresh.coins < tier.costCoins || fresh.gems < tier.costGems || fresh.gold < tier.costGold) {
       toast.error("Not enough currency!");
       if (fresh) setCurrencies({ coins: fresh.coins, gems: fresh.gems, gold: fresh.gold });
@@ -667,7 +756,11 @@ export const MysteryBoxModal = ({ open, onOpenChange }: MysteryBoxModalProps) =>
       gold: fresh.gold - tier.costGold,
     };
     const { error } = await supabase.from("player_currencies").update(newCurr).eq("user_id", user.id);
-    if (error) { toast.error("Purchase failed"); setPurchasing(false); return; }
+    if (error) {
+      toast.error("Purchase failed");
+      setPurchasing(false);
+      return;
+    }
     setCurrencies(newCurr);
 
     const won = pickReward(tier.weights);
@@ -683,14 +776,18 @@ export const MysteryBoxModal = ({ open, onOpenChange }: MysteryBoxModalProps) =>
   }, [phase, reward]);
 
   const grantRewardCalled = useRef(false);
-  useEffect(() => { grantRewardCalled.current = false; }, [purchasing]);
+  useEffect(() => {
+    grantRewardCalled.current = false;
+  }, [purchasing]);
 
   const grantReward = async (won: BoxReward) => {
     if (grantRewardCalled.current) return;
     grantRewardCalled.current = true;
     setPurchasing(false);
 
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) return;
 
     const addCoins = won.type === "coins" ? won.amount : 0;
@@ -704,11 +801,15 @@ export const MysteryBoxModal = ({ open, onOpenChange }: MysteryBoxModalProps) =>
       _gold: addGold,
     });
 
-    setCurrencies(prev => prev ? ({
-      coins: prev.coins + addCoins,
-      gems: prev.gems + addGems,
-      gold: prev.gold + addGold,
-    }) : null);
+    setCurrencies((prev) =>
+      prev
+        ? {
+            coins: prev.coins + addCoins,
+            gems: prev.gems + addGems,
+            gold: prev.gold + addGold,
+          }
+        : null,
+    );
 
     toast.success(`You won: ${won.name}!`);
   };
@@ -718,12 +819,23 @@ export const MysteryBoxModal = ({ open, onOpenChange }: MysteryBoxModalProps) =>
   const isAnimating = phase !== "idle" && phase !== "reveal";
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (!isAnimating) onOpenChange(v); }}>
-      <DialogContent className="sm:max-w-lg p-0 overflow-hidden border-0" style={{ background: "linear-gradient(180deg, #0a0a18 0%, #120822 50%, #0d0d1a 100%)" }}>
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        if (!isAnimating) onOpenChange(v);
+      }}
+    >
+      <DialogContent
+        className="sm:max-w-lg p-0 overflow-hidden border-0"
+        style={{ background: "linear-gradient(180deg, #0a0a18 0%, #120822 50%, #0d0d1a 100%)" }}
+      >
         {/* Header */}
         <div className="px-5 pt-5 pb-2">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-lg font-black tracking-wide" style={{ color: tier.accentColor }}>
+            <DialogTitle
+              className="flex items-center gap-2 text-lg font-black tracking-wide"
+              style={{ color: tier.accentColor }}
+            >
               <Zap className="w-5 h-5" />
               MYSTERY DROPS
             </DialogTitle>
@@ -734,7 +846,10 @@ export const MysteryBoxModal = ({ open, onOpenChange }: MysteryBoxModalProps) =>
         </div>
 
         {/* Currency bar */}
-        <div className="flex gap-4 justify-center py-2 mx-5 rounded-lg" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
+        <div
+          className="flex gap-4 justify-center py-2 mx-5 rounded-lg"
+          style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}
+        >
           {loading ? (
             <Loader2 className="w-4 h-4 animate-spin" style={{ color: "rgba(255,255,255,0.4)" }} />
           ) : (
@@ -769,7 +884,9 @@ export const MysteryBoxModal = ({ open, onOpenChange }: MysteryBoxModalProps) =>
             {DROP_TIERS.map((t, i) => (
               <button
                 key={t.id}
-                onClick={() => { if (!isAnimating) setSelectedTier(i); }}
+                onClick={() => {
+                  if (!isAnimating) setSelectedTier(i);
+                }}
                 disabled={isAnimating}
                 className="flex-shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all"
                 style={{
@@ -794,28 +911,42 @@ export const MysteryBoxModal = ({ open, onOpenChange }: MysteryBoxModalProps) =>
         </div>
 
         {/* 3D Scene with video background */}
-        <div className="mx-5 rounded-xl overflow-hidden relative" style={{
-          height: 260,
-          background: `radial-gradient(ellipse at center, ${tier.glowColor}18 0%, #07071a 70%)`,
-          border: `1px solid ${tier.accentColor}20`,
-        }}>
+        <div
+          className="mx-5 rounded-xl overflow-hidden relative"
+          style={{
+            height: 260,
+            background: `radial-gradient(ellipse at center, ${tier.glowColor}18 0%, #07071a 70%)`,
+            border: `1px solid ${tier.accentColor}20`,
+          }}
+        >
           {/* Tier label overlay */}
           <div className="absolute top-2 left-3 z-10">
-            <span className="text-xs font-black tracking-wider uppercase" style={{ color: tier.accentColor, textShadow: `0 0 10px ${tier.glowColor}80` }}>
+            <span
+              className="text-xs font-black tracking-wider uppercase"
+              style={{ color: tier.accentColor, textShadow: `0 0 10px ${tier.glowColor}80` }}
+            >
               {tier.name}
             </span>
-            <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.3)" }}>{tier.subtitle}</p>
+            <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.3)" }}>
+              {tier.subtitle}
+            </p>
           </div>
 
           {/* Phase indicator */}
           {isAnimating && (
             <div className="absolute bottom-2 left-0 right-0 text-center z-10">
               <span className="text-xs font-bold animate-pulse" style={{ color: tier.accentColor }}>
-                {phase === "falling" ? "⬇ INCOMING..." :
-                 phase === "impact" ? "💥 IMPACT!" :
-                 phase === "shaking" ? "🔥 BUILDING UP..." :
-                 phase === "cracking" ? "⚡ CRACKING OPEN..." :
-                 phase === "exploding" ? "💫 BOOM!" : ""}
+                {phase === "falling"
+                  ? "⬇ INCOMING..."
+                  : phase === "impact"
+                    ? "💥 IMPACT!"
+                    : phase === "shaking"
+                      ? "🔥 BUILDING UP..."
+                      : phase === "cracking"
+                        ? "⚡ CRACKING OPEN..."
+                        : phase === "exploding"
+                          ? "💫 BOOM!"
+                          : ""}
               </span>
             </div>
           )}
@@ -823,12 +954,7 @@ export const MysteryBoxModal = ({ open, onOpenChange }: MysteryBoxModalProps) =>
           <div className="relative z-[1] w-full h-full">
             <Canvas camera={{ position: [0, 0.5, 3.5], fov: 50 }}>
               <Suspense fallback={null}>
-                <BrawlStarsDrop
-                  phase={phase}
-                  tier={tier}
-                  rarityColor={rarityColor}
-                  onPhaseAuto={handlePhaseAuto}
-                />
+                <BrawlStarsDrop phase={phase} tier={tier} rarityColor={rarityColor} onPhaseAuto={handlePhaseAuto} />
               </Suspense>
             </Canvas>
           </div>
@@ -836,11 +962,14 @@ export const MysteryBoxModal = ({ open, onOpenChange }: MysteryBoxModalProps) =>
 
         {/* Reveal card */}
         {phase === "reveal" && reward && (
-          <div className="mx-5 rounded-xl overflow-hidden relative" style={{
-            background: `linear-gradient(135deg, ${RARITY_COLORS[reward.rarity]}25 0%, ${RARITY_COLORS[reward.rarity]}08 100%)`,
-            border: `2px solid ${RARITY_COLORS[reward.rarity]}`,
-            boxShadow: `0 0 40px ${RARITY_COLORS[reward.rarity]}50, inset 0 0 40px ${RARITY_COLORS[reward.rarity]}15`,
-          }}>
+          <div
+            className="mx-5 rounded-xl overflow-hidden relative"
+            style={{
+              background: `linear-gradient(135deg, ${RARITY_COLORS[reward.rarity]}25 0%, ${RARITY_COLORS[reward.rarity]}08 100%)`,
+              border: `2px solid ${RARITY_COLORS[reward.rarity]}`,
+              boxShadow: `0 0 40px ${RARITY_COLORS[reward.rarity]}50, inset 0 0 40px ${RARITY_COLORS[reward.rarity]}15`,
+            }}
+          >
             {RARITY_BACKGROUNDS[reward.rarity] && (
               <img
                 src={RARITY_BACKGROUNDS[reward.rarity]}
@@ -850,10 +979,16 @@ export const MysteryBoxModal = ({ open, onOpenChange }: MysteryBoxModalProps) =>
               />
             )}
             <div className="relative z-10 p-4 text-center animate-scale-in">
-              <Badge className="mb-1.5 text-xs font-black uppercase tracking-wider" style={{ backgroundColor: RARITY_COLORS[reward.rarity], color: "#fff" }}>
+              <Badge
+                className="mb-1.5 text-xs font-black uppercase tracking-wider"
+                style={{ backgroundColor: RARITY_COLORS[reward.rarity], color: "#fff" }}
+              >
                 {reward.rarity}
               </Badge>
-              <h3 className="text-xl font-black text-white" style={{ textShadow: `0 0 20px ${RARITY_COLORS[reward.rarity]}80` }}>
+              <h3
+                className="text-xl font-black text-white"
+                style={{ textShadow: `0 0 20px ${RARITY_COLORS[reward.rarity]}80` }}
+              >
                 {reward.name}
               </h3>
             </div>
@@ -874,7 +1009,9 @@ export const MysteryBoxModal = ({ open, onOpenChange }: MysteryBoxModalProps) =>
                 disabled={loading || !canAfford || purchasing}
                 className="w-full py-3 rounded-xl font-black text-sm tracking-wide transition-all flex items-center justify-center gap-2 disabled:opacity-40 uppercase"
                 style={{
-                  background: canAfford ? `linear-gradient(135deg, ${tier.accentColor}, ${tier.glowColor})` : "rgba(255,255,255,0.08)",
+                  background: canAfford
+                    ? `linear-gradient(135deg, ${tier.accentColor}, ${tier.glowColor})`
+                    : "rgba(255,255,255,0.08)",
                   color: canAfford ? "#000" : "rgba(255,255,255,0.4)",
                   boxShadow: canAfford ? `0 4px 20px ${tier.glowColor}50, 0 0 40px ${tier.glowColor}20` : "none",
                 }}
@@ -891,9 +1028,16 @@ export const MysteryBoxModal = ({ open, onOpenChange }: MysteryBoxModalProps) =>
           )}
           {phase === "reveal" && (
             <button
-              onClick={() => { setPhase("idle"); setReward(null); }}
+              onClick={() => {
+                setPhase("idle");
+                setReward(null);
+              }}
               className="w-full py-3 rounded-xl font-bold text-sm transition-all uppercase tracking-wide"
-              style={{ background: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.7)", border: "1px solid rgba(255,255,255,0.1)" }}
+              style={{
+                background: "rgba(255,255,255,0.08)",
+                color: "rgba(255,255,255,0.7)",
+                border: "1px solid rgba(255,255,255,0.1)",
+              }}
             >
               Open Another
             </button>
@@ -902,16 +1046,30 @@ export const MysteryBoxModal = ({ open, onOpenChange }: MysteryBoxModalProps) =>
 
         {/* Drop rates */}
         <div className="px-5 pb-4 pt-1">
-          <div className="rounded-lg p-3" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.04)" }}>
-            <p className="text-[10px] font-bold uppercase tracking-wider mb-1.5" style={{ color: "rgba(255,255,255,0.3)" }}>Drop Rates — {tier.name}</p>
+          <div
+            className="rounded-lg p-3"
+            style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.04)" }}
+          >
+            <p
+              className="text-[10px] font-bold uppercase tracking-wider mb-1.5"
+              style={{ color: "rgba(255,255,255,0.3)" }}
+            >
+              Drop Rates — {tier.name}
+            </p>
             <div className="flex gap-3 flex-wrap">
-              {Object.entries(tier.weights).filter(([, w]) => w > 0).map(([rarity, weight]) => (
-                <div key={rarity} className="flex items-center gap-1">
-                  <div className="w-2 h-2 rounded-full" style={{ backgroundColor: RARITY_COLORS[rarity] }} />
-                  <span className="text-[10px] capitalize font-medium" style={{ color: RARITY_COLORS[rarity] }}>{rarity}</span>
-                  <span className="text-[10px]" style={{ color: "rgba(255,255,255,0.35)" }}>{((weight / totalWeight) * 100).toFixed(0)}%</span>
-                </div>
-              ))}
+              {Object.entries(tier.weights)
+                .filter(([, w]) => w > 0)
+                .map(([rarity, weight]) => (
+                  <div key={rarity} className="flex items-center gap-1">
+                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor: RARITY_COLORS[rarity] }} />
+                    <span className="text-[10px] capitalize font-medium" style={{ color: RARITY_COLORS[rarity] }}>
+                      {rarity}
+                    </span>
+                    <span className="text-[10px]" style={{ color: "rgba(255,255,255,0.35)" }}>
+                      {((weight / totalWeight) * 100).toFixed(0)}%
+                    </span>
+                  </div>
+                ))}
             </div>
           </div>
         </div>
