@@ -18,6 +18,10 @@ interface AntiCheatConfig {
   max_flamethrower_kills: number;
   warnings_before_ban: number;
   enabled: boolean;
+  speed_hack_threshold: number;
+  teleport_distance_threshold: number;
+  rapid_kill_threshold: number;
+  rapid_kill_window_seconds: number;
 }
 
 export const AntiCheatEditor = () => {
@@ -31,6 +35,10 @@ export const AntiCheatEditor = () => {
     max_flamethrower_kills: 100,
     warnings_before_ban: 3,
     enabled: true,
+    speed_hack_threshold: 2.0,
+    teleport_distance_threshold: 500,
+    rapid_kill_threshold: 10,
+    rapid_kill_window_seconds: 5,
   });
   const [saving, setSaving] = useState(false);
 
@@ -106,10 +114,28 @@ export const AntiCheatEditor = () => {
           <Label className="text-xs">Warnings Before Ban</Label>
           <Input type="number" value={config.warnings_before_ban} onChange={(e) => update("warnings_before_ban", parseInt(e.target.value) || 0)} />
         </div>
+        <div>
+          <Label className="text-xs">Speed Hack Threshold (x)</Label>
+          <Input type="number" step="0.1" value={config.speed_hack_threshold} onChange={(e) => update("speed_hack_threshold", parseFloat(e.target.value) || 0)} />
+        </div>
+        <div>
+          <Label className="text-xs">Teleport Distance Threshold</Label>
+          <Input type="number" value={config.teleport_distance_threshold} onChange={(e) => update("teleport_distance_threshold", parseFloat(e.target.value) || 0)} />
+        </div>
+        <div>
+          <Label className="text-xs">Rapid Kill Threshold</Label>
+          <Input type="number" value={config.rapid_kill_threshold} onChange={(e) => update("rapid_kill_threshold", parseInt(e.target.value) || 0)} />
+        </div>
+        <div>
+          <Label className="text-xs">Rapid Kill Window (s)</Label>
+          <Input type="number" value={config.rapid_kill_window_seconds} onChange={(e) => update("rapid_kill_window_seconds", parseInt(e.target.value) || 0)} />
+        </div>
       </div>
 
       <p className="text-xs text-muted-foreground">
         Players get {config.warnings_before_ban} warnings before a {Math.round(config.ban_hours / 8760)}-year ban.
+        Speed hack triggers at {config.speed_hack_threshold}x normal speed.
+        {config.rapid_kill_threshold}+ kills in {config.rapid_kill_window_seconds}s flags rapid-kill.
       </p>
 
       <Button onClick={saveConfig} disabled={saving} className="w-full gap-2">
