@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Copy, Check, Download } from "lucide-react";
+import { Copy, Check, Download, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { SEOHead } from "@/components/SEOHead";
+import { supabase } from "@/integrations/supabase/client";
 
 const SWIFTUI_CODE = `// FoodFPS - SwiftUI Offline Port
 // Generated from foodfps.lovable.app
@@ -593,7 +595,39 @@ struct RecoverySetup: View {
 `;
 
 const SwiftUICode = () => {
+  const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
+  const [authState, setAuthState] = useState<"checking" | "denied" | "allowed">("checking");
+
+  useEffect(() => {
+    let cancelled = false;
+    const verify = async () => {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const user = sessionData.session?.user;
+      if (!user) {
+        if (!cancelled) setAuthState("denied");
+        return;
+      }
+      const { data: roleRow } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", user.id)
+        .eq("role", "owner")
+        .maybeSingle();
+      if (cancelled) return;
+      setAuthState(roleRow ? "allowed" : "denied");
+    };
+    void verify();
+
+    const { data: sub } = supabase.auth.onAuthStateChange(() => {
+      setAuthState("checking");
+      void verify();
+    });
+    return () => {
+      cancelled = true;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
 
   const handleCopy = async () => {
     try {
@@ -618,6 +652,36 @@ const SwiftUICode = () => {
   };
 
   const lineCount = SWIFTUI_CODE.split("\n").length;
+
+  if (authState === "checking") {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <p className="text-muted-foreground">Checking access…</p>
+      </div>
+    );
+  }
+
+  if (authState === "denied") {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <SEOHead
+          title="Restricted — Owner Login Required"
+          description="This page requires an owner account to access."
+        />
+        <Card className="max-w-md w-full p-6 space-y-4 text-center">
+          <Lock className="h-10 w-10 mx-auto text-muted-foreground" />
+          <h1 className="text-2xl font-bold">Owner Access Only</h1>
+          <p className="text-sm text-muted-foreground">
+            You must be signed in with an owner account to view the SwiftUI source.
+          </p>
+          <div className="flex gap-2 justify-center">
+            <Button onClick={() => navigate("/auth")}>Sign in</Button>
+            <Button variant="outline" onClick={() => navigate("/")}>Home</Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background p-4 md:p-8">
