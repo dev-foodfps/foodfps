@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Copy, Check, Download } from "lucide-react";
+import { Copy, Check, Download, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { SEOHead } from "@/components/SEOHead";
+import { supabase } from "@/integrations/supabase/client";
 
 const SWIFTUI_CODE = `// FoodFPS - SwiftUI Offline Port
 // Generated from foodfps.lovable.app
