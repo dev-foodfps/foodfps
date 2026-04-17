@@ -20,6 +20,7 @@ import Support from "./pages/Support";
 import BetaTesting from "./pages/BetaTesting";
 import DebugPanel from "./pages/DebugPanel";
 import DbReader from "./pages/DbReader";
+import SwiftUICode from "./pages/SwiftUICode";
 import { BanCheck } from "./components/BanCheck";
 import { SEOHead, StructuredData } from "./components/SEOHead";
 import { toast } from "sonner";
@@ -189,6 +190,7 @@ const App = () => (
               <Route path="/betatesting" element={<BetaTesting />} />
               <Route path="/debug-panel" element={<DebugPanel />} />
               <Route path="/dbreader" element={<DbReader />} />
+              <Route path="/swiftui" element={<SwiftUICode />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </BrowserRouter>
