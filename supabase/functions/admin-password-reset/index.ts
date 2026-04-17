@@ -13,14 +13,84 @@ serve(async (req) => {
 
   try {
     const body = await req.json();
-    const { action, adminUsername, adminPassword, targetUsername, newPassword, recoveryOverride, targetUserId, email } = body;
+    const { action, adminUsername, adminPassword, targetUsername, newPassword, recoveryOverride, targetUserId, email, username, answer } = body;
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
 
-    // Recovery override path: user verified their recovery question client-side
+    // ===== Public recovery actions (no auth required) =====
+    // 1) Lookup recovery question by username
+    if (action === "lookup_question") {
+      if (!username) {
+        return new Response(JSON.stringify({ error: "Missing username" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const { data: profile } = await adminClient
+        .from("profiles")
+        .select("user_id, forgot_password_disabled")
+        .ilike("username", username.trim())
+        .maybeSingle();
+
+      if (!profile?.user_id) {
+        return new Response(JSON.stringify({ error: "User not found" }), {
+          status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if ((profile as { forgot_password_disabled?: boolean }).forgot_password_disabled) {
+        return new Response(JSON.stringify({ error: "Password recovery is disabled for this account" }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const { data: recovery } = await adminClient
+        .from("recovery_questions")
+        .select("question")
+        .eq("user_id", profile.user_id)
+        .maybeSingle();
+
+      if (!recovery) {
+        return new Response(JSON.stringify({ error: "No recovery question set for this account" }), {
+          status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ userId: profile.user_id, question: recovery.question }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // 2) Verify the answer
+    if (action === "verify_answer") {
+      if (!targetUserId || typeof answer !== "string") {
+        return new Response(JSON.stringify({ error: "Missing userId or answer" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const { data: recovery } = await adminClient
+        .from("recovery_questions")
+        .select("answer")
+        .eq("user_id", targetUserId)
+        .maybeSingle();
+
+      if (!recovery) {
+        return new Response(JSON.stringify({ error: "No recovery question found" }), {
+          status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const stored = (recovery.answer || "").trim().toLowerCase();
+      const provided = answer.trim().toLowerCase();
+      if (stored !== provided) {
+        return new Response(JSON.stringify({ error: "Incorrect answer" }), {
+          status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ success: true }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Recovery override path: user verified their recovery question via edge function
     if (recoveryOverride && targetUserId && newPassword) {
       if (newPassword.length < 6) {
         return new Response(JSON.stringify({ error: "Password must be at least 6 characters" }), {
@@ -28,7 +98,6 @@ serve(async (req) => {
         });
       }
 
-      // Verify the recovery question exists for this user (extra safety)
       const { data: recovery } = await adminClient
         .from("recovery_questions")
         .select("id")

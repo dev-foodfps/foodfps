@@ -29,43 +29,21 @@ export const ForgotPasswordModal = ({ open, onOpenChange }: ForgotPasswordModalP
     }
     setLoading(true);
     try {
-      // Find profile by username
-      const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("user_id, forgot_password_disabled")
-        .ilike("username", username.trim())
-        .maybeSingle();
+      const { data, error } = await supabase.functions.invoke("admin-password-reset", {
+        body: { action: "lookup_question", username: username.trim() },
+      });
 
-      if (profileError || !profile) {
-        toast.error("User not found or recovery question is not set or enabled");
+      if (error || !data?.userId) {
+        toast.error(data?.error || error?.message || "User not found or recovery is not set");
         setLoading(false);
         return;
       }
 
-      if ((profile as any).forgot_password_disabled) {
-        toast.error("Password recovery is disabled for this account");
-        setLoading(false);
-        return;
-      }
-
-      // Find recovery question
-      const { data: recovery, error: recoveryError } = await supabase
-        .from("recovery_questions")
-        .select("question")
-        .eq("user_id", profile.user_id)
-        .maybeSingle();
-
-      if (recoveryError || !recovery) {
-        toast.error("User does not exist or recovery is not set or is disabled");
-        setLoading(false);
-        return;
-      }
-
-      setUserId(profile.user_id);
-      setQuestion(recovery.question);
+      setUserId(data.userId);
+      setQuestion(data.question);
       setStep("question");
-    } catch {
-      toast.error("Something went wrong");
+    } catch (err: unknown) {
+      toast.error((err as Error)?.message || "Something went wrong");
     } finally {
       setLoading(false);
     }
@@ -78,21 +56,19 @@ export const ForgotPasswordModal = ({ open, onOpenChange }: ForgotPasswordModalP
     }
     setLoading(true);
     try {
-      const { data: recovery } = await supabase
-        .from("recovery_questions")
-        .select("answer")
-        .eq("user_id", userId)
-        .single();
+      const { data, error } = await supabase.functions.invoke("admin-password-reset", {
+        body: { action: "verify_answer", targetUserId: userId, answer: answer.trim() },
+      });
 
-      if (!recovery || recovery.answer !== answer.trim().toLowerCase()) {
-        toast.error("Incorrect answer");
+      if (error || !data?.success) {
+        toast.error(data?.error || error?.message || "Incorrect answer");
         setLoading(false);
         return;
       }
 
       setStep("reset");
-    } catch {
-      toast.error("Verification failed");
+    } catch (err: unknown) {
+      toast.error((err as Error)?.message || "Verification failed");
     } finally {
       setLoading(false);
     }
@@ -109,18 +85,18 @@ export const ForgotPasswordModal = ({ open, onOpenChange }: ForgotPasswordModalP
     }
     setLoading(true);
     try {
-      // Use the admin password reset edge function
-      const email = `${username.trim()}@foodfps.game`;
       const { data, error } = await supabase.functions.invoke("admin-password-reset", {
-        body: { email, newPassword, recoveryOverride: true, targetUserId: userId },
+        body: { newPassword, recoveryOverride: true, targetUserId: userId },
       });
 
-      if (error) throw error;
+      if (error || !data?.success) {
+        throw new Error(data?.error || error?.message || "Failed to reset password");
+      }
       toast.success("Password reset! You can now log in.");
       onOpenChange(false);
       resetState();
-    } catch (err: any) {
-      toast.error(err.message || "Failed to reset password");
+    } catch (err: unknown) {
+      toast.error((err as Error)?.message || "Failed to reset password");
     } finally {
       setLoading(false);
     }
