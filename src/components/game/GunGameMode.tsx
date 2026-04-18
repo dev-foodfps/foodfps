@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { usePartySync } from "@/hooks/usePartySync";
 import { getAdminGunProfile } from "@/utils/adminGun";
+import { getWeapon, isWeaponEnabled } from "@/utils/weaponRegistry";
 
 interface GunGameModeProps {
   username: string;
