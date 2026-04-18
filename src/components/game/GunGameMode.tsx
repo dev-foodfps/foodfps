@@ -21,7 +21,24 @@ interface GunGameModeProps {
 type Weapon = "pistol" | "shotgun" | "minigun" | "sniper" | "sword" | "knife" | "axe" | "rifle" | "smg" | "rpg" | "flamethrower" | "railgun" | "crossbow" | "laser_pistol" | "grenade_launcher" | "katana" | "dual_pistols" | "plasma_rifle" | "boomerang" | "whip" | "freeze_ray" | "harpoon_gun"|"admin_gun";
 interface WeaponConfig { name: string; fireRate: number; damage: number; ammo: number; maxAmmo: number; spread: number; bulletSpeed: number; color: string; isMelee: boolean; unlockScore: number; }
 
-const WEAPONS: Record<Weapon, WeaponConfig> = {
+// Weapon stats are loaded from the registry (hardcoded defaults + DB overrides).
+// Synchronous lookup that returns the current stats with maxAmmo populated.
+const getStats = (key: Weapon) => {
+  const s = getWeapon(key);
+  return { ...s, maxAmmo: s.maxAmmo ?? s.ammo };
+};
+// WEAPONS-shaped Proxy so existing call sites (`WEAPONS[player.weapon]`) keep working.
+const WEAPONS = new Proxy({} as Record<Weapon, ReturnType<typeof getStats>>, {
+  get: (_t, prop: string) => getStats(prop as Weapon),
+});
+
+// Gun Game weapon cycle order (full ordered list — disabled entries are filtered at runtime)
+const GUN_GAME_ORDER_FULL: Weapon[] = ["pistol", "shotgun", "smg", "rifle", "sniper", "crossbow", "dual_pistols", "plasma_rifle", "rpg", "minigun", "flamethrower", "railgun", "laser_pistol", "grenade_launcher", "harpoon_gun", "freeze_ray", "sword", "knife", "katana", "axe", "boomerang", "whip"];
+const buildGunGameOrder = (): Weapon[] => {
+  const filtered = GUN_GAME_ORDER_FULL.filter(w => isWeaponEnabled(w));
+  return filtered.length > 0 ? filtered : ["pistol"];
+};
+const GUN_GAME_ORDER: Weapon[] = buildGunGameOrder();
   pistol: { name: "Pistol", fireRate: 0.18, damage: 40, ammo: 10, maxAmmo: 10, spread: 10, bulletSpeed: 420, color: "#FFB84D", isMelee: false, unlockScore: 0 },
   shotgun: { name: "Shotgun", fireRate: 0.5, damage: 25, ammo: 6, maxAmmo: 6, spread: 40, bulletSpeed: 380, color: "#FF6B6B", isMelee: false, unlockScore: 100 },
   sword: { name: "Sword", fireRate: 0.4, damage: 80, ammo: 999, maxAmmo: 999, spread: 0, bulletSpeed: 0, color: "#C0C0C0", isMelee: true, unlockScore: 200 },
