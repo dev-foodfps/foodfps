@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Swords, Plus, Trash2, Save, Edit2 } from "lucide-react";
+import { Swords, Trash2, Save, Edit2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -22,6 +22,7 @@ interface CustomWeapon {
   game_mode: string | null;
   price_coins: number;
   price_gems: number;
+  is_active: boolean;
   created_at: string;
 }
 
@@ -50,33 +51,16 @@ export const WeaponEditorPanel = () => {
   const loadWeapons = async () => {
     setLoading(true);
     try {
-      const { data } = await supabase
-        .from("shop_items")
+      const { data, error } = await supabase
+        .from("custom_weapons" as any)
         .select("*")
-        .eq("item_type", "weapon")
         .order("created_at", { ascending: false });
 
-      if (data) {
-        // Transform shop_items to weapon format
-        const weaponItems = data.map(item => ({
-          id: item.id,
-          name: item.name,
-          damage: 50,
-          fire_rate: 0.2,
-          ammo: 30,
-          spread: 5,
-          bullet_speed: 400,
-          color: "#FFB84D",
-          is_melee: false,
-          game_mode: null,
-          price_coins: item.price_coins,
-          price_gems: item.price_gems,
-          created_at: item.created_at,
-        }));
-        setWeapons(weaponItems);
-      }
+      if (error) throw error;
+      if (data) setWeapons(data as unknown as CustomWeapon[]);
     } catch (error) {
       console.error("Error loading weapons:", error);
+      toast.error("Failed to load weapons");
     } finally {
       setLoading(false);
     }
@@ -105,20 +89,31 @@ export const WeaponEditorPanel = () => {
 
     setLoading(true);
     try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        toast.error("Not signed in");
+        setLoading(false);
+        return;
+      }
+
       const weaponData = {
         name: name.trim(),
-        description: `Custom weapon: ${isMelee ? "Melee" : "Ranged"}, ${damage} damage, ${gameMode === "all" ? "All modes" : gameMode}`,
-        item_type: "weapon",
-        item_id: `custom_weapon_${Date.now()}`,
+        damage: parseInt(damage) || 50,
+        fire_rate: parseFloat(fireRate) || 0.2,
+        ammo: parseInt(ammoCount) || 30,
+        spread: parseFloat(spread) || 5,
+        bullet_speed: parseFloat(bulletSpeed) || 400,
+        color: color,
+        is_melee: isMelee,
+        game_mode: gameMode === "all" ? null : gameMode,
         price_coins: parseInt(priceCoins) || 0,
         price_gems: parseInt(priceGems) || 0,
-        price_gold: 0,
         is_active: true,
       };
 
       if (editingWeapon) {
         const { error } = await supabase
-          .from("shop_items")
+          .from("custom_weapons" as any)
           .update(weaponData)
           .eq("id", editingWeapon.id);
 
@@ -126,8 +121,8 @@ export const WeaponEditorPanel = () => {
         toast.success("Weapon updated!");
       } else {
         const { error } = await supabase
-          .from("shop_items")
-          .insert(weaponData);
+          .from("custom_weapons" as any)
+          .insert({ ...weaponData, created_by: user.id });
 
         if (error) throw error;
         toast.success("Weapon created!");
@@ -135,9 +130,9 @@ export const WeaponEditorPanel = () => {
 
       resetForm();
       loadWeapons();
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error saving weapon:", error);
-      toast.error("Failed to save weapon");
+      toast.error(error?.message || "Failed to save weapon");
     } finally {
       setLoading(false);
     }
@@ -146,16 +141,16 @@ export const WeaponEditorPanel = () => {
   const deleteWeapon = async (id: string) => {
     try {
       const { error } = await supabase
-        .from("shop_items")
+        .from("custom_weapons" as any)
         .delete()
         .eq("id", id);
 
       if (error) throw error;
       toast.success("Weapon deleted!");
       loadWeapons();
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error deleting weapon:", error);
-      toast.error("Failed to delete weapon");
+      toast.error(error?.message || "Failed to delete weapon");
     }
   };
 
@@ -350,7 +345,7 @@ export const WeaponEditorPanel = () => {
                     <div>
                       <p className="font-medium">{weapon.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {weapon.damage} DMG | {weapon.is_melee ? "Melee" : "Ranged"}
+                        {weapon.damage} DMG | {weapon.is_melee ? "Melee" : "Ranged"} | {weapon.ammo} ammo | {weapon.fire_rate}s
                       </p>
                     </div>
                   </div>

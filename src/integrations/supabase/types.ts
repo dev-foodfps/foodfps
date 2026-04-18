@@ -872,6 +872,63 @@ export type Database = {
         }
         Relationships: []
       }
+      custom_weapons: {
+        Row: {
+          ammo: number
+          bullet_speed: number
+          color: string
+          created_at: string
+          created_by: string
+          damage: number
+          fire_rate: number
+          game_mode: string | null
+          id: string
+          is_active: boolean
+          is_melee: boolean
+          name: string
+          price_coins: number
+          price_gems: number
+          spread: number
+          updated_at: string
+        }
+        Insert: {
+          ammo?: number
+          bullet_speed?: number
+          color?: string
+          created_at?: string
+          created_by: string
+          damage?: number
+          fire_rate?: number
+          game_mode?: string | null
+          id?: string
+          is_active?: boolean
+          is_melee?: boolean
+          name: string
+          price_coins?: number
+          price_gems?: number
+          spread?: number
+          updated_at?: string
+        }
+        Update: {
+          ammo?: number
+          bullet_speed?: number
+          color?: string
+          created_at?: string
+          created_by?: string
+          damage?: number
+          fire_rate?: number
+          game_mode?: string | null
+          id?: string
+          is_active?: boolean
+          is_melee?: boolean
+          name?: string
+          price_coins?: number
+          price_gems?: number
+          spread?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       daily_rewards: {
         Row: {
           claimed_at: string
