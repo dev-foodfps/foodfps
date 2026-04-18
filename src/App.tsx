@@ -32,6 +32,10 @@ import { useRemoteControl } from "./hooks/useRemoteControl";
 import { useAuth } from "./hooks/useAuth";
 import { RecoveryQuestionModal } from "./components/game/RecoveryQuestionModal";
 import { useAltDetection } from "./hooks/useAltDetection";
+import { initWeaponRegistry } from "./utils/weaponRegistry";
+
+// Warm the weapon registry at module load so game modes see overrides on mount.
+void initWeaponRegistry();
 
 const SessionRecorder = () => {
   const { user } = useAuth();
