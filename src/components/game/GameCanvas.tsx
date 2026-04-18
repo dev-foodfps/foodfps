@@ -557,9 +557,12 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           loadout.slot_4,
           loadout.slot_5,
         ].filter(Boolean) as Weapon[];
-        
-        setUnlockedWeapons(equippedWeapons.length > 0 ? equippedWeapons : ["pistol"]);
-        console.log("Loaded equipped weapons:", equippedWeapons);
+
+        // Filter out disabled weapons; if everything is disabled, fall back to pistol.
+        const { isWeaponEnabled } = await import("@/utils/weaponRegistry");
+        const enabledEquipped = equippedWeapons.filter(w => isWeaponEnabled(w));
+        setUnlockedWeapons(enabledEquipped.length > 0 ? enabledEquipped : ["pistol"]);
+        console.log("Loaded equipped weapons:", enabledEquipped);
       } else {
         // Fallback to localStorage or pistol only
         const savedWeapons = localStorage.getItem("equippedWeapons");
