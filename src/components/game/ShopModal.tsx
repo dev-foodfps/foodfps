@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Store, Zap, Heart, Coins, Gem, Star, Check, Swords } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { isWeaponEnabled } from "@/utils/weaponRegistry";
 
 interface ShopModalProps {
   open: boolean;
@@ -161,7 +162,8 @@ export const ShopModal = ({ open, onOpenChange }: ShopModalProps) => {
     }
   };
 
-  const weapons = items.filter(item => item.item_type === "weapon");
+  // Filter out weapons that admins have disabled in the registry.
+  const weapons = items.filter(item => item.item_type === "weapon" && isWeaponEnabled(item.item_id));
   const powers = items.filter(item => item.item_type === "power");
   const healthPacks = items.filter(item => item.item_type === "health_pack");
 
