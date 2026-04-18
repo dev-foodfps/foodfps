@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Backpack, Zap, Heart, Swords, Check, Package, X, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { isWeaponEnabled } from "@/utils/weaponRegistry";
 
 interface InventoryModalProps {
   open: boolean;
@@ -312,8 +313,9 @@ export const InventoryModal = ({ open, onOpenChange, onEquipPower, onEquipWeapon
   const powers = inventory.filter(item => item.item_type === "power");
   const healthPacks = inventory.filter(item => item.item_type === "health_pack");
 
-  // Get available weapons (owned + pistol)
-  const availableWeapons = ["pistol", ...weapons.map(w => w.item_id)];
+  // Get available weapons (owned + pistol). Disabled weapons are filtered out.
+  const availableWeapons = ["pistol", ...weapons.map(w => w.item_id)]
+    .filter(w => isWeaponEnabled(w));
 
   const getSlotWeapon = (slotIndex: number): string | null => {
     const slotKey = `slot_${slotIndex + 1}` as keyof LoadoutSlots;
