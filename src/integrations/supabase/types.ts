@@ -884,12 +884,15 @@ export type Database = {
           game_mode: string | null
           id: string
           is_active: boolean
+          is_default: boolean
+          is_enabled: boolean
           is_melee: boolean
           name: string
           price_coins: number
           price_gems: number
           spread: number
           updated_at: string
+          weapon_key: string | null
         }
         Insert: {
           ammo?: number
@@ -902,12 +905,15 @@ export type Database = {
           game_mode?: string | null
           id?: string
           is_active?: boolean
+          is_default?: boolean
+          is_enabled?: boolean
           is_melee?: boolean
           name: string
           price_coins?: number
           price_gems?: number
           spread?: number
           updated_at?: string
+          weapon_key?: string | null
         }
         Update: {
           ammo?: number
@@ -920,12 +926,15 @@ export type Database = {
           game_mode?: string | null
           id?: string
           is_active?: boolean
+          is_default?: boolean
+          is_enabled?: boolean
           is_melee?: boolean
           name?: string
           price_coins?: number
           price_gems?: number
           spread?: number
           updated_at?: string
+          weapon_key?: string | null
         }
         Relationships: []
       }
