@@ -5,12 +5,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Swords, Trash2, Save, Edit2 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
+import { Swords, Trash2, Save, Edit2, Power } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 interface CustomWeapon {
   id: string;
+  weapon_key: string | null;
   name: string;
   damage: number;
   fire_rate: number;
@@ -23,6 +26,8 @@ interface CustomWeapon {
   price_coins: number;
   price_gems: number;
   is_active: boolean;
+  is_enabled: boolean;
+  is_default: boolean;
   created_at: string;
 }
 
@@ -54,6 +59,7 @@ export const WeaponEditorPanel = () => {
       const { data, error } = await supabase
         .from("custom_weapons" as any)
         .select("*")
+        .order("is_default", { ascending: false })
         .order("created_at", { ascending: false });
 
       if (error) throw error;
@@ -79,6 +85,50 @@ export const WeaponEditorPanel = () => {
     setPriceCoins("100");
     setPriceGems("0");
     setEditingWeapon(null);
+  };
+
+  // Sync the weapon to shop_items so it appears as a normal weapon in the shop.
+  // Identified by item_type='weapon' + item_id = weapon_key (default) or weapon uuid (custom).
+  const syncShopItem = async (
+    weapon: { id: string; weapon_key: string | null; name: string; price_coins: number; price_gems: number; is_default: boolean; is_enabled: boolean; is_active: boolean }
+  ) => {
+    const itemId = weapon.weapon_key || weapon.id;
+    const shouldList = weapon.is_active && weapon.is_enabled && (weapon.price_coins > 0 || weapon.price_gems > 0);
+
+    // Look up existing shop row
+    const { data: existing } = await supabase
+      .from("shop_items")
+      .select("id")
+      .eq("item_type", "weapon")
+      .eq("item_id", itemId)
+      .maybeSingle();
+
+    if (!shouldList) {
+      // Disable any existing shop entry rather than deleting (preserves history)
+      if (existing) {
+        await supabase.from("shop_items").update({ is_active: false }).eq("id", existing.id);
+      }
+      return;
+    }
+
+    const payload = {
+      item_type: "weapon",
+      item_id: itemId,
+      name: weapon.name,
+      description: weapon.is_default ? `Default weapon: ${weapon.name}` : `Custom weapon: ${weapon.name}`,
+      price_coins: weapon.price_coins,
+      price_gems: weapon.price_gems,
+      price_gold: 0,
+      is_active: true,
+    };
+
+    if (existing) {
+      const { error } = await supabase.from("shop_items").update(payload).eq("id", existing.id);
+      if (error) console.warn("syncShopItem update failed", error);
+    } else {
+      const { error } = await supabase.from("shop_items").insert(payload);
+      if (error) console.warn("syncShopItem insert failed", error);
+    }
   };
 
   const saveWeapon = async () => {
@@ -118,14 +168,42 @@ export const WeaponEditorPanel = () => {
           .eq("id", editingWeapon.id);
 
         if (error) throw error;
+
+        await syncShopItem({
+          id: editingWeapon.id,
+          weapon_key: editingWeapon.weapon_key,
+          name: weaponData.name,
+          price_coins: weaponData.price_coins,
+          price_gems: weaponData.price_gems,
+          is_default: editingWeapon.is_default,
+          is_enabled: editingWeapon.is_enabled,
+          is_active: true,
+        });
+
         toast.success("Weapon updated!");
       } else {
-        const { error } = await supabase
+        const { data: inserted, error } = await supabase
           .from("custom_weapons" as any)
-          .insert({ ...weaponData, created_by: user.id });
+          .insert({ ...weaponData, created_by: user.id, is_enabled: true, is_default: false })
+          .select("id, weapon_key")
+          .maybeSingle();
 
         if (error) throw error;
-        toast.success("Weapon created!");
+
+        if (inserted) {
+          await syncShopItem({
+            id: (inserted as any).id,
+            weapon_key: (inserted as any).weapon_key ?? null,
+            name: weaponData.name,
+            price_coins: weaponData.price_coins,
+            price_gems: weaponData.price_gems,
+            is_default: false,
+            is_enabled: true,
+            is_active: true,
+          });
+        }
+
+        toast.success("Weapon created and added to shop!");
       }
 
       resetForm();
@@ -138,12 +216,24 @@ export const WeaponEditorPanel = () => {
     }
   };
 
-  const deleteWeapon = async (id: string) => {
+  const deleteWeapon = async (weapon: CustomWeapon) => {
+    if (weapon.is_default) {
+      toast.error("Default weapons cannot be deleted. Use the disable toggle instead.");
+      return;
+    }
     try {
+      // Remove any matching shop listing
+      const itemId = weapon.weapon_key || weapon.id;
+      await supabase
+        .from("shop_items")
+        .delete()
+        .eq("item_type", "weapon")
+        .eq("item_id", itemId);
+
       const { error } = await supabase
         .from("custom_weapons" as any)
         .delete()
-        .eq("id", id);
+        .eq("id", weapon.id);
 
       if (error) throw error;
       toast.success("Weapon deleted!");
@@ -151,6 +241,35 @@ export const WeaponEditorPanel = () => {
     } catch (error: any) {
       console.error("Error deleting weapon:", error);
       toast.error(error?.message || "Failed to delete weapon");
+    }
+  };
+
+  const toggleEnabled = async (weapon: CustomWeapon) => {
+    const newEnabled = !weapon.is_enabled;
+    try {
+      const { error } = await supabase
+        .from("custom_weapons" as any)
+        .update({ is_enabled: newEnabled })
+        .eq("id", weapon.id);
+      if (error) throw error;
+
+      // Also reflect in shop listing
+      await syncShopItem({
+        id: weapon.id,
+        weapon_key: weapon.weapon_key,
+        name: weapon.name,
+        price_coins: weapon.price_coins,
+        price_gems: weapon.price_gems,
+        is_default: weapon.is_default,
+        is_enabled: newEnabled,
+        is_active: weapon.is_active,
+      });
+
+      toast.success(newEnabled ? `${weapon.name} enabled` : `${weapon.name} disabled (skipped in Gun Game, hidden from shop)`);
+      loadWeapons();
+    } catch (error: any) {
+      console.error("Error toggling weapon:", error);
+      toast.error(error?.message || "Failed to toggle weapon");
     }
   };
 
@@ -169,12 +288,17 @@ export const WeaponEditorPanel = () => {
     setPriceGems(weapon.price_gems.toString());
   };
 
+  const defaults = weapons.filter(w => w.is_default);
+  const customs = weapons.filter(w => !w.is_default);
+
   return (
     <div className="space-y-4">
       <Card className="p-4 space-y-4">
         <h3 className="font-semibold flex items-center gap-2">
           <Swords className="w-4 h-4 text-primary" />
-          {editingWeapon ? "Edit Weapon" : "Create New Weapon"}
+          {editingWeapon
+            ? `Edit Weapon: ${editingWeapon.name}${editingWeapon.is_default ? " (default)" : ""}`
+            : "Create New Weapon"}
         </h3>
 
         <div className="grid grid-cols-2 gap-4">
@@ -322,38 +446,82 @@ export const WeaponEditorPanel = () => {
             </Button>
           )}
         </div>
+        <p className="text-xs text-muted-foreground">
+          Tip: New weapons with a coin or gem price are automatically added to the shop. Disabled weapons are skipped in Gun Game and hidden from the shop &amp; inventory picker.
+        </p>
       </Card>
 
       <Card className="p-4">
-        <h3 className="font-semibold mb-3">Custom Weapons</h3>
+        <h3 className="font-semibold mb-3">Default Weapons ({defaults.length})</h3>
+        <p className="text-xs text-muted-foreground mb-2">Edit stats or disable. Disabled defaults are skipped in Gun Game and replaced in normal modes.</p>
+        <ScrollArea className="h-[260px]">
+          {loading ? (
+            <div className="flex justify-center p-4">
+              <div className="animate-spin w-6 h-6 border-2 border-primary border-t-transparent rounded-full" />
+            </div>
+          ) : defaults.length === 0 ? (
+            <p className="text-center text-muted-foreground py-4">No default weapons seeded yet</p>
+          ) : (
+            <div className="space-y-2">
+              {defaults.map((weapon) => (
+                <div key={weapon.id} className={`flex items-center justify-between p-3 bg-secondary/50 rounded-lg ${!weapon.is_enabled ? "opacity-50" : ""}`}>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-4 h-4 rounded shrink-0" style={{ backgroundColor: weapon.color }} />
+                    <div className="min-w-0">
+                      <p className="font-medium truncate">
+                        {weapon.name}{" "}
+                        {weapon.weapon_key && <span className="text-xs text-muted-foreground">({weapon.weapon_key})</span>}
+                        {!weapon.is_enabled && <Badge variant="destructive" className="ml-2 text-[10px]">Disabled</Badge>}
+                      </p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {weapon.damage} DMG | {weapon.is_melee ? "Melee" : "Ranged"} | {weapon.ammo} ammo | {weapon.fire_rate}s
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex gap-1 shrink-0">
+                    <Switch checked={weapon.is_enabled} onCheckedChange={() => toggleEnabled(weapon)} aria-label="Enabled" />
+                    <Button size="icon" variant="ghost" onClick={() => editWeapon(weapon)}>
+                      <Edit2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </ScrollArea>
+      </Card>
+
+      <Card className="p-4">
+        <h3 className="font-semibold mb-3">Custom Weapons ({customs.length})</h3>
         <ScrollArea className="h-[200px]">
           {loading ? (
             <div className="flex justify-center p-4">
               <div className="animate-spin w-6 h-6 border-2 border-primary border-t-transparent rounded-full" />
             </div>
-          ) : weapons.length === 0 ? (
+          ) : customs.length === 0 ? (
             <p className="text-center text-muted-foreground py-4">No custom weapons yet</p>
           ) : (
             <div className="space-y-2">
-              {weapons.map((weapon) => (
-                <div key={weapon.id} className="flex items-center justify-between p-3 bg-secondary/50 rounded-lg">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="w-4 h-4 rounded"
-                      style={{ backgroundColor: weapon.color }}
-                    />
-                    <div>
-                      <p className="font-medium">{weapon.name}</p>
-                      <p className="text-xs text-muted-foreground">
+              {customs.map((weapon) => (
+                <div key={weapon.id} className={`flex items-center justify-between p-3 bg-secondary/50 rounded-lg ${!weapon.is_enabled ? "opacity-50" : ""}`}>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-4 h-4 rounded shrink-0" style={{ backgroundColor: weapon.color }} />
+                    <div className="min-w-0">
+                      <p className="font-medium truncate">
+                        {weapon.name}
+                        {!weapon.is_enabled && <Badge variant="destructive" className="ml-2 text-[10px]">Disabled</Badge>}
+                      </p>
+                      <p className="text-xs text-muted-foreground truncate">
                         {weapon.damage} DMG | {weapon.is_melee ? "Melee" : "Ranged"} | {weapon.ammo} ammo | {weapon.fire_rate}s
                       </p>
                     </div>
                   </div>
-                  <div className="flex gap-1">
+                  <div className="flex gap-1 shrink-0">
+                    <Switch checked={weapon.is_enabled} onCheckedChange={() => toggleEnabled(weapon)} aria-label="Enabled" />
                     <Button size="icon" variant="ghost" onClick={() => editWeapon(weapon)}>
                       <Edit2 className="w-4 h-4" />
                     </Button>
-                    <Button size="icon" variant="ghost" onClick={() => deleteWeapon(weapon.id)}>
+                    <Button size="icon" variant="ghost" onClick={() => deleteWeapon(weapon)}>
                       <Trash2 className="w-4 h-4 text-destructive" />
                     </Button>
                   </div>
