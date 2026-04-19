@@ -1997,6 +1997,47 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         ctx.restore();
       }
 
+      // === SPLIT-SCREEN: draw extra local players (P2-P4) ===
+      // Visual overlay only in Phase 1 — no shooting/damage yet.
+      const extraDraw = getExtraLocalPlayers();
+      if (extraDraw.length > 0) {
+        const baseR = (player as any).r ?? 14;
+        for (const ep of extraDraw) {
+          // Shadow
+          ctx.save();
+          ctx.fillStyle = "rgba(0,0,0,0.2)";
+          ctx.beginPath();
+          ctx.ellipse(ep.x, ep.y + baseR * 0.8, baseR * 1.1, baseR * 0.6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          // Body
+          ctx.save();
+          ctx.translate(ep.x, ep.y);
+          ctx.rotate(ep.aimAngle);
+          ctx.fillStyle = ep.color;
+          ctx.beginPath();
+          ctx.arc(0, 0, baseR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#2b2b2b";
+          ctx.beginPath();
+          ctx.arc(baseR * 0.45, -4, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#FFB84D";
+          ctx.fillRect(baseR - 2, -6, 18, 12);
+          ctx.restore();
+          // Label
+          ctx.save();
+          ctx.fillStyle = "rgba(0,0,0,0.7)";
+          ctx.fillRect(ep.x - 14, ep.y - baseR - 16, 28, 14);
+          ctx.fillStyle = ep.color;
+          ctx.font = "bold 11px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(ep.label, ep.x, ep.y - baseR - 9);
+          ctx.restore();
+        }
+      }
+
       // Draw other players (multiplayer) - Enhanced visibility
       if (mode === "host" || mode === "join") {
         for (const otherPlayer of playersRef.current) {
