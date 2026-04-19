@@ -61,6 +61,7 @@ import { ImpersonationBanner } from "@/components/game/ImpersonationBanner";
 import { GamemodeCreator } from "@/components/game/GamemodeCreator";
 import { MysteryBoxModal } from "@/components/game/MysteryBoxModal";
 import { PartyModal } from "@/components/game/PartyModal";
+import { SplitScreenModal } from "@/components/game/SplitScreenModal";
 import { VoiceChatButton } from "@/components/game/VoiceChatButton";
 import { OGMode } from "@/components/game/OGMode";
 import { useParty } from "@/hooks/useParty";
@@ -125,6 +126,7 @@ const Index = () => {
   const [showMysteryBox, setShowMysteryBox] = useState(false);
   const [touchscreenMode, setTouchscreenMode] = useState(false);
   const [showParty, setShowParty] = useState(false);
+  const [showSplitScreen, setShowSplitScreen] = useState(false);
   const [threeDMode, setThreeDMode] = useState(false);
   const [websiteEnabled, setWebsiteEnabled] = useState(true);
   const [disabledMessage, setDisabledMessage] = useState("");
@@ -591,6 +593,7 @@ const Index = () => {
           onShowParty={() => setShowParty(true)}
           partyCode={partyCode}
           partyMemberCount={partyMembers.length}
+          onShowSplitScreen={() => setShowSplitScreen(true)}
         />
       )}
 
@@ -739,6 +742,15 @@ const Index = () => {
         />
       )}
       <PublicScheduleModal open={showEventSchedule} onOpenChange={setShowEventSchedule} />
+      {user && username && (
+        <SplitScreenModal
+          open={showSplitScreen}
+          onOpenChange={setShowSplitScreen}
+          hostUsername={username}
+          hostUserId={user.id}
+          isMobile={touchscreenMode}
+        />
+      )}
       {user && username && !gameMode && <VoiceChatButton userId={user.id} username={username} userRole={isOwner ? "owner" : isAdmin ? "admin" : isModerator ? "moderator" : isTeacher ? "teacher" : isBetaTester ? "beta_tester" : "user"} />}
     </div>
   );
