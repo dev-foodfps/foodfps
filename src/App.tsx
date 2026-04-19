@@ -33,9 +33,12 @@ import { useAuth } from "./hooks/useAuth";
 import { RecoveryQuestionModal } from "./components/game/RecoveryQuestionModal";
 import { useAltDetection } from "./hooks/useAltDetection";
 import { initWeaponRegistry } from "./utils/weaponRegistry";
+import { attachSplitScreenInput } from "./utils/splitScreenInput";
 
 // Warm the weapon registry at module load so game modes see overrides on mount.
 void initWeaponRegistry();
+// Attach global P2-P4 input listeners (no-op until split-screen is enabled).
+attachSplitScreenInput();
 
 const SessionRecorder = () => {
   const { user } = useAuth();
