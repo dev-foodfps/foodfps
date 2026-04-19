@@ -13,6 +13,8 @@ import { toast } from "sonner";
 import { useMultiplayer } from "@/hooks/useMultiplayer";
 import { usePartySync } from "@/hooks/usePartySync";
 import { getAdminGunProfile } from "@/utils/adminGun";
+import { getExtraLocalPlayers } from "@/utils/splitScreen";
+import { getSlotInput } from "@/utils/splitScreenInput";
 
 interface GameCanvasProps {
   mode: Exclude<GameMode, null | "boss">;
