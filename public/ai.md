@@ -3,7 +3,7 @@
 Welcome to the **FoodFPS quick-reference doc**.  
 This file is designed to be downloaded from:
 
-- `https://foodfps.lovable.app/ai.md`
+- `https://foodfps.com/ai.md`
 
 ---
 
@@ -11,32 +11,33 @@ This file is designed to be downloaded from:
 
 > These are the standard/base damage values used across core modes.
 
-| Weapon | Damage |
-|---|---:|
-| Pistol | 40 |
-| Shotgun | 25 (per pellet) |
-| Sword | 80 |
-| Rifle | 35 |
-| Sniper | 120 |
-| SMG | 25 |
-| Knife | 50 |
-| RPG | 200 |
-| Axe | 100 |
-| Flamethrower | 15 |
-| Minigun | 20 |
-| Railgun | 250 |
-| Crossbow | 90 |
-| Laser Pistol | 45 |
-| Grenade Launcher | 180 |
-| Katana | 110 |
-| Dual Pistols | 30 |
-| Plasma Rifle | 55 |
-| Boomerang | 70 |
-| Whip | 65 |
-| Freeze Ray | 20 |
-| Harpoon Gun | 160 |
+| Weapon           |          Damage |
+| ---------------- | --------------: |
+| Pistol           |              40 |
+| Shotgun          | 25 (per pellet) |
+| Sword            |              80 |
+| Rifle            |              35 |
+| Sniper           |             120 |
+| SMG              |              25 |
+| Knife            |              50 |
+| RPG              |             200 |
+| Axe              |             100 |
+| Flamethrower     |              15 |
+| Minigun          |              20 |
+| Railgun          |             250 |
+| Crossbow         |              90 |
+| Laser Pistol     |              45 |
+| Grenade Launcher |             180 |
+| Katana           |             110 |
+| Dual Pistols     |              30 |
+| Plasma Rifle     |              55 |
+| Boomerang        |              70 |
+| Whip             |              65 |
+| Freeze Ray       |              20 |
+| Harpoon Gun      |             160 |
 
 ### Damage Notes
+
 - **Melee weapons** (Sword, Knife, Axe, Katana, Whip) use close-range hit logic.
 - **Shotgun** damage is per pellet, so close shots can stack heavy damage.
 - **Mode modifiers** (events/perks/admin effects) may temporarily boost or alter real in-match damage.
@@ -46,6 +47,7 @@ This file is designed to be downloaded from:
 ## Every Game Mode (What each one has)
 
 ### Core Modes
+
 - **Solo** — Endless waves.
 - **Boss** — Boss-focused fights.
 - **Ranked** — 7-wave ranked challenge.
@@ -56,6 +58,7 @@ This file is designed to be downloaded from:
 - **Arena** — First to 25 kills.
 
 ### Objective / Team-Style Modes
+
 - **Payload** — Escort cargo objective.
 - **Infection** — Survive infected pressure.
 - **CTF (Capture the Flag)** — Capture 3 flags.
@@ -67,6 +70,7 @@ This file is designed to be downloaded from:
 - **Medic** — Ally rescue/support focus.
 
 ### Challenge / Variant Modes
+
 - **Sniper Elite** — Sniper-centric combat.
 - **Tag** — "Don’t be IT" survival rule.
 - **Bounty** — Hunt marked targets.
@@ -88,6 +92,7 @@ This file is designed to be downloaded from:
 ## Extra Useful Info
 
 ### Typical Weapon Roles
+
 - **Close Range:** Shotgun, Sword, Knife, Katana, Flamethrower
 - **Mid Range:** Rifle, SMG, Minigun, Plasma Rifle, Dual Pistols
 - **Long Range:** Sniper, Railgun, Crossbow, Harpoon Gun
@@ -95,12 +100,14 @@ This file is designed to be downloaded from:
 - **Control/Utility:** Freeze Ray, Boomerang, Whip
 
 ### Beginner Loadout Ideas
+
 - **Safe starter:** Pistol + Rifle + Shotgun
 - **High skill:** Sniper + Railgun + Knife
 - **Crowd clear:** Flamethrower + Minigun + RPG
 - **Objective push:** SMG + Shotgun + Sword
 
 ### Practical Tips
+
 1. Reload between waves/objective windows instead of during duels.
 2. Use high spread weapons in tight areas; precision weapons in lanes.
 3. Save heavy ammo weapons (RPG/Railgun/Grenade Launcher) for elite threats.
@@ -110,4 +117,5 @@ This file is designed to be downloaded from:
 ---
 
 ## Disclaimer
+
 This reference tracks in-repo game values and mode descriptions at the time it was generated. If the game updates, numbers/rules can change.

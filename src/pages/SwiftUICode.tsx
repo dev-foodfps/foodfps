@@ -8,7 +8,7 @@ import { SEOHead } from "@/components/SEOHead";
 import { supabase } from "@/integrations/supabase/client";
 
 const SWIFTUI_CODE = `// FoodFPS - SwiftUI Offline Port
-// Generated from foodfps.lovable.app
+// Generated from foodfps.com
 //
 // Architecture:
 // - Pure SwiftUI + SpriteKit for the game canvas
@@ -170,7 +170,7 @@ final class NetworkSyncQueue: ObservableObject {
             defer { isFlushing = false }
             // Pull pending items from SwiftData and POST them to the server.
             // Replace BASE_URL with your foodfps backend or Supabase REST URL.
-            let baseURL = URL(string: "https://foodfps.lovable.app/api/sync")!
+            let baseURL = URL(string: "https://foodfps.com/api/sync")!
             // ... iterate, send, on success delete the row, on failure stop.
         }
     }
@@ -676,7 +676,9 @@ const SwiftUICode = () => {
           </p>
           <div className="flex gap-2 justify-center">
             <Button onClick={() => navigate("/auth")}>Sign in</Button>
-            <Button variant="outline" onClick={() => navigate("/")}>Home</Button>
+            <Button variant="outline" onClick={() => navigate("/")}>
+              Home
+            </Button>
           </div>
         </Card>
       </div>
@@ -693,13 +695,12 @@ const SwiftUICode = () => {
         <header className="space-y-2">
           <h1 className="text-3xl md:text-4xl font-bold">FoodFPS — SwiftUI Port</h1>
           <p className="text-muted-foreground">
-            Plays fully offline using SwiftData. Anything that would normally hit the
-            internet is queued in <code>NetworkSyncQueue</code> and flushed automatically
-            when the device is back online.
+            Plays fully offline using SwiftData. Anything that would normally hit the internet is queued in{" "}
+            <code>NetworkSyncQueue</code> and flushed automatically when the device is back online.
           </p>
           <p className="text-xs text-muted-foreground">
-            {lineCount.toLocaleString()} lines • paste each <code>// MARK:</code> section
-            into its own <code>.swift</code> file inside an Xcode SwiftUI app.
+            {lineCount.toLocaleString()} lines • paste each <code>// MARK:</code> section into its own{" "}
+            <code>.swift</code> file inside an Xcode SwiftUI app.
           </p>
         </header>
 
@@ -723,10 +724,19 @@ const SwiftUICode = () => {
         <Card className="p-4 text-sm text-muted-foreground space-y-2">
           <p className="font-semibold text-foreground">How offline mode works</p>
           <ul className="list-disc pl-5 space-y-1">
-            <li>All reads/writes go through <code>OfflineStore</code> backed by SwiftData.</li>
-            <li>Every server-bound call is appended to <code>PendingSync</code> instead of failing.</li>
-            <li><code>Reachability</code> uses <code>NWPathMonitor</code> to detect connectivity and triggers <code>NetworkSyncQueue.flush()</code> automatically.</li>
-            <li>The <code>ConnectivityBanner</code> shows queued/syncing counts so the user knows nothing was lost.</li>
+            <li>
+              All reads/writes go through <code>OfflineStore</code> backed by SwiftData.
+            </li>
+            <li>
+              Every server-bound call is appended to <code>PendingSync</code> instead of failing.
+            </li>
+            <li>
+              <code>Reachability</code> uses <code>NWPathMonitor</code> to detect connectivity and triggers{" "}
+              <code>NetworkSyncQueue.flush()</code> automatically.
+            </li>
+            <li>
+              The <code>ConnectivityBanner</code> shows queued/syncing counts so the user knows nothing was lost.
+            </li>
           </ul>
         </Card>
       </div>

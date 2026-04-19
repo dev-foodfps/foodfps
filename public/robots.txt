@@ -1,13 +1,11 @@
 # Food FPS - Multiplayer Shooter Game
-# https://foodfps.lovable.app
-
+# https://foodfps.com
 User-agent: Googlebot
 Allow: /
 Crawl-delay: 1
 
 User-agent: Bingbot
 Allow: /
-Disallow: /privatestuffpasswords
 Crawl-delay: 1
 
 User-agent: Twitterbot
@@ -21,7 +19,6 @@ Allow: /
 Crawl-delay: 2
 
 # Sitemap location
-Sitemap: https://foodfps.lovable.app/sitemap.xml
+Sitemap: https://foodfps.com/sitemap.xml
 
-# Disallow admin-only pages from indexing
-Disallow: /owner
+

@@ -8,10 +8,37 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { X, Send, Power, Users, Bot, Shield, Trophy, Sparkles, 
-         Terminal, FlaskConical, Globe, Check, Ban, Zap, Edit, Trash2,
-         BarChart3, TrendingUp, Activity, Clock, UserX, Key, RefreshCw,
-         Megaphone, Gift, Swords, Ticket, Calendar, LifeBuoy } from "lucide-react";
+import {
+  X,
+  Send,
+  Power,
+  Users,
+  Bot,
+  Shield,
+  Trophy,
+  Sparkles,
+  Terminal,
+  FlaskConical,
+  Globe,
+  Check,
+  Ban,
+  Zap,
+  Edit,
+  Trash2,
+  BarChart3,
+  TrendingUp,
+  Activity,
+  Clock,
+  UserX,
+  Key,
+  RefreshCw,
+  Megaphone,
+  Gift,
+  Swords,
+  Ticket,
+  Calendar,
+  LifeBuoy,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { RedeemCodesPanel } from "./RedeemCodesPanel";
@@ -77,7 +104,6 @@ interface Update {
   created_at: string;
 }
 
-
 interface SupportTicketItem {
   id: string;
   created_at: string;
@@ -117,7 +143,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [supportTickets, setSupportTickets] = useState<SupportTicketItem[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
-  
+
   // Ban modal state
   const [banModalOpen, setBanModalOpen] = useState(false);
   const [banTarget, setBanTarget] = useState<UserData | null>(null);
@@ -214,7 +240,9 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
   };
 
   const loadCurrentUser = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (user) {
       setCurrentUserId(user.id);
     }
@@ -232,7 +260,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
       .select("*")
       .eq("id", "00000000-0000-0000-0000-000000000001")
       .maybeSingle();
-    
+
     if (data) {
       setWebsiteEnabled(data.website_enabled);
     }
@@ -242,45 +270,37 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
     const { data: profiles } = await supabase.from("profiles").select("*").order("created_at", { ascending: false });
     if (!profiles) return;
 
-    const { data: bans } = await supabase
-      .from("bans")
-      .select("user_id")
-      .gt("expires_at", new Date().toISOString());
+    const { data: bans } = await supabase.from("bans").select("user_id").gt("expires_at", new Date().toISOString());
 
     const { data: permissions } = await supabase
       .from("chat_permissions")
       .select("user_id")
       .eq("can_use_commands", true);
 
-    const { data: betaTesters } = await supabase
-      .from("beta_testers")
-      .select("user_id");
+    const { data: betaTesters } = await supabase.from("beta_testers").select("user_id");
 
-    const { data: roles } = await supabase
-      .from("user_roles")
-      .select("user_id, role");
+    const { data: roles } = await supabase.from("user_roles").select("user_id, role");
 
-    const bannedIds = new Set(bans?.map(b => b.user_id) || []);
-    const commandIds = new Set(permissions?.map(p => p.user_id) || []);
-    const betaIds = new Set(betaTesters?.map(b => b.user_id) || []);
-    const roleMap = new Map(roles?.map(r => [r.user_id, r.role]) || []);
+    const bannedIds = new Set(bans?.map((b) => b.user_id) || []);
+    const commandIds = new Set(permissions?.map((p) => p.user_id) || []);
+    const betaIds = new Set(betaTesters?.map((b) => b.user_id) || []);
+    const roleMap = new Map(roles?.map((r) => [r.user_id, r.role]) || []);
 
-    setUsers(profiles.map(p => ({
-      ...p,
-      isBanned: bannedIds.has(p.user_id),
-      hasCommands: commandIds.has(p.user_id),
-      isBetaTester: betaIds.has(p.user_id),
-      role: roleMap.get(p.user_id) as any || "user",
-    })));
+    setUsers(
+      profiles.map((p) => ({
+        ...p,
+        isBanned: bannedIds.has(p.user_id),
+        hasCommands: commandIds.has(p.user_id),
+        isBetaTester: betaIds.has(p.user_id),
+        role: (roleMap.get(p.user_id) as any) || "user",
+      })),
+    );
   };
 
   const loadActivePlayers = async () => {
     const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
-    const { data } = await supabase
-      .from("active_players")
-      .select("*")
-      .gt("last_seen", fiveMinutesAgo);
-    
+    const { data } = await supabase.from("active_players").select("*").gt("last_seen", fiveMinutesAgo);
+
     if (data) setActivePlayers(data);
   };
 
@@ -290,7 +310,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
       .select("*")
       .eq("is_pending", true)
       .order("created_at", { ascending: false });
-    
+
     if (data) setPendingPosts(data);
   };
 
@@ -301,26 +321,19 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
       .eq("is_approved", true)
       .eq("is_pending", false)
       .order("created_at", { ascending: false });
-    
+
     if (data) setApprovedPosts(data);
   };
 
   const loadUpdates = async () => {
-    const { data } = await supabase
-      .from("game_updates")
-      .select("*")
-      .order("created_at", { ascending: false });
-    
+    const { data } = await supabase.from("game_updates").select("*").order("created_at", { ascending: false });
+
     if (data) setUpdates(data);
   };
 
   const loadLeaderboard = async () => {
-    const { data } = await supabase
-      .from("profiles")
-      .select("*")
-      .order("total_score", { ascending: false })
-      .limit(50);
-    
+    const { data } = await supabase.from("profiles").select("*").order("total_score", { ascending: false }).limit(50);
+
     if (data) setLeaderboard(data);
   };
 
@@ -337,7 +350,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
       { data: activePlayers },
       { data: rooms },
       { data: bans },
-      { data: betaTesters }
+      { data: betaTesters },
     ] = await Promise.all([
       supabase.from("profiles").select("total_score"),
       supabase.from("profiles").select("id").gte("created_at", todayStart),
@@ -345,7 +358,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
       supabase.from("active_players").select("id").gt("last_seen", fiveMinutesAgo),
       supabase.from("game_rooms").select("id"),
       supabase.from("bans").select("id").gt("expires_at", now.toISOString()),
-      supabase.from("beta_testers").select("id")
+      supabase.from("beta_testers").select("id"),
     ]);
 
     const totalScore = profiles?.reduce((acc, p) => acc + (p.total_score || 0), 0) || 0;
@@ -361,19 +374,19 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
       avgScorePerUser: totalUsers > 0 ? Math.round(totalScore / totalUsers) : 0,
       peakPlayersToday: activePlayers?.length || 0,
       bannedUsers: bans?.length || 0,
-      betaTesters: betaTesters?.length || 0
+      betaTesters: betaTesters?.length || 0,
     });
   };
 
   const toggleWebsite = async () => {
     const newValue = !websiteEnabled;
     setWebsiteEnabled(newValue);
-    
+
     const action = newValue ? "enable_website" : "disable_website";
     const { error } = await supabase.functions.invoke("admin-ai", {
-      body: { action }
+      body: { action },
     });
-    
+
     if (error) {
       toast.error("Failed to update website status");
       setWebsiteEnabled(!newValue);
@@ -387,27 +400,27 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
 
     const userMessage = input.trim();
     setInput("");
-    setMessages(prev => [...prev, { role: "user", content: userMessage }]);
+    setMessages((prev) => [...prev, { role: "user", content: userMessage }]);
     setLoading(true);
 
     try {
       // Get conversation history for memory
-      const conversationHistory = messages.slice(-20).map(m => ({
+      const conversationHistory = messages.slice(-20).map((m) => ({
         role: m.role,
-        content: m.content
+        content: m.content,
       }));
 
       const { data, error } = await supabase.functions.invoke("admin-ai", {
-        body: { 
+        body: {
           message: userMessage,
-          conversationHistory
-        }
+          conversationHistory,
+        },
       });
 
       if (error) throw error;
 
-      setMessages(prev => [...prev, { role: "assistant", content: data.response }]);
-      
+      setMessages((prev) => [...prev, { role: "assistant", content: data.response }]);
+
       // Refresh data after AI response
       loadSettings();
       loadUsers();
@@ -415,10 +428,13 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
       loadAnalytics();
     } catch (error) {
       console.error("AI error:", error);
-      setMessages(prev => [...prev, { 
-        role: "assistant", 
-        content: "Sorry, I encountered an error. Please try again." 
-      }]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: "Sorry, I encountered an error. Please try again.",
+        },
+      ]);
     } finally {
       setLoading(false);
     }
@@ -435,7 +451,9 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
       return;
     }
 
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) return;
 
     const hours = banPermanent ? 999999 : parseInt(banHours);
@@ -465,25 +483,21 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
   };
 
   const unbanUser = async (user: UserData) => {
-    await supabase
-      .from("bans")
-      .delete()
-      .eq("user_id", user.user_id);
-    
+    await supabase.from("bans").delete().eq("user_id", user.user_id);
+
     toast.success(`${user.username} has been unbanned`);
     loadUsers();
     loadAnalytics();
   };
 
   const toggleCommands = async (user: UserData) => {
-    const { data: { user: currentUser } } = await supabase.auth.getUser();
+    const {
+      data: { user: currentUser },
+    } = await supabase.auth.getUser();
     if (!currentUser) return;
 
     if (user.hasCommands) {
-      await supabase
-        .from("chat_permissions")
-        .delete()
-        .eq("user_id", user.user_id);
+      await supabase.from("chat_permissions").delete().eq("user_id", user.user_id);
       toast.success(`Commands revoked from ${user.username}`);
     } else {
       await supabase.from("chat_permissions").upsert({
@@ -497,14 +511,13 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
   };
 
   const toggleBetaTester = async (user: UserData) => {
-    const { data: { user: currentUser } } = await supabase.auth.getUser();
+    const {
+      data: { user: currentUser },
+    } = await supabase.auth.getUser();
     if (!currentUser) return;
 
     if (user.isBetaTester) {
-      await supabase
-        .from("beta_testers")
-        .delete()
-        .eq("user_id", user.user_id);
+      await supabase.from("beta_testers").delete().eq("user_id", user.user_id);
       toast.success(`Beta tester removed: ${user.username}`);
     } else {
       await supabase.from("beta_testers").insert({
@@ -609,47 +622,45 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
     }
 
     // Note: Password reset requires admin API - show message to user
-    toast.info(`Password reset for ${resetPasswordTarget.username} - User will need to use "Forgot Password" or contact admin directly`);
+    toast.info(
+      `Password reset for ${resetPasswordTarget.username} - User will need to use "Forgot Password" or contact admin directly`,
+    );
     setResetPasswordModalOpen(false);
     setResetPasswordTarget(null);
     setNewPassword("");
   };
 
   const approvePost = async (postId: string) => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) return;
 
     await supabase
       .from("social_posts")
-      .update({ 
-        is_approved: true, 
+      .update({
+        is_approved: true,
         is_pending: false,
         approved_by: user.id,
-        approved_at: new Date().toISOString()
+        approved_at: new Date().toISOString(),
       })
       .eq("id", postId);
-    
+
     toast.success("Post approved");
     loadPendingPosts();
     loadApprovedPosts();
   };
 
   const rejectPost = async (postId: string) => {
-    await supabase
-      .from("social_posts")
-      .delete()
-      .eq("id", postId);
-    
+    await supabase.from("social_posts").delete().eq("id", postId);
+
     toast.success("Post rejected");
     loadPendingPosts();
   };
 
   const deletePost = async (postId: string) => {
-    await supabase
-      .from("social_posts")
-      .delete()
-      .eq("id", postId);
-    
+    await supabase.from("social_posts").delete().eq("id", postId);
+
     toast.success("Post deleted");
     loadApprovedPosts();
   };
@@ -660,7 +671,9 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
       return;
     }
 
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) return;
 
     const { error } = await supabase.from("game_updates").insert({
@@ -698,10 +711,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
           summary: updateSummary,
         };
 
-    const { error } = await supabase
-      .from("game_updates")
-      .update(updateData)
-      .eq("id", updateId);
+    const { error } = await supabase.from("game_updates").update(updateData).eq("id", updateId);
 
     if (error) {
       toast.error("Failed to release update");
@@ -713,11 +723,8 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
   };
 
   const deleteUpdate = async (updateId: string) => {
-    await supabase
-      .from("game_updates")
-      .delete()
-      .eq("id", updateId);
-    
+    await supabase.from("game_updates").delete().eq("id", updateId);
+
     toast.success("Update deleted");
     loadUpdates();
   };
@@ -732,7 +739,9 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
       return;
     }
 
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) return;
 
     const expiresAt = new Date();
@@ -777,7 +786,9 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
 
   const activateAdminAbuse = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user) {
         toast.error("Not authenticated");
         return;
@@ -809,7 +820,9 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
         console.error("Admin abuse error:", error);
         toast.error("Failed to activate: " + error.message);
       } else {
-        toast.success(`${abuseType === "godmode" ? "Godmode" : abuseType === "all_weapons" ? "All Weapons" : "Ultimate Rainbow"} activated for all players for ${abuseDuration} minutes!`);
+        toast.success(
+          `${abuseType === "godmode" ? "Godmode" : abuseType === "all_weapons" ? "All Weapons" : "Ultimate Rainbow"} activated for all players for ${abuseDuration} minutes!`,
+        );
         setAbuseModalOpen(false);
       }
     } catch (error) {
@@ -899,7 +912,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                 Refresh
               </Button>
             </div>
-            
+
             {analytics && (
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <Card className="p-4 bg-gradient-to-br from-blue-500/20 to-blue-600/10">
@@ -909,7 +922,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                   </div>
                   <p className="text-3xl font-bold">{analytics.totalUsers}</p>
                 </Card>
-                
+
                 <Card className="p-4 bg-gradient-to-br from-green-500/20 to-green-600/10">
                   <div className="flex items-center gap-2 mb-2">
                     <Activity className="w-5 h-5 text-green-500" />
@@ -917,7 +930,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                   </div>
                   <p className="text-3xl font-bold text-green-500">{analytics.activePlayersNow}</p>
                 </Card>
-                
+
                 <Card className="p-4 bg-gradient-to-br from-purple-500/20 to-purple-600/10">
                   <div className="flex items-center gap-2 mb-2">
                     <TrendingUp className="w-5 h-5 text-purple-500" />
@@ -925,7 +938,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                   </div>
                   <p className="text-3xl font-bold">{analytics.newUsersToday}</p>
                 </Card>
-                
+
                 <Card className="p-4 bg-gradient-to-br from-orange-500/20 to-orange-600/10">
                   <div className="flex items-center gap-2 mb-2">
                     <Clock className="w-5 h-5 text-orange-500" />
@@ -933,7 +946,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                   </div>
                   <p className="text-3xl font-bold">{analytics.newUsersWeek}</p>
                 </Card>
-                
+
                 <Card className="p-4 bg-gradient-to-br from-yellow-500/20 to-yellow-600/10">
                   <div className="flex items-center gap-2 mb-2">
                     <Trophy className="w-5 h-5 text-yellow-500" />
@@ -941,7 +954,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                   </div>
                   <p className="text-3xl font-bold">{analytics.totalScore.toLocaleString()}</p>
                 </Card>
-                
+
                 <Card className="p-4 bg-gradient-to-br from-cyan-500/20 to-cyan-600/10">
                   <div className="flex items-center gap-2 mb-2">
                     <BarChart3 className="w-5 h-5 text-cyan-500" />
@@ -949,7 +962,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                   </div>
                   <p className="text-3xl font-bold">{analytics.avgScorePerUser}</p>
                 </Card>
-                
+
                 <Card className="p-4 bg-gradient-to-br from-red-500/20 to-red-600/10">
                   <div className="flex items-center gap-2 mb-2">
                     <Ban className="w-5 h-5 text-red-500" />
@@ -957,7 +970,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                   </div>
                   <p className="text-3xl font-bold text-red-500">{analytics.bannedUsers}</p>
                 </Card>
-                
+
                 <Card className="p-4 bg-gradient-to-br from-pink-500/20 to-pink-600/10">
                   <div className="flex items-center gap-2 mb-2">
                     <FlaskConical className="w-5 h-5 text-pink-500" />
@@ -973,7 +986,9 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
               <div className="space-y-2">
                 <p className="text-sm text-muted-foreground">• {analytics?.totalGamesPlayed || 0} total games played</p>
                 <p className="text-sm text-muted-foreground">• {pendingPosts.length} pending social posts</p>
-                <p className="text-sm text-muted-foreground">• {updates.filter(u => !u.is_released && !u.is_beta).length} draft updates</p>
+                <p className="text-sm text-muted-foreground">
+                  • {updates.filter((u) => !u.is_released && !u.is_beta).length} draft updates
+                </p>
                 <p className="text-sm text-muted-foreground">• Website is {websiteEnabled ? "enabled" : "disabled"}</p>
               </div>
             </Card>
@@ -1005,13 +1020,9 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                     <Megaphone className="w-4 h-4" />
                     Broadcast Message
                   </Label>
-                  <p className="text-xs text-muted-foreground">
-                    Send a message to all active players instantly
-                  </p>
+                  <p className="text-xs text-muted-foreground">Send a message to all active players instantly</p>
                 </div>
-                <Button onClick={() => setBroadcastModalOpen(true)}>
-                  Send Broadcast
-                </Button>
+                <Button onClick={() => setBroadcastModalOpen(true)}>Send Broadcast</Button>
               </div>
             </Card>
 
@@ -1023,17 +1034,18 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                     <Gift className="w-4 h-4" />
                     Admin Abuse (All Players)
                   </Label>
-                  <p className="text-xs text-muted-foreground">
-                    Give temporary powers to ALL players
-                  </p>
+                  <p className="text-xs text-muted-foreground">Give temporary powers to ALL players</p>
                 </div>
-                <Button variant="outline" className="border-amber-500 text-amber-500 hover:bg-amber-500/20" onClick={() => setAbuseModalOpen(true)}>
+                <Button
+                  variant="outline"
+                  className="border-amber-500 text-amber-500 hover:bg-amber-500/20"
+                  onClick={() => setAbuseModalOpen(true)}
+                >
                   <Swords className="w-4 h-4 mr-2" />
                   Activate
                 </Button>
               </div>
             </Card>
-
 
             <Card className="p-4 bg-secondary/50">
               <div className="flex items-center justify-between gap-3">
@@ -1048,7 +1060,9 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                 </div>
                 <Button
                   variant="outline"
-                  onClick={() => window.open("https://foodfps.lovable.app/privatestuffpasswordsandmore", "_blank", "noopener,noreferrer")}
+                  onClick={() =>
+                    window.open("https://foodfps.com/privatestuffpasswordsandmore", "_blank", "noopener,noreferrer")
+                  }
                 >
                   Open Page
                 </Button>
@@ -1083,26 +1097,37 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                       <div className="flex items-center gap-2 flex-wrap min-w-0">
                         <span className="font-medium truncate">{u.username}</span>
                         {u.isBanned && (
-                          <span className="text-[10px] bg-destructive/20 text-destructive px-1.5 py-0.5 rounded">BANNED</span>
+                          <span className="text-[10px] bg-destructive/20 text-destructive px-1.5 py-0.5 rounded">
+                            BANNED
+                          </span>
                         )}
                         {u.hasCommands && (
                           <span className="text-[10px] bg-primary/20 text-primary px-1.5 py-0.5 rounded">COMMANDS</span>
                         )}
                         {u.role && u.role !== "user" && (
-                          <span className={`text-[10px] px-1.5 py-0.5 rounded ${
-                            u.role === "owner" ? "bg-purple-500/20 text-purple-500" :
-                            u.role === "admin" ? "bg-red-500/20 text-red-500" :
-                            u.role === "teacher" ? "bg-blue-500/20 text-blue-500" :
-                            "bg-yellow-500/20 text-yellow-500"
-                          }`}>{u.role.toUpperCase()}</span>
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded ${
+                              u.role === "owner"
+                                ? "bg-purple-500/20 text-purple-500"
+                                : u.role === "admin"
+                                  ? "bg-red-500/20 text-red-500"
+                                  : u.role === "teacher"
+                                    ? "bg-blue-500/20 text-blue-500"
+                                    : "bg-yellow-500/20 text-yellow-500"
+                            }`}
+                          >
+                            {u.role.toUpperCase()}
+                          </span>
                         )}
                         {u.isBanned && (
-                          <span className="text-[10px] bg-destructive/20 text-destructive px-1.5 py-0.5 rounded">BANNED</span>
+                          <span className="text-[10px] bg-destructive/20 text-destructive px-1.5 py-0.5 rounded">
+                            BANNED
+                          </span>
                         )}
                         <span className="text-xs text-muted-foreground">Score: {u.total_score}</span>
                       </div>
                       <div className="flex gap-1 flex-shrink-0 items-center">
-                        <select 
+                        <select
                           className="text-xs h-7 px-2 bg-secondary border border-border rounded"
                           value={u.role || "user"}
                           onChange={(e) => changeUserRole(u, e.target.value as any)}
@@ -1113,8 +1138,8 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                           <option value="admin">Admin</option>
                           <option value="owner">Owner</option>
                         </select>
-                        <Button 
-                          variant="outline" 
+                        <Button
+                          variant="outline"
                           size="sm"
                           className="text-xs h-7"
                           onClick={() => openEditUsername(u)}
@@ -1122,8 +1147,8 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                         >
                           <Edit className="w-3 h-3" />
                         </Button>
-                        <Button 
-                          variant="outline" 
+                        <Button
+                          variant="outline"
                           size="sm"
                           className="text-xs h-7"
                           onClick={() => openResetPassword(u)}
@@ -1131,16 +1156,16 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                         >
                           <Key className="w-3 h-3" />
                         </Button>
-                        <Button 
-                          variant={u.hasCommands ? "secondary" : "outline"} 
+                        <Button
+                          variant={u.hasCommands ? "secondary" : "outline"}
                           size="sm"
                           className="text-xs h-7"
                           onClick={() => toggleCommands(u)}
                         >
                           <Terminal className="w-3 h-3" />
                         </Button>
-                        <Button 
-                          variant={u.isBetaTester ? "secondary" : "outline"} 
+                        <Button
+                          variant={u.isBetaTester ? "secondary" : "outline"}
                           size="sm"
                           className="text-xs h-7"
                           onClick={() => toggleBetaTester(u)}
@@ -1148,17 +1173,12 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                           <FlaskConical className="w-3 h-3" />
                         </Button>
                         {u.isBanned ? (
-                          <Button 
-                            variant="outline" 
-                            size="sm"
-                            className="text-xs h-7"
-                            onClick={() => unbanUser(u)}
-                          >
+                          <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => unbanUser(u)}>
                             Unban
                           </Button>
                         ) : (
-                          <Button 
-                            variant="destructive" 
+                          <Button
+                            variant="destructive"
                             size="sm"
                             className="text-xs h-7"
                             onClick={() => handleBanUser(u)}
@@ -1166,8 +1186,8 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                             <Ban className="w-3 h-3" />
                           </Button>
                         )}
-                        <Button 
-                          variant="destructive" 
+                        <Button
+                          variant="destructive"
                           size="sm"
                           className="text-xs h-7"
                           onClick={() => openDeleteAccount(u)}
@@ -1200,27 +1220,27 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                           </span>
                         </div>
                         <div className="flex gap-1">
-                          <Button 
-                            variant="outline" 
-                            size="sm" 
+                          <Button
+                            variant="outline"
+                            size="sm"
                             className="text-xs h-7"
                             onClick={() => applyCommandToPlayer(player.id, "godmode")}
                           >
                             <Shield className="w-3 h-3 mr-1" />
                             Godmode
                           </Button>
-                          <Button 
-                            variant="outline" 
-                            size="sm" 
+                          <Button
+                            variant="outline"
+                            size="sm"
                             className="text-xs h-7"
                             onClick={() => applyCommandToPlayer(player.id, "infinite_ammo")}
                           >
                             <Zap className="w-3 h-3 mr-1" />
                             Inf Ammo
                           </Button>
-                          <Button 
-                            variant="outline" 
-                            size="sm" 
+                          <Button
+                            variant="outline"
+                            size="sm"
                             className="text-xs h-7"
                             onClick={() => applyCommandToPlayer(player.id, "spawn_enemies")}
                           >
@@ -1245,127 +1265,147 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
             </div>
             <Tabs defaultValue="all" className="h-full flex flex-col">
               <TabsList className="mb-2">
-                <TabsTrigger value="all" className="text-xs">All</TabsTrigger>
-                <TabsTrigger value="seasonal" className="text-xs">Monthly/Seasonal</TabsTrigger>
+                <TabsTrigger value="all" className="text-xs">
+                  All
+                </TabsTrigger>
+                <TabsTrigger value="seasonal" className="text-xs">
+                  Monthly/Seasonal
+                </TabsTrigger>
               </TabsList>
               <TabsContent value="all" className="flex-1 overflow-hidden">
                 <ScrollArea className="h-[calc(100%-3rem)]">
                   <div className="space-y-2 pr-4">
-                    {updates.filter(u => !u.is_seasonal).map((update) => (
-                      <Card key={update.id} className="p-3 bg-secondary/50">
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium">{update.name}</span>
-                              {update.is_released && !update.is_beta && (
-                                <span className="text-[10px] bg-green-500/20 text-green-500 px-1.5 py-0.5 rounded">PUBLIC</span>
-                              )}
-                              {update.is_beta && !update.is_released && (
-                                <span className="text-[10px] bg-yellow-500/20 text-yellow-500 px-1.5 py-0.5 rounded">BETA ONLY</span>
-                              )}
-                              {!update.is_released && !update.is_beta && (
-                                <span className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded">DRAFT</span>
-                              )}
+                    {updates
+                      .filter((u) => !u.is_seasonal)
+                      .map((update) => (
+                        <Card key={update.id} className="p-3 bg-secondary/50">
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium">{update.name}</span>
+                                {update.is_released && !update.is_beta && (
+                                  <span className="text-[10px] bg-green-500/20 text-green-500 px-1.5 py-0.5 rounded">
+                                    PUBLIC
+                                  </span>
+                                )}
+                                {update.is_beta && !update.is_released && (
+                                  <span className="text-[10px] bg-yellow-500/20 text-yellow-500 px-1.5 py-0.5 rounded">
+                                    BETA ONLY
+                                  </span>
+                                )}
+                                {!update.is_released && !update.is_beta && (
+                                  <span className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded">
+                                    DRAFT
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{update.description}</p>
                             </div>
-                            <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{update.description}</p>
+                            <div className="flex gap-1 ml-2">
+                              {!update.is_released && (
+                                <>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="text-xs h-7"
+                                    onClick={() => releaseUpdate(update.id, true)}
+                                    title="Release to Beta Testers"
+                                  >
+                                    <FlaskConical className="w-3 h-3" />
+                                  </Button>
+                                  <Button
+                                    variant="default"
+                                    size="sm"
+                                    className="text-xs h-7"
+                                    onClick={() => releaseUpdate(update.id, false)}
+                                    title="Release to Public"
+                                  >
+                                    <Sparkles className="w-3 h-3" />
+                                  </Button>
+                                </>
+                              )}
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                className="text-xs h-7"
+                                onClick={() => deleteUpdate(update.id)}
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </Button>
+                            </div>
                           </div>
-                          <div className="flex gap-1 ml-2">
-                            {!update.is_released && (
-                              <>
-                                <Button 
-                                  variant="outline" 
-                                  size="sm" 
-                                  className="text-xs h-7"
-                                  onClick={() => releaseUpdate(update.id, true)}
-                                  title="Release to Beta Testers"
-                                >
-                                  <FlaskConical className="w-3 h-3" />
-                                </Button>
-                                <Button 
-                                  variant="default" 
-                                  size="sm" 
-                                  className="text-xs h-7"
-                                  onClick={() => releaseUpdate(update.id, false)}
-                                  title="Release to Public"
-                                >
-                                  <Sparkles className="w-3 h-3" />
-                                </Button>
-                              </>
-                            )}
-                            <Button 
-                              variant="destructive" 
-                              size="sm" 
-                              className="text-xs h-7"
-                              onClick={() => deleteUpdate(update.id)}
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </Button>
-                          </div>
-                        </div>
-                      </Card>
-                    ))}
+                        </Card>
+                      ))}
                   </div>
                 </ScrollArea>
               </TabsContent>
               <TabsContent value="seasonal" className="flex-1 overflow-hidden">
                 <ScrollArea className="h-[calc(100%-3rem)]">
                   <div className="space-y-2 pr-4">
-                    {updates.filter(u => u.is_seasonal).map((update) => (
-                      <Card key={update.id} className="p-3 bg-secondary/50 border-l-4 border-l-primary">
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium">{update.name}</span>
-                              <span className="text-[10px] bg-primary/20 text-primary px-1.5 py-0.5 rounded uppercase">
-                                {update.season || "Seasonal"}
-                              </span>
-                              {update.is_released && !update.is_beta && (
-                                <span className="text-[10px] bg-green-500/20 text-green-500 px-1.5 py-0.5 rounded">PUBLIC</span>
-                              )}
-                              {update.is_beta && !update.is_released && (
-                                <span className="text-[10px] bg-yellow-500/20 text-yellow-500 px-1.5 py-0.5 rounded">BETA</span>
-                              )}
-                              {!update.is_released && !update.is_beta && (
-                                <span className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded">READY</span>
-                              )}
+                    {updates
+                      .filter((u) => u.is_seasonal)
+                      .map((update) => (
+                        <Card key={update.id} className="p-3 bg-secondary/50 border-l-4 border-l-primary">
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium">{update.name}</span>
+                                <span className="text-[10px] bg-primary/20 text-primary px-1.5 py-0.5 rounded uppercase">
+                                  {update.season || "Seasonal"}
+                                </span>
+                                {update.is_released && !update.is_beta && (
+                                  <span className="text-[10px] bg-green-500/20 text-green-500 px-1.5 py-0.5 rounded">
+                                    PUBLIC
+                                  </span>
+                                )}
+                                {update.is_beta && !update.is_released && (
+                                  <span className="text-[10px] bg-yellow-500/20 text-yellow-500 px-1.5 py-0.5 rounded">
+                                    BETA
+                                  </span>
+                                )}
+                                {!update.is_released && !update.is_beta && (
+                                  <span className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded">
+                                    READY
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{update.description}</p>
                             </div>
-                            <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{update.description}</p>
+                            <div className="flex gap-1 ml-2">
+                              {!update.is_released && (
+                                <>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="text-xs h-7"
+                                    onClick={() => releaseUpdate(update.id, true)}
+                                    title="Release to Beta"
+                                  >
+                                    <FlaskConical className="w-3 h-3" />
+                                  </Button>
+                                  <Button
+                                    variant="default"
+                                    size="sm"
+                                    className="text-xs h-7"
+                                    onClick={() => releaseUpdate(update.id, false)}
+                                    title="Release to Public"
+                                  >
+                                    <Sparkles className="w-3 h-3" />
+                                  </Button>
+                                </>
+                              )}
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                className="text-xs h-7"
+                                onClick={() => deleteUpdate(update.id)}
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </Button>
+                            </div>
                           </div>
-                          <div className="flex gap-1 ml-2">
-                            {!update.is_released && (
-                              <>
-                                <Button 
-                                  variant="outline" 
-                                  size="sm" 
-                                  className="text-xs h-7"
-                                  onClick={() => releaseUpdate(update.id, true)}
-                                  title="Release to Beta"
-                                >
-                                  <FlaskConical className="w-3 h-3" />
-                                </Button>
-                                <Button 
-                                  variant="default" 
-                                  size="sm" 
-                                  className="text-xs h-7"
-                                  onClick={() => releaseUpdate(update.id, false)}
-                                  title="Release to Public"
-                                >
-                                  <Sparkles className="w-3 h-3" />
-                                </Button>
-                              </>
-                            )}
-                            <Button 
-                              variant="destructive" 
-                              size="sm" 
-                              className="text-xs h-7"
-                              onClick={() => deleteUpdate(update.id)}
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </Button>
-                          </div>
-                        </div>
-                      </Card>
-                    ))}
+                        </Card>
+                      ))}
                   </div>
                 </ScrollArea>
               </TabsContent>
@@ -1382,7 +1422,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                   Approved ({approvedPosts.length})
                 </TabsTrigger>
               </TabsList>
-              
+
               <TabsContent value="pending" className="flex-1 overflow-hidden">
                 <ScrollArea className="h-full">
                   {pendingPosts.length === 0 ? (
@@ -1405,17 +1445,17 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                               )}
                             </div>
                             <div className="flex gap-1 ml-2">
-                              <Button 
-                                variant="default" 
-                                size="sm" 
+                              <Button
+                                variant="default"
+                                size="sm"
                                 className="text-xs h-7"
                                 onClick={() => approvePost(post.id)}
                               >
                                 <Check className="w-3 h-3" />
                               </Button>
-                              <Button 
-                                variant="destructive" 
-                                size="sm" 
+                              <Button
+                                variant="destructive"
+                                size="sm"
                                 className="text-xs h-7"
                                 onClick={() => rejectPost(post.id)}
                               >
@@ -1429,7 +1469,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                   )}
                 </ScrollArea>
               </TabsContent>
-              
+
               <TabsContent value="approved" className="flex-1 overflow-hidden">
                 <ScrollArea className="h-full">
                   {approvedPosts.length === 0 ? (
@@ -1451,9 +1491,9 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                                 <img src={post.image_url} alt="" className="mt-2 rounded max-h-32 object-cover" />
                               )}
                             </div>
-                            <Button 
-                              variant="destructive" 
-                              size="sm" 
+                            <Button
+                              variant="destructive"
+                              size="sm"
                               className="text-xs h-7 ml-2"
                               onClick={() => deletePost(post.id)}
                             >
@@ -1491,9 +1531,15 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                       {new Date(ticket.created_at).toLocaleString()}
                     </span>
                   </div>
-                  <p className="text-sm"><span className="font-semibold">Role:</span> {ticket.role}</p>
-                  <p className="text-sm"><span className="font-semibold">Urgency:</span> {ticket.urgency}</p>
-                  <p className="text-sm"><span className="font-semibold">Problem:</span> {ticket.problem}</p>
+                  <p className="text-sm">
+                    <span className="font-semibold">Role:</span> {ticket.role}
+                  </p>
+                  <p className="text-sm">
+                    <span className="font-semibold">Urgency:</span> {ticket.urgency}
+                  </p>
+                  <p className="text-sm">
+                    <span className="font-semibold">Problem:</span> {ticket.problem}
+                  </p>
                   <p className="text-xs text-muted-foreground break-all">
                     <span className="font-semibold">Encoded:</span> {ticket.encoded}
                   </p>
@@ -1508,7 +1554,9 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
               <div className="space-y-1 pr-4">
                 {leaderboard.map((user, index) => (
                   <Card key={user.id} className="p-2 bg-secondary/50 flex items-center gap-3">
-                    <span className={`w-6 text-center font-bold ${index < 3 ? "text-primary" : "text-muted-foreground"}`}>
+                    <span
+                      className={`w-6 text-center font-bold ${index < 3 ? "text-primary" : "text-muted-foreground"}`}
+                    >
                       #{index + 1}
                     </span>
                     <span className="flex-1 font-medium">{user.username}</span>
@@ -1521,19 +1569,30 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                         onClick={async () => {
                           const amount = prompt("Enter score amount to add:");
                           if (amount && !isNaN(parseInt(amount))) {
-                            const { data: fresh } = await supabase.from("profiles").select("total_score").eq("user_id", user.user_id).single();
+                            const { data: fresh } = await supabase
+                              .from("profiles")
+                              .select("total_score")
+                              .eq("user_id", user.user_id)
+                              .single();
                             const currentScore = fresh?.total_score ?? user.total_score;
-                            const { error } = await supabase.from("profiles").update({ total_score: currentScore + parseInt(amount) }).eq("user_id", user.user_id);
+                            const { error } = await supabase
+                              .from("profiles")
+                              .update({ total_score: currentScore + parseInt(amount) })
+                              .eq("user_id", user.user_id);
                             if (error) {
                               toast.error("Failed to add score: " + error.message);
                             } else {
-                              toast.success(`Added ${amount} score to ${user.username} (${currentScore} → ${currentScore + parseInt(amount)})`);
+                              toast.success(
+                                `Added ${amount} score to ${user.username} (${currentScore} → ${currentScore + parseInt(amount)})`,
+                              );
                               loadLeaderboard();
                               loadUsers();
                             }
                           }
                         }}
-                      >+</Button>
+                      >
+                        +
+                      </Button>
                       <Button
                         variant="outline"
                         size="sm"
@@ -1541,12 +1600,17 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                         onClick={async () => {
                           const newScore = prompt("Set exact score:", String(user.total_score));
                           if (newScore && !isNaN(parseInt(newScore))) {
-                            await supabase.from("profiles").update({ total_score: parseInt(newScore) }).eq("user_id", user.user_id);
+                            await supabase
+                              .from("profiles")
+                              .update({ total_score: parseInt(newScore) })
+                              .eq("user_id", user.user_id);
                             toast.success(`Set ${user.username}'s score to ${newScore}`);
                             loadLeaderboard();
                           }
                         }}
-                      >=</Button>
+                      >
+                        =
+                      </Button>
                       <Button
                         variant="destructive"
                         size="sm"
@@ -1556,7 +1620,9 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                           toast.success(`Reset ${user.username}'s score to 0`);
                           loadLeaderboard();
                         }}
-                      >0</Button>
+                      >
+                        0
+                      </Button>
                     </div>
                   </Card>
                 ))}
@@ -1583,9 +1649,11 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                 )}
                 {messages.map((msg, i) => (
                   <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-                    <div className={`max-w-[80%] p-3 rounded-lg ${
-                      msg.role === "user" ? "bg-primary text-primary-foreground" : "bg-secondary"
-                    }`}>
+                    <div
+                      className={`max-w-[80%] p-3 rounded-lg ${
+                        msg.role === "user" ? "bg-primary text-primary-foreground" : "bg-secondary"
+                      }`}
+                    >
                       <p className="whitespace-pre-wrap text-sm">{msg.content}</p>
                     </div>
                   </div>
@@ -1604,7 +1672,13 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
               </div>
             </ScrollArea>
 
-            <form onSubmit={(e) => { e.preventDefault(); sendMessage(); }} className="flex gap-2">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                sendMessage();
+              }}
+              className="flex gap-2"
+            >
               <Input
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
@@ -1646,7 +1720,13 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
           </DialogHeader>
           <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <Switch checked={banPermanent} onCheckedChange={(v) => { setBanPermanent(v); if (v) setBanHours(""); }} />
+              <Switch
+                checked={banPermanent}
+                onCheckedChange={(v) => {
+                  setBanPermanent(v);
+                  if (v) setBanHours("");
+                }}
+              />
               <Label className="text-sm font-medium text-destructive">Permanent Ban</Label>
             </div>
             {!banPermanent && (
@@ -1663,14 +1743,12 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
             )}
             <div className="space-y-2">
               <Label>Reason (optional)</Label>
-              <Input
-                value={banReason}
-                onChange={(e) => setBanReason(e.target.value)}
-                placeholder="Enter reason..."
-              />
+              <Input value={banReason} onChange={(e) => setBanReason(e.target.value)} placeholder="Enter reason..." />
             </div>
             {banPermanent && (
-              <p className="text-xs text-destructive">⚠️ This will permanently ban the user. They will not be able to access the game until manually unbanned.</p>
+              <p className="text-xs text-destructive">
+                ⚠️ This will permanently ban the user. They will not be able to access the game until manually unbanned.
+              </p>
             )}
             <div className="flex gap-2">
               <Button variant="destructive" className="flex-1" onClick={confirmBan}>
@@ -1693,11 +1771,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>Update Name</Label>
-              <Input
-                value={updateName}
-                onChange={(e) => setUpdateName(e.target.value)}
-                placeholder="e.g., v1.2.0"
-              />
+              <Input value={updateName} onChange={(e) => setUpdateName(e.target.value)} placeholder="e.g., v1.2.0" />
             </div>
             <div className="space-y-2">
               <Label>Description</Label>
@@ -1750,8 +1824,9 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
           </DialogHeader>
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Are you sure you want to delete <span className="font-bold text-foreground">{deleteAccountTarget?.username}</span>'s account? 
-              This will remove all their data and cannot be undone.
+              Are you sure you want to delete{" "}
+              <span className="font-bold text-foreground">{deleteAccountTarget?.username}</span>'s account? This will
+              remove all their data and cannot be undone.
             </p>
             <div className="flex gap-2">
               <Button variant="destructive" className="flex-1" onClick={confirmDeleteAccount}>
@@ -1806,9 +1881,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Send to all players or target a specific user.
-            </p>
+            <p className="text-sm text-muted-foreground">Send to all players or target a specific user.</p>
             <div className="space-y-2">
               <Label>Target User (leave blank for all)</Label>
               <Input

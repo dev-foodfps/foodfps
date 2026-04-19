@@ -16,7 +16,7 @@ export const TermsModal = ({ open, onAccept, onDeny }: TermsModalProps) => {
   const [hasOpenedTerms, setHasOpenedTerms] = useState(false);
 
   const handleOpenTerms = () => {
-    window.open("https://foodfps.lovable.app/FoodFPS_Terms_and_Privacy.pdf", "_blank", "noopener,noreferrer");
+    window.open("https://foodfps.com/FoodFPS_Terms_and_Privacy.pdf", "_blank", "noopener,noreferrer");
     setHasOpenedTerms(true);
   };
 
@@ -43,20 +43,18 @@ export const TermsModal = ({ open, onAccept, onDeny }: TermsModalProps) => {
             <Button variant="secondary" className="w-full" onClick={handleOpenTerms}>
               Open Terms & Privacy PDF
             </Button>
-            <p className="text-xs text-muted-foreground">
-              Link: https://foodfps.lovable.app/FoodFPS_Terms_and_Privacy.pdf
-            </p>
+            <p className="text-xs text-muted-foreground">Link: https://foodfps.com/FoodFPS_Terms_and_Privacy.pdf</p>
             <div className="rounded-md border border-border bg-card/60 p-3 text-xs text-muted-foreground leading-relaxed">
               <p>
-                We partner with Microsoft Clarity and Microsoft Advertising to capture how you use and interact with
-                our website through behavioral metrics, heatmaps, and session replay to improve and market our
+                We partner with Microsoft Clarity and Microsoft Advertising to capture how you use and interact with our
+                website through behavioral metrics, heatmaps, and session replay to improve and market our
                 products/services.
               </p>
               <p className="mt-2">
                 Website usage data is captured using first and third-party cookies and other tracking technologies to
-                determine the popularity of products/services and online activity. Additionally, we use this
-                information for site optimization, fraud/security purposes, and advertising. For more information
-                about how Microsoft collects and uses your data, visit the Microsoft Privacy Statement.
+                determine the popularity of products/services and online activity. Additionally, we use this information
+                for site optimization, fraud/security purposes, and advertising. For more information about how
+                Microsoft collects and uses your data, visit the Microsoft Privacy Statement.
               </p>
             </div>
           </div>

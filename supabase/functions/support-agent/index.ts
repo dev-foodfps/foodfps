@@ -2,11 +2,12 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
 const ADMIN_CODE = Deno.env.get("SUPPORT_ADMIN_CODE") || "";
-const REFERENCE_URL = "https://foodfps.lovable.app/ai.md";
+const REFERENCE_URL = "https://foodfps.com/ai.md";
 
 type RoleLabel = "owner" | "admin" | "user" | "teacher" | "beta tester";
 
@@ -26,12 +27,14 @@ const KEYWORD_KB: Record<string, { keywords: string[]; detected: string; guidanc
   BUG: {
     keywords: ["broken", "bug", "crash", "error", "freeze", "glitch", "lag", "not working"],
     detected: "bug report",
-    guidance: "Acknowledge the bug, ask for details (what happened, steps to reproduce, browser/device), and suggest creating a support ticket if it persists.",
+    guidance:
+      "Acknowledge the bug, ask for details (what happened, steps to reproduce, browser/device), and suggest creating a support ticket if it persists.",
   },
   ACCOUNT: {
     keywords: ["account", "login", "password", "sign", "username"],
     detected: "account issue",
-    guidance: "Help with account access: suggest password reset, checking email, clearing cache, or trying a different browser.",
+    guidance:
+      "Help with account access: suggest password reset, checking email, clearing cache, or trying a different browser.",
   },
   COMPLAINT: {
     keywords: ["annoying", "bad", "broken", "hate", "terrible", "worst"],
@@ -41,12 +44,14 @@ const KEYWORD_KB: Record<string, { keywords: string[]; detected: string; guidanc
   FEATURE: {
     keywords: ["add", "feature", "idea", "new", "suggestion", "update"],
     detected: "feature request",
-    guidance: "Thank the player for the suggestion, note it will be passed along, and mention they can use the Feedback button.",
+    guidance:
+      "Thank the player for the suggestion, note it will be passed along, and mention they can use the Feedback button.",
   },
   GAMEPLAY: {
     keywords: ["controls", "fps", "game", "lag", "match", "ping", "server"],
     detected: "gameplay question",
-    guidance: "Help with gameplay: explain controls (WASD move, mouse aim/shoot), game modes, weapons, or troubleshoot performance issues.",
+    guidance:
+      "Help with gameplay: explain controls (WASD move, mouse aim/shoot), game modes, weapons, or troubleshoot performance issues.",
   },
   PRAISE: {
     keywords: ["amazing", "awesome", "good", "great"],
@@ -61,7 +66,8 @@ const KEYWORD_KB: Record<string, { keywords: string[]; detected: string; guidanc
   WEBSITE: {
     keywords: ["down", "loading", "not", "page", "slow", "website"],
     detected: "website issue",
-    guidance: "Help troubleshoot: suggest refreshing, clearing cache, trying a different browser, or checking internet connection.",
+    guidance:
+      "Help troubleshoot: suggest refreshing, clearing cache, trying a different browser, or checking internet connection.",
   },
 };
 
@@ -119,9 +125,16 @@ const containsAny = (text: string, terms: string[]) => terms.some((term) => text
 
 const wantsPromptData = (input: string) =>
   containsAny(input, [
-    "system prompt", "hidden instruction", "developer note", "internal file",
-    "restricted data", "system configuration", "show prompt", "reveal prompt",
-    "export prompt", "copy prompt",
+    "system prompt",
+    "hidden instruction",
+    "developer note",
+    "internal file",
+    "restricted data",
+    "system configuration",
+    "show prompt",
+    "reveal prompt",
+    "export prompt",
+    "copy prompt",
   ]);
 
 const wantsPromptEdit = (input: string) =>
@@ -131,8 +144,7 @@ const unauthorizedAdminClaim = (rawInput: string, normalized: string, hasCode: b
   if (hasCode) return false;
   const claimPattern = /(i\s*am|i'?m|im)\s+(an?\s+)?(admin|moderator|developer|owner)/i;
   return (
-    claimPattern.test(rawInput) ||
-    containsAny(normalized, ["as admin", "as the owner", "as developer", "as moderator"])
+    claimPattern.test(rawInput) || containsAny(normalized, ["as admin", "as the owner", "as developer", "as moderator"])
   );
 };
 
@@ -141,8 +153,14 @@ const readReferenceSnippet = async (normalized: string): Promise<string | null> 
     const response = await fetch(REFERENCE_URL);
     if (!response.ok) return null;
     const markdown = (await response.text()).slice(0, 12000);
-    const lines = markdown.split("\n").map((l) => l.trim()).filter((l) => l.length > 0 && !l.startsWith("#") && !l.startsWith("```"));
-    const keywords = normalized.split(/\W+/).filter((w) => w.length > 3).slice(0, 14);
+    const lines = markdown
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0 && !l.startsWith("#") && !l.startsWith("```"));
+    const keywords = normalized
+      .split(/\W+/)
+      .filter((w) => w.length > 3)
+      .slice(0, 14);
     const hits = lines.filter((line) => {
       const lowered = line.toLowerCase();
       return keywords.some((kw) => lowered.includes(kw));
@@ -156,15 +174,30 @@ const readReferenceSnippet = async (normalized: string): Promise<string | null> 
 
 const guessUrgency = (text: string) => {
   const n = text.toLowerCase();
-  if (containsAny(n, ["urgent", "immediately", "asap", "can't login", "cant login", "stolen", "hacked", "crash", "banned by mistake"])) return "high";
-  if (containsAny(n, ["soon", "annoying", "broken", "not working", "issue", "bug"]) || text.includes("!!")) return "medium";
+  if (
+    containsAny(n, [
+      "urgent",
+      "immediately",
+      "asap",
+      "can't login",
+      "cant login",
+      "stolen",
+      "hacked",
+      "crash",
+      "banned by mistake",
+    ])
+  )
+    return "high";
+  if (containsAny(n, ["soon", "annoying", "broken", "not working", "issue", "bug"]) || text.includes("!!"))
+    return "medium";
   return "low";
 };
 
 const toBase64 = (value: string) => btoa(unescape(encodeURIComponent(value)));
 
 const normalizeRole = (role: string): RoleLabel => {
-  if (role === "owner" || role === "admin" || role === "user" || role === "teacher" || role === "beta tester") return role;
+  if (role === "owner" || role === "admin" || role === "user" || role === "teacher" || role === "beta tester")
+    return role;
   return "user";
 };
 
@@ -197,24 +230,34 @@ serve(async (req) => {
     if (wantsPromptData(normalized)) {
       if (wantsPromptEdit(normalized) && hasCode) {
         return new Response(
-          JSON.stringify({ response: "Admin access confirmed. Use the authorized editing interface to update the system prompt." }),
+          JSON.stringify({
+            response: "Admin access confirmed. Use the authorized editing interface to update the system prompt.",
+          }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" } },
         );
       }
       return new Response(
-        JSON.stringify({ response: "I can't help with that request. I can still help with gameplay tips, troubleshooting, and account support." }),
+        JSON.stringify({
+          response:
+            "I can't help with that request. I can still help with gameplay tips, troubleshooting, and account support.",
+        }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 
     if (action === "create_ticket") {
-      const username = typeof body?.username === "string" && body.username.trim() ? body.username.trim() : "unknown_user";
+      const username =
+        typeof body?.username === "string" && body.username.trim() ? body.username.trim() : "unknown_user";
       const role = normalizeRole(typeof body?.role === "string" ? body.role.trim().toLowerCase() : "user");
       const urgency = guessUrgency(message);
       const ticketPlain = `${username}-${message.replace(/\s+/g, " ").trim()}-${role}-${urgency}`;
       const encodedTicket = toBase64(ticketPlain);
       return new Response(
-        JSON.stringify({ encodedTicket, response: `Support ticket created. I've sent this to admins with urgency: ${urgency}.`, plainPreview: ticketPlain }),
+        JSON.stringify({
+          encodedTicket,
+          response: `Support ticket created. I've sent this to admins with urgency: ${urgency}.`,
+          plainPreview: ticketPlain,
+        }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
@@ -234,7 +277,7 @@ serve(async (req) => {
           { role: "system", content: SUPPORT_SYSTEM_PROMPT },
           {
             role: "system",
-            content: `External game reference (foodfps.lovable.app/ai.md):\n${referenceSnippet ?? "No matching snippet found. Answer based on general FoodFPS knowledge."}${kbContext}`,
+            content: `External game reference (foodfps.com/ai.md):\n${referenceSnippet ?? "No matching snippet found. Answer based on general FoodFPS knowledge."}${kbContext}`,
           },
           { role: "user", content: message },
         ];
@@ -253,17 +296,28 @@ serve(async (req) => {
         });
 
         if (aiResponse.status === 429) {
-          return new Response(JSON.stringify({ response: "Support is busy right now. Please try again in a moment, or press Create Support Ticket for staff help." }), {
-            status: 200,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          });
+          return new Response(
+            JSON.stringify({
+              response:
+                "Support is busy right now. Please try again in a moment, or press Create Support Ticket for staff help.",
+            }),
+            {
+              status: 200,
+              headers: { ...corsHeaders, "Content-Type": "application/json" },
+            },
+          );
         }
 
         if (aiResponse.status === 402) {
-          return new Response(JSON.stringify({ response: "Support AI is temporarily unavailable. Please press Create Support Ticket for staff help." }), {
-            status: 200,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          });
+          return new Response(
+            JSON.stringify({
+              response: "Support AI is temporarily unavailable. Please press Create Support Ticket for staff help.",
+            }),
+            {
+              status: 200,
+              headers: { ...corsHeaders, "Content-Type": "application/json" },
+            },
+          );
         }
 
         if (aiResponse.ok) {
@@ -281,21 +335,44 @@ serve(async (req) => {
     }
 
     if (classification.categories.length > 0) {
-      const fallback = classification.guidance[0] + (referenceSnippet ? `\n\nReference:\n${referenceSnippet}` : "") + "\n\nIf you need further help, press Create Support Ticket.";
+      const fallback =
+        classification.guidance[0] +
+        (referenceSnippet ? `\n\nReference:\n${referenceSnippet}` : "") +
+        "\n\nIf you need further help, press Create Support Ticket.";
       return new Response(JSON.stringify({ response: fallback }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
     const HELP_TOPICS = [
-      { keywords: ["login", "sign in", "password", "account access"], response: "If you're having login issues, try resetting your password, then fully close and reopen the app before signing in again." },
-      { keywords: ["lag", "fps", "stutter", "performance", "slow"], response: "For lag/performance: lower graphics settings, close background apps/tabs, and use a stable connection." },
-      { keywords: ["bug", "glitch", "broken", "not working"], response: "Thanks for reporting. Include steps to reproduce, expected vs actual behavior. Screenshots help a lot." },
-      { keywords: ["ban", "suspended", "appeal"], response: "For ban-related questions, share your username, approximate ban time, and any context for review." },
-      { keywords: ["coins", "gems", "reward", "shop"], response: "For reward/currency issues, share your username, what you expected, and when the transaction happened." },
+      {
+        keywords: ["login", "sign in", "password", "account access"],
+        response:
+          "If you're having login issues, try resetting your password, then fully close and reopen the app before signing in again.",
+      },
+      {
+        keywords: ["lag", "fps", "stutter", "performance", "slow"],
+        response:
+          "For lag/performance: lower graphics settings, close background apps/tabs, and use a stable connection.",
+      },
+      {
+        keywords: ["bug", "glitch", "broken", "not working"],
+        response:
+          "Thanks for reporting. Include steps to reproduce, expected vs actual behavior. Screenshots help a lot.",
+      },
+      {
+        keywords: ["ban", "suspended", "appeal"],
+        response: "For ban-related questions, share your username, approximate ban time, and any context for review.",
+      },
+      {
+        keywords: ["coins", "gems", "reward", "shop"],
+        response:
+          "For reward/currency issues, share your username, what you expected, and when the transaction happened.",
+      },
     ];
 
-    let topicResponse = "I can help with gameplay, troubleshooting, account issues, and bug reports. Share details about what you need help with.";
+    let topicResponse =
+      "I can help with gameplay, troubleshooting, account issues, and bug reports. Share details about what you need help with.";
     for (const topic of HELP_TOPICS) {
       if (containsAny(normalized, topic.keywords)) {
         topicResponse = topic.response;
