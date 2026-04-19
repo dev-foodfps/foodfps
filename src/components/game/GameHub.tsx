@@ -68,6 +68,8 @@ interface GameHubProps {
   onShowParty?: () => void;
   partyCode?: string | null;
   partyMemberCount?: number;
+  onShowSplitScreen?: () => void;
+  splitScreenActive?: boolean;
   onLogout: () => void;
 }
 
