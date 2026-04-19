@@ -123,6 +123,8 @@ export const GameHub = ({
   onShowParty,
   partyCode,
   partyMemberCount,
+  onShowSplitScreen,
+  splitScreenActive,
 }: GameHubProps) => {
   const [lobbyBg, setLobbyBg] = useState("default");
   const [currencies, setCurrencies] = useState({ coins: 0, gems: 0, gold: 0 });
@@ -363,6 +365,15 @@ export const GameHub = ({
               className="bg-indigo-600/80 hover:bg-indigo-500/90"
               badge={partyMemberCount && partyMemberCount > 1 ? partyMemberCount : undefined}
               locked={isLocked("party", userRole)}
+            />
+          )}
+          {onShowSplitScreen && (
+            <HubButton
+              icon={Users}
+              label="Split-Screen"
+              sublabel={splitScreenActive ? "Active" : "Local co-op"}
+              onClick={onShowSplitScreen}
+              className="bg-pink-600/80 hover:bg-pink-500/90"
             />
           )}
         </div>
