@@ -125,6 +125,7 @@ const Index = () => {
   const [showMysteryBox, setShowMysteryBox] = useState(false);
   const [touchscreenMode, setTouchscreenMode] = useState(false);
   const [showParty, setShowParty] = useState(false);
+  const [showSplitScreen, setShowSplitScreen] = useState(false);
   const [threeDMode, setThreeDMode] = useState(false);
   const [websiteEnabled, setWebsiteEnabled] = useState(true);
   const [disabledMessage, setDisabledMessage] = useState("");
@@ -591,6 +592,7 @@ const Index = () => {
           onShowParty={() => setShowParty(true)}
           partyCode={partyCode}
           partyMemberCount={partyMembers.length}
+          onShowSplitScreen={() => setShowSplitScreen(true)}
         />
       )}
 
@@ -739,6 +741,15 @@ const Index = () => {
         />
       )}
       <PublicScheduleModal open={showEventSchedule} onOpenChange={setShowEventSchedule} />
+      {user && username && (
+        <SplitScreenModal
+          open={showSplitScreen}
+          onOpenChange={setShowSplitScreen}
+          hostUsername={username}
+          hostUserId={user.id}
+          isMobile={touchscreenMode}
+        />
+      )}
       {user && username && !gameMode && <VoiceChatButton userId={user.id} username={username} userRole={isOwner ? "owner" : isAdmin ? "admin" : isModerator ? "moderator" : isTeacher ? "teacher" : isBetaTester ? "beta_tester" : "user"} />}
     </div>
   );
