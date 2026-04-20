@@ -420,12 +420,11 @@ export const GameHub = ({
             />
           )}
           <SmallButton icon={Settings} label="Settings" onClick={onShowSettings} />
-          <div className="w-px h-6 bg-white/20 mx-1" />
-          {isOwner && <SmallButton icon={Crown} label="Owner" onClick={onShowOwnerPanel} />}
-          {isAdmin && <SmallButton icon={Shield} label="Admin" onClick={onShowAdminPanel} />}
-          {(isModerator || isOwner) && <SmallButton icon={Gavel} label="Mod" onClick={onShowModPanel} />}
           {isTeacher && !isAdmin && !isModerator && (
-            <SmallButton icon={GraduationCap} label="Teacher" onClick={onShowTeacherPanel} />
+            <>
+              <div className="w-px h-6 bg-white/20 mx-1" />
+              <SmallButton icon={GraduationCap} label="Teacher" onClick={onShowTeacherPanel} />
+            </>
           )}
           <SmallButton icon={LogOut} label="Logout" onClick={onLogout} />
         </div>
