@@ -183,15 +183,16 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
 
     // Check for profanity - censor ENTIRE message
     if (containsProfanity(messageText)) {
-      // Increment warning
+      // Use local state as the source of truth for the increment so the
+      // counter advances even if the SELECT below races with a previous write.
+      const newWarningCount = warningCount + 1;
+      const shouldBan = newWarningCount >= 2;
+
       const { data: existingWarning } = await supabase
         .from("chat_warnings")
-        .select("*")
+        .select("id")
         .eq("user_id", userId)
         .maybeSingle();
-
-      const newWarningCount = (existingWarning?.warning_count || 0) + 1;
-      const shouldBan = newWarningCount >= 2;
 
       if (existingWarning) {
         await supabase

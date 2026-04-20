@@ -148,13 +148,27 @@ export const AdminLiveView = () => {
     const channel = supabase.channel(`live-session-${targetUserId}`);
     channel
       .on("broadcast", { event: "rrweb-events" }, ({ payload }) => {
-        if (payload?.events) {
-          allEvents.push(...payload.events);
-          setLiveEvents([...allEvents]);
+        if (!payload?.events) return;
+        // Dedupe by timestamp+type to avoid replaying snapshots over and over
+        for (const ev of payload.events) {
+          const last = allEvents[allEvents.length - 1];
+          if (last && last.timestamp === ev.timestamp && last.type === ev.type) continue;
+          allEvents.push(ev);
+        }
+        setLiveEvents([...allEvents]);
 
-          // Try to render live replay
-          if (liveReplayContainerRef.current && allEvents.length > 2) {
-            renderLiveReplay(allEvents);
+        // Render once we have at least a meta (4) + full snapshot (2)
+        const hasSnapshot = allEvents.some((e) => e.type === 2);
+        if (liveReplayContainerRef.current && hasSnapshot && !livePlayerRef.current) {
+          renderLiveReplay(allEvents);
+        } else if (livePlayerRef.current && payload.events.length > 0) {
+          // Append new incremental events to the running player
+          for (const ev of payload.events) {
+            try {
+              livePlayerRef.current.addEvent?.(ev);
+            } catch {
+              // ignore individual append failures
+            }
           }
         }
       })
@@ -167,7 +181,7 @@ export const AdminLiveView = () => {
     try {
       const rrwebPlayerModule = await import("rrweb-player");
       await import("rrweb-player/dist/style.css");
-      
+
       liveReplayContainerRef.current.innerHTML = "";
       const RRWebPlayer = rrwebPlayerModule.default;
       livePlayerRef.current = new (RRWebPlayer as any)({
@@ -182,7 +196,7 @@ export const AdminLiveView = () => {
         },
       });
     } catch (err) {
-      // Silently fail - will retry on next event batch
+      console.error("Live replay failed:", err);
     }
   };
 

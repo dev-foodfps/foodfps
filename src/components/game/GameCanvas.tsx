@@ -13,8 +13,6 @@ import { toast } from "sonner";
 import { useMultiplayer } from "@/hooks/useMultiplayer";
 import { usePartySync } from "@/hooks/usePartySync";
 import { getAdminGunProfile } from "@/utils/adminGun";
-import { getExtraLocalPlayers } from "@/utils/splitScreen";
-import { getSlotInput } from "@/utils/splitScreenInput";
 
 interface GameCanvasProps {
   mode: Exclude<GameMode, null | "boss">;
@@ -1262,34 +1260,6 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       last = now;
       time += dt;
 
-      // === SPLIT-SCREEN: move extra local players (P2-P4) ===
-      // No-op when split-screen is off (returns []).
-      const extraPlayers = getExtraLocalPlayers();
-      if (extraPlayers.length > 0 && playerRef.current) {
-        const W = gameStateRef.current.W;
-        const H = gameStateRef.current.H;
-        const speed = 220; // px/s, matches base solo speed
-        for (const ep of extraPlayers) {
-          // Initialize position once near P1
-          if (ep.x === 0 && ep.y === 0) {
-            ep.x = playerRef.current.x + 60;
-            ep.y = playerRef.current.y;
-          }
-          const input = getSlotInput(ep.slot);
-          const dx = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-          const dy = (input.down ? 1 : 0) - (input.up ? 1 : 0);
-          const len = Math.hypot(dx, dy) || 1;
-          ep.vx = (dx / len) * speed;
-          ep.vy = (dy / len) * speed;
-          ep.x = Math.max(20, Math.min(W - 20, ep.x + ep.vx * dt));
-          ep.y = Math.max(20, Math.min(H - 20, ep.y + ep.vy * dt));
-          if (dx !== 0 || dy !== 0) {
-            ep.aimAngle = Math.atan2(dy, dx);
-          }
-        }
-      }
-
-
       // Expire spawn immunity after 5 seconds (game-loop based, not setTimeout)
       if (spawnImmunityRef.current && (now - spawnTimeRef.current) >= 5000) {
         spawnImmunityRef.current = false;
@@ -1997,46 +1967,6 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         ctx.restore();
       }
 
-      // === SPLIT-SCREEN: draw extra local players (P2-P4) ===
-      // Visual overlay only in Phase 1 — no shooting/damage yet.
-      const extraDraw = getExtraLocalPlayers();
-      if (extraDraw.length > 0) {
-        const baseR = (player as any).r ?? 14;
-        for (const ep of extraDraw) {
-          // Shadow
-          ctx.save();
-          ctx.fillStyle = "rgba(0,0,0,0.2)";
-          ctx.beginPath();
-          ctx.ellipse(ep.x, ep.y + baseR * 0.8, baseR * 1.1, baseR * 0.6, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-          // Body
-          ctx.save();
-          ctx.translate(ep.x, ep.y);
-          ctx.rotate(ep.aimAngle);
-          ctx.fillStyle = ep.color;
-          ctx.beginPath();
-          ctx.arc(0, 0, baseR, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = "#2b2b2b";
-          ctx.beginPath();
-          ctx.arc(baseR * 0.45, -4, 3.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = "#FFB84D";
-          ctx.fillRect(baseR - 2, -6, 18, 12);
-          ctx.restore();
-          // Label
-          ctx.save();
-          ctx.fillStyle = "rgba(0,0,0,0.7)";
-          ctx.fillRect(ep.x - 14, ep.y - baseR - 16, 28, 14);
-          ctx.fillStyle = ep.color;
-          ctx.font = "bold 11px sans-serif";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(ep.label, ep.x, ep.y - baseR - 9);
-          ctx.restore();
-        }
-      }
 
       // Draw other players (multiplayer) - Enhanced visibility
       if (mode === "host" || mode === "join") {

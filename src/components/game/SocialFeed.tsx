@@ -130,9 +130,14 @@ export const SocialFeed = ({ open, onOpenChange }: SocialFeedProps) => {
       }
 
       const aiDecision = moderationResult?.decision;
+      const aiReason: string | null = moderationResult?.reason || null;
 
       if (aiDecision === "decline") {
-        toast.error("❌ Your post was declined by AI moderation. Please ensure your content is appropriate.");
+        toast.error(
+          aiReason
+            ? `❌ Post declined: ${aiReason}`
+            : "❌ Your post was declined by AI moderation. Please ensure your content is appropriate."
+        );
         setSending(false);
         return;
       }

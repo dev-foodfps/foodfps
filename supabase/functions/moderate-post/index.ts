@@ -16,7 +16,7 @@ serve(async (req) => {
     const messages: any[] = [
       {
         role: "system",
-        content: `You are a content moderator for a food-themed FPS game's social media platform called "Food Media". 
+        content: `You are a content moderator for a food-themed FPS game's social media platform called "Food Media".
 Your job is to check if posts are appropriate to be published.
 
 Rules for approval:
@@ -29,20 +29,29 @@ Rules for approval:
 - Mild trash talk or competitive banter is OK and APPROVED
 - Posts in any language should be checked
 
-You MUST reply with EXACTLY one word: either "Approve" or "Decline". Nothing else.`
+You MUST reply in this EXACT format on a single line:
+- If approved: "Approve"
+- If declined: "Decline: <short reason, max 12 words>"
+
+Examples:
+Approve
+Decline: Contains profanity
+Decline: Personal phone number shared
+Decline: Hateful language towards a group
+
+Nothing else. No extra punctuation, no explanation beyond the short reason.`
       },
     ];
 
     // Build the user message
     let userContent: any;
     if (image_url && !image_url.startsWith("data:")) {
-      // If there's an image URL (not base64), send it as multimodal
       userContent = [
-        { type: "text", text: `Here is the post text: "${content}"\n\nAnd here is the attached photo. Is this appropriate to be posted? Reply with Approve or Decline.` },
+        { type: "text", text: `Here is the post text: "${content}"\n\nAnd here is the attached photo. Decide Approve or Decline (with short reason).` },
         { type: "image_url", image_url: { url: image_url } }
       ];
     } else {
-      userContent = `Here is the post text: "${content}"${image_url ? "\n\n(An image was attached but cannot be analyzed)" : ""}\n\nIs this appropriate to be posted? Reply with Approve or Decline.`;
+      userContent = `Here is the post text: "${content}"${image_url ? "\n\n(An image was attached but cannot be analyzed)" : ""}\n\nDecide Approve or Decline (with short reason).`;
     }
 
     messages.push({ role: "user", content: userContent });
@@ -56,7 +65,7 @@ You MUST reply with EXACTLY one word: either "Approve" or "Decline". Nothing els
       body: JSON.stringify({
         model: "google/gemini-3-flash-preview",
         messages,
-        max_tokens: 10,
+        max_tokens: 40,
       }),
     });
 
@@ -82,15 +91,30 @@ You MUST reply with EXACTLY one word: either "Approve" or "Decline". Nothing els
     }
 
     const data = await response.json();
-    const aiResponse = data.choices?.[0]?.message?.content?.trim() || "";
-    
-    // Parse decision
-    const decision = aiResponse.toLowerCase().includes("approve") ? "approve" : 
-                     aiResponse.toLowerCase().includes("decline") ? "decline" : "pending";
+    const aiResponse = (data.choices?.[0]?.message?.content || "").trim();
+    const lower = aiResponse.toLowerCase();
 
-    console.log(`AI moderation result: "${aiResponse}" -> ${decision}`);
+    let decision: "approve" | "decline" | "pending" = "pending";
+    let reason: string | null = null;
 
-    return new Response(JSON.stringify({ decision, raw: aiResponse }), {
+    if (lower.startsWith("approve")) {
+      decision = "approve";
+    } else if (lower.startsWith("decline")) {
+      decision = "decline";
+      // Pull out anything after "Decline:" or "Decline -" etc.
+      const match = aiResponse.match(/decline\s*[:\-–]\s*(.+)/i);
+      reason = (match?.[1] || "").trim().replace(/^["']|["']$/g, "") || null;
+    } else if (lower.includes("approve")) {
+      decision = "approve";
+    } else if (lower.includes("decline")) {
+      decision = "decline";
+      const match = aiResponse.match(/decline\s*[:\-–]\s*(.+)/i);
+      reason = (match?.[1] || "").trim().replace(/^["']|["']$/g, "") || null;
+    }
+
+    console.log(`AI moderation result: "${aiResponse}" -> ${decision}${reason ? ` (${reason})` : ""}`);
+
+    return new Response(JSON.stringify({ decision, reason, raw: aiResponse }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
