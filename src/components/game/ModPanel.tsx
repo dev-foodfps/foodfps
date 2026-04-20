@@ -257,37 +257,6 @@ export const ModPanel = ({ open, onClose }: ModPanelProps) => {
               </ScrollArea>
             </TabsContent>
 
-            <TabsContent value="gift" className="px-4 pb-4">
-              <Card className="p-4 bg-secondary/30 border-border space-y-3">
-                <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Gift className="w-4 h-4 text-yellow-400" /> Gift Currency
-                </h3>
-                <Input
-                  placeholder="Target username"
-                  value={giftTarget}
-                  onChange={(e) => setGiftTarget(e.target.value)}
-                  className="h-8 text-xs"
-                />
-                <div className="grid grid-cols-3 gap-2">
-                  <div>
-                    <Label className="text-xs text-muted-foreground">Coins</Label>
-                    <Input type="number" value={giftCoins} onChange={(e) => setGiftCoins(e.target.value)} className="h-8 text-xs" />
-                  </div>
-                  <div>
-                    <Label className="text-xs text-muted-foreground">Gems</Label>
-                    <Input type="number" value={giftGems} onChange={(e) => setGiftGems(e.target.value)} className="h-8 text-xs" />
-                  </div>
-                  <div>
-                    <Label className="text-xs text-muted-foreground">Gold</Label>
-                    <Input type="number" value={giftGold} onChange={(e) => setGiftGold(e.target.value)} className="h-8 text-xs" />
-                  </div>
-                </div>
-                <Button onClick={handleGiftCurrency} className="w-full h-8 text-xs">
-                  Send Gift
-                </Button>
-              </Card>
-            </TabsContent>
-
             <TabsContent value="beta" className="flex-1 overflow-hidden px-4 pb-4">
               <ScrollArea className="h-[50vh]">
                 <div className="space-y-1">
