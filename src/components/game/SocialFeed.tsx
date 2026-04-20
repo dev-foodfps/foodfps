@@ -173,52 +173,28 @@ export const SocialFeed = ({ open, onOpenChange }: SocialFeedProps) => {
 
       const { data: profile } = await supabase.from("profiles").select("username").eq("user_id", user.id).single();
 
-      // Call AI moderation
-      toast.info("🤖 AI is reviewing your post...");
-
-      const { data: moderationResult, error: modError } = await supabase.functions.invoke("moderate-post", {
-        body: { content, image_url: imageUrl || null },
-      });
-
-      if (modError) {
-        console.error("Moderation error:", modError);
-        // Fallback to manual review if AI fails
-        toast.warning("AI moderation unavailable, submitting for manual review");
-      }
-
-      const aiDecision = moderationResult?.decision;
-      const aiReason: string | null = moderationResult?.reason || null;
-
-      if (aiDecision === "decline") {
-        toast.error(
-          aiReason
-            ? `❌ Post declined: ${aiReason}`
-            : "❌ Your post was declined by AI moderation. Please ensure your content is appropriate."
-        );
+      // Local profanity / inappropriate content check (replaces AI moderation)
+      const flagged = checkBannedContent(content);
+      if (flagged) {
+        toast.error(`❌ Post declined: contains banned word "${flagged}"`);
         setSending(false);
         return;
       }
-
-      const isAutoApproved = aiDecision === "approve";
 
       const { error } = await supabase.from("social_posts").insert({
         user_id: user.id,
         username: profile?.username || "Unknown",
         content,
         image_url: imageUrl || null,
-        is_approved: isAutoApproved,
-        is_pending: !isAutoApproved,
-        approved_at: isAutoApproved ? new Date().toISOString() : null,
+        is_approved: true,
+        is_pending: false,
+        approved_at: new Date().toISOString(),
       });
 
       if (error) throw error;
 
-      if (isAutoApproved) {
-        toast.success("✅ Post approved by AI and published!");
-        loadPosts();
-      } else {
-        toast.success("Post submitted for manual review!");
-      }
+      toast.success("✅ Post published!");
+      loadPosts();
 
       setComposing(false);
       setContent("");
