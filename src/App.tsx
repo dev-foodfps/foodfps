@@ -179,26 +179,36 @@ const App = () => (
           <BrowserRouter>
             <SEOHead />
             <StructuredData />
-            <Routes>
-              <Route path="/" element={<Index />} />
-              <Route path="/auth" element={<Auth />} />
-              <Route path="/about" element={<About />} />
-              <Route path="/rules" element={<Rules />} />
-              <Route path="/ownerpage" element={<OwnerPage />} />
-              <Route path="/hacks" element={<Hacks />} />
-              <Route path="/userishackingorbanned" element={<AdminAccountViewer />} />
-              <Route path="/adminpasswordreset" element={<AdminPasswordReset />} />
-              <Route path="/privatestuffpasswordsandmore" element={<PrivateStuff />} />
-              <Route path="/custom/:slug" element={<CustomGamemodePage />} />
-              <Route path="/encoder.edu" element={<EncoderEdu />} />
-              <Route path="/support" element={<Support />} />
-              <Route path="/betatesting" element={<BetaTesting />} />
-              <Route path="/debug-panel" element={<DebugPanel />} />
-              <Route path="/dbreader" element={<DbReader />} />
-              <Route path="/swiftui" element={<SwiftUICode />} />
-              <Route path="/wiki" element={<Wiki />} />
-              <Route path="*" element={<NotFound />} />
-            </Routes>
+            <div className="flex min-h-screen flex-col">
+              <main className="flex-1">
+                <Routes>
+                  <Route path="/" element={<Index />} />
+                  <Route path="/auth" element={<Auth />} />
+                  <Route path="/about" element={<About />} />
+                  <Route path="/rules" element={<Rules />} />
+                  <Route path="/ownerpage" element={<OwnerPage />} />
+                  <Route path="/hacks" element={<Hacks />} />
+                  <Route path="/userishackingorbanned" element={<AdminAccountViewer />} />
+                  <Route path="/adminpasswordreset" element={<AdminPasswordReset />} />
+                  <Route path="/privatestuffpasswordsandmore" element={<PrivateStuff />} />
+                  <Route path="/custom/:slug" element={<CustomGamemodePage />} />
+                  <Route path="/encoder.edu" element={<EncoderEdu />} />
+                  <Route path="/support" element={<Support />} />
+                  <Route path="/betatesting" element={<BetaTesting />} />
+                  <Route path="/debug-panel" element={<DebugPanel />} />
+                  <Route path="/dbreader" element={<DbReader />} />
+                  <Route path="/swiftui" element={<SwiftUICode />} />
+                  <Route path="/wiki" element={<Wiki />} />
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </main>
+              <footer className="border-t border-border/60 bg-background/95 px-4 py-3 text-center text-xs text-muted-foreground sm:text-sm">
+                For support email{" "}
+                <a className="font-medium text-foreground underline" href="mailto:support@foodfps.com">
+                  support@foodfps.com
+                </a>
+              </footer>
+            </div>
           </BrowserRouter>
         </BanCheck>
       </GlobalErrorHandler>

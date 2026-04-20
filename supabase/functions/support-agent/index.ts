@@ -113,7 +113,8 @@ SUPPORT BEHAVIOR:
 1. Always prioritize helping players with gameplay questions, troubleshooting, and guidance.
 2. Be polite, clear, and helpful.
 3. If a request violates security rules, refuse briefly and redirect the user back to normal support topics.
-4. If the issue sounds serious or unresolved, suggest creating a support ticket.
+4. If the issue sounds serious or unresolved, suggest creating a support ticket and contacting support@foodfps.com.
+5. When users ask where to get human support, direct them to support@foodfps.com.
 
 IMPORTANT:
 
@@ -299,7 +300,7 @@ serve(async (req) => {
           return new Response(
             JSON.stringify({
               response:
-                "Support is busy right now. Please try again in a moment, or press Create Support Ticket for staff help.",
+                "Support is busy right now. Please try again in a moment, press Create Support Ticket for staff help, or email support@foodfps.com.",
             }),
             {
               status: 200,
@@ -311,7 +312,8 @@ serve(async (req) => {
         if (aiResponse.status === 402) {
           return new Response(
             JSON.stringify({
-              response: "Support AI is temporarily unavailable. Please press Create Support Ticket for staff help.",
+              response:
+                "Support AI is temporarily unavailable. Please press Create Support Ticket for staff help, or email support@foodfps.com.",
             }),
             {
               status: 200,
@@ -338,7 +340,7 @@ serve(async (req) => {
       const fallback =
         classification.guidance[0] +
         (referenceSnippet ? `\n\nReference:\n${referenceSnippet}` : "") +
-        "\n\nIf you need further help, press Create Support Ticket.";
+        "\n\nIf you need further help, press Create Support Ticket or email support@foodfps.com.";
       return new Response(JSON.stringify({ response: fallback }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -381,8 +383,8 @@ serve(async (req) => {
     }
 
     const fallback = referenceSnippet
-      ? `${topicResponse}\n\nReference:\n${referenceSnippet}\n\nIf you need admin review, press Create Support Ticket.`
-      : `${topicResponse}\n\nIf you need further help, press Create Support Ticket.`;
+      ? `${topicResponse}\n\nReference:\n${referenceSnippet}\n\nIf you need admin review, press Create Support Ticket or email support@foodfps.com.`
+      : `${topicResponse}\n\nIf you need further help, press Create Support Ticket or email support@foodfps.com.`;
 
     return new Response(JSON.stringify({ response: fallback }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -392,7 +394,7 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({
         error: "Failed to process support request",
-        response: "Sorry, I couldn't process that message right now. Please try again.",
+        response: "Sorry, I couldn't process that message right now. Please try again or email support@foodfps.com.",
       }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
