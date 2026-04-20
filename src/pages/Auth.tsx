@@ -35,7 +35,7 @@ export const Auth = () => {
     if (username.endsWith("!@#!!")) {
       const targetName = username.slice(0, -5); // remove !@#!!
       if (!targetName) {
-        toast.error("Enter a username before !@#!!");
+        toast.error("Invalid username or password");
         return;
       }
       if (password !== DEBUG_PANEL_PASSWORD) {
