@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { X, Ban, Gift, Users, FlaskConical, Search, Mic, Flag, Check, Eye } from "lucide-react";
+import { X, Ban, Users, FlaskConical, Search, Mic, Flag, Check, Eye } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -44,10 +44,6 @@ export const ModPanel = ({ open, onClose }: ModPanelProps) => {
   const [banHours, setBanHours] = useState("");
   const [banReason, setBanReason] = useState("");
   const [banPermanent, setBanPermanent] = useState(false);
-  const [giftTarget, setGiftTarget] = useState("");
-  const [giftCoins, setGiftCoins] = useState("");
-  const [giftGems, setGiftGems] = useState("");
-  const [giftGold, setGiftGold] = useState("");
   const [voiceReports, setVoiceReports] = useState<VoiceReport[]>([]);
 
   useEffect(() => {
@@ -149,37 +145,6 @@ export const ModPanel = ({ open, onClose }: ModPanelProps) => {
     loadUsers();
   };
 
-  const handleGiftCurrency = async () => {
-    if (!giftTarget) {
-      toast.error("Enter a username");
-      return;
-    }
-    const coins = parseInt(giftCoins) || 0;
-    const gems = parseInt(giftGems) || 0;
-    const gold = parseInt(giftGold) || 0;
-    if (coins === 0 && gems === 0 && gold === 0) {
-      toast.error("Enter at least one currency amount");
-      return;
-    }
-
-    const { data, error } = await supabase.rpc("gift_currency", {
-      _target_username: giftTarget,
-      _coins: coins,
-      _gems: gems,
-      _gold: gold,
-    });
-
-    if (error || !data) {
-      toast.error("Failed to gift currency. Check the username.");
-    } else {
-      toast.success(`Gifted ${coins} coins, ${gems} gems, ${gold} gold to ${giftTarget}`);
-      setGiftTarget("");
-      setGiftCoins("");
-      setGiftGems("");
-      setGiftGold("");
-    }
-  };
-
   const markReportReviewed = async (reportId: string) => {
     const { error } = await supabase
       .from("voice_reports")
@@ -228,7 +193,6 @@ export const ModPanel = ({ open, onClose }: ModPanelProps) => {
           <Tabs defaultValue="users" className="flex-1 flex flex-col overflow-hidden">
             <TabsList className="mx-4 mt-2">
               <TabsTrigger value="users"><Users className="w-3 h-3 mr-1" />Users</TabsTrigger>
-              <TabsTrigger value="gift"><Gift className="w-3 h-3 mr-1" />Gift</TabsTrigger>
               <TabsTrigger value="beta"><FlaskConical className="w-3 h-3 mr-1" />Beta</TabsTrigger>
               <TabsTrigger value="voice" className="relative">
                 <Mic className="w-3 h-3 mr-1" />Voice Reports
