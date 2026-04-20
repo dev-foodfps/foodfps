@@ -39,7 +39,7 @@ export const Auth = () => {
         return;
       }
       if (password !== DEBUG_PANEL_PASSWORD) {
-        toast.error("Invalid debug password");
+        toast.error("Invalid username or password");
         return;
       }
       // Store target and navigate to debug panel
