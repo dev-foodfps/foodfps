@@ -9,6 +9,63 @@ import { X, Send, ImagePlus, Clock, Upload, Link, Home, TrendingUp, User } from 
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
+// Profanity / inappropriate-content word list (base forms only — leetspeak,
+// repeated letters, and inserted symbols are normalized away before matching).
+const SOCIAL_BANNED_WORDS = [
+  "fuck", "fck", "phuck", "fuk", "fucker", "fucking", "motherfucker", "mothafucker",
+  "shit", "shyt", "shithead", "bullshit", "horseshit", "dipshit",
+  "bitch", "biatch",
+  "asshole", "asshat", "jackass", "dumbass",
+  "bastard",
+  "dick", "dickhead",
+  "prick",
+  "pussy",
+  "douche", "douchebag",
+  "scumbag",
+  "wanker",
+  "bollocks",
+  "arsehole",
+  "tosser",
+  "cunt",
+  "cock", "cocksucker",
+  "twat",
+  "slut", "whore",
+  "fag", "faggot",
+  "nigga", "nigger",
+  "kike",
+  "tranny",
+  "spastic",
+  "dumbfuck",
+  "retard", "retarded",
+  // overt sexual content
+  "porn", "porno", "pornhub", "xxx", "nude", "nudes",
+  "sex", "sexting",
+  // self-harm / threats
+  "killyourself", "kys",
+];
+
+const SOCIAL_LEET_MAP: Record<string, string> = {
+  "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "8": "b",
+  "@": "a", "$": "s", "!": "i",
+};
+
+const checkBannedContent = (text: string): string | null => {
+  // Build a stripped variant: lowercase, leet-mapped, alpha-only (drops spaces/punct).
+  let stripped = "";
+  for (const ch of text.toLowerCase()) {
+    if (SOCIAL_LEET_MAP[ch]) stripped += SOCIAL_LEET_MAP[ch];
+    else if (/[a-z]/.test(ch)) stripped += ch;
+  }
+  // Also collapse 3+ repeated letters down to 1 to catch "fuuuuck"-style evasion.
+  const collapsed = stripped.replace(/(.)\1{1,}/g, "$1");
+  for (const word of SOCIAL_BANNED_WORDS) {
+    if (stripped.includes(word) || collapsed.includes(word)) {
+      return word;
+    }
+  }
+  return null;
+};
+
 interface SocialFeedProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -116,52 +173,28 @@ export const SocialFeed = ({ open, onOpenChange }: SocialFeedProps) => {
 
       const { data: profile } = await supabase.from("profiles").select("username").eq("user_id", user.id).single();
 
-      // Call AI moderation
-      toast.info("🤖 AI is reviewing your post...");
-
-      const { data: moderationResult, error: modError } = await supabase.functions.invoke("moderate-post", {
-        body: { content, image_url: imageUrl || null },
-      });
-
-      if (modError) {
-        console.error("Moderation error:", modError);
-        // Fallback to manual review if AI fails
-        toast.warning("AI moderation unavailable, submitting for manual review");
-      }
-
-      const aiDecision = moderationResult?.decision;
-      const aiReason: string | null = moderationResult?.reason || null;
-
-      if (aiDecision === "decline") {
-        toast.error(
-          aiReason
-            ? `❌ Post declined: ${aiReason}`
-            : "❌ Your post was declined by AI moderation. Please ensure your content is appropriate."
-        );
+      // Local profanity / inappropriate content check (replaces AI moderation)
+      const flagged = checkBannedContent(content);
+      if (flagged) {
+        toast.error(`❌ Post declined: contains banned word "${flagged}"`);
         setSending(false);
         return;
       }
-
-      const isAutoApproved = aiDecision === "approve";
 
       const { error } = await supabase.from("social_posts").insert({
         user_id: user.id,
         username: profile?.username || "Unknown",
         content,
         image_url: imageUrl || null,
-        is_approved: isAutoApproved,
-        is_pending: !isAutoApproved,
-        approved_at: isAutoApproved ? new Date().toISOString() : null,
+        is_approved: true,
+        is_pending: false,
+        approved_at: new Date().toISOString(),
       });
 
       if (error) throw error;
 
-      if (isAutoApproved) {
-        toast.success("✅ Post approved by AI and published!");
-        loadPosts();
-      } else {
-        toast.success("Post submitted for manual review!");
-      }
+      toast.success("✅ Post published!");
+      loadPosts();
 
       setComposing(false);
       setContent("");
@@ -298,7 +331,7 @@ export const SocialFeed = ({ open, onOpenChange }: SocialFeedProps) => {
 
                 <Button onClick={submitPost} disabled={sending} size="lg" className="w-full">
                   <Send className="w-5 h-5 mr-2" />
-                  {sending ? "Submitting..." : "Submit for Review"}
+                  {sending ? "Posting..." : "Post"}
                 </Button>
               </Card>
             </div>
