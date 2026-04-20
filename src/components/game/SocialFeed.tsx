@@ -9,6 +9,63 @@ import { X, Send, ImagePlus, Clock, Upload, Link, Home, TrendingUp, User } from 
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
+// Profanity / inappropriate-content word list (base forms only — leetspeak,
+// repeated letters, and inserted symbols are normalized away before matching).
+const SOCIAL_BANNED_WORDS = [
+  "fuck", "fck", "phuck", "fuk", "fucker", "fucking", "motherfucker", "mothafucker",
+  "shit", "shyt", "shithead", "bullshit", "horseshit", "dipshit",
+  "bitch", "biatch",
+  "asshole", "asshat", "jackass", "dumbass",
+  "bastard",
+  "dick", "dickhead",
+  "prick",
+  "pussy",
+  "douche", "douchebag",
+  "scumbag",
+  "wanker",
+  "bollocks",
+  "arsehole",
+  "tosser",
+  "cunt",
+  "cock", "cocksucker",
+  "twat",
+  "slut", "whore",
+  "fag", "faggot",
+  "nigga", "nigger",
+  "kike",
+  "tranny",
+  "spastic",
+  "dumbfuck",
+  "retard", "retarded",
+  // overt sexual content
+  "porn", "porno", "pornhub", "xxx", "nude", "nudes",
+  "sex", "sexting",
+  // self-harm / threats
+  "killyourself", "kys",
+];
+
+const SOCIAL_LEET_MAP: Record<string, string> = {
+  "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "8": "b",
+  "@": "a", "$": "s", "!": "i",
+};
+
+const checkBannedContent = (text: string): string | null => {
+  // Build a stripped variant: lowercase, leet-mapped, alpha-only (drops spaces/punct).
+  let stripped = "";
+  for (const ch of text.toLowerCase()) {
+    if (SOCIAL_LEET_MAP[ch]) stripped += SOCIAL_LEET_MAP[ch];
+    else if (/[a-z]/.test(ch)) stripped += ch;
+  }
+  // Also collapse 3+ repeated letters down to 1 to catch "fuuuuck"-style evasion.
+  const collapsed = stripped.replace(/(.)\1{1,}/g, "$1");
+  for (const word of SOCIAL_BANNED_WORDS) {
+    if (stripped.includes(word) || collapsed.includes(word)) {
+      return word;
+    }
+  }
+  return null;
+};
+
 interface SocialFeedProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
