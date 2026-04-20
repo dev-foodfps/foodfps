@@ -21,25 +21,93 @@ interface GlobalChatProps {
   username: string;
 }
 
-// Profanity word list
+// Profanity word list (base forms only — leetspeak / repeated letters / symbols
+// are normalized away before matching, so we don't need to list every variant).
 const BANNED_WORDS = [
-  "arse", "arsehead", "arsehole", "ass", "asshole",
-  "bastard", "bitch", "bloody", "bollocks", "brotherfucker", "bugger", "bullshit",
-  "child-fucker", "cock", "cocksucker", "crap", "cunt",
-  "dammit", "damn", "damned", "dick", "dick-head", "dickhead", "dumb-ass", "dumbass", "dyke",
-  "fag", "faggot", "father-fucker", "fatherfucker", "fuck", "fucked", "fucker", "fucking",
-  "goddammit", "goddamn", "goddamned", "goddamnit", "godsdamn",
-  "hell", "horseshit",
-  "jackarse", "jack-ass", "jackass",
+  "fuck", "fck", "phuck", "fuk", "fucker", "fucking", "motherfucker", "mothafucker", "muthafucker",
+  "shit", "shyt", "shithead", "bullshit", "horseshit", "dipshit",
+  "bitch", "biatch",
+  "ass", "asshole", "asshat", "jackass", "dumbass", "azz",
+  "bastard", "basterd",
+  "damn", "goddamn", "goddammit",
+  "hell",
+  "dick", "dickhead",
+  "prick",
+  "pussy",
+  "crap", "craphead",
+  "douche", "douchebag",
+  "scumbag",
+  "wanker",
+  "bugger",
+  "bollocks",
+  "arse", "arsehole",
+  "git",
+  "tosser",
+  "knob",
+  "cunt",
+  "cock", "cocksucker",
+  "twat",
+  "slut",
+  "fag", "faggot",
+  "nigga", "nigger",
   "kike",
-  "mother-fucker", "motherfucker",
-  "nigga", "nigra",
-  "pigfucker", "piss", "prick", "pussy",
-  "shit", "shite", "sisterfuck", "sisterfucker", "slut", "spastic",
-  "tranny", "twat",
-  "wanker"
+  "tranny",
+  "spastic",
+  "piss",
+  "nitwit",
+  "dumbfuck",
+  "tool",
+  "sodoff",
 ];
 
+// Normalize text for profanity matching:
+// - lowercase
+// - leetspeak: 0->o, 1->i/l, 3->e, 4->a, 5->s, 7->t, 8->b, @->a, $->s, !->i
+// - strip punctuation/symbols (so f*ck, f-k, f.u.c.k all collapse)
+// - collapse 3+ repeated letters down to 2 (fuuuck -> fuuck), then to 1 if needed at compare time
+const LEET_MAP: Record<string, string> = {
+  "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "8": "b",
+  "@": "a", "$": "s", "!": "i",
+};
+
+const normalizeForProfanity = (text: string): string => {
+  let out = "";
+  for (const ch of text.toLowerCase()) {
+    if (LEET_MAP[ch]) {
+      out += LEET_MAP[ch];
+    } else if (/[a-z]/.test(ch)) {
+      out += ch;
+    }
+    // everything else (spaces, punctuation, symbols) is dropped so
+    // "f*ck", "f u c k", "f-u-c-k" all become "fuck"
+  }
+  // Collapse runs of the same letter (3+ -> 1), so "fuuuuck" -> "fuck", "shhhhiiit" -> "shit"
+  out = out.replace(/(.)\1{1,}/g, "$1");
+  return out;
+};
+
+const containsProfanity = (text: string): boolean => {
+  const normalized = normalizeForProfanity(text);
+  if (!normalized) return false;
+  // Also build a no-collapse normalized variant (keeps doubles) so legitimate
+  // doubled letters like "ass" survive the collapse step above.
+  // Since we collapse runs to 1, "ass" -> "as", which would miss "ass".
+  // Solution: check both collapsed and the original lowercased+leet+stripped form.
+  let stripped = "";
+  for (const ch of text.toLowerCase()) {
+    if (LEET_MAP[ch]) stripped += LEET_MAP[ch];
+    else if (/[a-z]/.test(ch)) stripped += ch;
+  }
+  for (const word of BANNED_WORDS) {
+    if (stripped.includes(word) || normalized.includes(word)) return true;
+  }
+  return false;
+};
+
+// Censor the ENTIRE message if it contains any bad words
+const censorEntireMessage = (): string => {
+  return "[Message censored for inappropriate language]";
+};
 // Admin/Owner commands
 const ADMIN_COMMANDS = [
   { cmd: "/clear", desc: "Clear chat history" },
