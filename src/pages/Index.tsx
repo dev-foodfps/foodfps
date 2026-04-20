@@ -99,6 +99,34 @@ const Index = () => {
     localStorage.setItem("foodfps_user_role", role);
   }, [isOwner, isAdmin, isModerator, isTeacher, isBetaTester]);
 
+  // Secret keystroke detection: type these phrases anywhere on the site to open panels
+  // $(owner2698) -> owner panel (owners only)
+  // $(admin2698) -> admin panel (admins/owners only)
+  // $(mod) -> mod panel (mods/admins/owners only)
+  useEffect(() => {
+    const SECRETS: Array<{ phrase: string; open: () => void }> = [
+      { phrase: "$(owner2698)", open: () => { if (isOwner) { setShowOwnerPanel(true); toast.success("Owner panel unlocked"); } } },
+      { phrase: "$(admin2698)", open: () => { if (isAdmin || isOwner) { setShowAdminCode(true); } } },
+      { phrase: "$(mod)", open: () => { if (isModerator || isAdmin || isOwner) { setShowModPanel(true); toast.success("Mod panel unlocked"); } } },
+    ];
+    const maxLen = Math.max(...SECRETS.map(s => s.phrase.length));
+    let buffer = "";
+    const handleKey = (e: KeyboardEvent) => {
+      // Only single-character keys (ignores Shift, Ctrl, etc.)
+      if (e.key.length !== 1) return;
+      buffer = (buffer + e.key).slice(-maxLen);
+      for (const s of SECRETS) {
+        if (buffer.endsWith(s.phrase)) {
+          buffer = "";
+          s.open();
+          break;
+        }
+      }
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [isOwner, isAdmin, isModerator]);
+
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [showOwnerPanel, setShowOwnerPanel] = useState(false);
   const [showAdminCode, setShowAdminCode] = useState(false);
