@@ -149,18 +149,6 @@ const ADMIN_COMMANDS = [
   { cmd: "/freeze <username>", desc: "Freeze a player temporarily" },
 ];
 
-const containsProfanity = (text: string): boolean => {
-  const lowerText = text.toLowerCase();
-  return BANNED_WORDS.some(word => {
-    const regex = new RegExp(`\\b${word}\\b`, 'i');
-    return regex.test(lowerText);
-  });
-};
-
-// Censor the ENTIRE message if it contains any bad words
-const censorEntireMessage = (): string => {
-  return "[Message censored for inappropriate language]";
-};
 
 export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
