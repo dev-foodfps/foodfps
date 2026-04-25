@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, Compass } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import rockTextureUrl from "@/assets/openworld_rock.png";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Open World Mode — Phase 1 MVP
@@ -156,17 +157,20 @@ function makeBarkTexture(): THREE.Texture {
 }
 
 function makeRockTexture(): THREE.Texture {
-  const c = document.createElement("canvas");
-  c.width = c.height = 128;
-  const ctx = c.getContext("2d")!;
-  ctx.fillStyle = "#6b6b6b";
-  ctx.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 800; i++) {
-    const v = 60 + Math.random() * 60;
-    ctx.fillStyle = `rgba(${v},${v},${v},0.6)`;
-    ctx.fillRect(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 2, 1 + Math.random() * 2);
-  }
-  return new THREE.CanvasTexture(c);
+  const loader = new THREE.TextureLoader();
+  const tex = loader.load(rockTextureUrl);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function makeGroundRockTexture(): THREE.Texture {
+  const loader = new THREE.TextureLoader();
+  const tex = loader.load(rockTextureUrl);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(60, 60);
+  tex.anisotropy = 8;
+  return tex;
 }
 
 // ─── Scene components ──────────────────────────────────────────────────────
@@ -197,10 +201,9 @@ const SkyDome = () => {
   );
 };
 
-const WorldBoundary = () => {
-  // Visual stone wall around the world so players see they hit a boundary.
+const WorldBoundary = ({ rockTex }: { rockTex: THREE.Texture }) => {
   const wallMat = (
-    <meshStandardMaterial color="#7c6650" roughness={0.95} />
+    <meshStandardMaterial map={rockTex} roughness={1} />
   );
   return (
     <group>
@@ -773,7 +776,7 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
           <hemisphereLight args={["#bfe1ff", "#3a4a25", 0.4]} />
           <SkyDome />
           <Ground texture={textures.ground} />
-          <WorldBoundary />
+          <WorldBoundary rockTex={textures.rock} />
           <Trees obstacles={obstaclesRef.current} barkTex={textures.bark} />
           <Rocks obstacles={obstaclesRef.current} rockTex={textures.rock} />
           <POIMarkers pois={POIS} discovered={discovered} />
