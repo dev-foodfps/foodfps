@@ -36,35 +36,11 @@ const OwnerPage = () => {
       return;
     }
 
-    setIsVerifying(true);
-
-    try {
-      // Use the secure database function to grant owner role
-      const { data, error } = await supabase.rpc("grant_owner_with_password", {
-        _user_id: user.id,
-        _password: password,
-      });
-
-      if (error) {
-        console.error("RPC error:", error);
-        throw new Error("Failed to grant owner role");
-      }
-
-      if (!data) {
-        toast.error("Incorrect password");
-        setIsVerifying(false);
-        return;
-      }
-
-      toast.success("🎉 You are now an Owner! You have both Admin and Owner panels.");
-      setIsGranted(true);
-      setTimeout(() => navigate("/"), 2000);
-    } catch (error) {
-      console.error("Error granting owner role:", error);
-      toast.error("Failed to grant owner role. Please try again.");
-    } finally {
-      setIsVerifying(false);
-    }
+    // The shared-password owner promotion path has been retired for security.
+    // Owner role must now be granted by an existing owner from the Owner Panel.
+    toast.error(
+      "Owner self-promotion is disabled. Ask an existing owner to grant your account the owner role."
+    );
   };
 
   if (loading) {
