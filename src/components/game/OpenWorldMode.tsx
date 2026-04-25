@@ -471,6 +471,10 @@ const Tracers = ({ tracers, version }: { tracers: React.MutableRefObject<Tracer[
 // ─── Enemy bullets (visible projectiles) ──────────────────────────────────
 const EnemyBullets = ({ bullets, version }: { bullets: React.MutableRefObject<EnemyBullet[]>; version: number }) => {
   void version;
+  const [, setTick] = useState(0);
+  useFrame(() => {
+    if (bullets.current.length > 0) setTick(t => (t + 1) % 1_000_000);
+  });
   return (
     <group>
       {bullets.current.map(b => (
