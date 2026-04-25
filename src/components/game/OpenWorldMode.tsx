@@ -776,7 +776,7 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
           <hemisphereLight args={["#bfe1ff", "#3a4a25", 0.4]} />
           <SkyDome />
           <Ground texture={textures.ground} />
-          <WorldBoundary />
+          <WorldBoundary rockTex={textures.rock} />
           <Trees obstacles={obstaclesRef.current} barkTex={textures.bark} />
           <Rocks obstacles={obstaclesRef.current} rockTex={textures.rock} />
           <POIMarkers pois={POIS} discovered={discovered} />
