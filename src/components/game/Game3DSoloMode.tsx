@@ -615,10 +615,19 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
     const p = gs.current.player;
     if (gs.current.cameraMode === "fps") {
       const eyeHeight = 1.6;
-      camera.position.set(p.x, eyeHeight, p.z);
+      // Footstep bob: vertical sine while moving, slight lateral sway.
+      const moving = !!(gs.current.keys["w"] || gs.current.keys["a"] || gs.current.keys["s"] || gs.current.keys["d"]);
+      const bobY = moving ? Math.sin(gs.current.bobPhase * 2) * 0.06 : 0;
+      const bobX = moving ? Math.cos(gs.current.bobPhase) * 0.04 : 0;
+      const swayRight = new THREE.Vector3(Math.cos(p.angle), 0, -Math.sin(p.angle));
+      camera.position.set(
+        p.x + swayRight.x * bobX,
+        eyeHeight + bobY,
+        p.z + swayRight.z * bobX,
+      );
       const lookX = p.x + Math.sin(p.angle) * 10;
       const lookZ = p.z + Math.cos(p.angle) * 10;
-      camera.lookAt(lookX, eyeHeight * 0.9, lookZ);
+      camera.lookAt(lookX, eyeHeight * 0.9 + bobY, lookZ);
       (camera as THREE.PerspectiveCamera).fov = 75;
       (camera as THREE.PerspectiveCamera).updateProjectionMatrix();
     } else {
