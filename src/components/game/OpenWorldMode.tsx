@@ -863,6 +863,33 @@ const PlayerController = ({
       s.prevF = fDown;
     }
 
+    // ─ Teleport to nearest helpful NPC (T) edge-triggered ─
+    {
+      const tDown = !!k["t"];
+      if (tDown && !s.prevT) {
+        onTeleport();
+      }
+      s.prevT = tDown;
+    }
+
+    // ─ Release pointer lock (Control) edge-triggered ─
+    {
+      const ctrlDown = !!k["control"];
+      if (ctrlDown && !s.prevCtrl) {
+        onReleasePointer();
+      }
+      s.prevCtrl = ctrlDown;
+    }
+
+    // ─ Toggle inventory (I) edge-triggered ─
+    {
+      const iDown = !!k["i"];
+      if (iDown && !s.prevI) {
+        onToggleInventory();
+      }
+      s.prevI = iDown;
+    }
+
     // Trigger melee swing on Space (debounced via cooldown)
     if (k[" "] && s.meleeCooldown <= 0) {
       s.meleeCooldown = MELEE_COOLDOWN;
