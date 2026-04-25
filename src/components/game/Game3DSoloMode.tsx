@@ -1548,41 +1548,106 @@ const ModeEnvironment = ({ mode, theme }: { mode: string; theme: ModeTheme }) =>
 const ThemedArenaWalls = ({ theme }: { theme: ModeTheme }) => {
   const hw = ARENA_W / 2, hh = ARENA_H / 2;
   const wallH = 4, wallThick = 0.4;
+
+  // Procedural panel/brick texture for walls — matches existing floor approach.
+  const wallTexture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 256; canvas.height = 256;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = theme.wallColor;
+    ctx.fillRect(0, 0, 256, 256);
+    // Brick rows
+    ctx.strokeStyle = "rgba(0,0,0,0.45)";
+    ctx.lineWidth = 2;
+    const brickH = 32, brickW = 64;
+    for (let y = 0; y < 256; y += brickH) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
+      const offset = (y / brickH) % 2 === 0 ? 0 : brickW / 2;
+      for (let x = -offset; x < 256; x += brickW) {
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + brickH); ctx.stroke();
+      }
+    }
+    // Subtle wear
+    for (let n = 0; n < 60; n++) {
+      ctx.fillStyle = `rgba(0,0,0,${0.04 + Math.random() * 0.06})`;
+      ctx.beginPath();
+      ctx.arc(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(8, 1.5);
+    return tex;
+  }, [theme.wallColor]);
+
+  const wallMat = (
+    <meshStandardMaterial map={wallTexture} color={theme.wallColor} roughness={0.85} metalness={0.1} />
+  );
+
   return (
     <group>
-      <mesh position={[0, wallH / 2, -hh]} castShadow>
+      <mesh position={[0, wallH / 2, -hh]} castShadow receiveShadow>
         <boxGeometry args={[ARENA_W, wallH, wallThick]} />
-        <meshStandardMaterial color={theme.wallColor} roughness={0.7} metalness={0.2} />
+        {wallMat}
       </mesh>
       <mesh position={[0, wallH, -hh]}>
         <boxGeometry args={[ARENA_W, 0.1, wallThick + 0.1]} />
         <meshStandardMaterial color={theme.wallGlow1} emissive={theme.wallGlow1} emissiveIntensity={0.5} transparent opacity={0.6} />
       </mesh>
-      <mesh position={[0, wallH / 2, hh]} castShadow>
+      <mesh position={[0, wallH / 2, hh]} castShadow receiveShadow>
         <boxGeometry args={[ARENA_W, wallH, wallThick]} />
-        <meshStandardMaterial color={theme.wallColor} roughness={0.7} metalness={0.2} />
+        {wallMat}
       </mesh>
       <mesh position={[0, wallH, hh]}>
         <boxGeometry args={[ARENA_W, 0.1, wallThick + 0.1]} />
         <meshStandardMaterial color={theme.wallGlow1} emissive={theme.wallGlow1} emissiveIntensity={0.5} transparent opacity={0.6} />
       </mesh>
-      <mesh position={[-hw, wallH / 2, 0]} castShadow>
+      <mesh position={[-hw, wallH / 2, 0]} castShadow receiveShadow>
         <boxGeometry args={[wallThick, wallH, ARENA_H]} />
-        <meshStandardMaterial color={theme.wallColor} roughness={0.7} metalness={0.2} />
+        {wallMat}
       </mesh>
       <mesh position={[-hw, wallH, 0]}>
         <boxGeometry args={[wallThick + 0.1, 0.1, ARENA_H]} />
         <meshStandardMaterial color={theme.wallGlow2} emissive={theme.wallGlow2} emissiveIntensity={0.5} transparent opacity={0.6} />
       </mesh>
-      <mesh position={[hw, wallH / 2, 0]} castShadow>
+      <mesh position={[hw, wallH / 2, 0]} castShadow receiveShadow>
         <boxGeometry args={[wallThick, wallH, ARENA_H]} />
-        <meshStandardMaterial color={theme.wallColor} roughness={0.7} metalness={0.2} />
+        {wallMat}
       </mesh>
       <mesh position={[hw, wallH, 0]}>
         <boxGeometry args={[wallThick + 0.1, 0.1, ARENA_H]} />
         <meshStandardMaterial color={theme.wallGlow2} emissive={theme.wallGlow2} emissiveIntensity={0.5} transparent opacity={0.6} />
       </mesh>
     </group>
+  );
+};
+
+// Procedural skybox — large inverted sphere with vertical gradient using theme colors.
+const SkyDome = ({ theme }: { theme: ModeTheme }) => {
+  const tex = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 16; canvas.height = 256;
+    const ctx = canvas.getContext("2d")!;
+    const g = ctx.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, theme.skyColor);
+    g.addColorStop(0.55, theme.fogColor);
+    g.addColorStop(1, theme.groundColor);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 16, 256);
+    // soft stars / dust
+    ctx.fillStyle = "rgba(255,255,255,0.4)";
+    for (let i = 0; i < 30; i++) {
+      ctx.fillRect(Math.random() * 16, Math.random() * 120, 1, 1);
+    }
+    const t = new THREE.CanvasTexture(canvas);
+    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
+    return t;
+  }, [theme.skyColor, theme.fogColor, theme.groundColor]);
+  return (
+    <mesh>
+      <sphereGeometry args={[200, 24, 16]} />
+      <meshBasicMaterial map={tex} side={THREE.BackSide} fog={false} />
+    </mesh>
   );
 };
 
