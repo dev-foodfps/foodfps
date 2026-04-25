@@ -102,6 +102,53 @@ function generateCoins(): Coin[] {
   return coins;
 }
 
+// ─── Enemies ───────────────────────────────────────────────────────────────
+interface Enemy {
+  id: string;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  hp: number;
+  maxHp: number;
+  knockbackT: number; // seconds remaining of knockback impulse
+  hitFlash: number;   // seconds of red flash remaining
+  alive: boolean;
+}
+
+function generateEnemies(): Enemy[] {
+  const enemies: Enemy[] = [];
+  let s = 0xE17E0001;
+  const rand = () => {
+    s |= 0; s = (s + 0x6D2B79F5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = 0; i < 12; i++) {
+    const x = (rand() * 2 - 1) * (WORLD_SIZE - 20);
+    const z = (rand() * 2 - 1) * (WORLD_SIZE - 20);
+    // Avoid spawning on top of spawn point
+    if (Math.hypot(x, z) < 15) { i--; continue; }
+    enemies.push({
+      id: `e_${i}`,
+      x, z,
+      vx: 0, vz: 0,
+      hp: 60, maxHp: 60,
+      knockbackT: 0, hitFlash: 0, alive: true,
+    });
+  }
+  return enemies;
+}
+
+const MELEE_RANGE = 3.2;
+const MELEE_ARC = Math.PI / 2.2; // ~82° cone
+const MELEE_DAMAGE = 35;
+const MELEE_KNOCKBACK = 12; // m/s impulse
+const MELEE_COOLDOWN = 0.45; // seconds between swings
+const MELEE_DURATION = 0.28; // seconds the swing animates
+
+
 // ─── Procedural textures ────────────────────────────────────────────────────
 function makeGroundTexture(): THREE.Texture {
   const c = document.createElement("canvas");
@@ -326,24 +373,90 @@ interface OpenWorldState {
   bobPhase: number;
   keys: Record<string, boolean>;
   pointerLocked: boolean;
+  meleeCooldown: number; // seconds until next swing allowed
+  meleeT: number;        // remaining seconds of current swing animation
+  swingStartedAt: number; // performance.now of latest swing start
 }
+
+// ─── Enemies renderer ─────────────────────────────────────────────────────
+const Enemies = ({ enemies, version }: { enemies: React.MutableRefObject<Enemy[]>; version: number }) => {
+  const groupRef = useRef<THREE.Group>(null);
+  useFrame((_, dt) => {
+    if (!groupRef.current) return;
+    // Subtle bob
+    groupRef.current.children.forEach((child, i) => {
+      const e = enemies.current[i];
+      if (!e || !e.alive) return;
+      child.position.y = 1 + Math.sin(performance.now() * 0.004 + i) * 0.08;
+    });
+  });
+  void version;
+  return (
+    <group ref={groupRef}>
+      {enemies.current.map((e) => {
+        if (!e.alive) return <group key={e.id} visible={false} />;
+        const flash = e.hitFlash > 0;
+        return (
+          <group key={e.id} position={[e.x, 1, e.z]}>
+            {/* Body */}
+            <mesh castShadow>
+              <capsuleGeometry args={[0.45, 1.0, 6, 12]} />
+              <meshStandardMaterial color={flash ? "#ff5252" : "#5a7a3a"} roughness={0.85} emissive={flash ? "#ff0000" : "#000000"} emissiveIntensity={flash ? 0.6 : 0} />
+            </mesh>
+            {/* Head */}
+            <mesh position={[0, 0.95, 0]} castShadow>
+              <sphereGeometry args={[0.32, 12, 10]} />
+              <meshStandardMaterial color={flash ? "#ff7070" : "#6e8a48"} roughness={0.8} />
+            </mesh>
+            {/* Eyes */}
+            <mesh position={[-0.12, 1.0, 0.28]}>
+              <sphereGeometry args={[0.05, 6, 6]} />
+              <meshStandardMaterial color="#ff0" emissive="#ff0" emissiveIntensity={1} />
+            </mesh>
+            <mesh position={[0.12, 1.0, 0.28]}>
+              <sphereGeometry args={[0.05, 6, 6]} />
+              <meshStandardMaterial color="#ff0" emissive="#ff0" emissiveIntensity={1} />
+            </mesh>
+            {/* HP bar */}
+            <mesh position={[0, 1.6, 0]}>
+              <planeGeometry args={[1, 0.1]} />
+              <meshBasicMaterial color="#330000" />
+            </mesh>
+            <mesh position={[-0.5 + (e.hp / e.maxHp) * 0.5, 1.6, 0.001]}>
+              <planeGeometry args={[Math.max(0.01, e.hp / e.maxHp), 0.08]} />
+              <meshBasicMaterial color="#22dd44" />
+            </mesh>
+          </group>
+        );
+      })}
+    </group>
+  );
+};
 
 // ─── Camera & input controller ─────────────────────────────────────────────
 const PlayerController = ({
   state,
   obstacles,
   coins,
+  enemies,
   onPositionUpdate,
   onPOIDiscover,
   onCoinPickup,
+  onEnemyHit,
+  onEnemyKilled,
+  onSwing,
   paused,
 }: {
   state: React.MutableRefObject<OpenWorldState>;
   obstacles: Obstacle[];
   coins: React.MutableRefObject<Coin[]>;
+  enemies: React.MutableRefObject<Enemy[]>;
   onPositionUpdate: (x: number, z: number) => void;
   onPOIDiscover: (poi: POI) => void;
   onCoinPickup: (coin: Coin) => void;
+  onEnemyHit: () => void;
+  onEnemyKilled: (e: Enemy) => void;
+  onSwing: () => void;
   paused: boolean;
 }) => {
   const { camera, gl } = useThree();
@@ -444,6 +557,77 @@ const PlayerController = ({
       if (Math.hypot(c.x - s.px, c.z - s.pz) < 1.2) {
         c.collected = true;
         onCoinPickup(c);
+      }
+    }
+
+    // Melee timers
+    if (s.meleeCooldown > 0) s.meleeCooldown -= dt;
+    if (s.meleeT > 0) s.meleeT -= dt;
+
+    // Trigger melee swing on Space (debounced via cooldown)
+    if (k[" "] && s.meleeCooldown <= 0) {
+      s.meleeCooldown = MELEE_COOLDOWN;
+      s.meleeT = MELEE_DURATION;
+      s.swingStartedAt = performance.now();
+      onSwing();
+
+      // Resolve hits: enemies in front cone & within range
+      const fX = -Math.sin(s.yaw);
+      const fZ = -Math.cos(s.yaw);
+      let didHit = false;
+      for (const e of enemies.current) {
+        if (!e.alive) continue;
+        const dx = e.x - s.px;
+        const dz = e.z - s.pz;
+        const dist = Math.hypot(dx, dz);
+        if (dist > MELEE_RANGE) continue;
+        const dot = (dx / dist) * fX + (dz / dist) * fZ;
+        const angle = Math.acos(Math.max(-1, Math.min(1, dot)));
+        if (angle > MELEE_ARC) continue;
+        // Hit!
+        e.hp -= MELEE_DAMAGE;
+        e.hitFlash = 0.18;
+        // Knockback away from player along (dx, dz)
+        const nx = dx / (dist || 1);
+        const nz = dz / (dist || 1);
+        e.vx = nx * MELEE_KNOCKBACK;
+        e.vz = nz * MELEE_KNOCKBACK;
+        e.knockbackT = 0.25;
+        didHit = true;
+        if (e.hp <= 0) {
+          e.alive = false;
+          onEnemyKilled(e);
+        }
+      }
+      if (didHit) onEnemyHit();
+    }
+
+    // Update enemy physics (knockback decay + collision against obstacles & boundary)
+    for (const e of enemies.current) {
+      if (!e.alive) continue;
+      if (e.hitFlash > 0) e.hitFlash -= dt;
+      if (e.knockbackT > 0) {
+        e.knockbackT -= dt;
+        const stepX = e.vx * dt;
+        const stepZ = e.vz * dt;
+        const tryX = e.x + stepX;
+        const tryZ = e.z + stepZ;
+        // Obstacle collision (axis slide)
+        let nx = tryX, nz = tryZ;
+        for (const o of obstacles) {
+          const ddx = nx - o.x, ddz = e.z - o.z;
+          if (ddx * ddx + ddz * ddz < (o.radius + 0.5) ** 2) { nx = e.x; e.vx = 0; break; }
+        }
+        for (const o of obstacles) {
+          const ddx = nx - o.x, ddz = nz - o.z;
+          if (ddx * ddx + ddz * ddz < (o.radius + 0.5) ** 2) { nz = e.z; e.vz = 0; break; }
+        }
+        const lim = WORLD_SIZE - 1;
+        e.x = Math.max(-lim, Math.min(lim, nx));
+        e.z = Math.max(-lim, Math.min(lim, nz));
+        // Friction
+        e.vx *= 0.85;
+        e.vz *= 0.85;
       }
     }
   });
@@ -658,7 +842,10 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
   const obstaclesRef = useRef<Obstacle[]>(generateObstacles());
   const stateRef = useRef<OpenWorldState>({
     px: 0, pz: 6, yaw: 0, pitch: 0, bobPhase: 0, keys: {}, pointerLocked: false,
+    meleeCooldown: 0, meleeT: 0, swingStartedAt: 0,
   });
+  const enemiesRef = useRef<Enemy[]>(generateEnemies());
+  const [enemiesVersion, setEnemiesVersion] = useState(0);
   const revealedRef = useRef<Uint8Array>(new Uint8Array(60 * 60));
   const coinsRef = useRef<Coin[]>(generateCoins());
   const [coinsCollected, setCoinsCollected] = useState(0);
@@ -734,6 +921,18 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     await (supabase.rpc as any)("add_player_currency", { _user_id: auth.user.id, _coins: 5, _gems: 0, _gold: 0 });
   }, []);
 
+  const handleEnemyHit = useCallback(() => {
+    setEnemiesVersion(v => v + 1);
+  }, []);
+  const handleEnemyKilled = useCallback((_e: Enemy) => {
+    setEnemiesVersion(v => v + 1);
+    toast.success("Enemy defeated!", { duration: 1200 });
+  }, []);
+  const [swingTick, setSwingTick] = useState(0);
+  const handleSwing = useCallback(() => {
+    setSwingTick(t => t + 1);
+  }, []);
+
   // Pointer-lock toggle + Esc handling
   useEffect(() => {
     const onClick = () => {
@@ -781,13 +980,18 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
           <Rocks obstacles={obstaclesRef.current} rockTex={textures.rock} />
           <POIMarkers pois={POIS} discovered={discovered} />
           <Coins coins={coinsRef} version={coinsVersion} />
+          <Enemies enemies={enemiesRef} version={enemiesVersion} />
           <PlayerController
             state={stateRef}
             obstacles={obstaclesRef.current}
             coins={coinsRef}
+            enemies={enemiesRef}
             onPositionUpdate={handlePositionUpdate}
             onPOIDiscover={handlePOIDiscover}
             onCoinPickup={handleCoinPickup}
+            onEnemyHit={handleEnemyHit}
+            onEnemyKilled={handleEnemyKilled}
+            onSwing={handleSwing}
             paused={paused}
           />
         </Canvas>
@@ -823,6 +1027,20 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
         <div className="w-1.5 h-1.5 rounded-full bg-white/80 shadow" />
       </div>
 
+      {/* Melee swing arm overlay (CSS animated, keyed by swing tick) */}
+      <div key={swingTick} className="absolute bottom-0 right-8 pointer-events-none origin-bottom-right melee-swing">
+        <div className="w-24 h-48 bg-gradient-to-b from-amber-700 to-amber-900 rounded-t-md border-2 border-amber-950 shadow-2xl" />
+        <div className="w-32 h-3 bg-gray-300 -mt-1 -ml-4 rounded shadow-lg border border-gray-500" />
+      </div>
+      <style>{`
+        @keyframes meleeSwing {
+          0%   { transform: rotate(20deg) translateY(40px); }
+          40%  { transform: rotate(-55deg) translateY(-10px); }
+          100% { transform: rotate(20deg) translateY(40px); }
+        }
+        .melee-swing { animation: meleeSwing 0.28s ease-out; transform: rotate(20deg) translateY(40px); }
+      `}</style>
+
       {/* Minimap */}
       <div className="absolute bottom-4 right-4 pointer-events-none">
         <Minimap
@@ -849,6 +1067,7 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
             <div className="text-sm text-muted-foreground">
               <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">WASD</kbd> Move</div>
               <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">Shift</kbd> Sprint</div>
+              <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">Space</kbd> Melee swing</div>
               <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">Mouse</kbd> Look</div>
               <div><kbd className="px-1.5 py-0.5 bg-muted rounded">Esc</kbd> Pause</div>
             </div>
