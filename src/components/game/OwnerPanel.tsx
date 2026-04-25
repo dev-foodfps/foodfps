@@ -1234,6 +1234,9 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
             <TabsTrigger value="session-monitor" className="gap-1 text-xs">
               <Eye className="w-3 h-3" /> Session Monitor
             </TabsTrigger>
+            <TabsTrigger value="macros" className="gap-1 text-xs">
+              <Code className="w-3 h-3" /> Macros
+            </TabsTrigger>
           </TabsList>
 
           <ScrollArea className="flex-1 p-4">
