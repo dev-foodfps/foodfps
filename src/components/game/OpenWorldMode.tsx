@@ -1154,6 +1154,7 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
   const stateRef = useRef<OpenWorldState>({
     px: 0, pz: 6, yaw: 0, pitch: 0, bobPhase: 0, keys: {}, pointerLocked: false,
     meleeCooldown: 0, meleeT: 0, swingStartedAt: 0,
+    gunCooldown: 0, prevMouseDown: false, prevE: false, prevF: false,
   });
   const enemiesRef = useRef<Enemy[]>(generateEnemies());
   const [enemiesVersion, setEnemiesVersion] = useState(0);
@@ -1162,6 +1163,26 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
   const [coinsCollected, setCoinsCollected] = useState(0);
   const [coinsVersion, setCoinsVersion] = useState(0);
   const [discovered, setDiscovered] = useState<Set<string>>(new Set());
+
+  // ─ New game-state: trees, inventory, trader, fishing, tracers ─
+  const [treesVersion, setTreesVersion] = useState(0);
+  const [wood, setWood] = useState(0);
+  const [fish, setFish] = useState(0);
+  const [hasRod, setHasRod] = useState(false);
+  const [walletCoins, setWalletCoins] = useState(0);
+  const inWaterRef = useRef(false);
+  const [traderOpen, setTraderOpen] = useState(false);
+  const [fishingState, setFishingState] = useState<{
+    active: boolean;
+    step: number;          // 0..FISH_STEPS
+    successes: number;
+    currentKey: FishKey;
+    deadlineAt: number;    // performance.now ms
+  } | null>(null);
+  const tracersRef = useRef<Tracer[]>([]);
+  const tracerIdRef = useRef(0);
+  const [tracersVersion, setTracersVersion] = useState(0);
+
   const [textures] = useState(() => ({
     ground: loadTiledTexture(grassTextureUrl, 80),
     bark: loadTiledTexture(barkTextureUrl, 1),
@@ -1170,6 +1191,7 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     sky: loadFlatTexture(skyTextureUrl),
     poi: loadTiledTexture(poiTextureUrl, 1),
     coin: loadFlatTexture(coinTextureUrl),
+    water: loadFlatTexture(waterTextureUrl),
   }));
   const [activePOI, setActivePOI] = useState<POI | null>(null);
   const [paused, setPaused] = useState(false);
@@ -1247,6 +1269,161 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
   const handleSwing = useCallback(() => {
     setSwingTick(t => t + 1);
   }, []);
+
+  // ─ Trees: hit / break ─
+  const handleTreeHit = useCallback((_treeIndex: number, broken: boolean) => {
+    setTreesVersion(v => v + 1);
+    if (broken) {
+      setWood(w => w + 1);
+      toast.success("+1 Wood", { duration: 1200 });
+    }
+  }, []);
+
+  // ─ Gun: fire tracer ─
+  const handleShoot = useCallback((ax: number, az: number, bx: number, bz: number) => {
+    const id = ++tracerIdRef.current;
+    tracersRef.current.push({ id, ax, az, bx, bz, t: 1 });
+    setTracersVersion(v => v + 1);
+    // Decay tracer over 0.18s and remove
+    const start = performance.now();
+    const tick = () => {
+      const elapsed = (performance.now() - start) / 180;
+      const tr = tracersRef.current.find(x => x.id === id);
+      if (!tr) return;
+      tr.t = Math.max(0, 1 - elapsed);
+      setTracersVersion(v => v + 1);
+      if (tr.t > 0) requestAnimationFrame(tick);
+      else {
+        tracersRef.current = tracersRef.current.filter(x => x.id !== id);
+        setTracersVersion(v => v + 1);
+      }
+    };
+    requestAnimationFrame(tick);
+  }, []);
+
+  // ─ Trader interact ─
+  const handleInteract = useCallback(() => {
+    setTraderOpen(true);
+    document.exitPointerLock?.();
+  }, []);
+
+  // ─ Fishing start ─
+  const pickFishKey = (): FishKey => FISH_KEYS[Math.floor(Math.random() * FISH_KEYS.length)];
+  const handleFishStart = useCallback(() => {
+    if (fishingState?.active) return;
+    setFishingState({
+      active: true,
+      step: 0,
+      successes: 0,
+      currentKey: pickFishKey(),
+      deadlineAt: performance.now() + FISH_WINDOW_MS,
+    });
+    document.exitPointerLock?.();
+  }, [fishingState]);
+
+  // Fishing tick: if no input by deadline -> miss; advance step; finish at FISH_STEPS.
+  useEffect(() => {
+    if (!fishingState?.active) return;
+    let raf = 0;
+    const tick = () => {
+      const fs = fishingState;
+      if (!fs?.active) return;
+      const now = performance.now();
+      if (now >= fs.deadlineAt) {
+        // Miss
+        finishFishingStep(false);
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fishingState?.deadlineAt, fishingState?.active]);
+
+  const finishFishingStep = useCallback((success: boolean) => {
+    setFishingState(prev => {
+      if (!prev?.active) return prev;
+      const nextStep = prev.step + 1;
+      const nextSuccesses = prev.successes + (success ? 1 : 0);
+      if (nextStep >= FISH_STEPS) {
+        // Resolve outcome
+        if (nextSuccesses === FISH_STEPS) {
+          setFish(f => f + 1);
+          toast.success("🎣 Caught a fish!", { duration: 1800 });
+        } else {
+          toast.error(`Fish escaped (${nextSuccesses}/${FISH_STEPS})`, { duration: 1800 });
+        }
+        return null;
+      }
+      return {
+        active: true,
+        step: nextStep,
+        successes: nextSuccesses,
+        currentKey: pickFishKey(),
+        deadlineAt: performance.now() + FISH_WINDOW_MS,
+      };
+    });
+  }, []);
+
+  // Capture key presses for fishing
+  useEffect(() => {
+    if (!fishingState?.active) return;
+    const onKey = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if (!FISH_KEYS.includes(key as FishKey)) return;
+      e.preventDefault();
+      finishFishingStep(key === fishingState.currentKey);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [fishingState, finishFishingStep]);
+
+  // ─ Trader actions ─
+  const refreshWallet = useCallback(async () => {
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return;
+    const { data } = await supabase.from("player_currencies").select("coins").eq("user_id", auth.user.id).maybeSingle();
+    if (data) setWalletCoins(data.coins ?? 0);
+  }, []);
+  useEffect(() => { void refreshWallet(); }, [refreshWallet]);
+
+  const buyRod = useCallback(async () => {
+    if (hasRod) { toast.info("You already own a fishing rod"); return; }
+    if (walletCoins < ROD_PRICE) { toast.error(`Need ${ROD_PRICE} coins`); return; }
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return;
+    const newCoins = walletCoins - ROD_PRICE;
+    const { error } = await supabase.from("player_currencies").update({ coins: newCoins }).eq("user_id", auth.user.id);
+    if (error) { toast.error("Purchase failed"); return; }
+    setWalletCoins(newCoins);
+    setHasRod(true);
+    toast.success("Bought a fishing rod!");
+  }, [hasRod, walletCoins]);
+
+  const sellWood = useCallback(async () => {
+    if (wood <= 0) { toast.info("No wood to sell"); return; }
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return;
+    const earned = wood * WOOD_SELL_PRICE;
+    const ok = await (supabase.rpc as any)("add_player_currency", { _user_id: auth.user.id, _coins: earned, _gems: 0, _gold: 0 });
+    if (ok.error) { toast.error("Sale failed"); return; }
+    setWood(0);
+    setWalletCoins(c => c + earned);
+    toast.success(`Sold wood for ${earned} coins`);
+  }, [wood]);
+
+  const sellFish = useCallback(async () => {
+    if (fish <= 0) { toast.info("No fish to sell"); return; }
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return;
+    const earned = fish * FISH_SELL_PRICE;
+    const ok = await (supabase.rpc as any)("add_player_currency", { _user_id: auth.user.id, _coins: earned, _gems: 0, _gold: 0 });
+    if (ok.error) { toast.error("Sale failed"); return; }
+    setFish(0);
+    setWalletCoins(c => c + earned);
+    toast.success(`Sold fish for ${earned} coins`);
+  }, [fish]);
 
   // Pointer-lock toggle + Esc handling
   useEffect(() => {
