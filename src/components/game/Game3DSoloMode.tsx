@@ -592,6 +592,10 @@ interface GameState {
   touchMove: { x: number; y: number };
   touchShooting: boolean;
   allyBots: AllyBot3D[];
+  // FPS feel: footstep bob phase, last shoot time (muzzle flash), last hit time (hit marker)
+  bobPhase: number;
+  lastShotAt: number;
+  lastHitAt: number;
 }
 
 // ── 3D Scene ──────────────────────────────────────────────────────────
