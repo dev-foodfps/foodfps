@@ -82,6 +82,25 @@ function generateObstacles(): Obstacle[] {
   return obstacles;
 }
 
+interface Coin { id: string; x: number; z: number; collected: boolean; }
+
+function generateCoins(): Coin[] {
+  const coins: Coin[] = [];
+  let s = 0xBADF00D;
+  const rand = () => {
+    s |= 0; s = (s + 0x6D2B79F5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = 0; i < 30; i++) {
+    const x = (rand() * 2 - 1) * (WORLD_SIZE - 15);
+    const z = (rand() * 2 - 1) * (WORLD_SIZE - 15);
+    coins.push({ id: `coin_${i}`, x, z, collected: false });
+  }
+  return coins;
+}
+
 // ─── Procedural textures ────────────────────────────────────────────────────
 function makeGroundTexture(): THREE.Texture {
   const c = document.createElement("canvas");
@@ -271,6 +290,30 @@ const POIMarkers = ({ pois, discovered }: { pois: POI[]; discovered: Set<string>
   </group>
 );
 
+const Coins = ({ coins, version }: { coins: React.MutableRefObject<Coin[]>; version: number }) => {
+  const groupRef = useRef<THREE.Group>(null);
+  useFrame((_, dt) => {
+    if (groupRef.current) groupRef.current.rotation.y += dt * 1.6;
+  });
+  // version forces re-render when coins are collected
+  void version;
+  return (
+    <group ref={groupRef}>
+      {coins.current.filter(c => !c.collected).map(c => (
+        <group key={c.id} position={[c.x, 1.1, c.z]}>
+          <mesh castShadow>
+            <cylinderGeometry args={[0.35, 0.35, 0.08, 16]} />
+            <meshStandardMaterial color="#ffd84d" emissive="#ffaa00" emissiveIntensity={0.5} metalness={0.7} roughness={0.3} />
+          </mesh>
+          <pointLight color="#ffd84d" intensity={0.4} distance={3} />
+        </group>
+      ))}
+    </group>
+  );
+};
+
+
+
 // ─── Game state ref shape ──────────────────────────────────────────────────
 interface OpenWorldState {
   px: number;
@@ -286,14 +329,18 @@ interface OpenWorldState {
 const PlayerController = ({
   state,
   obstacles,
+  coins,
   onPositionUpdate,
   onPOIDiscover,
+  onCoinPickup,
   paused,
 }: {
   state: React.MutableRefObject<OpenWorldState>;
   obstacles: Obstacle[];
+  coins: React.MutableRefObject<Coin[]>;
   onPositionUpdate: (x: number, z: number) => void;
   onPOIDiscover: (poi: POI) => void;
+  onCoinPickup: (coin: Coin) => void;
   paused: boolean;
 }) => {
   const { camera, gl } = useThree();
@@ -385,6 +432,15 @@ const PlayerController = ({
     for (const p of POIS) {
       if (Math.hypot(p.x - s.px, p.z - s.pz) < POI_DISCOVER_RADIUS) {
         onPOIDiscover(p);
+      }
+    }
+
+    // Coin pickup
+    for (const c of coins.current) {
+      if (c.collected) continue;
+      if (Math.hypot(c.x - s.px, c.z - s.pz) < 1.2) {
+        c.collected = true;
+        onCoinPickup(c);
       }
     }
   });
@@ -601,6 +657,9 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     px: 0, pz: 6, yaw: 0, pitch: 0, bobPhase: 0, keys: {}, pointerLocked: false,
   });
   const revealedRef = useRef<Uint8Array>(new Uint8Array(60 * 60));
+  const coinsRef = useRef<Coin[]>(generateCoins());
+  const [coinsCollected, setCoinsCollected] = useState(0);
+  const [coinsVersion, setCoinsVersion] = useState(0);
   const [discovered, setDiscovered] = useState<Set<string>>(new Set());
   const [textures] = useState(() => ({
     ground: makeGroundTexture(),
@@ -663,6 +722,15 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     }
   }, [discovered, saveProgress]);
 
+  const handleCoinPickup = useCallback(async (_coin: Coin) => {
+    setCoinsCollected(c => c + 1);
+    setCoinsVersion(v => v + 1);
+    toast.success("+5 Coins", { duration: 1500 });
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return;
+    await (supabase.rpc as any)("add_player_currency", { _user_id: auth.user.id, _coins: 5, _gems: 0, _gold: 0 });
+  }, []);
+
   // Pointer-lock toggle + Esc handling
   useEffect(() => {
     const onClick = () => {
@@ -709,11 +777,14 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
           <Trees obstacles={obstaclesRef.current} barkTex={textures.bark} />
           <Rocks obstacles={obstaclesRef.current} rockTex={textures.rock} />
           <POIMarkers pois={POIS} discovered={discovered} />
+          <Coins coins={coinsRef} version={coinsVersion} />
           <PlayerController
             state={stateRef}
             obstacles={obstaclesRef.current}
+            coins={coinsRef}
             onPositionUpdate={handlePositionUpdate}
             onPOIDiscover={handlePOIDiscover}
+            onCoinPickup={handleCoinPickup}
             paused={paused}
           />
         </Canvas>
@@ -730,9 +801,13 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
           <ArrowLeft className="w-4 h-4" /> Back
         </Button>
         <div className="bg-background/85 backdrop-blur px-4 py-2 rounded-lg border border-border pointer-events-auto">
-          <div className="flex items-center gap-2 text-sm font-medium">
-            <Compass className="w-4 h-4 text-primary" />
-            Open World — {discoveredCount}/{totalPOIs} discovered
+          <div className="flex items-center gap-3 text-sm font-medium">
+            <span className="flex items-center gap-2">
+              <Compass className="w-4 h-4 text-primary" />
+              {discoveredCount}/{totalPOIs} POIs
+            </span>
+            <span className="text-muted-foreground">·</span>
+            <span className="text-yellow-500">🪙 {coinsCollected}</span>
           </div>
         </div>
       </div>
