@@ -61,6 +61,9 @@ interface Obstacle {
   radius: number;
   type: "tree" | "rock";
   height: number;
+  hp?: number;        // trees only: 3 hits to break
+  alive?: boolean;    // trees only
+  respawnAt?: number; // performance.now() ms when tree respawns
 }
 
 const WORLD_SIZE = 200; // half-extent — total 400×400 units
@@ -69,6 +72,25 @@ const EYE_HEIGHT = 1.7;
 const WALK_SPEED = 6;
 const SPRINT_MULT = 1.8;
 const POI_DISCOVER_RADIUS = 6;
+
+// ─── New systems constants ────────────────────────────────────────────────
+const TREE_MAX_HP = 3;
+const TREE_RESPAWN_MS = 60_000;
+const LAKE_CENTER = { x: -20, z: 90 }; // matches "south_pond" POI
+const LAKE_RADIUS = 18;
+const TRADER_POS = { x: 6, z: 0 };
+const INTERACT_RADIUS = 3.5;
+const ROD_PRICE = 50;
+const WOOD_SELL_PRICE = 2;
+const FISH_SELL_PRICE = 8;
+const GUN_DAMAGE = 50;
+const GUN_RANGE = 60;
+const GUN_COOLDOWN = 0.35;
+
+const FISH_KEYS = ["arrowup", "arrowdown", "arrowleft", "arrowright"] as const;
+type FishKey = typeof FISH_KEYS[number];
+const FISH_WINDOW_MS = 2000;
+const FISH_STEPS = 4;
 
 const POIS: POI[] = [
   { id: "spawn_clearing", name: "Spawn Clearing", x: 0, z: 0, color: "#FFD27A", description: "Where your journey begins." },
@@ -95,13 +117,16 @@ function generateObstacles(): Obstacle[] {
     const x = (rand() * 2 - 1) * (WORLD_SIZE - 10);
     const z = (rand() * 2 - 1) * (WORLD_SIZE - 10);
     if (POIS.some(p => Math.hypot(p.x - x, p.z - z) < 12)) continue;
-    obstacles.push({ x, z, radius: 0.7, type: "tree", height: 4 + rand() * 3 });
+  // Skip trees that would land in the lake
+  if (Math.hypot(x - LAKE_CENTER.x, z - LAKE_CENTER.z) < LAKE_RADIUS + 2) continue;
+  obstacles.push({ x, z, radius: 0.7, type: "tree", height: 4 + rand() * 3, hp: TREE_MAX_HP, alive: true });
   }
   // 60 rocks
   for (let i = 0; i < 60; i++) {
     const x = (rand() * 2 - 1) * (WORLD_SIZE - 10);
     const z = (rand() * 2 - 1) * (WORLD_SIZE - 10);
     if (POIS.some(p => Math.hypot(p.x - x, p.z - z) < 8)) continue;
+  if (Math.hypot(x - LAKE_CENTER.x, z - LAKE_CENTER.z) < LAKE_RADIUS + 2) continue;
     obstacles.push({ x, z, radius: 1.0 + rand() * 0.6, type: "rock", height: 1.2 + rand() * 0.8 });
   }
   return obstacles;
@@ -149,11 +174,13 @@ function generateEnemies(): Enemy[] {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 24; i++) {
     const x = (rand() * 2 - 1) * (WORLD_SIZE - 20);
     const z = (rand() * 2 - 1) * (WORLD_SIZE - 20);
     // Avoid spawning on top of spawn point
     if (Math.hypot(x, z) < 15) { i--; continue; }
+    // Avoid lake
+    if (Math.hypot(x - LAKE_CENTER.x, z - LAKE_CENTER.z) < LAKE_RADIUS + 2) { i--; continue; }
     enemies.push({
       id: `e_${i}`,
       x, z,
