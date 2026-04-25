@@ -648,7 +648,7 @@ const PlayerController = ({
 
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
-      if (!state.current.pointerLocked) return;
+      // Always allow looking around — works whether pointer is locked or free.
       const sens = 0.0022;
       state.current.yaw -= e.movementX * sens;
       state.current.pitch -= e.movementY * sens;
@@ -731,7 +731,7 @@ const PlayerController = ({
       }
     }
 
-    const sprint = k["shift"] ? SPRINT_MULT : 1;
+    const sprint = (k["shift"] || k["control"]) ? SPRINT_MULT : 1;
     const speed = WALK_SPEED * sprint * dt;
 
     // Forward = -Z when yaw=0
@@ -876,7 +876,7 @@ const PlayerController = ({
     }
 
     // ─ Gun fire (left mouse, edge-triggered through cooldown) ─
-    if (k["mouse0"] && s.gunCooldown <= 0 && s.pointerLocked) {
+    if (k["mouse0"] && s.gunCooldown <= 0) {
       s.gunCooldown = GUN_COOLDOWN;
       const fX = -Math.sin(s.yaw);
       const fZ = -Math.cos(s.yaw);
