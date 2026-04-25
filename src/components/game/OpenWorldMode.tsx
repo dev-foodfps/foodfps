@@ -285,7 +285,7 @@ const WorldBoundary = ({ rockTex }: { rockTex: THREE.Texture }) => {
   );
 };
 
-const Trees = ({ obstacles, barkTex }: { obstacles: Obstacle[]; barkTex: THREE.Texture }) => {
+const Trees = ({ obstacles, barkTex, foliageTex }: { obstacles: Obstacle[]; barkTex: THREE.Texture; foliageTex: THREE.Texture }) => {
   const trees = obstacles.filter(o => o.type === "tree");
   return (
     <group>
@@ -297,11 +297,11 @@ const Trees = ({ obstacles, barkTex }: { obstacles: Obstacle[]; barkTex: THREE.T
           </mesh>
           <mesh position={[0, t.height + 1.2, 0]} castShadow>
             <coneGeometry args={[t.radius * 3, 4, 8]} />
-            <meshStandardMaterial color="#2e6b2e" roughness={0.9} />
+            <meshStandardMaterial map={foliageTex} roughness={0.9} />
           </mesh>
           <mesh position={[0, t.height + 2.6, 0]} castShadow>
             <coneGeometry args={[t.radius * 2.2, 3, 8]} />
-            <meshStandardMaterial color="#3a8a3a" roughness={0.9} />
+            <meshStandardMaterial map={foliageTex} roughness={0.9} />
           </mesh>
         </group>
       ))}
