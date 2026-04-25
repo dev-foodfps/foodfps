@@ -206,6 +206,7 @@ function generateEnemies(): Enemy[] {
       vx: 0, vz: 0,
       hp: 60, maxHp: 60,
       knockbackT: 0, hitFlash: 0, alive: true,
+      shootCooldown: 1 + Math.random() * ENEMY_SHOOT_COOLDOWN,
     });
   }
   return enemies;
