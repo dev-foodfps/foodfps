@@ -172,6 +172,16 @@ interface Enemy {
   knockbackT: number; // seconds remaining of knockback impulse
   hitFlash: number;   // seconds of red flash remaining
   alive: boolean;
+  shootCooldown: number; // seconds until next shot
+}
+
+interface EnemyBullet {
+  id: number;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  life: number; // seconds remaining
 }
 
 function generateEnemies(): Enemy[] {
