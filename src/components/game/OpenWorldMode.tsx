@@ -434,6 +434,15 @@ const PlayerController = ({
         onPOIDiscover(p);
       }
     }
+
+    // Coin pickup
+    for (const c of coins.current) {
+      if (c.collected) continue;
+      if (Math.hypot(c.x - s.px, c.z - s.pz) < 1.2) {
+        c.collected = true;
+        onCoinPickup(c);
+      }
+    }
   });
 
   return null;
