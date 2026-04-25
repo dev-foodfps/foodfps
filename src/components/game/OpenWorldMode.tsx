@@ -1020,6 +1020,69 @@ const PlayerController = ({
         e.vx *= 0.85;
         e.vz *= 0.85;
       }
+
+      // Enemy shoot AI: when player is in line of sight & range
+      e.shootCooldown -= dt;
+      const dxp = s.px - e.x;
+      const dzp = s.pz - e.z;
+      const distP = Math.hypot(dxp, dzp);
+      if (e.shootCooldown <= 0 && distP < ENEMY_SHOOT_RANGE && distP > 0.5) {
+        // Simple LOS check: no obstacle blocking the shot midpoint area
+        const midX = (e.x + s.px) / 2;
+        const midZ = (e.z + s.pz) / 2;
+        let blocked = false;
+        for (const o of obstacles) {
+          if (o.type === "tree" && o.alive === false) continue;
+          const ddx = midX - o.x, ddz = midZ - o.z;
+          if (ddx * ddx + ddz * ddz < (o.radius + 0.4) ** 2) { blocked = true; break; }
+        }
+        if (!blocked) {
+          const nx = dxp / distP, nz = dzp / distP;
+          bullets.current.push({
+            id: ++(bullets.current as any)._idCounter || (((bullets.current as any)._idCounter = 1)),
+            x: e.x + nx * 0.6,
+            z: e.z + nz * 0.6,
+            vx: nx * ENEMY_BULLET_SPEED,
+            vz: nz * ENEMY_BULLET_SPEED,
+            life: 2.2,
+          });
+          e.shootCooldown = ENEMY_SHOOT_COOLDOWN * (0.85 + Math.random() * 0.4);
+        } else if (distP < ENEMY_SIGHT_RANGE) {
+          // try again sooner if blocked
+          e.shootCooldown = 0.4;
+        }
+      }
+    }
+
+    // Update enemy bullets: move, collide with obstacles, hit player
+    {
+      const remaining: EnemyBullet[] = [];
+      for (const b of bullets.current) {
+        b.life -= dt;
+        if (b.life <= 0) continue;
+        b.x += b.vx * dt;
+        b.z += b.vz * dt;
+        // World bounds
+        const lim = WORLD_SIZE - 1;
+        if (b.x < -lim || b.x > lim || b.z < -lim || b.z > lim) continue;
+        // Obstacle collision
+        let hitObs = false;
+        for (const o of obstacles) {
+          if (o.type === "tree" && o.alive === false) continue;
+          const dxo = b.x - o.x, dzo = b.z - o.z;
+          if (dxo * dxo + dzo * dzo < (o.radius + 0.1) ** 2) { hitObs = true; break; }
+        }
+        if (hitObs) continue;
+        // Player hit
+        const dxp = b.x - s.px;
+        const dzp = b.z - s.pz;
+        if (dxp * dxp + dzp * dzp < PLAYER_HIT_RADIUS * PLAYER_HIT_RADIUS) {
+          onPlayerHit(ENEMY_BULLET_DAMAGE);
+          continue;
+        }
+        remaining.push(b);
+      }
+      bullets.current = remaining;
     }
   });
 
