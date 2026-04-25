@@ -1026,11 +1026,8 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
       ))}
       <hemisphereLight args={[theme.skyColor, "#000000", 0.3]} />
 
-      {/* Sky dome */}
-      <mesh>
-        <sphereGeometry args={[200, 64, 64]} />
-        <meshBasicMaterial color={theme.skyColor} side={THREE.BackSide} />
-      </mesh>
+      {/* Sky dome (procedural gradient) */}
+      <SkyDome theme={theme} />
 
       <StarField />
 
