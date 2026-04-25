@@ -648,7 +648,7 @@ const PlayerController = ({
 
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
-      if (!state.current.pointerLocked) return;
+      // Always allow looking around — works whether pointer is locked or free.
       const sens = 0.0022;
       state.current.yaw -= e.movementX * sens;
       state.current.pitch -= e.movementY * sens;
