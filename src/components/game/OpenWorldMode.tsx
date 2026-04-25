@@ -763,7 +763,10 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
   const obstaclesRef = useRef<Obstacle[]>(generateObstacles());
   const stateRef = useRef<OpenWorldState>({
     px: 0, pz: 6, yaw: 0, pitch: 0, bobPhase: 0, keys: {}, pointerLocked: false,
+    meleeCooldown: 0, meleeT: 0, swingStartedAt: 0,
   });
+  const enemiesRef = useRef<Enemy[]>(generateEnemies());
+  const [enemiesVersion, setEnemiesVersion] = useState(0);
   const revealedRef = useRef<Uint8Array>(new Uint8Array(60 * 60));
   const coinsRef = useRef<Coin[]>(generateCoins());
   const [coinsCollected, setCoinsCollected] = useState(0);
