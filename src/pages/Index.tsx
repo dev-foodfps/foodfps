@@ -658,6 +658,13 @@ const Index = () => {
       <UsernameModal open={showUsernameModal} onUsernameSet={handleUsernameSet} />
       <TutorialModal open={showTutorial} onComplete={handleTutorialComplete} />
 
+      {/* Open World — self-contained 3D explorer (not part of 2D/3D solo paths) */}
+      {gameMode === "openworld" && (
+        <GameModeErrorBoundary modeName={gameMode} onBackToMenu={handleBackToMenu}>
+          <OpenWorldMode username={username} onBack={handleBackToMenu} playerSkin={currentSkin} />
+        </GameModeErrorBoundary>
+      )}
+
       {/* 2D mode: render every playable mode in 2D when 3D toggle is off */}
       {gameMode && !threeDMode && all3DModes.includes(gameMode) && !(gameMode === "host" || gameMode === "join" || gameMode === "timed-host" || gameMode === "timed-join") && (
         <GameModeErrorBoundary modeName={gameMode} onBackToMenu={handleBackToMenu}>
