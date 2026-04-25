@@ -71,6 +71,8 @@ const PLAYER_RADIUS = 0.5;
 const EYE_HEIGHT = 1.7;
 const WALK_SPEED = 6;
 const SPRINT_MULT = 1.8;
+const JUMP_VELOCITY = 5.0;   // m/s upward impulse
+const GRAVITY = 14.0;        // m/s² downward acceleration
 const POI_DISCOVER_RADIUS = 6;
 
 // ─── New systems constants ────────────────────────────────────────────────
