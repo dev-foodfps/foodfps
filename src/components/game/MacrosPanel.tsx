@@ -194,7 +194,7 @@ export const MacrosPanel = () => {
           Write an async JS macro using the helpers below. Click <strong>Run</strong> to play it on whatever game mode you're currently in. Click <strong>Copy as Bookmarklet</strong> to save it as a bookmark you can trigger on any page of the site.
         </p>
         <p className="text-[11px] text-muted-foreground font-mono leading-relaxed">
-          Helpers: press(key, ms), tap(key), wait(ms), move(x, y), aim(angleDeg, radius?), click(x?, y?), fire(ms?), loop(n, fn), goto(path), forward/back/left/right(ms?), log(msg), isStopped().
+          Helpers: press, tap, wait, move, aim, click, fire, loop, goto, forward/back/left/right, log, isStopped, getState, nearestEnemy, aimAt, aimAtAndFire, reload.
         </p>
       </Card>
 
