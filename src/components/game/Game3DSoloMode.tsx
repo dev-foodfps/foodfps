@@ -1798,15 +1798,25 @@ const ParticleMesh = ({ particle }: { particle: Particle3D }) => {
   );
 };
 
-const FPSCrosshair = () => {
+const FPSCrosshair = ({ gs }: { gs: React.MutableRefObject<GameState> }) => {
   const { camera } = useThree();
   const groupRef = useRef<THREE.Group>(null);
+  const hitMarkerRef = useRef<THREE.Group>(null);
   useFrame(() => {
     if (!groupRef.current) return;
     const dir = new THREE.Vector3(0, 0, -2);
     dir.applyQuaternion(camera.quaternion);
     groupRef.current.position.copy(camera.position).add(dir);
     groupRef.current.quaternion.copy(camera.quaternion);
+    // Hit marker visible for 200ms after a hit, fading out.
+    const sinceHit = gs.current.time - gs.current.lastHitAt;
+    if (hitMarkerRef.current) {
+      const t = sinceHit >= 0 && sinceHit < 0.2 ? 1 - sinceHit / 0.2 : 0;
+      hitMarkerRef.current.children.forEach((c) => {
+        const mat = (c as THREE.Mesh).material as THREE.MeshBasicMaterial;
+        if (mat) mat.opacity = t;
+      });
+    }
   });
   return (
     <group ref={groupRef}>
@@ -1814,6 +1824,19 @@ const FPSCrosshair = () => {
         <ringGeometry args={[0.015, 0.025, 32]} />
         <meshBasicMaterial color="white" transparent opacity={0.8} side={THREE.DoubleSide} />
       </mesh>
+      {/* Hit marker: 4 short ticks at NE/NW/SE/SW */}
+      <group ref={hitMarkerRef}>
+        {[0, 90, 180, 270].map((deg) => {
+          const a = (deg + 45) * Math.PI / 180;
+          const r = 0.045;
+          return (
+            <mesh key={deg} position={[Math.cos(a) * r, Math.sin(a) * r, 0]} rotation={[0, 0, a]}>
+              <planeGeometry args={[0.022, 0.005]} />
+              <meshBasicMaterial color="#FF4444" transparent opacity={0} side={THREE.DoubleSide} depthTest={false} />
+            </mesh>
+          );
+        })}
+      </group>
     </group>
   );
 };
