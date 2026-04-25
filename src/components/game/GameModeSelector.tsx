@@ -3,6 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useFeatureLocks } from "@/hooks/useFeatureLocks";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 import {
   Biohazard, Bot, Circle, Crown, Crosshair, Dumbbell, Flag, FlipHorizontal, Gauge,
   Ghost, GraduationCap, Heart, Lock, Mountain, Orbit, Shield, Skull, Snowflake,
@@ -30,6 +32,7 @@ interface ModeCard {
   colorClass: string;
   icon: LucideIcon;
   disabledBy?: "solo" | "boss";
+  ownerOnly?: boolean;
 }
 
 const ALL_MODES: ModeCard[] = [
@@ -67,7 +70,7 @@ const ALL_MODES: ModeCard[] = [
   { mode: "quickplay" as any, title: "Quick Play", description: "Team vs Team bots", difficulty: "Medium", estMinutes: "5-10m", colorClass: "group-hover:bg-teal-500", icon: Users },
   { mode: "freezetag" as any, title: "Freeze Tag", description: "Freeze all enemies", difficulty: "Medium", estMinutes: "6-10m", colorClass: "group-hover:bg-cyan-400", icon: Snowflake },
   { mode: "battleroyale" as any, title: "Battle Royale", description: "Last one alive", difficulty: "Hard", estMinutes: "5-10m", colorClass: "group-hover:bg-orange-500", icon: Crown },
-  { mode: "openworld" as any, title: "Open World", description: "Explore & discover", difficulty: "Easy", estMinutes: "10-30m", colorClass: "group-hover:bg-emerald-600", icon: Mountain },
+  { mode: "openworld", title: "Open World", description: "Explore & discover", difficulty: "Easy", estMinutes: "10-30m", colorClass: "group-hover:bg-primary", icon: Mountain, ownerOnly: true },
 ];
 
 const FAVORITES_KEY = "foodfps_mode_favorites";
@@ -84,6 +87,8 @@ export const GameModeSelector = ({
   const [favorites, setFavorites] = useState<string[]>([]);
   const [recentModes, setRecentModes] = useState<string[]>([]);
   const { isLocked } = useFeatureLocks();
+  const { user } = useAuth();
+  const [isOwner, setIsOwner] = useState(false);
 
   // Determine user role from localStorage or default
   const userRole = localStorage.getItem("foodfps_user_role") || "user";
@@ -98,6 +103,23 @@ export const GameModeSelector = ({
   useEffect(() => { localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites)); }, [favorites]);
   useEffect(() => { localStorage.setItem(RECENT_KEY, JSON.stringify(recentModes)); }, [recentModes]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadOwnerAccess = async () => {
+      if (!user) {
+        setIsOwner(false);
+        return;
+      }
+
+      const { data } = await supabase.rpc("is_owner", { _user_id: user.id });
+      if (!cancelled) setIsOwner(Boolean(data));
+    };
+
+    loadOwnerAccess();
+    return () => { cancelled = true; };
+  }, [user]);
+
   const dailySpotlight = useMemo(() => {
     const day = new Date().getDate();
     return ALL_MODES[day % ALL_MODES.length];
@@ -106,6 +128,7 @@ export const GameModeSelector = ({
   const filteredModes = useMemo(() => {
     const text = search.trim().toLowerCase();
     const matches = ALL_MODES.filter((mode) => {
+      if (mode.ownerOnly && !isOwner) return false;
       if (!text) return true;
       return `${mode.title} ${mode.description} ${mode.difficulty}`.toLowerCase().includes(text);
     });
@@ -115,7 +138,7 @@ export const GameModeSelector = ({
       if (aFav !== bFav) return bFav - aFav;
       return a.title.localeCompare(b.title);
     });
-  }, [search, favorites]);
+  }, [search, favorites, isOwner]);
 
   const addRecentMode = (mode: string) => { setRecentModes((current) => [mode, ...current.filter((m) => m !== mode)].slice(0, 5)); };
   const isModeDisabled = (mode: ModeCard) => (mode.disabledBy === "solo" && soloDisabled) || (mode.disabledBy === "boss" && bossDisabled);
@@ -123,11 +146,12 @@ export const GameModeSelector = ({
   const startMode = (mode: ModeCard["mode"]) => {
     const found = ALL_MODES.find((m) => m.mode === mode);
     if (!found || isModeDisabled(found)) { toast.error("That mode is currently disabled."); return; }
+    if (found.ownerOnly && !isOwner) { toast.error("🔒 Owner only mode."); return; }
     if (isModeLocked(mode)) { toast.error("🔒 This mode is locked for your role."); return; }
     onModeSelect(mode); addRecentMode(mode);
   };
   const toggleFavorite = (mode: string) => { setFavorites((current) => current.includes(mode) ? current.filter((m) => m !== mode) : [...current, mode]); };
-  const launchRandomMode = () => { const available = ALL_MODES.filter((mode) => !isModeDisabled(mode)); const pick = available[Math.floor(Math.random() * available.length)]; toast.success(`Random mode selected: ${pick.title}`); startMode(pick.mode); };
+  const launchRandomMode = () => { const available = ALL_MODES.filter((mode) => !isModeDisabled(mode) && (!mode.ownerOnly || isOwner)); const pick = available[Math.floor(Math.random() * available.length)]; toast.success(`Random mode selected: ${pick.title}`); startMode(pick.mode); };
 
   useEffect(() => {
     const handleHotkeys = (event: KeyboardEvent) => {
