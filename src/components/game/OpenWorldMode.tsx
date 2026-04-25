@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Compass } from "lucide-react";
+import { ArrowLeft, Compass, Backpack } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import rockTextureUrl from "@/assets/openworld_rock.png";
@@ -87,6 +87,15 @@ const GUN_DAMAGE = 50;
 const GUN_RANGE = 60;
 const GUN_COOLDOWN = 0.35;
 
+// Enemy AI / shooting
+const ENEMY_SIGHT_RANGE = 35;
+const ENEMY_SHOOT_RANGE = 28;
+const ENEMY_SHOOT_COOLDOWN = 1.6; // seconds between enemy shots
+const ENEMY_BULLET_DAMAGE = 8;
+const ENEMY_BULLET_SPEED = 28; // m/s
+const PLAYER_MAX_HP = 100;
+const PLAYER_HIT_RADIUS = 0.55;
+
 const FISH_KEYS = ["arrowup", "arrowdown", "arrowleft", "arrowright"] as const;
 type FishKey = typeof FISH_KEYS[number];
 const FISH_WINDOW_MS = 2000;
@@ -163,6 +172,16 @@ interface Enemy {
   knockbackT: number; // seconds remaining of knockback impulse
   hitFlash: number;   // seconds of red flash remaining
   alive: boolean;
+  shootCooldown: number; // seconds until next shot
+}
+
+interface EnemyBullet {
+  id: number;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  life: number; // seconds remaining
 }
 
 function generateEnemies(): Enemy[] {
@@ -187,6 +206,7 @@ function generateEnemies(): Enemy[] {
       vx: 0, vz: 0,
       hp: 60, maxHp: 60,
       knockbackT: 0, hitFlash: 0, alive: true,
+      shootCooldown: 1 + Math.random() * ENEMY_SHOOT_COOLDOWN,
     });
   }
   return enemies;
@@ -448,6 +468,25 @@ const Tracers = ({ tracers, version }: { tracers: React.MutableRefObject<Tracer[
   );
 };
 
+// ─── Enemy bullets (visible projectiles) ──────────────────────────────────
+const EnemyBullets = ({ bullets, version }: { bullets: React.MutableRefObject<EnemyBullet[]>; version: number }) => {
+  void version;
+  const [, setTick] = useState(0);
+  useFrame(() => {
+    if (bullets.current.length > 0) setTick(t => (t + 1) % 1_000_000);
+  });
+  return (
+    <group>
+      {bullets.current.map(b => (
+        <mesh key={b.id} position={[b.x, 1.4, b.z]}>
+          <sphereGeometry args={[0.14, 8, 8]} />
+          <meshStandardMaterial color="#ff5a2a" emissive="#ff3300" emissiveIntensity={1.5} />
+        </mesh>
+      ))}
+    </group>
+  );
+};
+
 const Rocks = ({ obstacles, rockTex }: { obstacles: Obstacle[]; rockTex: THREE.Texture }) => {
   const rocks = obstacles.filter(o => o.type === "rock");
   return (
@@ -547,6 +586,9 @@ interface OpenWorldState {
   prevMouseDown: boolean;
   prevE: boolean;
   prevF: boolean;
+  prevT: boolean;
+  prevCtrl: boolean;
+  prevI: boolean;
 }
 
 // ─── Enemies renderer ─────────────────────────────────────────────────────
@@ -610,6 +652,7 @@ const PlayerController = ({
   obstacles,
   coins,
   enemies,
+  bullets,
   onPositionUpdate,
   onPOIDiscover,
   onCoinPickup,
@@ -620,6 +663,10 @@ const PlayerController = ({
   onShoot,
   onInteract,
   onFishStart,
+  onPlayerHit,
+  onTeleport,
+  onReleasePointer,
+  onToggleInventory,
   fishingActive,
   hasRod,
   inWater,
@@ -629,6 +676,7 @@ const PlayerController = ({
   obstacles: Obstacle[];
   coins: React.MutableRefObject<Coin[]>;
   enemies: React.MutableRefObject<Enemy[]>;
+  bullets: React.MutableRefObject<EnemyBullet[]>;
   onPositionUpdate: (x: number, z: number) => void;
   onPOIDiscover: (poi: POI) => void;
   onCoinPickup: (coin: Coin) => void;
@@ -639,6 +687,10 @@ const PlayerController = ({
   onShoot: (ax: number, az: number, bx: number, bz: number) => void;
   onInteract: () => void;
   onFishStart: () => void;
+  onPlayerHit: (dmg: number) => void;
+  onTeleport: () => void;
+  onReleasePointer: () => void;
+  onToggleInventory: () => void;
   fishingActive: boolean;
   hasRod: boolean;
   inWater: React.MutableRefObject<boolean>;
@@ -731,7 +783,7 @@ const PlayerController = ({
       }
     }
 
-    const sprint = (k["shift"] || k["control"]) ? SPRINT_MULT : 1;
+    const sprint = k["shift"] ? SPRINT_MULT : 1;
     const speed = WALK_SPEED * sprint * dt;
 
     // Forward = -Z when yaw=0
@@ -813,6 +865,33 @@ const PlayerController = ({
         if (hasRod && inWater.current) onFishStart();
       }
       s.prevF = fDown;
+    }
+
+    // ─ Teleport to nearest helpful NPC (T) edge-triggered ─
+    {
+      const tDown = !!k["t"];
+      if (tDown && !s.prevT) {
+        onTeleport();
+      }
+      s.prevT = tDown;
+    }
+
+    // ─ Release pointer lock (Control) edge-triggered ─
+    {
+      const ctrlDown = !!k["control"];
+      if (ctrlDown && !s.prevCtrl) {
+        onReleasePointer();
+      }
+      s.prevCtrl = ctrlDown;
+    }
+
+    // ─ Toggle inventory (I) edge-triggered ─
+    {
+      const iDown = !!k["i"];
+      if (iDown && !s.prevI) {
+        onToggleInventory();
+      }
+      s.prevI = iDown;
     }
 
     // Trigger melee swing on Space (debounced via cooldown)
@@ -945,6 +1024,71 @@ const PlayerController = ({
         e.vx *= 0.85;
         e.vz *= 0.85;
       }
+
+      // Enemy shoot AI: when player is in line of sight & range
+      e.shootCooldown -= dt;
+      const dxp = s.px - e.x;
+      const dzp = s.pz - e.z;
+      const distP = Math.hypot(dxp, dzp);
+      if (e.shootCooldown <= 0 && distP < ENEMY_SHOOT_RANGE && distP > 0.5) {
+        // Simple LOS check: no obstacle blocking the shot midpoint area
+        const midX = (e.x + s.px) / 2;
+        const midZ = (e.z + s.pz) / 2;
+        let blocked = false;
+        for (const o of obstacles) {
+          if (o.type === "tree" && o.alive === false) continue;
+          const ddx = midX - o.x, ddz = midZ - o.z;
+          if (ddx * ddx + ddz * ddz < (o.radius + 0.4) ** 2) { blocked = true; break; }
+        }
+        if (!blocked) {
+          const nx = dxp / distP, nz = dzp / distP;
+          const ctr = (bullets.current as any);
+          ctr._idCounter = (ctr._idCounter ?? 0) + 1;
+          bullets.current.push({
+            id: ctr._idCounter,
+            x: e.x + nx * 0.6,
+            z: e.z + nz * 0.6,
+            vx: nx * ENEMY_BULLET_SPEED,
+            vz: nz * ENEMY_BULLET_SPEED,
+            life: 2.2,
+          });
+          e.shootCooldown = ENEMY_SHOOT_COOLDOWN * (0.85 + Math.random() * 0.4);
+        } else if (distP < ENEMY_SIGHT_RANGE) {
+          // try again sooner if blocked
+          e.shootCooldown = 0.4;
+        }
+      }
+    }
+
+    // Update enemy bullets: move, collide with obstacles, hit player
+    {
+      const remaining: EnemyBullet[] = [];
+      for (const b of bullets.current) {
+        b.life -= dt;
+        if (b.life <= 0) continue;
+        b.x += b.vx * dt;
+        b.z += b.vz * dt;
+        // World bounds
+        const lim = WORLD_SIZE - 1;
+        if (b.x < -lim || b.x > lim || b.z < -lim || b.z > lim) continue;
+        // Obstacle collision
+        let hitObs = false;
+        for (const o of obstacles) {
+          if (o.type === "tree" && o.alive === false) continue;
+          const dxo = b.x - o.x, dzo = b.z - o.z;
+          if (dxo * dxo + dzo * dzo < (o.radius + 0.1) ** 2) { hitObs = true; break; }
+        }
+        if (hitObs) continue;
+        // Player hit
+        const dxp = b.x - s.px;
+        const dzp = b.z - s.pz;
+        if (dxp * dxp + dzp * dzp < PLAYER_HIT_RADIUS * PLAYER_HIT_RADIUS) {
+          onPlayerHit(ENEMY_BULLET_DAMAGE);
+          continue;
+        }
+        remaining.push(b);
+      }
+      bullets.current = remaining;
     }
   });
 
@@ -1160,6 +1304,7 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     px: 0, pz: 6, yaw: 0, pitch: 0, bobPhase: 0, keys: {}, pointerLocked: false,
     meleeCooldown: 0, meleeT: 0, swingStartedAt: 0,
     gunCooldown: 0, prevMouseDown: false, prevE: false, prevF: false,
+    prevT: false, prevCtrl: false, prevI: false,
   });
   const enemiesRef = useRef<Enemy[]>(generateEnemies());
   const [enemiesVersion, setEnemiesVersion] = useState(0);
@@ -1187,6 +1332,11 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
   const tracersRef = useRef<Tracer[]>([]);
   const tracerIdRef = useRef(0);
   const [tracersVersion, setTracersVersion] = useState(0);
+  const enemyBulletsRef = useRef<EnemyBullet[]>([]);
+  const [enemyBulletsVersion, setEnemyBulletsVersion] = useState(0);
+  const [playerHp, setPlayerHp] = useState(PLAYER_MAX_HP);
+  const playerHpRef = useRef(PLAYER_MAX_HP);
+  const [inventoryOpen, setInventoryOpen] = useState(false);
 
   const [textures] = useState(() => ({
     ground: loadTiledTexture(grassTextureUrl, 80),
@@ -1310,6 +1460,54 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
   const handleInteract = useCallback(() => {
     setTraderOpen(true);
     document.exitPointerLock?.();
+  }, []);
+
+  // ─ Player hit by enemy bullet ─
+  const handlePlayerHit = useCallback((dmg: number) => {
+    playerHpRef.current = Math.max(0, playerHpRef.current - dmg);
+    setPlayerHp(playerHpRef.current);
+    setEnemyBulletsVersion(v => v + 1);
+    if (playerHpRef.current <= 0) {
+      toast.error("You died! Respawning…");
+      // Respawn at spawn clearing with full HP
+      stateRef.current.px = 0;
+      stateRef.current.pz = 6;
+      playerHpRef.current = PLAYER_MAX_HP;
+      setPlayerHp(PLAYER_MAX_HP);
+    }
+  }, []);
+
+  // ─ Teleport to nearest helpful NPC (currently the Trader) ─
+  const handleTeleport = useCallback(() => {
+    // Place player a few units in front of the trader, facing them
+    const offsetDist = 2.0;
+    const sx = stateRef.current.px;
+    const sz = stateRef.current.pz;
+    const dx = sx - TRADER_POS.x;
+    const dz = sz - TRADER_POS.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const nx = dx / len, nz = dz / len;
+    stateRef.current.px = TRADER_POS.x + nx * offsetDist;
+    stateRef.current.pz = TRADER_POS.z + nz * offsetDist;
+    // Face the trader
+    const fwdX = TRADER_POS.x - stateRef.current.px;
+    const fwdZ = TRADER_POS.z - stateRef.current.pz;
+    stateRef.current.yaw = Math.atan2(-fwdX, -fwdZ);
+    toast.success("Teleported to Trader");
+  }, []);
+
+  // ─ Release pointer lock (Ctrl) ─
+  const handleReleasePointer = useCallback(() => {
+    if (document.pointerLockElement) document.exitPointerLock?.();
+  }, []);
+
+  // ─ Toggle inventory panel ─
+  const handleToggleInventory = useCallback(() => {
+    setInventoryOpen(o => {
+      const next = !o;
+      if (next && document.pointerLockElement) document.exitPointerLock?.();
+      return next;
+    });
   }, []);
 
   // ─ Fishing start ─
@@ -1481,11 +1679,13 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
           <Lake texture={textures.water} />
           <TraderNPC />
           <Tracers tracers={tracersRef} version={tracersVersion} />
+          <EnemyBullets bullets={enemyBulletsRef} version={enemyBulletsVersion} />
           <PlayerController
             state={stateRef}
             obstacles={obstaclesRef.current}
             coins={coinsRef}
             enemies={enemiesRef}
+            bullets={enemyBulletsRef}
             onPositionUpdate={handlePositionUpdate}
             onPOIDiscover={handlePOIDiscover}
             onCoinPickup={handleCoinPickup}
@@ -1496,7 +1696,11 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
             onShoot={handleShoot}
             onInteract={handleInteract}
             onFishStart={handleFishStart}
-            fishingActive={!!fishingState?.active || traderOpen}
+            onPlayerHit={handlePlayerHit}
+            onTeleport={handleTeleport}
+            onReleasePointer={handleReleasePointer}
+            onToggleInventory={handleToggleInventory}
+            fishingActive={!!fishingState?.active || traderOpen || inventoryOpen}
             hasRod={hasRod}
             inWater={inWaterRef}
             paused={paused}
@@ -1518,14 +1722,25 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
 
       {/* Top bar */}
       <div className="absolute top-4 left-4 right-4 flex items-center justify-between pointer-events-none">
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={onBack}
-          className="pointer-events-auto gap-2"
-        >
-          <ArrowLeft className="w-4 h-4" /> Back
-        </Button>
+        <div className="flex items-center gap-2 pointer-events-auto">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={onBack}
+            className="gap-2"
+          >
+            <ArrowLeft className="w-4 h-4" /> Back
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setInventoryOpen(o => !o)}
+            className="gap-2"
+            title="Inventory (I)"
+          >
+            <Backpack className="w-4 h-4" /> Inventory
+          </Button>
+        </div>
         <div className="bg-background/85 backdrop-blur px-4 py-2 rounded-lg border border-border pointer-events-auto">
           <div className="flex items-center gap-3 text-sm font-medium">
             <span className="flex items-center gap-2">
@@ -1539,6 +1754,22 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
             <span className="text-muted-foreground">·</span>
             <span title="Fish">🐟 {fish}</span>
             {hasRod && <><span className="text-muted-foreground">·</span><span title="Fishing Rod">🎣</span></>}
+          </div>
+        </div>
+      </div>
+
+      {/* Player HP bar (bottom-left) */}
+      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 pointer-events-none">
+        <div className="bg-background/85 backdrop-blur px-3 py-2 rounded-lg border border-border w-64">
+          <div className="flex items-center justify-between text-xs font-medium mb-1">
+            <span>❤️ HP</span>
+            <span>{playerHp} / {PLAYER_MAX_HP}</span>
+          </div>
+          <div className="h-2 w-full rounded bg-muted overflow-hidden">
+            <div
+              className="h-full bg-red-500 transition-all"
+              style={{ width: `${(playerHp / PLAYER_MAX_HP) * 100}%` }}
+            />
           </div>
         </div>
       </div>
@@ -1643,6 +1874,51 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
                 </div>
                 <Button size="sm" disabled={fish <= 0} onClick={sellFish}>Sell all</Button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Inventory Dialog */}
+      {inventoryOpen && (
+        <div className="absolute inset-0 bg-black/60 flex items-center justify-center z-50">
+          <div className="bg-card border border-border rounded-xl p-6 w-full max-w-md space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="text-xl font-bold flex items-center gap-2">
+                <Backpack className="w-5 h-5" /> Inventory
+              </div>
+              <Button size="sm" variant="ghost" onClick={() => setInventoryOpen(false)}>Close</Button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="p-3 rounded-lg bg-muted/40 flex items-center justify-between">
+                <span className="text-sm">🪙 Coins</span>
+                <span className="font-bold">{coinsCollected}</span>
+              </div>
+              <div className="p-3 rounded-lg bg-muted/40 flex items-center justify-between">
+                <span className="text-sm">🪵 Wood</span>
+                <span className="font-bold">{wood}</span>
+              </div>
+              <div className="p-3 rounded-lg bg-muted/40 flex items-center justify-between">
+                <span className="text-sm">🐟 Fish</span>
+                <span className="font-bold">{fish}</span>
+              </div>
+              <div className="p-3 rounded-lg bg-muted/40 flex items-center justify-between">
+                <span className="text-sm">🎣 Fishing Rod</span>
+                <span className="font-bold">{hasRod ? "Yes" : "No"}</span>
+              </div>
+              <div className="p-3 rounded-lg bg-muted/40 flex items-center justify-between">
+                <span className="text-sm">❤️ Health</span>
+                <span className="font-bold">{playerHp}/{PLAYER_MAX_HP}</span>
+              </div>
+              <div className="p-3 rounded-lg bg-muted/40 flex items-center justify-between">
+                <span className="text-sm">💼 Wallet</span>
+                <span className="font-bold">🪙 {walletCoins}</span>
+              </div>
+            </div>
+            <div className="text-xs text-muted-foreground border-t border-border pt-3 space-y-1">
+              <div><kbd className="px-1.5 py-0.5 bg-muted rounded">I</kbd> Toggle inventory</div>
+              <div><kbd className="px-1.5 py-0.5 bg-muted rounded">T</kbd> Teleport to Trader</div>
+              <div><kbd className="px-1.5 py-0.5 bg-muted rounded">Ctrl</kbd> Release mouse</div>
             </div>
           </div>
         </div>
