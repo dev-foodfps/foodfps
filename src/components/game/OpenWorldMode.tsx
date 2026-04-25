@@ -438,17 +438,25 @@ const PlayerController = ({
   state,
   obstacles,
   coins,
+  enemies,
   onPositionUpdate,
   onPOIDiscover,
   onCoinPickup,
+  onEnemyHit,
+  onEnemyKilled,
+  onSwing,
   paused,
 }: {
   state: React.MutableRefObject<OpenWorldState>;
   obstacles: Obstacle[];
   coins: React.MutableRefObject<Coin[]>;
+  enemies: React.MutableRefObject<Enemy[]>;
   onPositionUpdate: (x: number, z: number) => void;
   onPOIDiscover: (poi: POI) => void;
   onCoinPickup: (coin: Coin) => void;
+  onEnemyHit: () => void;
+  onEnemyKilled: (e: Enemy) => void;
+  onSwing: () => void;
   paused: boolean;
 }) => {
   const { camera, gl } = useThree();
