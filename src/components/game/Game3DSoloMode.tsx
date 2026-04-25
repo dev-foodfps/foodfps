@@ -1746,6 +1746,7 @@ export const Game3DSoloMode = ({ mode, username, roomCode, onBack, adminAbuseEve
     gunGameKills: 0, gunGameWeaponIndex: 0,
     touchMove: { x: 0, y: 0 }, touchShooting: false,
     allyBots: [],
+    bobPhase: 0, lastShotAt: -10, lastHitAt: -10,
   });
 
   const handleStateChange = useCallback(() => {
