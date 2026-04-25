@@ -1326,6 +1326,11 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
   const tracersRef = useRef<Tracer[]>([]);
   const tracerIdRef = useRef(0);
   const [tracersVersion, setTracersVersion] = useState(0);
+  const enemyBulletsRef = useRef<EnemyBullet[]>([]);
+  const [enemyBulletsVersion, setEnemyBulletsVersion] = useState(0);
+  const [playerHp, setPlayerHp] = useState(PLAYER_MAX_HP);
+  const playerHpRef = useRef(PLAYER_MAX_HP);
+  const [inventoryOpen, setInventoryOpen] = useState(false);
 
   const [textures] = useState(() => ({
     ground: loadTiledTexture(grassTextureUrl, 80),
