@@ -61,6 +61,9 @@ interface Obstacle {
   radius: number;
   type: "tree" | "rock";
   height: number;
+  hp?: number;        // trees only: 3 hits to break
+  alive?: boolean;    // trees only
+  respawnAt?: number; // performance.now() ms when tree respawns
 }
 
 const WORLD_SIZE = 200; // half-extent — total 400×400 units
@@ -69,6 +72,25 @@ const EYE_HEIGHT = 1.7;
 const WALK_SPEED = 6;
 const SPRINT_MULT = 1.8;
 const POI_DISCOVER_RADIUS = 6;
+
+// ─── New systems constants ────────────────────────────────────────────────
+const TREE_MAX_HP = 3;
+const TREE_RESPAWN_MS = 60_000;
+const LAKE_CENTER = { x: -20, z: 90 }; // matches "south_pond" POI
+const LAKE_RADIUS = 18;
+const TRADER_POS = { x: 6, z: 0 };
+const INTERACT_RADIUS = 3.5;
+const ROD_PRICE = 50;
+const WOOD_SELL_PRICE = 2;
+const FISH_SELL_PRICE = 8;
+const GUN_DAMAGE = 50;
+const GUN_RANGE = 60;
+const GUN_COOLDOWN = 0.35;
+
+const FISH_KEYS = ["arrowup", "arrowdown", "arrowleft", "arrowright"] as const;
+type FishKey = typeof FISH_KEYS[number];
+const FISH_WINDOW_MS = 2000;
+const FISH_STEPS = 4;
 
 const POIS: POI[] = [
   { id: "spawn_clearing", name: "Spawn Clearing", x: 0, z: 0, color: "#FFD27A", description: "Where your journey begins." },
@@ -95,13 +117,16 @@ function generateObstacles(): Obstacle[] {
     const x = (rand() * 2 - 1) * (WORLD_SIZE - 10);
     const z = (rand() * 2 - 1) * (WORLD_SIZE - 10);
     if (POIS.some(p => Math.hypot(p.x - x, p.z - z) < 12)) continue;
-    obstacles.push({ x, z, radius: 0.7, type: "tree", height: 4 + rand() * 3 });
+  // Skip trees that would land in the lake
+  if (Math.hypot(x - LAKE_CENTER.x, z - LAKE_CENTER.z) < LAKE_RADIUS + 2) continue;
+  obstacles.push({ x, z, radius: 0.7, type: "tree", height: 4 + rand() * 3, hp: TREE_MAX_HP, alive: true });
   }
   // 60 rocks
   for (let i = 0; i < 60; i++) {
     const x = (rand() * 2 - 1) * (WORLD_SIZE - 10);
     const z = (rand() * 2 - 1) * (WORLD_SIZE - 10);
     if (POIS.some(p => Math.hypot(p.x - x, p.z - z) < 8)) continue;
+  if (Math.hypot(x - LAKE_CENTER.x, z - LAKE_CENTER.z) < LAKE_RADIUS + 2) continue;
     obstacles.push({ x, z, radius: 1.0 + rand() * 0.6, type: "rock", height: 1.2 + rand() * 0.8 });
   }
   return obstacles;
@@ -149,11 +174,13 @@ function generateEnemies(): Enemy[] {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 24; i++) {
     const x = (rand() * 2 - 1) * (WORLD_SIZE - 20);
     const z = (rand() * 2 - 1) * (WORLD_SIZE - 20);
     // Avoid spawning on top of spawn point
     if (Math.hypot(x, z) < 15) { i--; continue; }
+    // Avoid lake
+    if (Math.hypot(x - LAKE_CENTER.x, z - LAKE_CENTER.z) < LAKE_RADIUS + 2) { i--; continue; }
     enemies.push({
       id: `e_${i}`,
       x, z,
@@ -285,15 +312,16 @@ const WorldBoundary = ({ rockTex }: { rockTex: THREE.Texture }) => {
   );
 };
 
-const Trees = ({ obstacles, barkTex, foliageTex }: { obstacles: Obstacle[]; barkTex: THREE.Texture; foliageTex: THREE.Texture }) => {
-  const trees = obstacles.filter(o => o.type === "tree");
+const Trees = ({ obstacles, barkTex, foliageTex, version }: { obstacles: Obstacle[]; barkTex: THREE.Texture; foliageTex: THREE.Texture; version: number }) => {
+  void version;
+  const trees = obstacles.filter(o => o.type === "tree" && o.alive !== false);
   return (
     <group>
       {trees.map((t, i) => (
-        <group key={`t${i}`} position={[t.x, 0, t.z]}>
+        <group key={`t_${t.x.toFixed(2)}_${t.z.toFixed(2)}`} position={[t.x, 0, t.z]}>
           <mesh position={[0, t.height / 2, 0]} castShadow>
             <cylinderGeometry args={[t.radius * 0.6, t.radius * 0.8, t.height, 8]} />
-            <meshStandardMaterial map={barkTex} roughness={1} />
+            <meshStandardMaterial map={barkTex} roughness={1} color={(t.hp ?? TREE_MAX_HP) < TREE_MAX_HP ? "#c98a5a" : "#ffffff"} />
           </mesh>
           <mesh position={[0, t.height + 1.2, 0]} castShadow>
             <coneGeometry args={[t.radius * 3, 4, 8]} />
@@ -303,8 +331,119 @@ const Trees = ({ obstacles, barkTex, foliageTex }: { obstacles: Obstacle[]; bark
             <coneGeometry args={[t.radius * 2.2, 3, 8]} />
             <meshStandardMaterial map={foliageTex} roughness={0.9} />
           </mesh>
+          {(t.hp ?? TREE_MAX_HP) < TREE_MAX_HP && (
+            <>
+              <mesh position={[0, t.height + 4.4, 0]}>
+                <planeGeometry args={[1.2, 0.14]} />
+                <meshBasicMaterial color="#330000" />
+              </mesh>
+              <mesh
+                position={[
+                  -0.6 + ((t.hp ?? TREE_MAX_HP) / TREE_MAX_HP) * 0.6,
+                  t.height + 4.4,
+                  0.001,
+                ]}
+              >
+                <planeGeometry args={[Math.max(0.01, ((t.hp ?? TREE_MAX_HP) / TREE_MAX_HP) * 1.2), 0.1]} />
+                <meshBasicMaterial color="#22dd44" />
+              </mesh>
+            </>
+          )}
         </group>
       ))}
+    </group>
+  );
+};
+
+// ─── Lake (water surface) ──────────────────────────────────────────────────
+const Lake = ({ texture }: { texture: THREE.Texture }) => {
+  const matRef = useRef<THREE.MeshStandardMaterial>(null);
+  useFrame((_, dt) => {
+    if (!matRef.current) return;
+    const tex = matRef.current.map;
+    if (tex) {
+      tex.offset.x += dt * 0.02;
+      tex.offset.y += dt * 0.015;
+    }
+  });
+  // Make a tiled, scrolling water plane
+  const tex = texture.clone();
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 6);
+  return (
+    <mesh
+      rotation={[-Math.PI / 2, 0, 0]}
+      position={[LAKE_CENTER.x, 0.05, LAKE_CENTER.z]}
+      receiveShadow
+    >
+      <circleGeometry args={[LAKE_RADIUS, 48]} />
+      <meshStandardMaterial
+        ref={matRef}
+        map={tex}
+        transparent
+        opacity={0.85}
+        color="#6fb6d8"
+        roughness={0.4}
+        metalness={0.2}
+      />
+    </mesh>
+  );
+};
+
+// ─── Trader NPC ───────────────────────────────────────────────────────────
+const TraderNPC = () => {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(() => {
+    if (!ref.current) return;
+    ref.current.position.y = 0.0 + Math.sin(performance.now() * 0.002) * 0.05;
+  });
+  return (
+    <group ref={ref} position={[TRADER_POS.x, 0, TRADER_POS.z]}>
+      {/* Body */}
+      <mesh position={[0, 1.0, 0]} castShadow>
+        <capsuleGeometry args={[0.4, 1.1, 6, 12]} />
+        <meshStandardMaterial color="#5b3b87" roughness={0.7} />
+      </mesh>
+      {/* Head */}
+      <mesh position={[0, 1.95, 0]} castShadow>
+        <sphereGeometry args={[0.32, 14, 12]} />
+        <meshStandardMaterial color="#e0bfa0" roughness={0.7} />
+      </mesh>
+      {/* Hat */}
+      <mesh position={[0, 2.28, 0]} castShadow>
+        <coneGeometry args={[0.42, 0.55, 16]} />
+        <meshStandardMaterial color="#3a7a3a" roughness={0.7} />
+      </mesh>
+      {/* Floating "!" beacon */}
+      <mesh position={[0, 2.95, 0]}>
+        <sphereGeometry args={[0.16, 12, 10]} />
+        <meshStandardMaterial color="#ffd84d" emissive="#ffd84d" emissiveIntensity={1.2} />
+      </mesh>
+      <pointLight color="#ffd84d" intensity={0.7} distance={6} position={[0, 2.5, 0]} />
+    </group>
+  );
+};
+
+// ─── Bullet tracer (visual only — hit resolved instantly in controller) ───
+interface Tracer { id: number; ax: number; az: number; bx: number; bz: number; t: number; }
+const Tracers = ({ tracers, version }: { tracers: React.MutableRefObject<Tracer[]>; version: number }) => {
+  void version;
+  return (
+    <group>
+      {tracers.current.map(tr => {
+        const dx = tr.bx - tr.ax;
+        const dz = tr.bz - tr.az;
+        const len = Math.hypot(dx, dz);
+        const yaw = Math.atan2(dx, dz);
+        return (
+          <group key={tr.id} position={[(tr.ax + tr.bx) / 2, 1.4, (tr.az + tr.bz) / 2]} rotation={[0, yaw, 0]}>
+            <mesh>
+              <boxGeometry args={[0.05, 0.05, len]} />
+              <meshBasicMaterial color="#fff8a6" transparent opacity={Math.max(0, tr.t)} />
+            </mesh>
+          </group>
+        );
+      })}
     </group>
   );
 };
@@ -399,6 +538,10 @@ interface OpenWorldState {
   meleeCooldown: number; // seconds until next swing allowed
   meleeT: number;        // remaining seconds of current swing animation
   swingStartedAt: number; // performance.now of latest swing start
+  gunCooldown: number;
+  prevMouseDown: boolean;
+  prevE: boolean;
+  prevF: boolean;
 }
 
 // ─── Enemies renderer ─────────────────────────────────────────────────────
@@ -468,6 +611,13 @@ const PlayerController = ({
   onEnemyHit,
   onEnemyKilled,
   onSwing,
+  onTreeHit,
+  onShoot,
+  onInteract,
+  onFishStart,
+  fishingActive,
+  hasRod,
+  inWater,
   paused,
 }: {
   state: React.MutableRefObject<OpenWorldState>;
@@ -480,6 +630,13 @@ const PlayerController = ({
   onEnemyHit: () => void;
   onEnemyKilled: (e: Enemy) => void;
   onSwing: () => void;
+  onTreeHit: (treeIndex: number, broken: boolean) => void;
+  onShoot: (ax: number, az: number, bx: number, bz: number) => void;
+  onInteract: () => void;
+  onFishStart: () => void;
+  fishingActive: boolean;
+  hasRod: boolean;
+  inWater: React.MutableRefObject<boolean>;
   paused: boolean;
 }) => {
   const { camera, gl } = useThree();
@@ -497,16 +654,26 @@ const PlayerController = ({
     };
     const onKeyDown = (e: KeyboardEvent) => { state.current.keys[e.key.toLowerCase()] = true; };
     const onKeyUp = (e: KeyboardEvent) => { state.current.keys[e.key.toLowerCase()] = false; };
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.button === 0) state.current.keys["mouse0"] = true;
+    };
+    const onMouseUp = (e: MouseEvent) => {
+      if (e.button === 0) state.current.keys["mouse0"] = false;
+    };
 
     document.addEventListener("mousemove", onMove);
     document.addEventListener("pointerlockchange", onLockChange);
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("mouseup", onMouseUp);
     return () => {
       document.removeEventListener("mousemove", onMove);
       document.removeEventListener("pointerlockchange", onLockChange);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("mouseup", onMouseUp);
     };
   }, [gl, state]);
 
@@ -515,12 +682,24 @@ const PlayerController = ({
     let x = newX, z = newZ;
     // Try X first
     for (const o of obstacles) {
+      if (o.type === "tree" && o.alive === false) continue;
       const dx = x - o.x, dz = oldZ - o.z;
       if (dx * dx + dz * dz < (o.radius + PLAYER_RADIUS) ** 2) { x = oldX; break; }
     }
     for (const o of obstacles) {
+      if (o.type === "tree" && o.alive === false) continue;
       const dx = x - o.x, dz = z - o.z;
       if (dx * dx + dz * dz < (o.radius + PLAYER_RADIUS) ** 2) { z = oldZ; break; }
+    }
+    // Block player from walking into the lake
+    {
+      const dlx = x - LAKE_CENTER.x;
+      const dlz = z - LAKE_CENTER.z;
+      if (dlx * dlx + dlz * dlz < (LAKE_RADIUS + PLAYER_RADIUS - 0.2) ** 2) {
+        // Reject this step entirely — keep old position.
+        x = oldX;
+        z = oldZ;
+      }
     }
     // World boundary
     const lim = WORLD_SIZE - 1;
@@ -530,9 +709,23 @@ const PlayerController = ({
   };
 
   useFrame((_, dt) => {
-    if (paused) return;
+    if (paused || fishingActive) return;
     const s = state.current;
     const k = s.keys;
+
+    // Tree respawn pass (cheap; only re-enables after timer)
+    {
+      const now = performance.now();
+      for (const o of obstacles) {
+        if (o.type !== "tree") continue;
+        if (o.alive === false && o.respawnAt !== undefined && now >= o.respawnAt) {
+          o.alive = true;
+          o.hp = TREE_MAX_HP;
+          o.respawnAt = undefined;
+        }
+      }
+    }
+
     const sprint = k["shift"] ? SPRINT_MULT : 1;
     const speed = WALK_SPEED * sprint * dt;
 
@@ -574,6 +767,14 @@ const PlayerController = ({
       }
     }
 
+    // Lake-edge detection (set ref so React UI can read it without re-rendering each frame)
+    {
+      const dlx = s.px - LAKE_CENTER.x;
+      const dlz = s.pz - LAKE_CENTER.z;
+      const distLake = Math.hypot(dlx, dlz);
+      inWater.current = distLake < LAKE_RADIUS + 3 && distLake > LAKE_RADIUS - 0.5;
+    }
+
     // Coin pickup
     for (const c of coins.current) {
       if (c.collected) continue;
@@ -586,6 +787,28 @@ const PlayerController = ({
     // Melee timers
     if (s.meleeCooldown > 0) s.meleeCooldown -= dt;
     if (s.meleeT > 0) s.meleeT -= dt;
+    if (s.gunCooldown > 0) s.gunCooldown -= dt;
+
+    // ─ Interact (E) edge-triggered ─
+    {
+      const eDown = !!k["e"];
+      if (eDown && !s.prevE) {
+        // Trader range?
+        if (Math.hypot(s.px - TRADER_POS.x, s.pz - TRADER_POS.z) < INTERACT_RADIUS) {
+          onInteract();
+        }
+      }
+      s.prevE = eDown;
+    }
+
+    // ─ Fishing trigger (F) edge-triggered ─
+    {
+      const fDown = !!k["f"];
+      if (fDown && !s.prevF) {
+        if (hasRod && inWater.current) onFishStart();
+      }
+      s.prevF = fDown;
+    }
 
     // Trigger melee swing on Space (debounced via cooldown)
     if (k[" "] && s.meleeCooldown <= 0) {
@@ -623,6 +846,71 @@ const PlayerController = ({
         }
       }
       if (didHit) onEnemyHit();
+
+      // Also check for trees in melee cone
+      for (let ti = 0; ti < obstacles.length; ti++) {
+        const o = obstacles[ti];
+        if (o.type !== "tree" || o.alive === false) continue;
+        const dx = o.x - s.px;
+        const dz = o.z - s.pz;
+        const dist = Math.hypot(dx, dz);
+        if (dist > MELEE_RANGE) continue;
+        const dot = (dx / dist) * fX + (dz / dist) * fZ;
+        const angle = Math.acos(Math.max(-1, Math.min(1, dot)));
+        if (angle > MELEE_ARC) continue;
+        // Damage tree
+        o.hp = (o.hp ?? TREE_MAX_HP) - 1;
+        if (o.hp <= 0) {
+          o.alive = false;
+          o.respawnAt = performance.now() + TREE_RESPAWN_MS;
+          onTreeHit(ti, true);
+        } else {
+          onTreeHit(ti, false);
+        }
+      }
+    }
+
+    // ─ Gun fire (left mouse, edge-triggered through cooldown) ─
+    if (k["mouse0"] && s.gunCooldown <= 0 && s.pointerLocked) {
+      s.gunCooldown = GUN_COOLDOWN;
+      const fX = -Math.sin(s.yaw);
+      const fZ = -Math.cos(s.yaw);
+      // Hitscan: find nearest enemy along ray within GUN_RANGE
+      let bestT = GUN_RANGE;
+      let bestEnemy: Enemy | null = null;
+      for (const e of enemies.current) {
+        if (!e.alive) continue;
+        const dx = e.x - s.px;
+        const dz = e.z - s.pz;
+        // project onto ray direction
+        const t = dx * fX + dz * fZ;
+        if (t <= 0 || t > bestT) continue;
+        // perpendicular distance
+        const px = s.px + fX * t;
+        const pz = s.pz + fZ * t;
+        const perp = Math.hypot(e.x - px, e.z - pz);
+        if (perp > 0.6) continue;
+        bestT = t;
+        bestEnemy = e;
+      }
+      const endX = s.px + fX * bestT;
+      const endZ = s.pz + fZ * bestT;
+      onShoot(s.px, s.pz, endX, endZ);
+      if (bestEnemy) {
+        bestEnemy.hp -= GUN_DAMAGE;
+        bestEnemy.hitFlash = 0.18;
+        const dx = bestEnemy.x - s.px;
+        const dz = bestEnemy.z - s.pz;
+        const dlen = Math.hypot(dx, dz) || 1;
+        bestEnemy.vx = (dx / dlen) * (MELEE_KNOCKBACK * 0.6);
+        bestEnemy.vz = (dz / dlen) * (MELEE_KNOCKBACK * 0.6);
+        bestEnemy.knockbackT = 0.2;
+        if (bestEnemy.hp <= 0) {
+          bestEnemy.alive = false;
+          onEnemyKilled(bestEnemy);
+        }
+        onEnemyHit();
+      }
     }
 
     // Update enemy physics (knockback decay + collision against obstacles & boundary)
@@ -866,6 +1154,7 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
   const stateRef = useRef<OpenWorldState>({
     px: 0, pz: 6, yaw: 0, pitch: 0, bobPhase: 0, keys: {}, pointerLocked: false,
     meleeCooldown: 0, meleeT: 0, swingStartedAt: 0,
+    gunCooldown: 0, prevMouseDown: false, prevE: false, prevF: false,
   });
   const enemiesRef = useRef<Enemy[]>(generateEnemies());
   const [enemiesVersion, setEnemiesVersion] = useState(0);
@@ -874,6 +1163,26 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
   const [coinsCollected, setCoinsCollected] = useState(0);
   const [coinsVersion, setCoinsVersion] = useState(0);
   const [discovered, setDiscovered] = useState<Set<string>>(new Set());
+
+  // ─ New game-state: trees, inventory, trader, fishing, tracers ─
+  const [treesVersion, setTreesVersion] = useState(0);
+  const [wood, setWood] = useState(0);
+  const [fish, setFish] = useState(0);
+  const [hasRod, setHasRod] = useState(false);
+  const [walletCoins, setWalletCoins] = useState(0);
+  const inWaterRef = useRef(false);
+  const [traderOpen, setTraderOpen] = useState(false);
+  const [fishingState, setFishingState] = useState<{
+    active: boolean;
+    step: number;          // 0..FISH_STEPS
+    successes: number;
+    currentKey: FishKey;
+    deadlineAt: number;    // performance.now ms
+  } | null>(null);
+  const tracersRef = useRef<Tracer[]>([]);
+  const tracerIdRef = useRef(0);
+  const [tracersVersion, setTracersVersion] = useState(0);
+
   const [textures] = useState(() => ({
     ground: loadTiledTexture(grassTextureUrl, 80),
     bark: loadTiledTexture(barkTextureUrl, 1),
@@ -882,6 +1191,7 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     sky: loadFlatTexture(skyTextureUrl),
     poi: loadTiledTexture(poiTextureUrl, 1),
     coin: loadFlatTexture(coinTextureUrl),
+    water: loadFlatTexture(waterTextureUrl),
   }));
   const [activePOI, setActivePOI] = useState<POI | null>(null);
   const [paused, setPaused] = useState(false);
@@ -960,6 +1270,161 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     setSwingTick(t => t + 1);
   }, []);
 
+  // ─ Trees: hit / break ─
+  const handleTreeHit = useCallback((_treeIndex: number, broken: boolean) => {
+    setTreesVersion(v => v + 1);
+    if (broken) {
+      setWood(w => w + 1);
+      toast.success("+1 Wood", { duration: 1200 });
+    }
+  }, []);
+
+  // ─ Gun: fire tracer ─
+  const handleShoot = useCallback((ax: number, az: number, bx: number, bz: number) => {
+    const id = ++tracerIdRef.current;
+    tracersRef.current.push({ id, ax, az, bx, bz, t: 1 });
+    setTracersVersion(v => v + 1);
+    // Decay tracer over 0.18s and remove
+    const start = performance.now();
+    const tick = () => {
+      const elapsed = (performance.now() - start) / 180;
+      const tr = tracersRef.current.find(x => x.id === id);
+      if (!tr) return;
+      tr.t = Math.max(0, 1 - elapsed);
+      setTracersVersion(v => v + 1);
+      if (tr.t > 0) requestAnimationFrame(tick);
+      else {
+        tracersRef.current = tracersRef.current.filter(x => x.id !== id);
+        setTracersVersion(v => v + 1);
+      }
+    };
+    requestAnimationFrame(tick);
+  }, []);
+
+  // ─ Trader interact ─
+  const handleInteract = useCallback(() => {
+    setTraderOpen(true);
+    document.exitPointerLock?.();
+  }, []);
+
+  // ─ Fishing start ─
+  const pickFishKey = (): FishKey => FISH_KEYS[Math.floor(Math.random() * FISH_KEYS.length)];
+  const handleFishStart = useCallback(() => {
+    if (fishingState?.active) return;
+    setFishingState({
+      active: true,
+      step: 0,
+      successes: 0,
+      currentKey: pickFishKey(),
+      deadlineAt: performance.now() + FISH_WINDOW_MS,
+    });
+    document.exitPointerLock?.();
+  }, [fishingState]);
+
+  // Fishing tick: if no input by deadline -> miss; advance step; finish at FISH_STEPS.
+  useEffect(() => {
+    if (!fishingState?.active) return;
+    let raf = 0;
+    const tick = () => {
+      const fs = fishingState;
+      if (!fs?.active) return;
+      const now = performance.now();
+      if (now >= fs.deadlineAt) {
+        // Miss
+        finishFishingStep(false);
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fishingState?.deadlineAt, fishingState?.active]);
+
+  const finishFishingStep = useCallback((success: boolean) => {
+    setFishingState(prev => {
+      if (!prev?.active) return prev;
+      const nextStep = prev.step + 1;
+      const nextSuccesses = prev.successes + (success ? 1 : 0);
+      if (nextStep >= FISH_STEPS) {
+        // Resolve outcome
+        if (nextSuccesses === FISH_STEPS) {
+          setFish(f => f + 1);
+          toast.success("🎣 Caught a fish!", { duration: 1800 });
+        } else {
+          toast.error(`Fish escaped (${nextSuccesses}/${FISH_STEPS})`, { duration: 1800 });
+        }
+        return null;
+      }
+      return {
+        active: true,
+        step: nextStep,
+        successes: nextSuccesses,
+        currentKey: pickFishKey(),
+        deadlineAt: performance.now() + FISH_WINDOW_MS,
+      };
+    });
+  }, []);
+
+  // Capture key presses for fishing
+  useEffect(() => {
+    if (!fishingState?.active) return;
+    const onKey = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if (!FISH_KEYS.includes(key as FishKey)) return;
+      e.preventDefault();
+      finishFishingStep(key === fishingState.currentKey);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [fishingState, finishFishingStep]);
+
+  // ─ Trader actions ─
+  const refreshWallet = useCallback(async () => {
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return;
+    const { data } = await supabase.from("player_currencies").select("coins").eq("user_id", auth.user.id).maybeSingle();
+    if (data) setWalletCoins(data.coins ?? 0);
+  }, []);
+  useEffect(() => { void refreshWallet(); }, [refreshWallet]);
+
+  const buyRod = useCallback(async () => {
+    if (hasRod) { toast.info("You already own a fishing rod"); return; }
+    if (walletCoins < ROD_PRICE) { toast.error(`Need ${ROD_PRICE} coins`); return; }
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return;
+    const newCoins = walletCoins - ROD_PRICE;
+    const { error } = await supabase.from("player_currencies").update({ coins: newCoins }).eq("user_id", auth.user.id);
+    if (error) { toast.error("Purchase failed"); return; }
+    setWalletCoins(newCoins);
+    setHasRod(true);
+    toast.success("Bought a fishing rod!");
+  }, [hasRod, walletCoins]);
+
+  const sellWood = useCallback(async () => {
+    if (wood <= 0) { toast.info("No wood to sell"); return; }
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return;
+    const earned = wood * WOOD_SELL_PRICE;
+    const ok = await (supabase.rpc as any)("add_player_currency", { _user_id: auth.user.id, _coins: earned, _gems: 0, _gold: 0 });
+    if (ok.error) { toast.error("Sale failed"); return; }
+    setWood(0);
+    setWalletCoins(c => c + earned);
+    toast.success(`Sold wood for ${earned} coins`);
+  }, [wood]);
+
+  const sellFish = useCallback(async () => {
+    if (fish <= 0) { toast.info("No fish to sell"); return; }
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return;
+    const earned = fish * FISH_SELL_PRICE;
+    const ok = await (supabase.rpc as any)("add_player_currency", { _user_id: auth.user.id, _coins: earned, _gems: 0, _gold: 0 });
+    if (ok.error) { toast.error("Sale failed"); return; }
+    setFish(0);
+    setWalletCoins(c => c + earned);
+    toast.success(`Sold fish for ${earned} coins`);
+  }, [fish]);
+
   // Pointer-lock toggle + Esc handling
   useEffect(() => {
     const onClick = () => {
@@ -1003,11 +1468,14 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
           <SkyDome texture={textures.sky} />
           <Ground texture={textures.ground} />
           <WorldBoundary rockTex={textures.rock} />
-          <Trees obstacles={obstaclesRef.current} barkTex={textures.bark} foliageTex={textures.foliage} />
+          <Trees obstacles={obstaclesRef.current} barkTex={textures.bark} foliageTex={textures.foliage} version={treesVersion} />
           <Rocks obstacles={obstaclesRef.current} rockTex={textures.rock} />
           <POIMarkers pois={POIS} discovered={discovered} poiTex={textures.poi} />
           <Coins coins={coinsRef} version={coinsVersion} coinTex={textures.coin} />
           <Enemies enemies={enemiesRef} version={enemiesVersion} />
+          <Lake texture={textures.water} />
+          <TraderNPC />
+          <Tracers tracers={tracersRef} version={tracersVersion} />
           <PlayerController
             state={stateRef}
             obstacles={obstaclesRef.current}
@@ -1019,6 +1487,13 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
             onEnemyHit={handleEnemyHit}
             onEnemyKilled={handleEnemyKilled}
             onSwing={handleSwing}
+            onTreeHit={handleTreeHit}
+            onShoot={handleShoot}
+            onInteract={handleInteract}
+            onFishStart={handleFishStart}
+            fishingActive={!!fishingState?.active || traderOpen}
+            hasRod={hasRod}
+            inWater={inWaterRef}
             paused={paused}
           />
         </Canvas>
@@ -1042,6 +1517,11 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
             </span>
             <span className="text-muted-foreground">·</span>
             <span className="text-yellow-500">🪙 {coinsCollected}</span>
+            <span className="text-muted-foreground">·</span>
+            <span title="Wood">🪵 {wood}</span>
+            <span className="text-muted-foreground">·</span>
+            <span title="Fish">🐟 {fish}</span>
+            {hasRod && <><span className="text-muted-foreground">·</span><span title="Fishing Rod">🎣</span></>}
           </div>
         </div>
       </div>
@@ -1095,6 +1575,9 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
               <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">WASD</kbd> Move</div>
               <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">Shift</kbd> Sprint</div>
               <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">Space</kbd> Melee swing</div>
+              <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">Left Click</kbd> Shoot gun</div>
+              <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">E</kbd> Interact (Trader)</div>
+              <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">F</kbd> Fish (rod required)</div>
               <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">Mouse</kbd> Look</div>
               <div><kbd className="px-1.5 py-0.5 bg-muted rounded">Esc</kbd> Pause</div>
             </div>
@@ -1109,6 +1592,130 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
           </div>
         </div>
       )}
+
+      {/* Trader Dialog */}
+      {traderOpen && (
+        <div className="absolute inset-0 bg-black/60 flex items-center justify-center z-50">
+          <div className="bg-card border border-border rounded-xl p-6 w-full max-w-md space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="text-xl font-bold">🧙 Trader</div>
+              <Button size="sm" variant="ghost" onClick={() => setTraderOpen(false)}>Close</Button>
+            </div>
+            <div className="text-xs text-muted-foreground">Wallet: 🪙 {walletCoins}</div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between p-3 rounded-lg bg-muted/40">
+                <div>
+                  <div className="font-medium">Fishing Rod</div>
+                  <div className="text-xs text-muted-foreground">Required to fish at the lake.</div>
+                </div>
+                <Button size="sm" disabled={hasRod || walletCoins < ROD_PRICE} onClick={buyRod}>
+                  {hasRod ? "Owned" : `Buy · 🪙 ${ROD_PRICE}`}
+                </Button>
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-lg bg-muted/40">
+                <div>
+                  <div className="font-medium">Sell Wood</div>
+                  <div className="text-xs text-muted-foreground">{wood} × 🪵 = 🪙 {wood * WOOD_SELL_PRICE}</div>
+                </div>
+                <Button size="sm" disabled={wood <= 0} onClick={sellWood}>Sell all</Button>
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-lg bg-muted/40">
+                <div>
+                  <div className="font-medium">Sell Fish</div>
+                  <div className="text-xs text-muted-foreground">{fish} × 🐟 = 🪙 {fish * FISH_SELL_PRICE}</div>
+                </div>
+                <Button size="sm" disabled={fish <= 0} onClick={sellFish}>Sell all</Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Fishing Minigame Overlay */}
+      {fishingState?.active && (
+        <div className="absolute inset-0 bg-black/60 flex items-center justify-center z-50">
+          <div className="bg-card border border-border rounded-xl p-6 w-full max-w-sm space-y-4 text-center">
+            <div className="text-xl font-bold">🎣 Reel It In</div>
+            <div className="text-sm text-muted-foreground">
+              Press the matching arrow key in time! ({fishingState.successes}/{FISH_STEPS})
+            </div>
+            <div className="text-7xl select-none">
+              {fishingState.currentKey === "arrowup" && "↑"}
+              {fishingState.currentKey === "arrowdown" && "↓"}
+              {fishingState.currentKey === "arrowleft" && "←"}
+              {fishingState.currentKey === "arrowright" && "→"}
+            </div>
+            <FishingTimerBar deadlineAt={fishingState.deadlineAt} windowMs={FISH_WINDOW_MS} />
+            <div className="flex justify-center gap-1">
+              {Array.from({ length: FISH_STEPS }).map((_, i) => (
+                <div
+                  key={i}
+                  className={`w-3 h-3 rounded-full ${
+                    i < fishingState.successes
+                      ? "bg-green-500"
+                      : i < fishingState.step
+                        ? "bg-red-500"
+                        : "bg-muted"
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Contextual prompts */}
+      <ContextPrompts state={stateRef} hasRod={hasRod} inWater={inWaterRef} />
+    </div>
+  );
+};
+
+// Small UI helpers (kept inline to avoid new files)
+const FishingTimerBar = ({ deadlineAt, windowMs }: { deadlineAt: number; windowMs: number }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      const remaining = Math.max(0, deadlineAt - performance.now());
+      const pct = (remaining / windowMs) * 100;
+      if (ref.current) ref.current.style.width = `${pct}%`;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [deadlineAt, windowMs]);
+  return (
+    <div className="w-full h-2 bg-muted rounded overflow-hidden">
+      <div ref={ref} className="h-full bg-primary transition-none" style={{ width: "100%" }} />
+    </div>
+  );
+};
+
+const ContextPrompts = ({
+  state,
+  hasRod,
+  inWater,
+}: {
+  state: React.MutableRefObject<OpenWorldState>;
+  hasRod: boolean;
+  inWater: React.MutableRefObject<boolean>;
+}) => {
+  const [, force] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => force(n => n + 1), 200);
+    return () => clearInterval(id);
+  }, []);
+  const s = state.current;
+  const nearTrader = Math.hypot(s.px - TRADER_POS.x, s.pz - TRADER_POS.z) < INTERACT_RADIUS;
+  const nearWater = inWater.current;
+  if (!nearTrader && !nearWater) return null;
+  return (
+    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 translate-y-12 pointer-events-none">
+      <div className="bg-background/85 backdrop-blur px-3 py-1.5 rounded border border-border text-sm">
+        {nearTrader && <span>Press <kbd className="px-1 bg-muted rounded">E</kbd> to talk to Trader</span>}
+        {!nearTrader && nearWater && hasRod && <span>Press <kbd className="px-1 bg-muted rounded">F</kbd> to fish</span>}
+        {!nearTrader && nearWater && !hasRod && <span className="text-muted-foreground">Buy a fishing rod from the Trader to fish here</span>}
+      </div>
     </div>
   );
 };
