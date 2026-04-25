@@ -373,7 +373,65 @@ interface OpenWorldState {
   bobPhase: number;
   keys: Record<string, boolean>;
   pointerLocked: boolean;
+  meleeCooldown: number; // seconds until next swing allowed
+  meleeT: number;        // remaining seconds of current swing animation
+  swingStartedAt: number; // performance.now of latest swing start
 }
+
+// ─── Enemies renderer ─────────────────────────────────────────────────────
+const Enemies = ({ enemies, version }: { enemies: React.MutableRefObject<Enemy[]>; version: number }) => {
+  const groupRef = useRef<THREE.Group>(null);
+  useFrame((_, dt) => {
+    if (!groupRef.current) return;
+    // Subtle bob
+    groupRef.current.children.forEach((child, i) => {
+      const e = enemies.current[i];
+      if (!e || !e.alive) return;
+      child.position.y = 1 + Math.sin(performance.now() * 0.004 + i) * 0.08;
+    });
+  });
+  void version;
+  return (
+    <group ref={groupRef}>
+      {enemies.current.map((e) => {
+        if (!e.alive) return <group key={e.id} visible={false} />;
+        const flash = e.hitFlash > 0;
+        return (
+          <group key={e.id} position={[e.x, 1, e.z]}>
+            {/* Body */}
+            <mesh castShadow>
+              <capsuleGeometry args={[0.45, 1.0, 6, 12]} />
+              <meshStandardMaterial color={flash ? "#ff5252" : "#5a7a3a"} roughness={0.85} emissive={flash ? "#ff0000" : "#000000"} emissiveIntensity={flash ? 0.6 : 0} />
+            </mesh>
+            {/* Head */}
+            <mesh position={[0, 0.95, 0]} castShadow>
+              <sphereGeometry args={[0.32, 12, 10]} />
+              <meshStandardMaterial color={flash ? "#ff7070" : "#6e8a48"} roughness={0.8} />
+            </mesh>
+            {/* Eyes */}
+            <mesh position={[-0.12, 1.0, 0.28]}>
+              <sphereGeometry args={[0.05, 6, 6]} />
+              <meshStandardMaterial color="#ff0" emissive="#ff0" emissiveIntensity={1} />
+            </mesh>
+            <mesh position={[0.12, 1.0, 0.28]}>
+              <sphereGeometry args={[0.05, 6, 6]} />
+              <meshStandardMaterial color="#ff0" emissive="#ff0" emissiveIntensity={1} />
+            </mesh>
+            {/* HP bar */}
+            <mesh position={[0, 1.6, 0]}>
+              <planeGeometry args={[1, 0.1]} />
+              <meshBasicMaterial color="#330000" />
+            </mesh>
+            <mesh position={[-0.5 + (e.hp / e.maxHp) * 0.5, 1.6, 0.001]}>
+              <planeGeometry args={[Math.max(0.01, e.hp / e.maxHp), 0.08]} />
+              <meshBasicMaterial color="#22dd44" />
+            </mesh>
+          </group>
+        );
+      })}
+    </group>
+  );
+};
 
 // ─── Camera & input controller ─────────────────────────────────────────────
 const PlayerController = ({
