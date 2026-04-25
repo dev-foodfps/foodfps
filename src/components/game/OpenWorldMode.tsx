@@ -71,6 +71,8 @@ const PLAYER_RADIUS = 0.5;
 const EYE_HEIGHT = 1.7;
 const WALK_SPEED = 6;
 const SPRINT_MULT = 1.8;
+const JUMP_VELOCITY = 5.0;   // m/s upward impulse
+const GRAVITY = 14.0;        // m/s² downward acceleration
 const POI_DISCOVER_RADIUS = 6;
 
 // ─── New systems constants ────────────────────────────────────────────────
@@ -589,6 +591,9 @@ interface OpenWorldState {
   prevT: boolean;
   prevCtrl: boolean;
   prevI: boolean;
+  jumpY: number;       // current vertical offset above ground (>=0)
+  jumpVy: number;      // current vertical velocity (m/s)
+  prevSpace: boolean;  // edge-trigger for jump
 }
 
 // ─── Enemies renderer ─────────────────────────────────────────────────────
@@ -808,11 +813,31 @@ const PlayerController = ({
       onPositionUpdate(s.px, s.pz);
     }
 
+    // ─ Jump (Space) edge-triggered; only when grounded ─
+    {
+      const spaceDown = !!k[" "] || !!k["space"] || !!k["spacebar"];
+      if (spaceDown && !s.prevSpace && s.jumpY <= 0.0001 && s.jumpVy <= 0) {
+        s.jumpVy = JUMP_VELOCITY;
+      }
+      s.prevSpace = spaceDown;
+    }
+
+    // Integrate vertical motion
+    if (s.jumpY > 0 || s.jumpVy !== 0) {
+      s.jumpVy -= GRAVITY * dt;
+      s.jumpY += s.jumpVy * dt;
+      if (s.jumpY <= 0) {
+        s.jumpY = 0;
+        s.jumpVy = 0;
+      }
+    }
+
     // Camera
     const moving = mx !== 0 || mz !== 0;
-    const bobY = moving ? Math.sin(s.bobPhase * 2) * 0.06 : 0;
-    const bobX = moving ? Math.cos(s.bobPhase) * 0.04 : 0;
-    camera.position.set(s.px + rightX * bobX, EYE_HEIGHT + bobY, s.pz + rightZ * bobX);
+    const grounded = s.jumpY <= 0.0001;
+    const bobY = (moving && grounded) ? Math.sin(s.bobPhase * 2) * 0.06 : 0;
+    const bobX = (moving && grounded) ? Math.cos(s.bobPhase) * 0.04 : 0;
+    camera.position.set(s.px + rightX * bobX, EYE_HEIGHT + bobY + s.jumpY, s.pz + rightZ * bobX);
     camera.rotation.order = "YXZ";
     camera.rotation.y = s.yaw;
     camera.rotation.x = s.pitch;
@@ -1305,6 +1330,7 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     meleeCooldown: 0, meleeT: 0, swingStartedAt: 0,
     gunCooldown: 0, prevMouseDown: false, prevE: false, prevF: false,
     prevT: false, prevCtrl: false, prevI: false,
+    jumpY: 0, jumpVy: 0, prevSpace: false,
   });
   const enemiesRef = useRef<Enemy[]>(generateEnemies());
   const [enemiesVersion, setEnemiesVersion] = useState(0);
