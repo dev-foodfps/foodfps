@@ -1673,11 +1673,13 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
           <Lake texture={textures.water} />
           <TraderNPC />
           <Tracers tracers={tracersRef} version={tracersVersion} />
+          <EnemyBullets bullets={enemyBulletsRef} version={enemyBulletsVersion} />
           <PlayerController
             state={stateRef}
             obstacles={obstaclesRef.current}
             coins={coinsRef}
             enemies={enemiesRef}
+            bullets={enemyBulletsRef}
             onPositionUpdate={handlePositionUpdate}
             onPOIDiscover={handlePOIDiscover}
             onCoinPickup={handleCoinPickup}
@@ -1688,7 +1690,11 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
             onShoot={handleShoot}
             onInteract={handleInteract}
             onFishStart={handleFishStart}
-            fishingActive={!!fishingState?.active || traderOpen}
+            onPlayerHit={handlePlayerHit}
+            onTeleport={handleTeleport}
+            onReleasePointer={handleReleasePointer}
+            onToggleInventory={handleToggleInventory}
+            fishingActive={!!fishingState?.active || traderOpen || inventoryOpen}
             hasRod={hasRod}
             inWater={inWaterRef}
             paused={paused}
