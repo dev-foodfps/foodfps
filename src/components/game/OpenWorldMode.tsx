@@ -582,6 +582,9 @@ interface OpenWorldState {
   prevMouseDown: boolean;
   prevE: boolean;
   prevF: boolean;
+  prevT: boolean;
+  prevCtrl: boolean;
+  prevI: boolean;
 }
 
 // ─── Enemies renderer ─────────────────────────────────────────────────────
