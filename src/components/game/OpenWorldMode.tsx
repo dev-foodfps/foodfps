@@ -6,6 +6,30 @@ import { ArrowLeft, Compass } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import rockTextureUrl from "@/assets/openworld_rock.png";
+import grassTextureUrl from "@/assets/openworld_grass.png";
+import dirtTextureUrl from "@/assets/openworld_dirt.png";
+import barkTextureUrl from "@/assets/openworld_bark.png";
+import foliageTextureUrl from "@/assets/openworld_foliage.png";
+import skyTextureUrl from "@/assets/openworld_sky.png";
+import waterTextureUrl from "@/assets/openworld_water.png";
+import poiTextureUrl from "@/assets/openworld_poi.png";
+import coinTextureUrl from "@/assets/openworld_coin.png";
+
+function loadTiledTexture(url: string, repeat: number): THREE.Texture {
+  const loader = new THREE.TextureLoader();
+  const tex = loader.load(url);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat, repeat);
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function loadFlatTexture(url: string): THREE.Texture {
+  const loader = new THREE.TextureLoader();
+  const tex = loader.load(url);
+  tex.anisotropy = 8;
+  return tex;
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Open World Mode — Phase 1 MVP
