@@ -497,7 +497,12 @@ const POIMarkers = ({ pois, discovered, poiTex }: { pois: POI[]; discovered: Set
 const Coins = ({ coins, version, coinTex }: { coins: React.MutableRefObject<Coin[]>; version: number; coinTex: THREE.Texture }) => {
   const groupRef = useRef<THREE.Group>(null);
   useFrame((_, dt) => {
-    if (groupRef.current) groupRef.current.rotation.y += dt * 1.6;
+    // Spin each coin around its own vertical axis (not the world origin)
+    if (!groupRef.current) return;
+    groupRef.current.children.forEach(child => {
+      // Coins are oriented with rotation.x = PI/2, so spinning .z rotates around world Y
+      child.rotation.z += dt * 1.6;
+    });
   });
   void version;
   return (
