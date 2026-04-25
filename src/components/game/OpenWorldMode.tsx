@@ -657,6 +657,9 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     px: 0, pz: 6, yaw: 0, pitch: 0, bobPhase: 0, keys: {}, pointerLocked: false,
   });
   const revealedRef = useRef<Uint8Array>(new Uint8Array(60 * 60));
+  const coinsRef = useRef<Coin[]>(generateCoins());
+  const [coinsCollected, setCoinsCollected] = useState(0);
+  const [coinsVersion, setCoinsVersion] = useState(0);
   const [discovered, setDiscovered] = useState<Set<string>>(new Set());
   const [textures] = useState(() => ({
     ground: makeGroundTexture(),
