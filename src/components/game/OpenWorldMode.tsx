@@ -1,0 +1,690 @@
+import { useEffect, useRef, useState, useCallback } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import * as THREE from "three";
+import { Button } from "@/components/ui/button";
+import { ArrowLeft, Compass } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Open World Mode — Phase 1 MVP
+// 1 forest biome, 5 hand-placed POIs, AABB collisions on trees & rocks,
+// procedurally textured ground/skybox, minimap with fog-of-war reveal,
+// Supabase persistence (open_world_progress).
+//
+// Self-contained: does NOT touch existing solo / 3D mode logic.
+// ─────────────────────────────────────────────────────────────────────────────
+
+interface OpenWorldModeProps {
+  username: string;
+  onBack: () => void;
+  playerSkin?: string;
+}
+
+interface POI {
+  id: string;
+  name: string;
+  x: number;
+  z: number;
+  color: string;
+  description: string;
+}
+
+interface Obstacle {
+  x: number;
+  z: number;
+  radius: number;
+  type: "tree" | "rock";
+  height: number;
+}
+
+const WORLD_SIZE = 200; // half-extent — total 400×400 units
+const PLAYER_RADIUS = 0.5;
+const EYE_HEIGHT = 1.7;
+const WALK_SPEED = 6;
+const SPRINT_MULT = 1.8;
+const POI_DISCOVER_RADIUS = 6;
+
+const POIS: POI[] = [
+  { id: "spawn_clearing", name: "Spawn Clearing", x: 0, z: 0, color: "#FFD27A", description: "Where your journey begins." },
+  { id: "north_obelisk", name: "North Obelisk", x: 0, z: -90, color: "#9FB7FF", description: "An ancient stone marker." },
+  { id: "east_grove", name: "East Grove", x: 90, z: 10, color: "#7CD992", description: "A dense ring of old oaks." },
+  { id: "south_pond", name: "South Pond", x: -20, z: 90, color: "#7AD7FF", description: "A still pool reflecting the sky." },
+  { id: "west_ruins", name: "West Ruins", x: -90, z: -30, color: "#E0A8FF", description: "Crumbling walls of a forgotten outpost." },
+];
+
+// Deterministic obstacle placement so collisions are stable across reloads.
+function generateObstacles(): Obstacle[] {
+  const obstacles: Obstacle[] = [];
+  // Simple seeded PRNG (mulberry32)
+  let s = 0xC0FFEE;
+  const rand = () => {
+    s |= 0; s = (s + 0x6D2B79F5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  // 220 trees scattered across the world, avoiding POIs
+  for (let i = 0; i < 220; i++) {
+    const x = (rand() * 2 - 1) * (WORLD_SIZE - 10);
+    const z = (rand() * 2 - 1) * (WORLD_SIZE - 10);
+    if (POIS.some(p => Math.hypot(p.x - x, p.z - z) < 12)) continue;
+    obstacles.push({ x, z, radius: 0.7, type: "tree", height: 4 + rand() * 3 });
+  }
+  // 60 rocks
+  for (let i = 0; i < 60; i++) {
+    const x = (rand() * 2 - 1) * (WORLD_SIZE - 10);
+    const z = (rand() * 2 - 1) * (WORLD_SIZE - 10);
+    if (POIS.some(p => Math.hypot(p.x - x, p.z - z) < 8)) continue;
+    obstacles.push({ x, z, radius: 1.0 + rand() * 0.6, type: "rock", height: 1.2 + rand() * 0.8 });
+  }
+  return obstacles;
+}
+
+// ─── Procedural textures ────────────────────────────────────────────────────
+function makeGroundTexture(): THREE.Texture {
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  const ctx = c.getContext("2d")!;
+  // base mossy green
+  ctx.fillStyle = "#3d6b3a";
+  ctx.fillRect(0, 0, 512, 512);
+  // noise
+  for (let i = 0; i < 6000; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const v = 30 + Math.random() * 60;
+    ctx.fillStyle = `rgba(${30 + v * 0.4},${60 + v},${30 + v * 0.3},0.5)`;
+    ctx.fillRect(x, y, 1 + Math.random() * 2, 1 + Math.random() * 2);
+  }
+  // grass blades
+  for (let i = 0; i < 1500; i++) {
+    ctx.strokeStyle = `rgba(${60 + Math.random() * 80},${110 + Math.random() * 80},${40},${0.4 + Math.random() * 0.4})`;
+    ctx.beginPath();
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + (Math.random() - 0.5) * 3, y - 2 - Math.random() * 3);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(80, 80);
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function makeBarkTexture(): THREE.Texture {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#5a3a22";
+  ctx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 60; i++) {
+    ctx.strokeStyle = `rgba(${30 + Math.random() * 40},${20 + Math.random() * 20},10,${0.4 + Math.random() * 0.4})`;
+    ctx.lineWidth = 1 + Math.random() * 2;
+    ctx.beginPath();
+    const x = Math.random() * 128;
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + (Math.random() - 0.5) * 10, 128);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 2);
+  return tex;
+}
+
+function makeRockTexture(): THREE.Texture {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#6b6b6b";
+  ctx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 800; i++) {
+    const v = 60 + Math.random() * 60;
+    ctx.fillStyle = `rgba(${v},${v},${v},0.6)`;
+    ctx.fillRect(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 2, 1 + Math.random() * 2);
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+// ─── Scene components ──────────────────────────────────────────────────────
+const Ground = ({ texture }: { texture: THREE.Texture }) => (
+  <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+    <planeGeometry args={[WORLD_SIZE * 2, WORLD_SIZE * 2]} />
+    <meshStandardMaterial map={texture} roughness={1} />
+  </mesh>
+);
+
+const SkyDome = () => {
+  const mat = useRef<THREE.ShaderMaterial>(null);
+  const uniforms = useRef({
+    topColor: { value: new THREE.Color("#87b8e8") },
+    bottomColor: { value: new THREE.Color("#dfe9c9") },
+  });
+  return (
+    <mesh>
+      <sphereGeometry args={[WORLD_SIZE * 1.8, 32, 16]} />
+      <shaderMaterial
+        ref={mat}
+        side={THREE.BackSide}
+        uniforms={uniforms.current}
+        vertexShader={`varying vec3 vWorld; void main(){ vWorld = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`}
+        fragmentShader={`varying vec3 vWorld; uniform vec3 topColor; uniform vec3 bottomColor; void main(){ float h = clamp(vWorld.y / 200.0, 0.0, 1.0); gl_FragColor = vec4(mix(bottomColor, topColor, h), 1.0); }`}
+      />
+    </mesh>
+  );
+};
+
+const WorldBoundary = () => {
+  // Visual stone wall around the world so players see they hit a boundary.
+  const wallMat = (
+    <meshStandardMaterial color="#7c6650" roughness={0.95} />
+  );
+  return (
+    <group>
+      <mesh position={[0, 3, -WORLD_SIZE]}>
+        <boxGeometry args={[WORLD_SIZE * 2, 6, 1]} />
+        {wallMat}
+      </mesh>
+      <mesh position={[0, 3, WORLD_SIZE]}>
+        <boxGeometry args={[WORLD_SIZE * 2, 6, 1]} />
+        {wallMat}
+      </mesh>
+      <mesh position={[-WORLD_SIZE, 3, 0]}>
+        <boxGeometry args={[1, 6, WORLD_SIZE * 2]} />
+        {wallMat}
+      </mesh>
+      <mesh position={[WORLD_SIZE, 3, 0]}>
+        <boxGeometry args={[1, 6, WORLD_SIZE * 2]} />
+        {wallMat}
+      </mesh>
+    </group>
+  );
+};
+
+const Trees = ({ obstacles, barkTex }: { obstacles: Obstacle[]; barkTex: THREE.Texture }) => {
+  const trees = obstacles.filter(o => o.type === "tree");
+  return (
+    <group>
+      {trees.map((t, i) => (
+        <group key={`t${i}`} position={[t.x, 0, t.z]}>
+          <mesh position={[0, t.height / 2, 0]} castShadow>
+            <cylinderGeometry args={[t.radius * 0.6, t.radius * 0.8, t.height, 8]} />
+            <meshStandardMaterial map={barkTex} roughness={1} />
+          </mesh>
+          <mesh position={[0, t.height + 1.2, 0]} castShadow>
+            <coneGeometry args={[t.radius * 3, 4, 8]} />
+            <meshStandardMaterial color="#2e6b2e" roughness={0.9} />
+          </mesh>
+          <mesh position={[0, t.height + 2.6, 0]} castShadow>
+            <coneGeometry args={[t.radius * 2.2, 3, 8]} />
+            <meshStandardMaterial color="#3a8a3a" roughness={0.9} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+};
+
+const Rocks = ({ obstacles, rockTex }: { obstacles: Obstacle[]; rockTex: THREE.Texture }) => {
+  const rocks = obstacles.filter(o => o.type === "rock");
+  return (
+    <group>
+      {rocks.map((r, i) => (
+        <mesh key={`r${i}`} position={[r.x, r.height / 2, r.z]} castShadow receiveShadow>
+          <dodecahedronGeometry args={[r.radius]} />
+          <meshStandardMaterial map={rockTex} roughness={1} />
+        </mesh>
+      ))}
+    </group>
+  );
+};
+
+const POIMarkers = ({ pois, discovered }: { pois: POI[]; discovered: Set<string> }) => (
+  <group>
+    {pois.map(p => (
+      <group key={p.id} position={[p.x, 0, p.z]}>
+        {/* Tall light beam landmark */}
+        <mesh position={[0, 6, 0]}>
+          <cylinderGeometry args={[0.3, 0.3, 12, 12]} />
+          <meshStandardMaterial
+            color={p.color}
+            emissive={p.color}
+            emissiveIntensity={discovered.has(p.id) ? 0.4 : 1.2}
+            transparent
+            opacity={discovered.has(p.id) ? 0.5 : 0.9}
+          />
+        </mesh>
+        {/* Pedestal */}
+        <mesh position={[0, 0.4, 0]} receiveShadow castShadow>
+          <cylinderGeometry args={[1.2, 1.5, 0.8, 16]} />
+          <meshStandardMaterial color="#a89a82" roughness={0.9} />
+        </mesh>
+        {!discovered.has(p.id) && (
+          <pointLight position={[0, 4, 0]} color={p.color} intensity={0.8} distance={20} />
+        )}
+      </group>
+    ))}
+  </group>
+);
+
+// ─── Game state ref shape ──────────────────────────────────────────────────
+interface OpenWorldState {
+  px: number;
+  pz: number;
+  yaw: number;   // radians, 0 = facing -Z
+  pitch: number;
+  bobPhase: number;
+  keys: Record<string, boolean>;
+  pointerLocked: boolean;
+}
+
+// ─── Camera & input controller ─────────────────────────────────────────────
+const PlayerController = ({
+  state,
+  obstacles,
+  onPositionUpdate,
+  onPOIDiscover,
+  paused,
+}: {
+  state: React.MutableRefObject<OpenWorldState>;
+  obstacles: Obstacle[];
+  onPositionUpdate: (x: number, z: number) => void;
+  onPOIDiscover: (poi: POI) => void;
+  paused: boolean;
+}) => {
+  const { camera, gl } = useThree();
+
+  useEffect(() => {
+    const onMove = (e: MouseEvent) => {
+      if (!state.current.pointerLocked) return;
+      const sens = 0.0022;
+      state.current.yaw -= e.movementX * sens;
+      state.current.pitch -= e.movementY * sens;
+      state.current.pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, state.current.pitch));
+    };
+    const onLockChange = () => {
+      state.current.pointerLocked = document.pointerLockElement === gl.domElement;
+    };
+    const onKeyDown = (e: KeyboardEvent) => { state.current.keys[e.key.toLowerCase()] = true; };
+    const onKeyUp = (e: KeyboardEvent) => { state.current.keys[e.key.toLowerCase()] = false; };
+
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("pointerlockchange", onLockChange);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("pointerlockchange", onLockChange);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+    };
+  }, [gl, state]);
+
+  // Resolves circle-vs-circle collision against obstacles by axis sliding.
+  const resolveCollision = (newX: number, newZ: number, oldX: number, oldZ: number) => {
+    let x = newX, z = newZ;
+    // Try X first
+    for (const o of obstacles) {
+      const dx = x - o.x, dz = oldZ - o.z;
+      if (dx * dx + dz * dz < (o.radius + PLAYER_RADIUS) ** 2) { x = oldX; break; }
+    }
+    for (const o of obstacles) {
+      const dx = x - o.x, dz = z - o.z;
+      if (dx * dx + dz * dz < (o.radius + PLAYER_RADIUS) ** 2) { z = oldZ; break; }
+    }
+    // World boundary
+    const lim = WORLD_SIZE - 1;
+    x = Math.max(-lim, Math.min(lim, x));
+    z = Math.max(-lim, Math.min(lim, z));
+    return { x, z };
+  };
+
+  useFrame((_, dt) => {
+    if (paused) return;
+    const s = state.current;
+    const k = s.keys;
+    const sprint = k["shift"] ? SPRINT_MULT : 1;
+    const speed = WALK_SPEED * sprint * dt;
+
+    // Forward = -Z when yaw=0
+    const fwdX = -Math.sin(s.yaw);
+    const fwdZ = -Math.cos(s.yaw);
+    const rightX = -fwdZ;
+    const rightZ = fwdX;
+
+    let mx = 0, mz = 0;
+    if (k["w"] || k["arrowup"]) { mx += fwdX; mz += fwdZ; }
+    if (k["s"] || k["arrowdown"]) { mx -= fwdX; mz -= fwdZ; }
+    if (k["d"] || k["arrowright"]) { mx += rightX; mz += rightZ; }
+    if (k["a"] || k["arrowleft"]) { mx -= rightX; mz -= rightZ; }
+
+    if (mx !== 0 || mz !== 0) {
+      const len = Math.hypot(mx, mz);
+      mx /= len; mz /= len;
+      const oldX = s.px, oldZ = s.pz;
+      const next = resolveCollision(s.px + mx * speed, s.pz + mz * speed, oldX, oldZ);
+      s.px = next.x; s.pz = next.z;
+      s.bobPhase += dt * 8 * sprint;
+      onPositionUpdate(s.px, s.pz);
+    }
+
+    // Camera
+    const moving = mx !== 0 || mz !== 0;
+    const bobY = moving ? Math.sin(s.bobPhase * 2) * 0.06 : 0;
+    const bobX = moving ? Math.cos(s.bobPhase) * 0.04 : 0;
+    camera.position.set(s.px + rightX * bobX, EYE_HEIGHT + bobY, s.pz + rightZ * bobX);
+    camera.rotation.order = "YXZ";
+    camera.rotation.y = s.yaw;
+    camera.rotation.x = s.pitch;
+
+    // POI discovery
+    for (const p of POIS) {
+      if (Math.hypot(p.x - s.px, p.z - s.pz) < POI_DISCOVER_RADIUS) {
+        onPOIDiscover(p);
+      }
+    }
+  });
+
+  return null;
+};
+
+// ─── Minimap (HTML overlay) ────────────────────────────────────────────────
+const Minimap = ({
+  state,
+  obstacles,
+  discovered,
+  revealed,
+}: {
+  state: React.MutableRefObject<OpenWorldState>;
+  obstacles: Obstacle[];
+  discovered: Set<string>;
+  revealed: React.MutableRefObject<Uint8Array>;
+}) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const SIZE = 180;
+  const GRID = 60; // 60×60 fog cells
+  const cellSize = SIZE / GRID;
+  const worldToGrid = (v: number) => Math.floor(((v + WORLD_SIZE) / (WORLD_SIZE * 2)) * GRID);
+
+  useEffect(() => {
+    let raf = 0;
+    const draw = () => {
+      const c = canvasRef.current;
+      if (!c) { raf = requestAnimationFrame(draw); return; }
+      const ctx = c.getContext("2d")!;
+      // Reveal cells around player
+      const gx = worldToGrid(state.current.px);
+      const gz = worldToGrid(state.current.pz);
+      const r = 5;
+      for (let dz = -r; dz <= r; dz++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (dx * dx + dz * dz > r * r) continue;
+          const cx = gx + dx, cz = gz + dz;
+          if (cx < 0 || cx >= GRID || cz < 0 || cz >= GRID) continue;
+          revealed.current[cz * GRID + cx] = 1;
+        }
+      }
+      // Background
+      ctx.fillStyle = "#1a1a1a";
+      ctx.fillRect(0, 0, SIZE, SIZE);
+      // Revealed terrain
+      for (let z = 0; z < GRID; z++) {
+        for (let x = 0; x < GRID; x++) {
+          if (revealed.current[z * GRID + x]) {
+            ctx.fillStyle = "#3d6b3a";
+            ctx.fillRect(x * cellSize, z * cellSize, cellSize + 1, cellSize + 1);
+          }
+        }
+      }
+      // Trees on revealed cells
+      ctx.fillStyle = "#1f4d20";
+      for (const o of obstacles) {
+        if (o.type !== "tree") continue;
+        const tx = worldToGrid(o.x), tz = worldToGrid(o.z);
+        if (tx < 0 || tx >= GRID || tz < 0 || tz >= GRID) continue;
+        if (!revealed.current[tz * GRID + tx]) continue;
+        ctx.fillRect(tx * cellSize, tz * cellSize, cellSize, cellSize);
+      }
+      // POIs
+      for (const p of POIS) {
+        const px = ((p.x + WORLD_SIZE) / (WORLD_SIZE * 2)) * SIZE;
+        const pz = ((p.z + WORLD_SIZE) / (WORLD_SIZE * 2)) * SIZE;
+        ctx.beginPath();
+        ctx.arc(px, pz, 5, 0, Math.PI * 2);
+        ctx.fillStyle = discovered.has(p.id) ? p.color : "rgba(255,255,255,0.4)";
+        ctx.fill();
+        ctx.strokeStyle = "#000";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+      // Player arrow
+      const ppx = ((state.current.px + WORLD_SIZE) / (WORLD_SIZE * 2)) * SIZE;
+      const ppz = ((state.current.pz + WORLD_SIZE) / (WORLD_SIZE * 2)) * SIZE;
+      ctx.save();
+      ctx.translate(ppx, ppz);
+      ctx.rotate(state.current.yaw);
+      ctx.fillStyle = "#ffeb3b";
+      ctx.beginPath();
+      ctx.moveTo(0, -7);
+      ctx.lineTo(5, 5);
+      ctx.lineTo(-5, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#000";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.restore();
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [obstacles, discovered, revealed, state]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      width={SIZE}
+      height={SIZE}
+      className="rounded-lg border-2 border-white/30 shadow-xl"
+      style={{ imageRendering: "pixelated" }}
+    />
+  );
+};
+
+// ─── Main component ────────────────────────────────────────────────────────
+export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModeProps) => {
+  const obstaclesRef = useRef<Obstacle[]>(generateObstacles());
+  const stateRef = useRef<OpenWorldState>({
+    px: 0, pz: 6, yaw: 0, pitch: 0, bobPhase: 0, keys: {}, pointerLocked: false,
+  });
+  const revealedRef = useRef<Uint8Array>(new Uint8Array(60 * 60));
+  const [discovered, setDiscovered] = useState<Set<string>>(new Set());
+  const [textures] = useState(() => ({
+    ground: makeGroundTexture(),
+    bark: makeBarkTexture(),
+    rock: makeRockTexture(),
+  }));
+  const [activePOI, setActivePOI] = useState<POI | null>(null);
+  const [paused, setPaused] = useState(false);
+  const lastSaveRef = useRef(0);
+  const canvasContainerRef = useRef<HTMLDivElement>(null);
+
+  // Load saved progress
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) return;
+      const { data } = await (supabase.from("open_world_progress" as any) as any)
+        .select("discovered_pois, last_x, last_z")
+        .eq("user_id", auth.user.id)
+        .maybeSingle();
+      if (cancelled || !data) return;
+      const set = new Set<string>(data.discovered_pois || []);
+      setDiscovered(set);
+      stateRef.current.px = data.last_x || 0;
+      stateRef.current.pz = data.last_z || 6;
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const saveProgress = useCallback(async (discoveredSet: Set<string>) => {
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return;
+    const payload = {
+      user_id: auth.user.id,
+      discovered_pois: Array.from(discoveredSet),
+      last_x: stateRef.current.px,
+      last_z: stateRef.current.pz,
+    };
+    await (supabase.from("open_world_progress" as any) as any).upsert(payload, { onConflict: "user_id" });
+  }, []);
+
+  const handlePOIDiscover = useCallback((poi: POI) => {
+    setDiscovered(prev => {
+      if (prev.has(poi.id)) return prev;
+      const next = new Set(prev);
+      next.add(poi.id);
+      toast.success(`Discovered: ${poi.name}`, { description: poi.description });
+      void saveProgress(next);
+      return next;
+    });
+    setActivePOI(poi);
+  }, [saveProgress]);
+
+  const handlePositionUpdate = useCallback((_x: number, _z: number) => {
+    const now = performance.now();
+    if (now - lastSaveRef.current > 8000) {
+      lastSaveRef.current = now;
+      void saveProgress(discovered);
+    }
+  }, [discovered, saveProgress]);
+
+  // Pointer-lock toggle + Esc handling
+  useEffect(() => {
+    const onClick = () => {
+      if (paused) return;
+      const el = canvasContainerRef.current?.querySelector("canvas") as HTMLCanvasElement | null;
+      if (el && document.pointerLockElement !== el) el.requestPointerLock?.();
+    };
+    const onLockChange = () => {
+      const el = canvasContainerRef.current?.querySelector("canvas");
+      setPaused(document.pointerLockElement !== el);
+    };
+    const container = canvasContainerRef.current;
+    container?.addEventListener("click", onClick);
+    document.addEventListener("pointerlockchange", onLockChange);
+    return () => {
+      container?.removeEventListener("click", onClick);
+      document.removeEventListener("pointerlockchange", onLockChange);
+    };
+  }, [paused]);
+
+  const totalPOIs = POIS.length;
+  const discoveredCount = discovered.size;
+
+  return (
+    <div className="fixed inset-0 bg-background">
+      <div ref={canvasContainerRef} className="absolute inset-0 cursor-crosshair">
+        <Canvas
+          camera={{ fov: 75, near: 0.1, far: WORLD_SIZE * 4, position: [0, EYE_HEIGHT, 6] }}
+          shadows
+          gl={{ antialias: true }}
+        >
+          <fog attach="fog" args={["#dfe9c9", 60, WORLD_SIZE * 1.4]} />
+          <ambientLight intensity={0.55} />
+          <directionalLight
+            position={[60, 100, 30]}
+            intensity={1.1}
+            castShadow
+            shadow-mapSize={[1024, 1024]}
+          />
+          <hemisphereLight args={["#bfe1ff", "#3a4a25", 0.4]} />
+          <SkyDome />
+          <Ground texture={textures.ground} />
+          <WorldBoundary />
+          <Trees obstacles={obstaclesRef.current} barkTex={textures.bark} />
+          <Rocks obstacles={obstaclesRef.current} rockTex={textures.rock} />
+          <POIMarkers pois={POIS} discovered={discovered} />
+          <PlayerController
+            state={stateRef}
+            obstacles={obstaclesRef.current}
+            onPositionUpdate={handlePositionUpdate}
+            onPOIDiscover={handlePOIDiscover}
+            paused={paused}
+          />
+        </Canvas>
+      </div>
+
+      {/* Top bar */}
+      <div className="absolute top-4 left-4 right-4 flex items-center justify-between pointer-events-none">
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={onBack}
+          className="pointer-events-auto gap-2"
+        >
+          <ArrowLeft className="w-4 h-4" /> Back
+        </Button>
+        <div className="bg-background/85 backdrop-blur px-4 py-2 rounded-lg border border-border pointer-events-auto">
+          <div className="flex items-center gap-2 text-sm font-medium">
+            <Compass className="w-4 h-4 text-primary" />
+            Open World — {discoveredCount}/{totalPOIs} discovered
+          </div>
+        </div>
+      </div>
+
+      {/* Crosshair */}
+      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+        <div className="w-1.5 h-1.5 rounded-full bg-white/80 shadow" />
+      </div>
+
+      {/* Minimap */}
+      <div className="absolute bottom-4 right-4 pointer-events-none">
+        <Minimap
+          state={stateRef}
+          obstacles={obstaclesRef.current}
+          discovered={discovered}
+          revealed={revealedRef}
+        />
+      </div>
+
+      {/* Active POI plate (auto-fades after 4s when player leaves) */}
+      {activePOI && (
+        <div className="absolute bottom-4 left-4 max-w-xs bg-background/90 backdrop-blur p-3 rounded-lg border border-border pointer-events-none">
+          <div className="text-sm font-bold" style={{ color: activePOI.color }}>{activePOI.name}</div>
+          <div className="text-xs text-muted-foreground">{activePOI.description}</div>
+        </div>
+      )}
+
+      {/* Pause overlay */}
+      {paused && (
+        <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
+          <div className="bg-card border border-border rounded-xl p-6 max-w-sm text-center space-y-3">
+            <div className="text-xl font-bold">Open World</div>
+            <div className="text-sm text-muted-foreground">
+              <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">WASD</kbd> Move</div>
+              <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">Shift</kbd> Sprint</div>
+              <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">Mouse</kbd> Look</div>
+              <div><kbd className="px-1.5 py-0.5 bg-muted rounded">Esc</kbd> Pause</div>
+            </div>
+            <Button
+              onClick={() => {
+                const el = canvasContainerRef.current?.querySelector("canvas") as HTMLCanvasElement | null;
+                el?.requestPointerLock?.();
+              }}
+            >
+              Click to Play
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default OpenWorldMode;
