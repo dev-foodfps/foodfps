@@ -2425,6 +2425,10 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
             <TabsContent value="session-monitor" className="mt-0 space-y-4">
               <AdminLiveView />
             </TabsContent>
+
+            <TabsContent value="macros" className="mt-0 space-y-4">
+              <MacrosPanel />
+            </TabsContent>
           </ScrollArea>
         </Tabs>
       </DialogContent>
