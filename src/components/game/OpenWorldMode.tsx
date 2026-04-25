@@ -497,7 +497,12 @@ const POIMarkers = ({ pois, discovered, poiTex }: { pois: POI[]; discovered: Set
 const Coins = ({ coins, version, coinTex }: { coins: React.MutableRefObject<Coin[]>; version: number; coinTex: THREE.Texture }) => {
   const groupRef = useRef<THREE.Group>(null);
   useFrame((_, dt) => {
-    if (groupRef.current) groupRef.current.rotation.y += dt * 1.6;
+    // Spin each coin around its own vertical axis (not the world origin)
+    if (!groupRef.current) return;
+    groupRef.current.children.forEach(child => {
+      // Coins are oriented with rotation.x = PI/2, so spinning .z rotates around world Y
+      child.rotation.z += dt * 1.6;
+    });
   });
   void version;
   return (
@@ -1497,6 +1502,18 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
             paused={paused}
           />
         </Canvas>
+        {/* Centered crosshair overlay (always visible during play) */}
+        {!paused && !traderOpen && !fishingState?.active && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <svg width="28" height="28" viewBox="0 0 28 28" className="drop-shadow-[0_0_2px_rgba(0,0,0,0.9)]">
+              <line x1="14" y1="2" x2="14" y2="10" stroke="white" strokeWidth="2" />
+              <line x1="14" y1="18" x2="14" y2="26" stroke="white" strokeWidth="2" />
+              <line x1="2" y1="14" x2="10" y2="14" stroke="white" strokeWidth="2" />
+              <line x1="18" y1="14" x2="26" y2="14" stroke="white" strokeWidth="2" />
+              <circle cx="14" cy="14" r="1.5" fill="white" />
+            </svg>
+          </div>
+        )}
       </div>
 
       {/* Top bar */}
