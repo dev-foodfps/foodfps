@@ -17,41 +17,54 @@ export interface MacroHandle {
   donePromise: Promise<void>;
 }
 
+interface GameStateSnapshot {
+  mode?: string;
+  player?: {
+    x: number; y: number; z: number; angle: number;
+    hp: number; maxHp: number;
+    ammo: number; maxAmmo: number;
+    weapon: string; score: number;
+    isMelee: boolean;
+  };
+  enemies?: Array<{
+    id: string | number; x: number; y: number; z: number; hp: number;
+    dx: number; dz: number; dist: number; angle: number;
+    screenX?: number; screenY?: number;
+  }>;
+  canvas?: { w: number; h: number };
+  gameOver?: boolean;
+  cameraMode?: string;
+  t?: number;
+}
+
 interface MacroApi {
-  /** Hold a key down for `ms` then release. Defaults to 100ms. */
   press: (key: string, ms?: number) => Promise<void>;
-  /** Send a key down event (no auto-release). */
   keyDown: (key: string) => void;
-  /** Send a key up event. */
   keyUp: (key: string) => void;
-  /** Single tap (down + up). */
   tap: (key: string) => Promise<void>;
-  /** Wait for `ms` milliseconds. */
   wait: (ms: number) => Promise<void>;
-  /** Move the cursor to absolute viewport coords (and dispatch mousemove). */
   move: (x: number, y: number) => void;
-  /** Aim the cursor relative to viewport center (radius is in pixels). */
   aim: (angleDeg: number, radius?: number) => void;
-  /** Click at viewport coords (defaults to current center). */
   click: (x?: number, y?: number, button?: number) => void;
-  /** Hold mouse button down for `ms` ms (defaults to 200ms left button). */
   fire: (ms?: number, button?: number) => Promise<void>;
-  /** Loop fn `times` times sequentially. */
   loop: (times: number, fn: (i: number) => Promise<void> | void) => Promise<void>;
-  /** Navigate to a path within the site (e.g. "/zombie"). */
   goto: (path: string) => void;
-  /** Returns true when the macro has been stopped externally. */
   isStopped: () => boolean;
-  /** Log a message back to the host. */
   log: MacroLogger;
-  /** Convenience: walk forward by holding W. */
   forward: (ms?: number) => Promise<void>;
-  /** Convenience: walk backward by holding S. */
   back: (ms?: number) => Promise<void>;
-  /** Convenience: strafe left (A). */
   left: (ms?: number) => Promise<void>;
-  /** Convenience: strafe right (D). */
   right: (ms?: number) => Promise<void>;
+  /** Read live game state published by the running gamemode. */
+  getState: () => GameStateSnapshot;
+  /** Closest living enemy, or null. */
+  nearestEnemy: () => any;
+  /** Aim the cursor at an enemy (canvas coords for 2D, angle for 3D). */
+  aimAt: (enemy: any) => void;
+  /** Aim at an enemy and fire for `ms` ms (auto reloads when empty). */
+  aimAtAndFire: (enemy: any, ms?: number) => Promise<void>;
+  /** Press R to reload. */
+  reload: () => Promise<void>;
 }
 
 const KEY_TO_CODE: Record<string, string> = {
