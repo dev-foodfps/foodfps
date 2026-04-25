@@ -1,0 +1,2 @@
+UPDATE public.feature_locks SET feature_key = 'mode_openworld' WHERE feature_key = 'mode_open_world';
+INSERT INTO public.feature_locks (feature_key, min_role, label) VALUES ('mode_openworld', 'beta_tester', 'Open World Mode') ON CONFLICT (feature_key) DO UPDATE SET min_role = EXCLUDED.min_role, label = EXCLUDED.label;
