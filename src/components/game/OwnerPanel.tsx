@@ -1160,10 +1160,24 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogContent className="max-w-5xl h-[90vh] flex flex-col p-0">
         <DialogHeader className="px-6 py-4 border-b bg-gradient-to-r from-amber-500/20 to-yellow-500/20">
-          <DialogTitle className="flex items-center gap-2">
-            <Crown className="w-6 h-6 text-yellow-500" />
-            Owner Panel
-          </DialogTitle>
+          <div className="flex items-center justify-between gap-2">
+            <DialogTitle className="flex items-center gap-2">
+              <Crown className="w-6 h-6 text-yellow-500" />
+              Owner Panel
+            </DialogTitle>
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-2"
+              onClick={() => {
+                onSetGameMode?.("openworld");
+                onClose();
+              }}
+            >
+              <Gamepad2 className="w-4 h-4" />
+              Launch Open World
+            </Button>
+          </div>
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
