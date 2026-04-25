@@ -921,6 +921,18 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     await (supabase.rpc as any)("add_player_currency", { _user_id: auth.user.id, _coins: 5, _gems: 0, _gold: 0 });
   }, []);
 
+  const handleEnemyHit = useCallback(() => {
+    setEnemiesVersion(v => v + 1);
+  }, []);
+  const handleEnemyKilled = useCallback((_e: Enemy) => {
+    setEnemiesVersion(v => v + 1);
+    toast.success("Enemy defeated!", { duration: 1200 });
+  }, []);
+  const [swingTick, setSwingTick] = useState(0);
+  const handleSwing = useCallback(() => {
+    setSwingTick(t => t + 1);
+  }, []);
+
   // Pointer-lock toggle + Esc handling
   useEffect(() => {
     const onClick = () => {
