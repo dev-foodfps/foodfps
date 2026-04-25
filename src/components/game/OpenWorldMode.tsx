@@ -252,25 +252,12 @@ const Ground = ({ texture }: { texture: THREE.Texture }) => (
   </mesh>
 );
 
-const SkyDome = () => {
-  const mat = useRef<THREE.ShaderMaterial>(null);
-  const uniforms = useRef({
-    topColor: { value: new THREE.Color("#87b8e8") },
-    bottomColor: { value: new THREE.Color("#dfe9c9") },
-  });
-  return (
-    <mesh>
-      <sphereGeometry args={[WORLD_SIZE * 1.8, 32, 16]} />
-      <shaderMaterial
-        ref={mat}
-        side={THREE.BackSide}
-        uniforms={uniforms.current}
-        vertexShader={`varying vec3 vWorld; void main(){ vWorld = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`}
-        fragmentShader={`varying vec3 vWorld; uniform vec3 topColor; uniform vec3 bottomColor; void main(){ float h = clamp(vWorld.y / 200.0, 0.0, 1.0); gl_FragColor = vec4(mix(bottomColor, topColor, h), 1.0); }`}
-      />
-    </mesh>
-  );
-};
+const SkyDome = ({ texture }: { texture: THREE.Texture }) => (
+  <mesh>
+    <sphereGeometry args={[WORLD_SIZE * 1.8, 32, 16]} />
+    <meshBasicMaterial map={texture} side={THREE.BackSide} fog={false} />
+  </mesh>
+);
 
 const WorldBoundary = ({ rockTex }: { rockTex: THREE.Texture }) => {
   const wallMat = (
