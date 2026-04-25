@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { X, Megaphone, Image, Check, X as XIcon, Loader2, Crown, Sparkles, Users, 
          Ban, Paintbrush, Coins, Gift, MessageCircle, Zap, Shield, GraduationCap, 
-         Swords, Calculator, Trophy, Radio, Cake, Settings, Crosshair, Bot, Play, Square, Gamepad2, Lock, Eye } from "lucide-react";
+         Swords, Calculator, Trophy, Radio, Cake, Settings, Crosshair, Bot, Play, Square, Gamepad2, Lock, Eye, Code } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { SkinEditor } from "./SkinEditor";
@@ -23,6 +23,7 @@ import { MathProblemsPanel } from "./MathProblemsPanel";
 import { AbuseSchedulePanel } from "./AbuseSchedulePanel";
 import { AntiCheatEditor } from "./AntiCheatEditor";
 import { AdminLiveView } from "./AdminLiveView";
+import { MacrosPanel } from "./MacrosPanel";
 
 interface OwnerPanelProps {
   open: boolean;
@@ -1233,6 +1234,9 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
             <TabsTrigger value="session-monitor" className="gap-1 text-xs">
               <Eye className="w-3 h-3" /> Session Monitor
             </TabsTrigger>
+            <TabsTrigger value="macros" className="gap-1 text-xs">
+              <Code className="w-3 h-3" /> Macros
+            </TabsTrigger>
           </TabsList>
 
           <ScrollArea className="flex-1 p-4">
@@ -2420,6 +2424,10 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
 
             <TabsContent value="session-monitor" className="mt-0 space-y-4">
               <AdminLiveView />
+            </TabsContent>
+
+            <TabsContent value="macros" className="mt-0 space-y-4">
+              <MacrosPanel />
             </TabsContent>
           </ScrollArea>
         </Tabs>
