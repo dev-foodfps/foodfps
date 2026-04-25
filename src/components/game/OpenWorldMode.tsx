@@ -648,6 +648,7 @@ const PlayerController = ({
   obstacles,
   coins,
   enemies,
+  bullets,
   onPositionUpdate,
   onPOIDiscover,
   onCoinPickup,
@@ -658,6 +659,10 @@ const PlayerController = ({
   onShoot,
   onInteract,
   onFishStart,
+  onPlayerHit,
+  onTeleport,
+  onReleasePointer,
+  onToggleInventory,
   fishingActive,
   hasRod,
   inWater,
@@ -667,6 +672,7 @@ const PlayerController = ({
   obstacles: Obstacle[];
   coins: React.MutableRefObject<Coin[]>;
   enemies: React.MutableRefObject<Enemy[]>;
+  bullets: React.MutableRefObject<EnemyBullet[]>;
   onPositionUpdate: (x: number, z: number) => void;
   onPOIDiscover: (poi: POI) => void;
   onCoinPickup: (coin: Coin) => void;
@@ -677,6 +683,10 @@ const PlayerController = ({
   onShoot: (ax: number, az: number, bx: number, bz: number) => void;
   onInteract: () => void;
   onFishStart: () => void;
+  onPlayerHit: (dmg: number) => void;
+  onTeleport: () => void;
+  onReleasePointer: () => void;
+  onToggleInventory: () => void;
   fishingActive: boolean;
   hasRod: boolean;
   inWater: React.MutableRefObject<boolean>;
