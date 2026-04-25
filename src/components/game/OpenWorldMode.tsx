@@ -102,6 +102,54 @@ function generateCoins(): Coin[] {
   return coins;
 }
 
+// ─── Enemies ───────────────────────────────────────────────────────────────
+interface Enemy {
+  id: string;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  hp: number;
+  maxHp: number;
+  knockbackT: number; // seconds remaining of knockback impulse
+  hitFlash: number;   // seconds of red flash remaining
+  alive: boolean;
+}
+
+function generateEnemies(): Enemy[] {
+  const enemies: Enemy[] = [];
+  let s = 0xE17EM1ES & 0xFFFFFFFF; // arbitrary seed
+  s = 0xE17E0001;
+  const rand = () => {
+    s |= 0; s = (s + 0x6D2B79F5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = 0; i < 12; i++) {
+    const x = (rand() * 2 - 1) * (WORLD_SIZE - 20);
+    const z = (rand() * 2 - 1) * (WORLD_SIZE - 20);
+    // Avoid spawning on top of spawn point
+    if (Math.hypot(x, z) < 15) { i--; continue; }
+    enemies.push({
+      id: `e_${i}`,
+      x, z,
+      vx: 0, vz: 0,
+      hp: 60, maxHp: 60,
+      knockbackT: 0, hitFlash: 0, alive: true,
+    });
+  }
+  return enemies;
+}
+
+const MELEE_RANGE = 3.2;
+const MELEE_ARC = Math.PI / 2.2; // ~82° cone
+const MELEE_DAMAGE = 35;
+const MELEE_KNOCKBACK = 12; // m/s impulse
+const MELEE_COOLDOWN = 0.45; // seconds between swings
+const MELEE_DURATION = 0.28; // seconds the swing animates
+
+
 // ─── Procedural textures ────────────────────────────────────────────────────
 function makeGroundTexture(): THREE.Texture {
   const c = document.createElement("canvas");
