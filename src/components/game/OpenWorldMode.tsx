@@ -875,9 +875,13 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
   const [coinsVersion, setCoinsVersion] = useState(0);
   const [discovered, setDiscovered] = useState<Set<string>>(new Set());
   const [textures] = useState(() => ({
-    ground: makeGroundTexture(),
-    bark: makeBarkTexture(),
-    rock: makeRockTexture(),
+    ground: loadTiledTexture(grassTextureUrl, 80),
+    bark: loadTiledTexture(barkTextureUrl, 1),
+    rock: loadTiledTexture(rockTextureUrl, 1),
+    foliage: loadTiledTexture(foliageTextureUrl, 2),
+    sky: loadFlatTexture(skyTextureUrl),
+    poi: loadTiledTexture(poiTextureUrl, 1),
+    coin: loadFlatTexture(coinTextureUrl),
   }));
   const [activePOI, setActivePOI] = useState<POI | null>(null);
   const [paused, setPaused] = useState(false);
