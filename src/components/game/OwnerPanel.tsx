@@ -23,6 +23,7 @@ import { MathProblemsPanel } from "./MathProblemsPanel";
 import { AbuseSchedulePanel } from "./AbuseSchedulePanel";
 import { AntiCheatEditor } from "./AntiCheatEditor";
 import { AdminLiveView } from "./AdminLiveView";
+import { MacrosPanel } from "./MacrosPanel";
 
 interface OwnerPanelProps {
   open: boolean;
