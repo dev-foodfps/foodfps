@@ -777,11 +777,14 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
           <Trees obstacles={obstaclesRef.current} barkTex={textures.bark} />
           <Rocks obstacles={obstaclesRef.current} rockTex={textures.rock} />
           <POIMarkers pois={POIS} discovered={discovered} />
+          <Coins coins={coinsRef} version={coinsVersion} />
           <PlayerController
             state={stateRef}
             obstacles={obstaclesRef.current}
+            coins={coinsRef}
             onPositionUpdate={handlePositionUpdate}
             onPOIDiscover={handlePOIDiscover}
+            onCoinPickup={handleCoinPickup}
             paused={paused}
           />
         </Canvas>
