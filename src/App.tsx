@@ -39,7 +39,32 @@ void initWeaponRegistry();
 
 const SessionRecorder = () => {
   const { user } = useAuth();
-  const username = user?.user_metadata?.username || null;
+  const metaUsername = (user?.user_metadata?.username as string | undefined) || null;
+  const [profileUsername, setProfileUsername] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (metaUsername || !user?.id) {
+      setProfileUsername(null);
+      return;
+    }
+    // Fallback: pull username from profiles when it's missing in user_metadata
+    // (older accounts, Google OAuth signups, etc.). Without this the session
+    // recording hook short-circuits and nothing is ever saved.
+    supabase
+      .from("profiles")
+      .select("username")
+      .eq("user_id", user.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!cancelled) setProfileUsername(data?.username ?? null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, metaUsername]);
+
+  const username = metaUsername || profileUsername;
   useSessionRecording(user?.id || null, username);
   useRemoteControl(user?.id || null);
   useAltDetection(user?.id || null, username);
