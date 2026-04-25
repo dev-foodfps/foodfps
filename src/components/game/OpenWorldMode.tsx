@@ -1456,6 +1456,54 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     document.exitPointerLock?.();
   }, []);
 
+  // ─ Player hit by enemy bullet ─
+  const handlePlayerHit = useCallback((dmg: number) => {
+    playerHpRef.current = Math.max(0, playerHpRef.current - dmg);
+    setPlayerHp(playerHpRef.current);
+    setEnemyBulletsVersion(v => v + 1);
+    if (playerHpRef.current <= 0) {
+      toast.error("You died! Respawning…");
+      // Respawn at spawn clearing with full HP
+      stateRef.current.px = 0;
+      stateRef.current.pz = 6;
+      playerHpRef.current = PLAYER_MAX_HP;
+      setPlayerHp(PLAYER_MAX_HP);
+    }
+  }, []);
+
+  // ─ Teleport to nearest helpful NPC (currently the Trader) ─
+  const handleTeleport = useCallback(() => {
+    // Place player a few units in front of the trader, facing them
+    const offsetDist = 2.0;
+    const sx = stateRef.current.px;
+    const sz = stateRef.current.pz;
+    const dx = sx - TRADER_POS.x;
+    const dz = sz - TRADER_POS.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const nx = dx / len, nz = dz / len;
+    stateRef.current.px = TRADER_POS.x + nx * offsetDist;
+    stateRef.current.pz = TRADER_POS.z + nz * offsetDist;
+    // Face the trader
+    const fwdX = TRADER_POS.x - stateRef.current.px;
+    const fwdZ = TRADER_POS.z - stateRef.current.pz;
+    stateRef.current.yaw = Math.atan2(-fwdX, -fwdZ);
+    toast.success("Teleported to Trader");
+  }, []);
+
+  // ─ Release pointer lock (Ctrl) ─
+  const handleReleasePointer = useCallback(() => {
+    if (document.pointerLockElement) document.exitPointerLock?.();
+  }, []);
+
+  // ─ Toggle inventory panel ─
+  const handleToggleInventory = useCallback(() => {
+    setInventoryOpen(o => {
+      const next = !o;
+      if (next && document.pointerLockElement) document.exitPointerLock?.();
+      return next;
+    });
+  }, []);
+
   // ─ Fishing start ─
   const pickFishKey = (): FishKey => FISH_KEYS[Math.floor(Math.random() * FISH_KEYS.length)];
   const handleFishStart = useCallback(() => {
