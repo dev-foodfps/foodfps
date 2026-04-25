@@ -82,6 +82,25 @@ function generateObstacles(): Obstacle[] {
   return obstacles;
 }
 
+interface Coin { id: string; x: number; z: number; collected: boolean; }
+
+function generateCoins(): Coin[] {
+  const coins: Coin[] = [];
+  let s = 0xBADF00D;
+  const rand = () => {
+    s |= 0; s = (s + 0x6D2B79F5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = 0; i < 30; i++) {
+    const x = (rand() * 2 - 1) * (WORLD_SIZE - 15);
+    const z = (rand() * 2 - 1) * (WORLD_SIZE - 15);
+    coins.push({ id: `coin_${i}`, x, z, collected: false });
+  }
+  return coins;
+}
+
 // ─── Procedural textures ────────────────────────────────────────────────────
 function makeGroundTexture(): THREE.Texture {
   const c = document.createElement("canvas");
