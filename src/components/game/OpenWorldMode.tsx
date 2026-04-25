@@ -468,7 +468,20 @@ const Tracers = ({ tracers, version }: { tracers: React.MutableRefObject<Tracer[
   );
 };
 
-const Rocks = ({ obstacles, rockTex }: { obstacles: Obstacle[]; rockTex: THREE.Texture }) => {
+// ─── Enemy bullets (visible projectiles) ──────────────────────────────────
+const EnemyBullets = ({ bullets, version }: { bullets: React.MutableRefObject<EnemyBullet[]>; version: number }) => {
+  void version;
+  return (
+    <group>
+      {bullets.current.map(b => (
+        <mesh key={b.id} position={[b.x, 1.4, b.z]}>
+          <sphereGeometry args={[0.14, 8, 8]} />
+          <meshStandardMaterial color="#ff5a2a" emissive="#ff3300" emissiveIntensity={1.5} />
+        </mesh>
+      ))}
+    </group>
+  );
+};
   const rocks = obstacles.filter(o => o.type === "rock");
   return (
     <group>
