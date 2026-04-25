@@ -1000,13 +1000,13 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
             shadow-mapSize={[1024, 1024]}
           />
           <hemisphereLight args={["#bfe1ff", "#3a4a25", 0.4]} />
-          <SkyDome />
+          <SkyDome texture={textures.sky} />
           <Ground texture={textures.ground} />
           <WorldBoundary rockTex={textures.rock} />
-          <Trees obstacles={obstaclesRef.current} barkTex={textures.bark} />
+          <Trees obstacles={obstaclesRef.current} barkTex={textures.bark} foliageTex={textures.foliage} />
           <Rocks obstacles={obstaclesRef.current} rockTex={textures.rock} />
-          <POIMarkers pois={POIS} discovered={discovered} />
-          <Coins coins={coinsRef} version={coinsVersion} />
+          <POIMarkers pois={POIS} discovered={discovered} poiTex={textures.poi} />
+          <Coins coins={coinsRef} version={coinsVersion} coinTex={textures.coin} />
           <Enemies enemies={enemiesRef} version={enemiesVersion} />
           <PlayerController
             state={stateRef}
