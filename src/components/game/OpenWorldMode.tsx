@@ -6,6 +6,30 @@ import { ArrowLeft, Compass } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import rockTextureUrl from "@/assets/openworld_rock.png";
+import grassTextureUrl from "@/assets/openworld_grass.png";
+import dirtTextureUrl from "@/assets/openworld_dirt.png";
+import barkTextureUrl from "@/assets/openworld_bark.png";
+import foliageTextureUrl from "@/assets/openworld_foliage.png";
+import skyTextureUrl from "@/assets/openworld_sky.png";
+import waterTextureUrl from "@/assets/openworld_water.png";
+import poiTextureUrl from "@/assets/openworld_poi.png";
+import coinTextureUrl from "@/assets/openworld_coin.png";
+
+function loadTiledTexture(url: string, repeat: number): THREE.Texture {
+  const loader = new THREE.TextureLoader();
+  const tex = loader.load(url);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat, repeat);
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function loadFlatTexture(url: string): THREE.Texture {
+  const loader = new THREE.TextureLoader();
+  const tex = loader.load(url);
+  tex.anisotropy = 8;
+  return tex;
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Open World Mode — Phase 1 MVP
@@ -228,25 +252,12 @@ const Ground = ({ texture }: { texture: THREE.Texture }) => (
   </mesh>
 );
 
-const SkyDome = () => {
-  const mat = useRef<THREE.ShaderMaterial>(null);
-  const uniforms = useRef({
-    topColor: { value: new THREE.Color("#87b8e8") },
-    bottomColor: { value: new THREE.Color("#dfe9c9") },
-  });
-  return (
-    <mesh>
-      <sphereGeometry args={[WORLD_SIZE * 1.8, 32, 16]} />
-      <shaderMaterial
-        ref={mat}
-        side={THREE.BackSide}
-        uniforms={uniforms.current}
-        vertexShader={`varying vec3 vWorld; void main(){ vWorld = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`}
-        fragmentShader={`varying vec3 vWorld; uniform vec3 topColor; uniform vec3 bottomColor; void main(){ float h = clamp(vWorld.y / 200.0, 0.0, 1.0); gl_FragColor = vec4(mix(bottomColor, topColor, h), 1.0); }`}
-      />
-    </mesh>
-  );
-};
+const SkyDome = ({ texture }: { texture: THREE.Texture }) => (
+  <mesh>
+    <sphereGeometry args={[WORLD_SIZE * 1.8, 32, 16]} />
+    <meshBasicMaterial map={texture} side={THREE.BackSide} fog={false} />
+  </mesh>
+);
 
 const WorldBoundary = ({ rockTex }: { rockTex: THREE.Texture }) => {
   const wallMat = (
@@ -274,7 +285,7 @@ const WorldBoundary = ({ rockTex }: { rockTex: THREE.Texture }) => {
   );
 };
 
-const Trees = ({ obstacles, barkTex }: { obstacles: Obstacle[]; barkTex: THREE.Texture }) => {
+const Trees = ({ obstacles, barkTex, foliageTex }: { obstacles: Obstacle[]; barkTex: THREE.Texture; foliageTex: THREE.Texture }) => {
   const trees = obstacles.filter(o => o.type === "tree");
   return (
     <group>
@@ -286,11 +297,11 @@ const Trees = ({ obstacles, barkTex }: { obstacles: Obstacle[]; barkTex: THREE.T
           </mesh>
           <mesh position={[0, t.height + 1.2, 0]} castShadow>
             <coneGeometry args={[t.radius * 3, 4, 8]} />
-            <meshStandardMaterial color="#2e6b2e" roughness={0.9} />
+            <meshStandardMaterial map={foliageTex} roughness={0.9} />
           </mesh>
           <mesh position={[0, t.height + 2.6, 0]} castShadow>
             <coneGeometry args={[t.radius * 2.2, 3, 8]} />
-            <meshStandardMaterial color="#3a8a3a" roughness={0.9} />
+            <meshStandardMaterial map={foliageTex} roughness={0.9} />
           </mesh>
         </group>
       ))}
@@ -312,7 +323,7 @@ const Rocks = ({ obstacles, rockTex }: { obstacles: Obstacle[]; rockTex: THREE.T
   );
 };
 
-const POIMarkers = ({ pois, discovered }: { pois: POI[]; discovered: Set<string> }) => (
+const POIMarkers = ({ pois, discovered, poiTex }: { pois: POI[]; discovered: Set<string>; poiTex: THREE.Texture }) => (
   <group>
     {pois.map(p => (
       <group key={p.id} position={[p.x, 0, p.z]}>
@@ -327,10 +338,14 @@ const POIMarkers = ({ pois, discovered }: { pois: POI[]; discovered: Set<string>
             opacity={discovered.has(p.id) ? 0.5 : 0.9}
           />
         </mesh>
-        {/* Pedestal */}
-        <mesh position={[0, 0.4, 0]} receiveShadow castShadow>
-          <cylinderGeometry args={[1.2, 1.5, 0.8, 16]} />
-          <meshStandardMaterial color="#a89a82" roughness={0.9} />
+        {/* Stone shrine pedestal */}
+        <mesh position={[0, 0.05, 0]} receiveShadow>
+          <boxGeometry args={[3.6, 0.1, 3.6]} />
+          <meshStandardMaterial map={poiTex} roughness={1} />
+        </mesh>
+        <mesh position={[0, 0.5, 0]} receiveShadow castShadow>
+          <cylinderGeometry args={[1.2, 1.5, 0.9, 16]} />
+          <meshStandardMaterial map={poiTex} roughness={1} />
         </mesh>
         {!discovered.has(p.id) && (
           <pointLight position={[0, 4, 0]} color={p.color} intensity={0.8} distance={20} />
@@ -340,20 +355,28 @@ const POIMarkers = ({ pois, discovered }: { pois: POI[]; discovered: Set<string>
   </group>
 );
 
-const Coins = ({ coins, version }: { coins: React.MutableRefObject<Coin[]>; version: number }) => {
+const Coins = ({ coins, version, coinTex }: { coins: React.MutableRefObject<Coin[]>; version: number; coinTex: THREE.Texture }) => {
   const groupRef = useRef<THREE.Group>(null);
   useFrame((_, dt) => {
     if (groupRef.current) groupRef.current.rotation.y += dt * 1.6;
   });
-  // version forces re-render when coins are collected
   void version;
   return (
     <group ref={groupRef}>
       {coins.current.filter(c => !c.collected).map(c => (
-        <group key={c.id} position={[c.x, 1.1, c.z]}>
+        <group key={c.id} position={[c.x, 1.1, c.z]} rotation={[Math.PI / 2, 0, 0]}>
           <mesh castShadow>
-            <cylinderGeometry args={[0.35, 0.35, 0.08, 16]} />
-            <meshStandardMaterial color="#ffd84d" emissive="#ffaa00" emissiveIntensity={0.5} metalness={0.7} roughness={0.3} />
+            <cylinderGeometry args={[0.4, 0.4, 0.08, 24]} />
+            <meshStandardMaterial color="#d4a84a" metalness={0.6} roughness={0.45} />
+          </mesh>
+          {/* Face with coin art */}
+          <mesh position={[0, 0.045, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.4, 24]} />
+            <meshStandardMaterial map={coinTex} metalness={0.4} roughness={0.5} emissive="#ffaa00" emissiveIntensity={0.15} />
+          </mesh>
+          <mesh position={[0, -0.045, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.4, 24]} />
+            <meshStandardMaterial map={coinTex} metalness={0.4} roughness={0.5} emissive="#ffaa00" emissiveIntensity={0.15} />
           </mesh>
           <pointLight color="#ffd84d" intensity={0.4} distance={3} />
         </group>
@@ -852,9 +875,13 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
   const [coinsVersion, setCoinsVersion] = useState(0);
   const [discovered, setDiscovered] = useState<Set<string>>(new Set());
   const [textures] = useState(() => ({
-    ground: makeGroundTexture(),
-    bark: makeBarkTexture(),
-    rock: makeRockTexture(),
+    ground: loadTiledTexture(grassTextureUrl, 80),
+    bark: loadTiledTexture(barkTextureUrl, 1),
+    rock: loadTiledTexture(rockTextureUrl, 1),
+    foliage: loadTiledTexture(foliageTextureUrl, 2),
+    sky: loadFlatTexture(skyTextureUrl),
+    poi: loadTiledTexture(poiTextureUrl, 1),
+    coin: loadFlatTexture(coinTextureUrl),
   }));
   const [activePOI, setActivePOI] = useState<POI | null>(null);
   const [paused, setPaused] = useState(false);
@@ -973,13 +1000,13 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
             shadow-mapSize={[1024, 1024]}
           />
           <hemisphereLight args={["#bfe1ff", "#3a4a25", 0.4]} />
-          <SkyDome />
+          <SkyDome texture={textures.sky} />
           <Ground texture={textures.ground} />
           <WorldBoundary rockTex={textures.rock} />
-          <Trees obstacles={obstaclesRef.current} barkTex={textures.bark} />
+          <Trees obstacles={obstaclesRef.current} barkTex={textures.bark} foliageTex={textures.foliage} />
           <Rocks obstacles={obstaclesRef.current} rockTex={textures.rock} />
-          <POIMarkers pois={POIS} discovered={discovered} />
-          <Coins coins={coinsRef} version={coinsVersion} />
+          <POIMarkers pois={POIS} discovered={discovered} poiTex={textures.poi} />
+          <Coins coins={coinsRef} version={coinsVersion} coinTex={textures.coin} />
           <Enemies enemies={enemiesRef} version={enemiesVersion} />
           <PlayerController
             state={stateRef}
