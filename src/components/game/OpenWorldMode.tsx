@@ -611,6 +611,13 @@ const PlayerController = ({
   onEnemyHit,
   onEnemyKilled,
   onSwing,
+  onTreeHit,
+  onShoot,
+  onInteract,
+  onFishStart,
+  fishingActive,
+  hasRod,
+  inWater,
   paused,
 }: {
   state: React.MutableRefObject<OpenWorldState>;
@@ -623,6 +630,13 @@ const PlayerController = ({
   onEnemyHit: () => void;
   onEnemyKilled: (e: Enemy) => void;
   onSwing: () => void;
+  onTreeHit: (treeIndex: number, broken: boolean) => void;
+  onShoot: (ax: number, az: number, bx: number, bz: number) => void;
+  onInteract: () => void;
+  onFishStart: () => void;
+  fishingActive: boolean;
+  hasRod: boolean;
+  inWater: React.MutableRefObject<boolean>;
   paused: boolean;
 }) => {
   const { camera, gl } = useThree();
@@ -640,16 +654,26 @@ const PlayerController = ({
     };
     const onKeyDown = (e: KeyboardEvent) => { state.current.keys[e.key.toLowerCase()] = true; };
     const onKeyUp = (e: KeyboardEvent) => { state.current.keys[e.key.toLowerCase()] = false; };
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.button === 0) state.current.keys["mouse0"] = true;
+    };
+    const onMouseUp = (e: MouseEvent) => {
+      if (e.button === 0) state.current.keys["mouse0"] = false;
+    };
 
     document.addEventListener("mousemove", onMove);
     document.addEventListener("pointerlockchange", onLockChange);
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("mouseup", onMouseUp);
     return () => {
       document.removeEventListener("mousemove", onMove);
       document.removeEventListener("pointerlockchange", onLockChange);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("mouseup", onMouseUp);
     };
   }, [gl, state]);
 
@@ -658,12 +682,24 @@ const PlayerController = ({
     let x = newX, z = newZ;
     // Try X first
     for (const o of obstacles) {
+      if (o.type === "tree" && o.alive === false) continue;
       const dx = x - o.x, dz = oldZ - o.z;
       if (dx * dx + dz * dz < (o.radius + PLAYER_RADIUS) ** 2) { x = oldX; break; }
     }
     for (const o of obstacles) {
+      if (o.type === "tree" && o.alive === false) continue;
       const dx = x - o.x, dz = z - o.z;
       if (dx * dx + dz * dz < (o.radius + PLAYER_RADIUS) ** 2) { z = oldZ; break; }
+    }
+    // Block player from walking into the lake
+    {
+      const dlx = x - LAKE_CENTER.x;
+      const dlz = z - LAKE_CENTER.z;
+      if (dlx * dlx + dlz * dlz < (LAKE_RADIUS + PLAYER_RADIUS - 0.2) ** 2) {
+        // Reject this step entirely — keep old position.
+        x = oldX;
+        z = oldZ;
+      }
     }
     // World boundary
     const lim = WORLD_SIZE - 1;
@@ -673,9 +709,23 @@ const PlayerController = ({
   };
 
   useFrame((_, dt) => {
-    if (paused) return;
+    if (paused || fishingActive) return;
     const s = state.current;
     const k = s.keys;
+
+    // Tree respawn pass (cheap; only re-enables after timer)
+    {
+      const now = performance.now();
+      for (const o of obstacles) {
+        if (o.type !== "tree") continue;
+        if (o.alive === false && o.respawnAt !== undefined && now >= o.respawnAt) {
+          o.alive = true;
+          o.hp = TREE_MAX_HP;
+          o.respawnAt = undefined;
+        }
+      }
+    }
+
     const sprint = k["shift"] ? SPRINT_MULT : 1;
     const speed = WALK_SPEED * sprint * dt;
 
@@ -717,6 +767,14 @@ const PlayerController = ({
       }
     }
 
+    // Lake-edge detection (set ref so React UI can read it without re-rendering each frame)
+    {
+      const dlx = s.px - LAKE_CENTER.x;
+      const dlz = s.pz - LAKE_CENTER.z;
+      const distLake = Math.hypot(dlx, dlz);
+      inWater.current = distLake < LAKE_RADIUS + 3 && distLake > LAKE_RADIUS - 0.5;
+    }
+
     // Coin pickup
     for (const c of coins.current) {
       if (c.collected) continue;
@@ -729,6 +787,28 @@ const PlayerController = ({
     // Melee timers
     if (s.meleeCooldown > 0) s.meleeCooldown -= dt;
     if (s.meleeT > 0) s.meleeT -= dt;
+    if (s.gunCooldown > 0) s.gunCooldown -= dt;
+
+    // ─ Interact (E) edge-triggered ─
+    {
+      const eDown = !!k["e"];
+      if (eDown && !s.prevE) {
+        // Trader range?
+        if (Math.hypot(s.px - TRADER_POS.x, s.pz - TRADER_POS.z) < INTERACT_RADIUS) {
+          onInteract();
+        }
+      }
+      s.prevE = eDown;
+    }
+
+    // ─ Fishing trigger (F) edge-triggered ─
+    {
+      const fDown = !!k["f"];
+      if (fDown && !s.prevF) {
+        if (hasRod && inWater.current) onFishStart();
+      }
+      s.prevF = fDown;
+    }
 
     // Trigger melee swing on Space (debounced via cooldown)
     if (k[" "] && s.meleeCooldown <= 0) {
@@ -766,6 +846,71 @@ const PlayerController = ({
         }
       }
       if (didHit) onEnemyHit();
+
+      // Also check for trees in melee cone
+      for (let ti = 0; ti < obstacles.length; ti++) {
+        const o = obstacles[ti];
+        if (o.type !== "tree" || o.alive === false) continue;
+        const dx = o.x - s.px;
+        const dz = o.z - s.pz;
+        const dist = Math.hypot(dx, dz);
+        if (dist > MELEE_RANGE) continue;
+        const dot = (dx / dist) * fX + (dz / dist) * fZ;
+        const angle = Math.acos(Math.max(-1, Math.min(1, dot)));
+        if (angle > MELEE_ARC) continue;
+        // Damage tree
+        o.hp = (o.hp ?? TREE_MAX_HP) - 1;
+        if (o.hp <= 0) {
+          o.alive = false;
+          o.respawnAt = performance.now() + TREE_RESPAWN_MS;
+          onTreeHit(ti, true);
+        } else {
+          onTreeHit(ti, false);
+        }
+      }
+    }
+
+    // ─ Gun fire (left mouse, edge-triggered through cooldown) ─
+    if (k["mouse0"] && s.gunCooldown <= 0 && s.pointerLocked) {
+      s.gunCooldown = GUN_COOLDOWN;
+      const fX = -Math.sin(s.yaw);
+      const fZ = -Math.cos(s.yaw);
+      // Hitscan: find nearest enemy along ray within GUN_RANGE
+      let bestT = GUN_RANGE;
+      let bestEnemy: Enemy | null = null;
+      for (const e of enemies.current) {
+        if (!e.alive) continue;
+        const dx = e.x - s.px;
+        const dz = e.z - s.pz;
+        // project onto ray direction
+        const t = dx * fX + dz * fZ;
+        if (t <= 0 || t > bestT) continue;
+        // perpendicular distance
+        const px = s.px + fX * t;
+        const pz = s.pz + fZ * t;
+        const perp = Math.hypot(e.x - px, e.z - pz);
+        if (perp > 0.6) continue;
+        bestT = t;
+        bestEnemy = e;
+      }
+      const endX = s.px + fX * bestT;
+      const endZ = s.pz + fZ * bestT;
+      onShoot(s.px, s.pz, endX, endZ);
+      if (bestEnemy) {
+        bestEnemy.hp -= GUN_DAMAGE;
+        bestEnemy.hitFlash = 0.18;
+        const dx = bestEnemy.x - s.px;
+        const dz = bestEnemy.z - s.pz;
+        const dlen = Math.hypot(dx, dz) || 1;
+        bestEnemy.vx = (dx / dlen) * (MELEE_KNOCKBACK * 0.6);
+        bestEnemy.vz = (dz / dlen) * (MELEE_KNOCKBACK * 0.6);
+        bestEnemy.knockbackT = 0.2;
+        if (bestEnemy.hp <= 0) {
+          bestEnemy.alive = false;
+          onEnemyKilled(bestEnemy);
+        }
+        onEnemyHit();
+      }
     }
 
     // Update enemy physics (knockback decay + collision against obstacles & boundary)
