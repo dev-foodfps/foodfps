@@ -648,8 +648,8 @@ const PlayerController = ({
 
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
-      // Always allow looking around — works whether pointer is locked or free.
-      const sens = 0.0022;
+      if (!state.current.pointerLocked) return;
+      const sens: number = 0.0022;
       state.current.yaw -= e.movementX * sens;
       state.current.pitch -= e.movementY * sens;
       state.current.pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, state.current.pitch));
