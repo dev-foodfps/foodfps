@@ -1716,14 +1716,25 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
 
       {/* Top bar */}
       <div className="absolute top-4 left-4 right-4 flex items-center justify-between pointer-events-none">
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={onBack}
-          className="pointer-events-auto gap-2"
-        >
-          <ArrowLeft className="w-4 h-4" /> Back
-        </Button>
+        <div className="flex items-center gap-2 pointer-events-auto">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={onBack}
+            className="gap-2"
+          >
+            <ArrowLeft className="w-4 h-4" /> Back
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setInventoryOpen(o => !o)}
+            className="gap-2"
+            title="Inventory (I)"
+          >
+            <Backpack className="w-4 h-4" /> Inventory
+          </Button>
+        </div>
         <div className="bg-background/85 backdrop-blur px-4 py-2 rounded-lg border border-border pointer-events-auto">
           <div className="flex items-center gap-3 text-sm font-medium">
             <span className="flex items-center gap-2">
@@ -1737,6 +1748,22 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
             <span className="text-muted-foreground">·</span>
             <span title="Fish">🐟 {fish}</span>
             {hasRod && <><span className="text-muted-foreground">·</span><span title="Fishing Rod">🎣</span></>}
+          </div>
+        </div>
+      </div>
+
+      {/* Player HP bar (bottom-left) */}
+      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 pointer-events-none">
+        <div className="bg-background/85 backdrop-blur px-3 py-2 rounded-lg border border-border w-64">
+          <div className="flex items-center justify-between text-xs font-medium mb-1">
+            <span>❤️ HP</span>
+            <span>{playerHp} / {PLAYER_MAX_HP}</span>
+          </div>
+          <div className="h-2 w-full rounded bg-muted overflow-hidden">
+            <div
+              className="h-full bg-red-500 transition-all"
+              style={{ width: `${(playerHp / PLAYER_MAX_HP) * 100}%` }}
+            />
           </div>
         </div>
       </div>
