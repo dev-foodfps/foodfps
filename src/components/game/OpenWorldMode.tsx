@@ -876,7 +876,7 @@ const PlayerController = ({
     }
 
     // ─ Gun fire (left mouse, edge-triggered through cooldown) ─
-    if (k["mouse0"] && s.gunCooldown <= 0) {
+    if (k["mouse0"] && s.gunCooldown <= 0 && s.pointerLocked) {
       s.gunCooldown = GUN_COOLDOWN;
       const fX = -Math.sin(s.yaw);
       const fZ = -Math.cos(s.yaw);
