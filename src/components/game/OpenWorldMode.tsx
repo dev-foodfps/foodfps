@@ -1038,8 +1038,10 @@ const PlayerController = ({
         }
         if (!blocked) {
           const nx = dxp / distP, nz = dzp / distP;
+          const ctr = (bullets.current as any);
+          ctr._idCounter = (ctr._idCounter ?? 0) + 1;
           bullets.current.push({
-            id: ++(bullets.current as any)._idCounter || (((bullets.current as any)._idCounter = 1)),
+            id: ctr._idCounter,
             x: e.x + nx * 0.6,
             z: e.z + nz * 0.6,
             vx: nx * ENEMY_BULLET_SPEED,
