@@ -312,15 +312,16 @@ const WorldBoundary = ({ rockTex }: { rockTex: THREE.Texture }) => {
   );
 };
 
-const Trees = ({ obstacles, barkTex, foliageTex }: { obstacles: Obstacle[]; barkTex: THREE.Texture; foliageTex: THREE.Texture }) => {
-  const trees = obstacles.filter(o => o.type === "tree");
+const Trees = ({ obstacles, barkTex, foliageTex, version }: { obstacles: Obstacle[]; barkTex: THREE.Texture; foliageTex: THREE.Texture; version: number }) => {
+  void version;
+  const trees = obstacles.filter(o => o.type === "tree" && o.alive !== false);
   return (
     <group>
       {trees.map((t, i) => (
-        <group key={`t${i}`} position={[t.x, 0, t.z]}>
+        <group key={`t_${t.x.toFixed(2)}_${t.z.toFixed(2)}`} position={[t.x, 0, t.z]}>
           <mesh position={[0, t.height / 2, 0]} castShadow>
             <cylinderGeometry args={[t.radius * 0.6, t.radius * 0.8, t.height, 8]} />
-            <meshStandardMaterial map={barkTex} roughness={1} />
+            <meshStandardMaterial map={barkTex} roughness={1} color={(t.hp ?? TREE_MAX_HP) < TREE_MAX_HP ? "#c98a5a" : "#ffffff"} />
           </mesh>
           <mesh position={[0, t.height + 1.2, 0]} castShadow>
             <coneGeometry args={[t.radius * 3, 4, 8]} />
@@ -330,8 +331,119 @@ const Trees = ({ obstacles, barkTex, foliageTex }: { obstacles: Obstacle[]; bark
             <coneGeometry args={[t.radius * 2.2, 3, 8]} />
             <meshStandardMaterial map={foliageTex} roughness={0.9} />
           </mesh>
+          {(t.hp ?? TREE_MAX_HP) < TREE_MAX_HP && (
+            <>
+              <mesh position={[0, t.height + 4.4, 0]}>
+                <planeGeometry args={[1.2, 0.14]} />
+                <meshBasicMaterial color="#330000" />
+              </mesh>
+              <mesh
+                position={[
+                  -0.6 + ((t.hp ?? TREE_MAX_HP) / TREE_MAX_HP) * 0.6,
+                  t.height + 4.4,
+                  0.001,
+                ]}
+              >
+                <planeGeometry args={[Math.max(0.01, ((t.hp ?? TREE_MAX_HP) / TREE_MAX_HP) * 1.2), 0.1]} />
+                <meshBasicMaterial color="#22dd44" />
+              </mesh>
+            </>
+          )}
         </group>
       ))}
+    </group>
+  );
+};
+
+// ─── Lake (water surface) ──────────────────────────────────────────────────
+const Lake = ({ texture }: { texture: THREE.Texture }) => {
+  const matRef = useRef<THREE.MeshStandardMaterial>(null);
+  useFrame((_, dt) => {
+    if (!matRef.current) return;
+    const tex = matRef.current.map;
+    if (tex) {
+      tex.offset.x += dt * 0.02;
+      tex.offset.y += dt * 0.015;
+    }
+  });
+  // Make a tiled, scrolling water plane
+  const tex = texture.clone();
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 6);
+  return (
+    <mesh
+      rotation={[-Math.PI / 2, 0, 0]}
+      position={[LAKE_CENTER.x, 0.05, LAKE_CENTER.z]}
+      receiveShadow
+    >
+      <circleGeometry args={[LAKE_RADIUS, 48]} />
+      <meshStandardMaterial
+        ref={matRef}
+        map={tex}
+        transparent
+        opacity={0.85}
+        color="#6fb6d8"
+        roughness={0.4}
+        metalness={0.2}
+      />
+    </mesh>
+  );
+};
+
+// ─── Trader NPC ───────────────────────────────────────────────────────────
+const TraderNPC = () => {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(() => {
+    if (!ref.current) return;
+    ref.current.position.y = 0.0 + Math.sin(performance.now() * 0.002) * 0.05;
+  });
+  return (
+    <group ref={ref} position={[TRADER_POS.x, 0, TRADER_POS.z]}>
+      {/* Body */}
+      <mesh position={[0, 1.0, 0]} castShadow>
+        <capsuleGeometry args={[0.4, 1.1, 6, 12]} />
+        <meshStandardMaterial color="#5b3b87" roughness={0.7} />
+      </mesh>
+      {/* Head */}
+      <mesh position={[0, 1.95, 0]} castShadow>
+        <sphereGeometry args={[0.32, 14, 12]} />
+        <meshStandardMaterial color="#e0bfa0" roughness={0.7} />
+      </mesh>
+      {/* Hat */}
+      <mesh position={[0, 2.28, 0]} castShadow>
+        <coneGeometry args={[0.42, 0.55, 16]} />
+        <meshStandardMaterial color="#3a7a3a" roughness={0.7} />
+      </mesh>
+      {/* Floating "!" beacon */}
+      <mesh position={[0, 2.95, 0]}>
+        <sphereGeometry args={[0.16, 12, 10]} />
+        <meshStandardMaterial color="#ffd84d" emissive="#ffd84d" emissiveIntensity={1.2} />
+      </mesh>
+      <pointLight color="#ffd84d" intensity={0.7} distance={6} position={[0, 2.5, 0]} />
+    </group>
+  );
+};
+
+// ─── Bullet tracer (visual only — hit resolved instantly in controller) ───
+interface Tracer { id: number; ax: number; az: number; bx: number; bz: number; t: number; }
+const Tracers = ({ tracers, version }: { tracers: React.MutableRefObject<Tracer[]>; version: number }) => {
+  void version;
+  return (
+    <group>
+      {tracers.current.map(tr => {
+        const dx = tr.bx - tr.ax;
+        const dz = tr.bz - tr.az;
+        const len = Math.hypot(dx, dz);
+        const yaw = Math.atan2(dx, dz);
+        return (
+          <group key={tr.id} position={[(tr.ax + tr.bx) / 2, 1.4, (tr.az + tr.bz) / 2]} rotation={[0, yaw, 0]}>
+            <mesh>
+              <boxGeometry args={[0.05, 0.05, len]} />
+              <meshBasicMaterial color="#fff8a6" transparent opacity={Math.max(0, tr.t)} />
+            </mesh>
+          </group>
+        );
+      })}
     </group>
   );
 };
