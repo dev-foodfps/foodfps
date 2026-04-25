@@ -495,7 +495,104 @@ const Minimap = ({
   );
 };
 
-// ─── Main component ────────────────────────────────────────────────────────
+// ─── Compass strip (HTML overlay) ──────────────────────────────────────────
+const CompassStrip = ({
+  state,
+  discovered,
+}: {
+  state: React.MutableRefObject<OpenWorldState>;
+  discovered: Set<string>;
+}) => {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const W = 360, H = 36;
+
+  useEffect(() => {
+    let raf = 0;
+    const draw = () => {
+      const c = ref.current;
+      if (!c) { raf = requestAnimationFrame(draw); return; }
+      const ctx = c.getContext("2d")!;
+      ctx.clearRect(0, 0, W, H);
+      // background
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = "rgba(255,255,255,0.25)";
+      ctx.strokeRect(0.5, 0.5, W - 1, H - 1);
+
+      // Player yaw — 0 means facing -Z (north). Map yaw to bearing degrees.
+      // Compass shows 90° field of view across the strip.
+      const yaw = state.current.yaw;
+      const fov = Math.PI / 2; // 90°
+      const headingFromYaw = (y: number) => {
+        // Convert yaw (rad, 0=N, increases CCW) to bearing degrees (0=N, CW)
+        let deg = -y * (180 / Math.PI);
+        deg = ((deg % 360) + 360) % 360;
+        return deg;
+      };
+      const heading = headingFromYaw(yaw);
+
+      // Cardinal markers
+      const cardinals = [
+        { deg: 0, label: "N" },
+        { deg: 45, label: "NE" },
+        { deg: 90, label: "E" },
+        { deg: 135, label: "SE" },
+        { deg: 180, label: "S" },
+        { deg: 225, label: "SW" },
+        { deg: 270, label: "W" },
+        { deg: 315, label: "NW" },
+      ];
+      ctx.font = "bold 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (const c1 of cardinals) {
+        let delta = ((c1.deg - heading + 540) % 360) - 180;
+        if (Math.abs(delta) > (fov * 180 / Math.PI) / 2 + 5) continue;
+        const x = W / 2 + (delta / (fov * 180 / Math.PI)) * W;
+        ctx.fillStyle = c1.label === "N" ? "#ff7a7a" : "#fff";
+        ctx.fillText(c1.label, x, H / 2 + 2);
+        ctx.fillStyle = "rgba(255,255,255,0.4)";
+        ctx.fillRect(x - 0.5, 0, 1, 6);
+      }
+
+      // POI markers (only discovered ones, to avoid spoiling)
+      for (const p of POIS) {
+        if (!discovered.has(p.id)) continue;
+        const dx = p.x - state.current.px;
+        const dz = p.z - state.current.pz;
+        // bearing 0=N (toward -Z), increases CW
+        let bearing = Math.atan2(dx, -dz) * (180 / Math.PI);
+        bearing = ((bearing % 360) + 360) % 360;
+        let delta = ((bearing - heading + 540) % 360) - 180;
+        if (Math.abs(delta) > (fov * 180 / Math.PI) / 2) continue;
+        const x = W / 2 + (delta / (fov * 180 / Math.PI)) * W;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.moveTo(x, H - 4);
+        ctx.lineTo(x - 4, H - 12);
+        ctx.lineTo(x + 4, H - 12);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Center notch
+      ctx.fillStyle = "#ffeb3b";
+      ctx.fillRect(W / 2 - 1, 0, 2, 8);
+
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [state, discovered]);
+
+  return (
+    <div className="absolute top-20 left-1/2 -translate-x-1/2 pointer-events-none">
+      <canvas ref={ref} width={W} height={H} className="rounded shadow-lg" />
+    </div>
+  );
+};
+
+
 export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModeProps) => {
   const obstaclesRef = useRef<Obstacle[]>(generateObstacles());
   const stateRef = useRef<OpenWorldState>({
