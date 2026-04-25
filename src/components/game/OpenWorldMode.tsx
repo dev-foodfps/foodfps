@@ -201,10 +201,9 @@ const SkyDome = () => {
   );
 };
 
-const WorldBoundary = () => {
-  // Visual stone wall around the world so players see they hit a boundary.
+const WorldBoundary = ({ rockTex }: { rockTex: THREE.Texture }) => {
   const wallMat = (
-    <meshStandardMaterial color="#7c6650" roughness={0.95} />
+    <meshStandardMaterial map={rockTex} roughness={1} />
   );
   return (
     <group>
