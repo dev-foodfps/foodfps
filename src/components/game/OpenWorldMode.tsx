@@ -559,6 +559,77 @@ const PlayerController = ({
         onCoinPickup(c);
       }
     }
+
+    // Melee timers
+    if (s.meleeCooldown > 0) s.meleeCooldown -= dt;
+    if (s.meleeT > 0) s.meleeT -= dt;
+
+    // Trigger melee swing on Space (debounced via cooldown)
+    if (k[" "] && s.meleeCooldown <= 0) {
+      s.meleeCooldown = MELEE_COOLDOWN;
+      s.meleeT = MELEE_DURATION;
+      s.swingStartedAt = performance.now();
+      onSwing();
+
+      // Resolve hits: enemies in front cone & within range
+      const fX = -Math.sin(s.yaw);
+      const fZ = -Math.cos(s.yaw);
+      let didHit = false;
+      for (const e of enemies.current) {
+        if (!e.alive) continue;
+        const dx = e.x - s.px;
+        const dz = e.z - s.pz;
+        const dist = Math.hypot(dx, dz);
+        if (dist > MELEE_RANGE) continue;
+        const dot = (dx / dist) * fX + (dz / dist) * fZ;
+        const angle = Math.acos(Math.max(-1, Math.min(1, dot)));
+        if (angle > MELEE_ARC) continue;
+        // Hit!
+        e.hp -= MELEE_DAMAGE;
+        e.hitFlash = 0.18;
+        // Knockback away from player along (dx, dz)
+        const nx = dx / (dist || 1);
+        const nz = dz / (dist || 1);
+        e.vx = nx * MELEE_KNOCKBACK;
+        e.vz = nz * MELEE_KNOCKBACK;
+        e.knockbackT = 0.25;
+        didHit = true;
+        if (e.hp <= 0) {
+          e.alive = false;
+          onEnemyKilled(e);
+        }
+      }
+      if (didHit) onEnemyHit();
+    }
+
+    // Update enemy physics (knockback decay + collision against obstacles & boundary)
+    for (const e of enemies.current) {
+      if (!e.alive) continue;
+      if (e.hitFlash > 0) e.hitFlash -= dt;
+      if (e.knockbackT > 0) {
+        e.knockbackT -= dt;
+        const stepX = e.vx * dt;
+        const stepZ = e.vz * dt;
+        const tryX = e.x + stepX;
+        const tryZ = e.z + stepZ;
+        // Obstacle collision (axis slide)
+        let nx = tryX, nz = tryZ;
+        for (const o of obstacles) {
+          const ddx = nx - o.x, ddz = e.z - o.z;
+          if (ddx * ddx + ddz * ddz < (o.radius + 0.5) ** 2) { nx = e.x; e.vx = 0; break; }
+        }
+        for (const o of obstacles) {
+          const ddx = nx - o.x, ddz = nz - o.z;
+          if (ddx * ddx + ddz * ddz < (o.radius + 0.5) ** 2) { nz = e.z; e.vz = 0; break; }
+        }
+        const lim = WORLD_SIZE - 1;
+        e.x = Math.max(-lim, Math.min(lim, nx));
+        e.z = Math.max(-lim, Math.min(lim, nz));
+        // Friction
+        e.vx *= 0.85;
+        e.vz *= 0.85;
+      }
+    }
   });
 
   return null;
