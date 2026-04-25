@@ -704,6 +704,10 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
       w.__foodfps.t = g.time;
     } catch {}
 
+    // FPS footstep bob phase advance (only when moving on ground).
+    const movingNow = !!(g.keys["w"] || g.keys["a"] || g.keys["s"] || g.keys["d"]);
+    if (movingNow) g.bobPhase += dt * 9; // ~1.4 Hz cadence
+
     if (p.hp <= 0 && !g.godMode) {
       if (!g.gameOver) { g.gameOver = true; onStateChange(); }
       updateCamera();
