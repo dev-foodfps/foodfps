@@ -323,7 +323,7 @@ const Rocks = ({ obstacles, rockTex }: { obstacles: Obstacle[]; rockTex: THREE.T
   );
 };
 
-const POIMarkers = ({ pois, discovered }: { pois: POI[]; discovered: Set<string> }) => (
+const POIMarkers = ({ pois, discovered, poiTex }: { pois: POI[]; discovered: Set<string>; poiTex: THREE.Texture }) => (
   <group>
     {pois.map(p => (
       <group key={p.id} position={[p.x, 0, p.z]}>
@@ -338,10 +338,14 @@ const POIMarkers = ({ pois, discovered }: { pois: POI[]; discovered: Set<string>
             opacity={discovered.has(p.id) ? 0.5 : 0.9}
           />
         </mesh>
-        {/* Pedestal */}
-        <mesh position={[0, 0.4, 0]} receiveShadow castShadow>
-          <cylinderGeometry args={[1.2, 1.5, 0.8, 16]} />
-          <meshStandardMaterial color="#a89a82" roughness={0.9} />
+        {/* Stone shrine pedestal */}
+        <mesh position={[0, 0.05, 0]} receiveShadow>
+          <boxGeometry args={[3.6, 0.1, 3.6]} />
+          <meshStandardMaterial map={poiTex} roughness={1} />
+        </mesh>
+        <mesh position={[0, 0.5, 0]} receiveShadow castShadow>
+          <cylinderGeometry args={[1.2, 1.5, 0.9, 16]} />
+          <meshStandardMaterial map={poiTex} roughness={1} />
         </mesh>
         {!discovered.has(p.id) && (
           <pointLight position={[0, 4, 0]} color={p.color} intensity={0.8} distance={20} />
