@@ -211,6 +211,57 @@ export function runMacro(source: string, log: MacroLogger): MacroHandle {
     back: async (ms = 500) => api.press("s", ms),
     left: async (ms = 500) => api.press("a", ms),
     right: async (ms = 500) => api.press("d", ms),
+    getState: () => ((window as any).__foodfps as GameStateSnapshot) || {},
+    nearestEnemy: () => {
+      const s = ((window as any).__foodfps as GameStateSnapshot) || {};
+      if (!s.enemies || s.enemies.length === 0) return null;
+      let best: any = null;
+      let bestD = Infinity;
+      for (const e of s.enemies) {
+        if (e.hp <= 0) continue;
+        if (e.dist < bestD) { bestD = e.dist; best = e; }
+      }
+      return best;
+    },
+    aimAt: (enemy: any) => {
+      if (stopped || !enemy) return;
+      const s = ((window as any).__foodfps as GameStateSnapshot) || {};
+      // 2D mode: convert canvas coords -> screen coords using <canvas> rect.
+      if (s.mode === "2d-canvas" && enemy.screenX != null) {
+        const canvas = document.querySelector("canvas") as HTMLCanvasElement | null;
+        if (canvas) {
+          const rect = canvas.getBoundingClientRect();
+          const sx = rect.left + (enemy.screenX / (s.canvas?.w || rect.width)) * rect.width;
+          const sy = rect.top + (enemy.screenY / (s.canvas?.h || rect.height)) * rect.height;
+          dispatchMouse("mousemove", sx, sy);
+          return;
+        }
+      }
+      // 3D mode (or fallback): aim by angle from screen center.
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight / 2;
+      const rad = (enemy.angle * Math.PI) / 180;
+      const r = 250;
+      dispatchMouse("mousemove", cx + Math.cos(rad) * r, cy + Math.sin(rad) * r);
+    },
+    aimAtAndFire: async (enemy: any, ms = 150) => {
+      if (stopped || !enemy) return;
+      api.aimAt(enemy);
+      await sleep(20);
+      const s = ((window as any).__foodfps as GameStateSnapshot) || {};
+      if (s.player && !s.player.isMelee && s.player.ammo <= 0 && s.player.maxAmmo < 999) {
+        await api.reload();
+        return;
+      }
+      await api.fire(ms);
+    },
+    reload: async () => {
+      if (stopped) return;
+      dispatchKey("keydown", "r");
+      await sleep(40);
+      dispatchKey("keyup", "r");
+      await sleep(400);
+    },
   };
 
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor as any;
@@ -220,11 +271,13 @@ export function runMacro(source: string, log: MacroLogger): MacroHandle {
       const fn = new AsyncFunction(
         "press", "keyDown", "keyUp", "tap", "wait", "move", "aim", "click",
         "fire", "loop", "goto", "isStopped", "log", "forward", "back", "left", "right",
+        "getState", "nearestEnemy", "aimAt", "aimAtAndFire", "reload",
         source,
       );
       await fn(
         api.press, api.keyDown, api.keyUp, api.tap, api.wait, api.move, api.aim, api.click,
         api.fire, api.loop, api.goto, api.isStopped, api.log, api.forward, api.back, api.left, api.right,
+        api.getState, api.nearestEnemy, api.aimAt, api.aimAtAndFire, api.reload,
       );
       if (!stopped) log("✅ Macro finished.");
     } catch (err) {
