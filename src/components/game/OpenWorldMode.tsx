@@ -1468,11 +1468,14 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
           <SkyDome texture={textures.sky} />
           <Ground texture={textures.ground} />
           <WorldBoundary rockTex={textures.rock} />
-          <Trees obstacles={obstaclesRef.current} barkTex={textures.bark} foliageTex={textures.foliage} />
+          <Trees obstacles={obstaclesRef.current} barkTex={textures.bark} foliageTex={textures.foliage} version={treesVersion} />
           <Rocks obstacles={obstaclesRef.current} rockTex={textures.rock} />
           <POIMarkers pois={POIS} discovered={discovered} poiTex={textures.poi} />
           <Coins coins={coinsRef} version={coinsVersion} coinTex={textures.coin} />
           <Enemies enemies={enemiesRef} version={enemiesVersion} />
+          <Lake texture={textures.water} />
+          <TraderNPC />
+          <Tracers tracers={tracersRef} version={tracersVersion} />
           <PlayerController
             state={stateRef}
             obstacles={obstaclesRef.current}
@@ -1484,6 +1487,13 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
             onEnemyHit={handleEnemyHit}
             onEnemyKilled={handleEnemyKilled}
             onSwing={handleSwing}
+            onTreeHit={handleTreeHit}
+            onShoot={handleShoot}
+            onInteract={handleInteract}
+            onFishStart={handleFishStart}
+            fishingActive={!!fishingState?.active || traderOpen}
+            hasRod={hasRod}
+            inWater={inWaterRef}
             paused={paused}
           />
         </Canvas>
@@ -1507,6 +1517,11 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
             </span>
             <span className="text-muted-foreground">·</span>
             <span className="text-yellow-500">🪙 {coinsCollected}</span>
+            <span className="text-muted-foreground">·</span>
+            <span title="Wood">🪵 {wood}</span>
+            <span className="text-muted-foreground">·</span>
+            <span title="Fish">🐟 {fish}</span>
+            {hasRod && <><span className="text-muted-foreground">·</span><span title="Fishing Rod">🎣</span></>}
           </div>
         </div>
       </div>
@@ -1560,6 +1575,9 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
               <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">WASD</kbd> Move</div>
               <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">Shift</kbd> Sprint</div>
               <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">Space</kbd> Melee swing</div>
+              <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">Left Click</kbd> Shoot gun</div>
+              <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">E</kbd> Interact (Trader)</div>
+              <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">F</kbd> Fish (rod required)</div>
               <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">Mouse</kbd> Look</div>
               <div><kbd className="px-1.5 py-0.5 bg-muted rounded">Esc</kbd> Pause</div>
             </div>
@@ -1574,6 +1592,130 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
           </div>
         </div>
       )}
+
+      {/* Trader Dialog */}
+      {traderOpen && (
+        <div className="absolute inset-0 bg-black/60 flex items-center justify-center z-50">
+          <div className="bg-card border border-border rounded-xl p-6 w-full max-w-md space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="text-xl font-bold">🧙 Trader</div>
+              <Button size="sm" variant="ghost" onClick={() => setTraderOpen(false)}>Close</Button>
+            </div>
+            <div className="text-xs text-muted-foreground">Wallet: 🪙 {walletCoins}</div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between p-3 rounded-lg bg-muted/40">
+                <div>
+                  <div className="font-medium">Fishing Rod</div>
+                  <div className="text-xs text-muted-foreground">Required to fish at the lake.</div>
+                </div>
+                <Button size="sm" disabled={hasRod || walletCoins < ROD_PRICE} onClick={buyRod}>
+                  {hasRod ? "Owned" : `Buy · 🪙 ${ROD_PRICE}`}
+                </Button>
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-lg bg-muted/40">
+                <div>
+                  <div className="font-medium">Sell Wood</div>
+                  <div className="text-xs text-muted-foreground">{wood} × 🪵 = 🪙 {wood * WOOD_SELL_PRICE}</div>
+                </div>
+                <Button size="sm" disabled={wood <= 0} onClick={sellWood}>Sell all</Button>
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-lg bg-muted/40">
+                <div>
+                  <div className="font-medium">Sell Fish</div>
+                  <div className="text-xs text-muted-foreground">{fish} × 🐟 = 🪙 {fish * FISH_SELL_PRICE}</div>
+                </div>
+                <Button size="sm" disabled={fish <= 0} onClick={sellFish}>Sell all</Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Fishing Minigame Overlay */}
+      {fishingState?.active && (
+        <div className="absolute inset-0 bg-black/60 flex items-center justify-center z-50">
+          <div className="bg-card border border-border rounded-xl p-6 w-full max-w-sm space-y-4 text-center">
+            <div className="text-xl font-bold">🎣 Reel It In</div>
+            <div className="text-sm text-muted-foreground">
+              Press the matching arrow key in time! ({fishingState.successes}/{FISH_STEPS})
+            </div>
+            <div className="text-7xl select-none">
+              {fishingState.currentKey === "arrowup" && "↑"}
+              {fishingState.currentKey === "arrowdown" && "↓"}
+              {fishingState.currentKey === "arrowleft" && "←"}
+              {fishingState.currentKey === "arrowright" && "→"}
+            </div>
+            <FishingTimerBar deadlineAt={fishingState.deadlineAt} windowMs={FISH_WINDOW_MS} />
+            <div className="flex justify-center gap-1">
+              {Array.from({ length: FISH_STEPS }).map((_, i) => (
+                <div
+                  key={i}
+                  className={`w-3 h-3 rounded-full ${
+                    i < fishingState.successes
+                      ? "bg-green-500"
+                      : i < fishingState.step
+                        ? "bg-red-500"
+                        : "bg-muted"
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Contextual prompts */}
+      <ContextPrompts state={stateRef} hasRod={hasRod} inWater={inWaterRef} />
+    </div>
+  );
+};
+
+// Small UI helpers (kept inline to avoid new files)
+const FishingTimerBar = ({ deadlineAt, windowMs }: { deadlineAt: number; windowMs: number }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      const remaining = Math.max(0, deadlineAt - performance.now());
+      const pct = (remaining / windowMs) * 100;
+      if (ref.current) ref.current.style.width = `${pct}%`;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [deadlineAt, windowMs]);
+  return (
+    <div className="w-full h-2 bg-muted rounded overflow-hidden">
+      <div ref={ref} className="h-full bg-primary transition-none" style={{ width: "100%" }} />
+    </div>
+  );
+};
+
+const ContextPrompts = ({
+  state,
+  hasRod,
+  inWater,
+}: {
+  state: React.MutableRefObject<OpenWorldState>;
+  hasRod: boolean;
+  inWater: React.MutableRefObject<boolean>;
+}) => {
+  const [, force] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => force(n => n + 1), 200);
+    return () => clearInterval(id);
+  }, []);
+  const s = state.current;
+  const nearTrader = Math.hypot(s.px - TRADER_POS.x, s.pz - TRADER_POS.z) < INTERACT_RADIUS;
+  const nearWater = inWater.current;
+  if (!nearTrader && !nearWater) return null;
+  return (
+    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 translate-y-12 pointer-events-none">
+      <div className="bg-background/85 backdrop-blur px-3 py-1.5 rounded border border-border text-sm">
+        {nearTrader && <span>Press <kbd className="px-1 bg-muted rounded">E</kbd> to talk to Trader</span>}
+        {!nearTrader && nearWater && hasRod && <span>Press <kbd className="px-1 bg-muted rounded">F</kbd> to fish</span>}
+        {!nearTrader && nearWater && !hasRod && <span className="text-muted-foreground">Buy a fishing rod from the Trader to fish here</span>}
+      </div>
     </div>
   );
 };
