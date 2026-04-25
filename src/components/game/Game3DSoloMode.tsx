@@ -592,6 +592,10 @@ interface GameState {
   touchMove: { x: number; y: number };
   touchShooting: boolean;
   allyBots: AllyBot3D[];
+  // FPS feel: footstep bob phase, last shoot time (muzzle flash), last hit time (hit marker)
+  bobPhase: number;
+  lastShotAt: number;
+  lastHitAt: number;
 }
 
 // ── 3D Scene ──────────────────────────────────────────────────────────
@@ -611,10 +615,19 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
     const p = gs.current.player;
     if (gs.current.cameraMode === "fps") {
       const eyeHeight = 1.6;
-      camera.position.set(p.x, eyeHeight, p.z);
+      // Footstep bob: vertical sine while moving, slight lateral sway.
+      const moving = !!(gs.current.keys["w"] || gs.current.keys["a"] || gs.current.keys["s"] || gs.current.keys["d"]);
+      const bobY = moving ? Math.sin(gs.current.bobPhase * 2) * 0.06 : 0;
+      const bobX = moving ? Math.cos(gs.current.bobPhase) * 0.04 : 0;
+      const swayRight = new THREE.Vector3(Math.cos(p.angle), 0, -Math.sin(p.angle));
+      camera.position.set(
+        p.x + swayRight.x * bobX,
+        eyeHeight + bobY,
+        p.z + swayRight.z * bobX,
+      );
       const lookX = p.x + Math.sin(p.angle) * 10;
       const lookZ = p.z + Math.cos(p.angle) * 10;
-      camera.lookAt(lookX, eyeHeight * 0.9, lookZ);
+      camera.lookAt(lookX, eyeHeight * 0.9 + bobY, lookZ);
       (camera as THREE.PerspectiveCamera).fov = 75;
       (camera as THREE.PerspectiveCamera).updateProjectionMatrix();
     } else {
@@ -690,6 +703,10 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
       w.__foodfps.cameraMode = g.cameraMode;
       w.__foodfps.t = g.time;
     } catch {}
+
+    // FPS footstep bob phase advance (only when moving on ground).
+    const movingNow = !!(g.keys["w"] || g.keys["a"] || g.keys["s"] || g.keys["d"]);
+    if (movingNow) g.bobPhase += dt * 9; // ~1.4 Hz cadence
 
     if (p.hp <= 0 && !g.godMode) {
       if (!g.gameOver) { g.gameOver = true; onStateChange(); }
@@ -802,6 +819,7 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
       const hasInfiniteAmmo = g.godMode || g.infiniteAmmo;
       if (isShooting && g.time - p.lastShot >= fireRate && (hasInfiniteAmmo || p.ammo > 0)) {
         p.lastShot = g.time;
+        g.lastShotAt = g.time;
         if (!hasInfiniteAmmo) p.ammo--;
         for (let i = 0; i < effectiveCount; i++) {
           const spread = effectiveSpread * (Math.PI / 180);
@@ -831,6 +849,7 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
           const dmgMult = mode === "sniper" ? 2 : 1;
           e.hp -= b.dmg * dmgMult;
           e.stun = mode === "frostbite" ? 1.0 : 0.6;
+          g.lastHitAt = g.time;
           for (let k = 0; k < 5; k++) {
             g.particles.push({ x: b.x, y: 0.5, z: b.z, vx: (Math.random() - 0.5) * 4, vy: Math.random() * 3, vz: (Math.random() - 0.5) * 4, life: 0.5, color: "#FFF3D6" });
           }
@@ -1007,11 +1026,8 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
       ))}
       <hemisphereLight args={[theme.skyColor, "#000000", 0.3]} />
 
-      {/* Sky dome */}
-      <mesh>
-        <sphereGeometry args={[200, 64, 64]} />
-        <meshBasicMaterial color={theme.skyColor} side={THREE.BackSide} />
-      </mesh>
+      {/* Sky dome (procedural gradient) */}
+      <SkyDome theme={theme} />
 
       <StarField />
 
@@ -1034,7 +1050,7 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
       {gs.current.pickups.map((pk, i) => <PickupMesh key={`pk_${i}`} pickup={pk} theme={theme} />)}
       {gs.current.particles.map((pt, i) => <ParticleMesh key={`pt_${i}`} particle={pt} />)}
 
-      {gs.current.cameraMode === "fps" && <FPSCrosshair />}
+      {gs.current.cameraMode === "fps" && <FPSCrosshair gs={gs} />}
 
       <fog attach="fog" args={[theme.fogColor, theme.fogNear, theme.fogFar]} />
     </>
@@ -1529,41 +1545,106 @@ const ModeEnvironment = ({ mode, theme }: { mode: string; theme: ModeTheme }) =>
 const ThemedArenaWalls = ({ theme }: { theme: ModeTheme }) => {
   const hw = ARENA_W / 2, hh = ARENA_H / 2;
   const wallH = 4, wallThick = 0.4;
+
+  // Procedural panel/brick texture for walls — matches existing floor approach.
+  const wallTexture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 256; canvas.height = 256;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = theme.wallColor;
+    ctx.fillRect(0, 0, 256, 256);
+    // Brick rows
+    ctx.strokeStyle = "rgba(0,0,0,0.45)";
+    ctx.lineWidth = 2;
+    const brickH = 32, brickW = 64;
+    for (let y = 0; y < 256; y += brickH) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
+      const offset = (y / brickH) % 2 === 0 ? 0 : brickW / 2;
+      for (let x = -offset; x < 256; x += brickW) {
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + brickH); ctx.stroke();
+      }
+    }
+    // Subtle wear
+    for (let n = 0; n < 60; n++) {
+      ctx.fillStyle = `rgba(0,0,0,${0.04 + Math.random() * 0.06})`;
+      ctx.beginPath();
+      ctx.arc(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(8, 1.5);
+    return tex;
+  }, [theme.wallColor]);
+
+  const wallMat = (
+    <meshStandardMaterial map={wallTexture} color={theme.wallColor} roughness={0.85} metalness={0.1} />
+  );
+
   return (
     <group>
-      <mesh position={[0, wallH / 2, -hh]} castShadow>
+      <mesh position={[0, wallH / 2, -hh]} castShadow receiveShadow>
         <boxGeometry args={[ARENA_W, wallH, wallThick]} />
-        <meshStandardMaterial color={theme.wallColor} roughness={0.7} metalness={0.2} />
+        {wallMat}
       </mesh>
       <mesh position={[0, wallH, -hh]}>
         <boxGeometry args={[ARENA_W, 0.1, wallThick + 0.1]} />
         <meshStandardMaterial color={theme.wallGlow1} emissive={theme.wallGlow1} emissiveIntensity={0.5} transparent opacity={0.6} />
       </mesh>
-      <mesh position={[0, wallH / 2, hh]} castShadow>
+      <mesh position={[0, wallH / 2, hh]} castShadow receiveShadow>
         <boxGeometry args={[ARENA_W, wallH, wallThick]} />
-        <meshStandardMaterial color={theme.wallColor} roughness={0.7} metalness={0.2} />
+        {wallMat}
       </mesh>
       <mesh position={[0, wallH, hh]}>
         <boxGeometry args={[ARENA_W, 0.1, wallThick + 0.1]} />
         <meshStandardMaterial color={theme.wallGlow1} emissive={theme.wallGlow1} emissiveIntensity={0.5} transparent opacity={0.6} />
       </mesh>
-      <mesh position={[-hw, wallH / 2, 0]} castShadow>
+      <mesh position={[-hw, wallH / 2, 0]} castShadow receiveShadow>
         <boxGeometry args={[wallThick, wallH, ARENA_H]} />
-        <meshStandardMaterial color={theme.wallColor} roughness={0.7} metalness={0.2} />
+        {wallMat}
       </mesh>
       <mesh position={[-hw, wallH, 0]}>
         <boxGeometry args={[wallThick + 0.1, 0.1, ARENA_H]} />
         <meshStandardMaterial color={theme.wallGlow2} emissive={theme.wallGlow2} emissiveIntensity={0.5} transparent opacity={0.6} />
       </mesh>
-      <mesh position={[hw, wallH / 2, 0]} castShadow>
+      <mesh position={[hw, wallH / 2, 0]} castShadow receiveShadow>
         <boxGeometry args={[wallThick, wallH, ARENA_H]} />
-        <meshStandardMaterial color={theme.wallColor} roughness={0.7} metalness={0.2} />
+        {wallMat}
       </mesh>
       <mesh position={[hw, wallH, 0]}>
         <boxGeometry args={[wallThick + 0.1, 0.1, ARENA_H]} />
         <meshStandardMaterial color={theme.wallGlow2} emissive={theme.wallGlow2} emissiveIntensity={0.5} transparent opacity={0.6} />
       </mesh>
     </group>
+  );
+};
+
+// Procedural skybox — large inverted sphere with vertical gradient using theme colors.
+const SkyDome = ({ theme }: { theme: ModeTheme }) => {
+  const tex = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 16; canvas.height = 256;
+    const ctx = canvas.getContext("2d")!;
+    const g = ctx.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, theme.skyColor);
+    g.addColorStop(0.55, theme.fogColor);
+    g.addColorStop(1, theme.groundColor);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 16, 256);
+    // soft stars / dust
+    ctx.fillStyle = "rgba(255,255,255,0.4)";
+    for (let i = 0; i < 30; i++) {
+      ctx.fillRect(Math.random() * 16, Math.random() * 120, 1, 1);
+    }
+    const t = new THREE.CanvasTexture(canvas);
+    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
+    return t;
+  }, [theme.skyColor, theme.fogColor, theme.groundColor]);
+  return (
+    <mesh>
+      <sphereGeometry args={[200, 24, 16]} />
+      <meshBasicMaterial map={tex} side={THREE.BackSide} fog={false} />
+    </mesh>
   );
 };
 
@@ -1587,27 +1668,80 @@ const PlayerMesh = ({ gs }: { gs: React.MutableRefObject<GameState> }) => {
 
 const FPSWeaponModel = ({ gs }: { gs: React.MutableRefObject<GameState> }) => {
   const groupRef = useRef<THREE.Group>(null);
+  const flashRef = useRef<THREE.Mesh>(null);
+  const flashLightRef = useRef<THREE.PointLight>(null);
   const { camera } = useThree();
   useFrame(() => {
     if (!groupRef.current) return;
-    const offset = new THREE.Vector3(0.4, -0.3, -0.7);
+    const g = gs.current;
+    const moving = !!(g.keys["w"] || g.keys["a"] || g.keys["s"] || g.keys["d"]);
+    // Idle sway + walk bob on the gun (separate from camera bob, anchored to camera).
+    const t = g.bobPhase;
+    const swayY = (moving ? Math.sin(t * 2) * 0.02 : Math.sin(performance.now() * 0.001) * 0.008);
+    const swayX = (moving ? Math.cos(t) * 0.015 : 0);
+    // Recoil kick: pull weapon back briefly after each shot.
+    const sinceShot = g.time - g.lastShotAt;
+    const recoil = sinceShot >= 0 && sinceShot < 0.12 ? (1 - sinceShot / 0.12) * 0.08 : 0;
+    const offset = new THREE.Vector3(0.4 + swayX, -0.3 + swayY, -0.7 + recoil);
     offset.applyQuaternion(camera.quaternion);
     groupRef.current.position.copy(camera.position).add(offset);
     groupRef.current.quaternion.copy(camera.quaternion);
+
+    // Muzzle flash visibility: ~70ms after each shot.
+    const flashOn = sinceShot >= 0 && sinceShot < 0.07;
+    if (flashRef.current) {
+      (flashRef.current.material as THREE.MeshBasicMaterial).opacity = flashOn ? 1 : 0;
+      flashRef.current.scale.setScalar(flashOn ? (0.9 + Math.random() * 0.4) : 0.001);
+      flashRef.current.rotation.z = Math.random() * Math.PI;
+    }
+    if (flashLightRef.current) {
+      flashLightRef.current.intensity = flashOn ? 4 : 0;
+    }
   });
   const weapon = WEAPONS[gs.current.player.weapon];
+  if (weapon.isMelee) {
+    return (
+      <group ref={groupRef}>
+        <mesh>
+          <boxGeometry args={[0.06, 0.06, 0.6]} />
+          <meshStandardMaterial color={weapon.color} metalness={0.6} roughness={0.3} />
+        </mesh>
+        {/* Hilt */}
+        <mesh position={[0, -0.05, 0.28]}>
+          <boxGeometry args={[0.08, 0.14, 0.06]} />
+          <meshStandardMaterial color="#222" />
+        </mesh>
+      </group>
+    );
+  }
   return (
     <group ref={groupRef}>
+      {/* Body */}
       <mesh>
-        <boxGeometry args={weapon.isMelee ? [0.06, 0.06, 0.6] : [0.1, 0.08, 0.4]} />
-        <meshStandardMaterial color={weapon.color} />
+        <boxGeometry args={[0.1, 0.1, 0.45]} />
+        <meshStandardMaterial color={weapon.color} metalness={0.5} roughness={0.4} />
       </mesh>
-      {!weapon.isMelee && (
-        <mesh position={[0, -0.08, 0.1]}>
-          <boxGeometry args={[0.06, 0.12, 0.08]} />
-          <meshStandardMaterial color="#333" />
-        </mesh>
-      )}
+      {/* Barrel */}
+      <mesh position={[0, 0.01, -0.32]}>
+        <cylinderGeometry args={[0.025, 0.025, 0.3, 12]} />
+        <meshStandardMaterial color="#1a1a1a" metalness={0.7} roughness={0.3} />
+      </mesh>
+      {/* Grip */}
+      <mesh position={[0, -0.12, 0.08]} rotation={[0.25, 0, 0]}>
+        <boxGeometry args={[0.07, 0.18, 0.08]} />
+        <meshStandardMaterial color="#2a1a10" roughness={0.9} />
+      </mesh>
+      {/* Iron sight */}
+      <mesh position={[0, 0.07, -0.05]}>
+        <boxGeometry args={[0.015, 0.04, 0.02]} />
+        <meshStandardMaterial color="#111" />
+      </mesh>
+      {/* Muzzle flash plane */}
+      <mesh ref={flashRef} position={[0, 0.01, -0.5]} rotation={[0, 0, 0]}>
+        <planeGeometry args={[0.35, 0.35]} />
+        <meshBasicMaterial color="#FFD27A" transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      <pointLight ref={flashLightRef} position={[0, 0.05, -0.5]} color="#FFCC66" intensity={0} distance={6} />
     </group>
   );
 };
@@ -1664,15 +1798,25 @@ const ParticleMesh = ({ particle }: { particle: Particle3D }) => {
   );
 };
 
-const FPSCrosshair = () => {
+const FPSCrosshair = ({ gs }: { gs: React.MutableRefObject<GameState> }) => {
   const { camera } = useThree();
   const groupRef = useRef<THREE.Group>(null);
+  const hitMarkerRef = useRef<THREE.Group>(null);
   useFrame(() => {
     if (!groupRef.current) return;
     const dir = new THREE.Vector3(0, 0, -2);
     dir.applyQuaternion(camera.quaternion);
     groupRef.current.position.copy(camera.position).add(dir);
     groupRef.current.quaternion.copy(camera.quaternion);
+    // Hit marker visible for 200ms after a hit, fading out.
+    const sinceHit = gs.current.time - gs.current.lastHitAt;
+    if (hitMarkerRef.current) {
+      const t = sinceHit >= 0 && sinceHit < 0.2 ? 1 - sinceHit / 0.2 : 0;
+      hitMarkerRef.current.children.forEach((c) => {
+        const mat = (c as THREE.Mesh).material as THREE.MeshBasicMaterial;
+        if (mat) mat.opacity = t;
+      });
+    }
   });
   return (
     <group ref={groupRef}>
@@ -1680,6 +1824,19 @@ const FPSCrosshair = () => {
         <ringGeometry args={[0.015, 0.025, 32]} />
         <meshBasicMaterial color="white" transparent opacity={0.8} side={THREE.DoubleSide} />
       </mesh>
+      {/* Hit marker: 4 short ticks at NE/NW/SE/SW */}
+      <group ref={hitMarkerRef}>
+        {[0, 90, 180, 270].map((deg) => {
+          const a = (deg + 45) * Math.PI / 180;
+          const r = 0.045;
+          return (
+            <mesh key={deg} position={[Math.cos(a) * r, Math.sin(a) * r, 0]} rotation={[0, 0, a]}>
+              <planeGeometry args={[0.022, 0.005]} />
+              <meshBasicMaterial color="#FF4444" transparent opacity={0} side={THREE.DoubleSide} depthTest={false} />
+            </mesh>
+          );
+        })}
+      </group>
     </group>
   );
 };
@@ -1742,6 +1899,7 @@ export const Game3DSoloMode = ({ mode, username, roomCode, onBack, adminAbuseEve
     gunGameKills: 0, gunGameWeaponIndex: 0,
     touchMove: { x: 0, y: 0 }, touchShooting: false,
     allyBots: [],
+    bobPhase: 0, lastShotAt: -10, lastHitAt: -10,
   });
 
   const handleStateChange = useCallback(() => {
