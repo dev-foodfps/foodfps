@@ -64,6 +64,10 @@ export const useSessionRecording = (userId: string | null, username: string | nu
     liveCursorRef.current = 0;
 
     // Start rrweb recording
+    // recordCanvas + inlineStylesheet + collectFonts are critical: without
+    // them, game canvases come through as a blank white area in the replay
+    // (only the cursor moves). We snapshot canvas frames a few times per
+    // second so the replay shows what the user actually sees.
     const stopFn = record({
       emit(event: any) {
         // Cache the latest meta (type 4) and full snapshot (type 2) events
@@ -81,6 +85,15 @@ export const useSessionRecording = (userId: string | null, username: string | nu
         mouseInteraction: true,
         scroll: 150,
         input: "last",
+        canvas: 4, // ~4 canvas snapshots per second
+      },
+      recordCanvas: true,
+      inlineStylesheet: true,
+      collectFonts: true,
+      inlineImages: true,
+      dataURLOptions: {
+        type: "image/webp",
+        quality: 0.6,
       },
       blockClass: "rr-block",
       maskInputOptions: {
