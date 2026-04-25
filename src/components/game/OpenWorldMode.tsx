@@ -118,8 +118,7 @@ interface Enemy {
 
 function generateEnemies(): Enemy[] {
   const enemies: Enemy[] = [];
-  let s = 0xE17EM1ES & 0xFFFFFFFF; // arbitrary seed
-  s = 0xE17E0001;
+  let s = 0xE17E0001;
   const rand = () => {
     s |= 0; s = (s + 0x6D2B79F5) | 0;
     let t = Math.imul(s ^ (s >>> 15), 1 | s);
