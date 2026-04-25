@@ -836,6 +836,7 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
           const dmgMult = mode === "sniper" ? 2 : 1;
           e.hp -= b.dmg * dmgMult;
           e.stun = mode === "frostbite" ? 1.0 : 0.6;
+          g.lastHitAt = g.time;
           for (let k = 0; k < 5; k++) {
             g.particles.push({ x: b.x, y: 0.5, z: b.z, vx: (Math.random() - 0.5) * 4, vy: Math.random() * 3, vz: (Math.random() - 0.5) * 4, life: 0.5, color: "#FFF3D6" });
           }
