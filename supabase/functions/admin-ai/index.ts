@@ -12,18 +12,60 @@ serve(async (req) => {
   }
 
   try {
-    const { message, action, conversationHistory, adminId } = await req.json();
+    const { message, action, conversationHistory } = await req.json();
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    
+
     if (!LOVABLE_API_KEY) {
       throw new Error("LOVABLE_API_KEY is not configured");
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const supabase = createClient(supabaseUrl, supabaseKey);
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
 
-    console.log("Admin AI request:", { message, action, hasHistory: !!conversationHistory?.length });
+    // ── Authentication: require a valid JWT and admin/owner role ──
+    const authHeader = req.headers.get("Authorization") ?? "";
+    if (!authHeader.startsWith("Bearer ")) {
+      return new Response(
+        JSON.stringify({ error: "Unauthorized" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    const token = authHeader.replace("Bearer ", "");
+
+    // Use anon client + the user's JWT to verify identity
+    const userClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data: userData, error: userErr } = await userClient.auth.getUser(token);
+    if (userErr || !userData?.user) {
+      return new Response(
+        JSON.stringify({ error: "Unauthorized" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    const callerId = userData.user.id;
+
+    // Service-role client for privileged work + role lookup
+    const supabase = createClient(supabaseUrl, serviceKey);
+
+    const { data: roleRows, error: roleErr } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", callerId)
+      .in("role", ["admin", "owner"]);
+
+    if (roleErr || !roleRows || roleRows.length === 0) {
+      return new Response(
+        JSON.stringify({ error: "Forbidden: admin or owner role required" }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // adminId is now derived from the verified JWT, never from the body
+    const adminId = callerId;
+
+    console.log("Admin AI request:", { message, action, hasHistory: !!conversationHistory?.length, adminId });
 
     // Helper function to get game context
     const getGameContext = async () => {
