@@ -1050,7 +1050,7 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
       {gs.current.pickups.map((pk, i) => <PickupMesh key={`pk_${i}`} pickup={pk} theme={theme} />)}
       {gs.current.particles.map((pt, i) => <ParticleMesh key={`pt_${i}`} particle={pt} />)}
 
-      {gs.current.cameraMode === "fps" && <FPSCrosshair />}
+      {gs.current.cameraMode === "fps" && <FPSCrosshair gs={gs} />}
 
       <fog attach="fog" args={[theme.fogColor, theme.fogNear, theme.fogFar]} />
     </>
