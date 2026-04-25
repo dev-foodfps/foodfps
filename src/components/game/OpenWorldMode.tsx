@@ -1027,6 +1027,20 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
         <div className="w-1.5 h-1.5 rounded-full bg-white/80 shadow" />
       </div>
 
+      {/* Melee swing arm overlay (CSS animated, keyed by swing tick) */}
+      <div key={swingTick} className="absolute bottom-0 right-8 pointer-events-none origin-bottom-right melee-swing">
+        <div className="w-24 h-48 bg-gradient-to-b from-amber-700 to-amber-900 rounded-t-md border-2 border-amber-950 shadow-2xl" />
+        <div className="w-32 h-3 bg-gray-300 -mt-1 -ml-4 rounded shadow-lg border border-gray-500" />
+      </div>
+      <style>{`
+        @keyframes meleeSwing {
+          0%   { transform: rotate(20deg) translateY(40px); }
+          40%  { transform: rotate(-55deg) translateY(-10px); }
+          100% { transform: rotate(20deg) translateY(40px); }
+        }
+        .melee-swing { animation: meleeSwing 0.28s ease-out; transform: rotate(20deg) translateY(40px); }
+      `}</style>
+
       {/* Minimap */}
       <div className="absolute bottom-4 right-4 pointer-events-none">
         <Minimap
