@@ -731,7 +731,7 @@ const PlayerController = ({
       }
     }
 
-    const sprint = k["shift"] ? SPRINT_MULT : 1;
+    const sprint = (k["shift"] || k["control"]) ? SPRINT_MULT : 1;
     const speed = WALK_SPEED * sprint * dt;
 
     // Forward = -Z when yaw=0
