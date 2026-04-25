@@ -313,6 +313,8 @@ const Coins = ({ coins, version }: { coins: React.MutableRefObject<Coin[]>; vers
 };
 
 
+
+// ─── Game state ref shape ──────────────────────────────────────────────────
 interface OpenWorldState {
   px: number;
   pz: number;
