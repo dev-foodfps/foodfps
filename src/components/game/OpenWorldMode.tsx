@@ -801,9 +801,13 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
           <ArrowLeft className="w-4 h-4" /> Back
         </Button>
         <div className="bg-background/85 backdrop-blur px-4 py-2 rounded-lg border border-border pointer-events-auto">
-          <div className="flex items-center gap-2 text-sm font-medium">
-            <Compass className="w-4 h-4 text-primary" />
-            Open World — {discoveredCount}/{totalPOIs} discovered
+          <div className="flex items-center gap-3 text-sm font-medium">
+            <span className="flex items-center gap-2">
+              <Compass className="w-4 h-4 text-primary" />
+              {discoveredCount}/{totalPOIs} POIs
+            </span>
+            <span className="text-muted-foreground">·</span>
+            <span className="text-yellow-500">🪙 {coinsCollected}</span>
           </div>
         </div>
       </div>
