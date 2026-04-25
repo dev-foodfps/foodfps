@@ -87,6 +87,15 @@ const GUN_DAMAGE = 50;
 const GUN_RANGE = 60;
 const GUN_COOLDOWN = 0.35;
 
+// Enemy AI / shooting
+const ENEMY_SIGHT_RANGE = 35;
+const ENEMY_SHOOT_RANGE = 28;
+const ENEMY_SHOOT_COOLDOWN = 1.6; // seconds between enemy shots
+const ENEMY_BULLET_DAMAGE = 8;
+const ENEMY_BULLET_SPEED = 28; // m/s
+const PLAYER_MAX_HP = 100;
+const PLAYER_HIT_RADIUS = 0.55;
+
 const FISH_KEYS = ["arrowup", "arrowdown", "arrowleft", "arrowright"] as const;
 type FishKey = typeof FISH_KEYS[number];
 const FISH_WINDOW_MS = 2000;
