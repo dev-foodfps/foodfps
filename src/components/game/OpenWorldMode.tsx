@@ -329,14 +329,18 @@ interface OpenWorldState {
 const PlayerController = ({
   state,
   obstacles,
+  coins,
   onPositionUpdate,
   onPOIDiscover,
+  onCoinPickup,
   paused,
 }: {
   state: React.MutableRefObject<OpenWorldState>;
   obstacles: Obstacle[];
+  coins: React.MutableRefObject<Coin[]>;
   onPositionUpdate: (x: number, z: number) => void;
   onPOIDiscover: (poi: POI) => void;
+  onCoinPickup: (coin: Coin) => void;
   paused: boolean;
 }) => {
   const { camera, gl } = useThree();
