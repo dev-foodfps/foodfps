@@ -813,11 +813,31 @@ const PlayerController = ({
       onPositionUpdate(s.px, s.pz);
     }
 
+    // ─ Jump (Space) edge-triggered; only when grounded ─
+    {
+      const spaceDown = !!k[" "] || !!k["space"] || !!k["spacebar"];
+      if (spaceDown && !s.prevSpace && s.jumpY <= 0.0001 && s.jumpVy <= 0) {
+        s.jumpVy = JUMP_VELOCITY;
+      }
+      s.prevSpace = spaceDown;
+    }
+
+    // Integrate vertical motion
+    if (s.jumpY > 0 || s.jumpVy !== 0) {
+      s.jumpVy -= GRAVITY * dt;
+      s.jumpY += s.jumpVy * dt;
+      if (s.jumpY <= 0) {
+        s.jumpY = 0;
+        s.jumpVy = 0;
+      }
+    }
+
     // Camera
     const moving = mx !== 0 || mz !== 0;
-    const bobY = moving ? Math.sin(s.bobPhase * 2) * 0.06 : 0;
-    const bobX = moving ? Math.cos(s.bobPhase) * 0.04 : 0;
-    camera.position.set(s.px + rightX * bobX, EYE_HEIGHT + bobY, s.pz + rightZ * bobX);
+    const grounded = s.jumpY <= 0.0001;
+    const bobY = (moving && grounded) ? Math.sin(s.bobPhase * 2) * 0.06 : 0;
+    const bobX = (moving && grounded) ? Math.cos(s.bobPhase) * 0.04 : 0;
+    camera.position.set(s.px + rightX * bobX, EYE_HEIGHT + bobY + s.jumpY, s.pz + rightZ * bobX);
     camera.rotation.order = "YXZ";
     camera.rotation.y = s.yaw;
     camera.rotation.x = s.pitch;
