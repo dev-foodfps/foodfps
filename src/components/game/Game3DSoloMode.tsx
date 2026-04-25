@@ -764,8 +764,20 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
       const len = Math.hypot(dx, dz);
       dx /= len; dz /= len;
       const spd = p.speed * g.speedMultiplier * dt;
-      p.x = Math.max(-ARENA_W / 2 + 1, Math.min(ARENA_W / 2 - 1, p.x + dx * spd));
-      p.z = Math.max(-ARENA_H / 2 + 1, Math.min(ARENA_H / 2 - 1, p.z + dz * spd));
+      // In FPS view, make WASD camera-relative so W = forward, D = right
+      // relative to where the player is looking. Top-down view keeps the
+      // legacy world-axis behavior.
+      let mvX = dx, mvZ = dz;
+      if (g.cameraMode === "fps") {
+        const fwdX = Math.sin(p.angle);
+        const fwdZ = Math.cos(p.angle);
+        const rightX = fwdZ;
+        const rightZ = -fwdX;
+        mvX = dx * rightX + dz * fwdX;
+        mvZ = dx * rightZ + dz * fwdZ;
+      }
+      p.x = Math.max(-ARENA_W / 2 + 1, Math.min(ARENA_W / 2 - 1, p.x + mvX * spd));
+      p.z = Math.max(-ARENA_H / 2 + 1, Math.min(ARENA_H / 2 - 1, p.z + mvZ * spd));
     }
 
     // ── Shooting ──
