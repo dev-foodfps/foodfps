@@ -638,6 +638,9 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
         </div>
       </div>
 
+      {/* Compass strip */}
+      <CompassStrip state={stateRef} discovered={discovered} />
+
       {/* Crosshair */}
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
         <div className="w-1.5 h-1.5 rounded-full bg-white/80 shadow" />
