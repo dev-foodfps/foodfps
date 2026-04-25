@@ -233,6 +233,17 @@ export const MacrosPanel = () => {
             <Button onClick={handleSave} variant="outline" className="gap-2">
               <Save className="w-4 h-4" /> Save
             </Button>
+            <Button
+              onClick={() => {
+                setName("Smart Auto-Play");
+                setSource(SMART_MACRO);
+                appendLog("🤖 Loaded Smart Auto-Play preset");
+              }}
+              variant="secondary"
+              className="gap-2"
+            >
+              <Crosshair className="w-4 h-4" /> Load Smart Auto-Play
+            </Button>
             <Button onClick={handleCopyBookmarklet} variant="outline" className="gap-2">
               <Copy className="w-4 h-4" /> Copy as Bookmarklet
             </Button>
