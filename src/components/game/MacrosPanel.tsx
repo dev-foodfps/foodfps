@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Play, Square, Save, Trash2, Copy, Bookmark, Code } from "lucide-react";
+import { Play, Square, Save, Trash2, Copy, Bookmark, Code, Crosshair } from "lucide-react";
 import { toast } from "sonner";
 import { runMacro, buildBookmarklet, type MacroHandle } from "@/utils/macroRuntime";
 
