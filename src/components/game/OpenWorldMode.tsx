@@ -593,6 +593,8 @@ const CompassStrip = ({
 };
 
 
+
+// ─── Main component ────────────────────────────────────────────────────────
 export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModeProps) => {
   const obstaclesRef = useRef<Obstacle[]>(generateObstacles());
   const stateRef = useRef<OpenWorldState>({
