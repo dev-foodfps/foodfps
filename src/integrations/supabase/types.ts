@@ -1521,6 +1521,36 @@ export type Database = {
         }
         Relationships: []
       }
+      open_world_progress: {
+        Row: {
+          created_at: string
+          discovered_pois: string[]
+          id: string
+          last_x: number
+          last_z: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          discovered_pois?: string[]
+          id?: string
+          last_x?: number
+          last_z?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          discovered_pois?: string[]
+          id?: string
+          last_x?: number
+          last_z?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       player_currencies: {
         Row: {
           coins: number
