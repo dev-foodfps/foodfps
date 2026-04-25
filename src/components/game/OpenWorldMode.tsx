@@ -355,20 +355,28 @@ const POIMarkers = ({ pois, discovered, poiTex }: { pois: POI[]; discovered: Set
   </group>
 );
 
-const Coins = ({ coins, version }: { coins: React.MutableRefObject<Coin[]>; version: number }) => {
+const Coins = ({ coins, version, coinTex }: { coins: React.MutableRefObject<Coin[]>; version: number; coinTex: THREE.Texture }) => {
   const groupRef = useRef<THREE.Group>(null);
   useFrame((_, dt) => {
     if (groupRef.current) groupRef.current.rotation.y += dt * 1.6;
   });
-  // version forces re-render when coins are collected
   void version;
   return (
     <group ref={groupRef}>
       {coins.current.filter(c => !c.collected).map(c => (
-        <group key={c.id} position={[c.x, 1.1, c.z]}>
+        <group key={c.id} position={[c.x, 1.1, c.z]} rotation={[Math.PI / 2, 0, 0]}>
           <mesh castShadow>
-            <cylinderGeometry args={[0.35, 0.35, 0.08, 16]} />
-            <meshStandardMaterial color="#ffd84d" emissive="#ffaa00" emissiveIntensity={0.5} metalness={0.7} roughness={0.3} />
+            <cylinderGeometry args={[0.4, 0.4, 0.08, 24]} />
+            <meshStandardMaterial color="#d4a84a" metalness={0.6} roughness={0.45} />
+          </mesh>
+          {/* Face with coin art */}
+          <mesh position={[0, 0.045, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.4, 24]} />
+            <meshStandardMaterial map={coinTex} metalness={0.4} roughness={0.5} emissive="#ffaa00" emissiveIntensity={0.15} />
+          </mesh>
+          <mesh position={[0, -0.045, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.4, 24]} />
+            <meshStandardMaterial map={coinTex} metalness={0.4} roughness={0.5} emissive="#ffaa00" emissiveIntensity={0.15} />
           </mesh>
           <pointLight color="#ffd84d" intensity={0.4} distance={3} />
         </group>
