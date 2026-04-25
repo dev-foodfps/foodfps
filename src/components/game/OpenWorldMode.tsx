@@ -1873,6 +1873,51 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
         </div>
       )}
 
+      {/* Inventory Dialog */}
+      {inventoryOpen && (
+        <div className="absolute inset-0 bg-black/60 flex items-center justify-center z-50">
+          <div className="bg-card border border-border rounded-xl p-6 w-full max-w-md space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="text-xl font-bold flex items-center gap-2">
+                <Backpack className="w-5 h-5" /> Inventory
+              </div>
+              <Button size="sm" variant="ghost" onClick={() => setInventoryOpen(false)}>Close</Button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="p-3 rounded-lg bg-muted/40 flex items-center justify-between">
+                <span className="text-sm">🪙 Coins</span>
+                <span className="font-bold">{coinsCollected}</span>
+              </div>
+              <div className="p-3 rounded-lg bg-muted/40 flex items-center justify-between">
+                <span className="text-sm">🪵 Wood</span>
+                <span className="font-bold">{wood}</span>
+              </div>
+              <div className="p-3 rounded-lg bg-muted/40 flex items-center justify-between">
+                <span className="text-sm">🐟 Fish</span>
+                <span className="font-bold">{fish}</span>
+              </div>
+              <div className="p-3 rounded-lg bg-muted/40 flex items-center justify-between">
+                <span className="text-sm">🎣 Fishing Rod</span>
+                <span className="font-bold">{hasRod ? "Yes" : "No"}</span>
+              </div>
+              <div className="p-3 rounded-lg bg-muted/40 flex items-center justify-between">
+                <span className="text-sm">❤️ Health</span>
+                <span className="font-bold">{playerHp}/{PLAYER_MAX_HP}</span>
+              </div>
+              <div className="p-3 rounded-lg bg-muted/40 flex items-center justify-between">
+                <span className="text-sm">💼 Wallet</span>
+                <span className="font-bold">🪙 {walletCoins}</span>
+              </div>
+            </div>
+            <div className="text-xs text-muted-foreground border-t border-border pt-3 space-y-1">
+              <div><kbd className="px-1.5 py-0.5 bg-muted rounded">I</kbd> Toggle inventory</div>
+              <div><kbd className="px-1.5 py-0.5 bg-muted rounded">T</kbd> Teleport to Trader</div>
+              <div><kbd className="px-1.5 py-0.5 bg-muted rounded">Ctrl</kbd> Release mouse</div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Fishing Minigame Overlay */}
       {fishingState?.active && (
         <div className="absolute inset-0 bg-black/60 flex items-center justify-center z-50">
