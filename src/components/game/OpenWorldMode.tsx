@@ -1198,6 +1198,7 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     px: 0, pz: 6, yaw: 0, pitch: 0, bobPhase: 0, keys: {}, pointerLocked: false,
     meleeCooldown: 0, meleeT: 0, swingStartedAt: 0,
     gunCooldown: 0, prevMouseDown: false, prevE: false, prevF: false,
+    prevT: false, prevCtrl: false, prevI: false,
   });
   const enemiesRef = useRef<Enemy[]>(generateEnemies());
   const [enemiesVersion, setEnemiesVersion] = useState(0);
