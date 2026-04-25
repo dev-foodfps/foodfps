@@ -1067,6 +1067,7 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
             <div className="text-sm text-muted-foreground">
               <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">WASD</kbd> Move</div>
               <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">Shift</kbd> Sprint</div>
+              <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">Space</kbd> Melee swing</div>
               <div className="mb-1"><kbd className="px-1.5 py-0.5 bg-muted rounded">Mouse</kbd> Look</div>
               <div><kbd className="px-1.5 py-0.5 bg-muted rounded">Esc</kbd> Pause</div>
             </div>
