@@ -1668,27 +1668,80 @@ const PlayerMesh = ({ gs }: { gs: React.MutableRefObject<GameState> }) => {
 
 const FPSWeaponModel = ({ gs }: { gs: React.MutableRefObject<GameState> }) => {
   const groupRef = useRef<THREE.Group>(null);
+  const flashRef = useRef<THREE.Mesh>(null);
+  const flashLightRef = useRef<THREE.PointLight>(null);
   const { camera } = useThree();
   useFrame(() => {
     if (!groupRef.current) return;
-    const offset = new THREE.Vector3(0.4, -0.3, -0.7);
+    const g = gs.current;
+    const moving = !!(g.keys["w"] || g.keys["a"] || g.keys["s"] || g.keys["d"]);
+    // Idle sway + walk bob on the gun (separate from camera bob, anchored to camera).
+    const t = g.bobPhase;
+    const swayY = (moving ? Math.sin(t * 2) * 0.02 : Math.sin(performance.now() * 0.001) * 0.008);
+    const swayX = (moving ? Math.cos(t) * 0.015 : 0);
+    // Recoil kick: pull weapon back briefly after each shot.
+    const sinceShot = g.time - g.lastShotAt;
+    const recoil = sinceShot >= 0 && sinceShot < 0.12 ? (1 - sinceShot / 0.12) * 0.08 : 0;
+    const offset = new THREE.Vector3(0.4 + swayX, -0.3 + swayY, -0.7 + recoil);
     offset.applyQuaternion(camera.quaternion);
     groupRef.current.position.copy(camera.position).add(offset);
     groupRef.current.quaternion.copy(camera.quaternion);
+
+    // Muzzle flash visibility: ~70ms after each shot.
+    const flashOn = sinceShot >= 0 && sinceShot < 0.07;
+    if (flashRef.current) {
+      (flashRef.current.material as THREE.MeshBasicMaterial).opacity = flashOn ? 1 : 0;
+      flashRef.current.scale.setScalar(flashOn ? (0.9 + Math.random() * 0.4) : 0.001);
+      flashRef.current.rotation.z = Math.random() * Math.PI;
+    }
+    if (flashLightRef.current) {
+      flashLightRef.current.intensity = flashOn ? 4 : 0;
+    }
   });
   const weapon = WEAPONS[gs.current.player.weapon];
+  if (weapon.isMelee) {
+    return (
+      <group ref={groupRef}>
+        <mesh>
+          <boxGeometry args={[0.06, 0.06, 0.6]} />
+          <meshStandardMaterial color={weapon.color} metalness={0.6} roughness={0.3} />
+        </mesh>
+        {/* Hilt */}
+        <mesh position={[0, -0.05, 0.28]}>
+          <boxGeometry args={[0.08, 0.14, 0.06]} />
+          <meshStandardMaterial color="#222" />
+        </mesh>
+      </group>
+    );
+  }
   return (
     <group ref={groupRef}>
+      {/* Body */}
       <mesh>
-        <boxGeometry args={weapon.isMelee ? [0.06, 0.06, 0.6] : [0.1, 0.08, 0.4]} />
-        <meshStandardMaterial color={weapon.color} />
+        <boxGeometry args={[0.1, 0.1, 0.45]} />
+        <meshStandardMaterial color={weapon.color} metalness={0.5} roughness={0.4} />
       </mesh>
-      {!weapon.isMelee && (
-        <mesh position={[0, -0.08, 0.1]}>
-          <boxGeometry args={[0.06, 0.12, 0.08]} />
-          <meshStandardMaterial color="#333" />
-        </mesh>
-      )}
+      {/* Barrel */}
+      <mesh position={[0, 0.01, -0.32]}>
+        <cylinderGeometry args={[0.025, 0.025, 0.3, 12]} />
+        <meshStandardMaterial color="#1a1a1a" metalness={0.7} roughness={0.3} />
+      </mesh>
+      {/* Grip */}
+      <mesh position={[0, -0.12, 0.08]} rotation={[0.25, 0, 0]}>
+        <boxGeometry args={[0.07, 0.18, 0.08]} />
+        <meshStandardMaterial color="#2a1a10" roughness={0.9} />
+      </mesh>
+      {/* Iron sight */}
+      <mesh position={[0, 0.07, -0.05]}>
+        <boxGeometry args={[0.015, 0.04, 0.02]} />
+        <meshStandardMaterial color="#111" />
+      </mesh>
+      {/* Muzzle flash plane */}
+      <mesh ref={flashRef} position={[0, 0.01, -0.5]} rotation={[0, 0, 0]}>
+        <planeGeometry args={[0.35, 0.35]} />
+        <meshBasicMaterial color="#FFD27A" transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      <pointLight ref={flashLightRef} position={[0, 0.05, -0.5]} color="#FFCC66" intensity={0} distance={6} />
     </group>
   );
 };
