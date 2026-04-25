@@ -722,6 +722,15 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     }
   }, [discovered, saveProgress]);
 
+  const handleCoinPickup = useCallback(async (_coin: Coin) => {
+    setCoinsCollected(c => c + 1);
+    setCoinsVersion(v => v + 1);
+    toast.success("+5 Coins", { duration: 1500 });
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return;
+    await (supabase.rpc as any)("add_player_currency", { _user_id: auth.user.id, _coins: 5, _gems: 0, _gold: 0 });
+  }, []);
+
   // Pointer-lock toggle + Esc handling
   useEffect(() => {
     const onClick = () => {
