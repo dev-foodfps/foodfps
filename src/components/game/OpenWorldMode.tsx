@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Compass } from "lucide-react";
+import { ArrowLeft, Compass, Backpack } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import rockTextureUrl from "@/assets/openworld_rock.png";
