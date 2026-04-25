@@ -806,6 +806,7 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
       const hasInfiniteAmmo = g.godMode || g.infiniteAmmo;
       if (isShooting && g.time - p.lastShot >= fireRate && (hasInfiniteAmmo || p.ammo > 0)) {
         p.lastShot = g.time;
+        g.lastShotAt = g.time;
         if (!hasInfiniteAmmo) p.ammo--;
         for (let i = 0; i < effectiveCount; i++) {
           const spread = effectiveSpread * (Math.PI / 180);
