@@ -538,6 +538,10 @@ interface OpenWorldState {
   meleeCooldown: number; // seconds until next swing allowed
   meleeT: number;        // remaining seconds of current swing animation
   swingStartedAt: number; // performance.now of latest swing start
+  gunCooldown: number;
+  prevMouseDown: boolean;
+  prevE: boolean;
+  prevF: boolean;
 }
 
 // ─── Enemies renderer ─────────────────────────────────────────────────────
