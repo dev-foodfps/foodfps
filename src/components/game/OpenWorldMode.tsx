@@ -482,6 +482,8 @@ const EnemyBullets = ({ bullets, version }: { bullets: React.MutableRefObject<En
     </group>
   );
 };
+
+const Rocks = ({ obstacles, rockTex }: { obstacles: Obstacle[]; rockTex: THREE.Texture }) => {
   const rocks = obstacles.filter(o => o.type === "rock");
   return (
     <group>
