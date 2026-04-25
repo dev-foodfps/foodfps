@@ -591,6 +591,9 @@ interface OpenWorldState {
   prevT: boolean;
   prevCtrl: boolean;
   prevI: boolean;
+  jumpY: number;       // current vertical offset above ground (>=0)
+  jumpVy: number;      // current vertical velocity (m/s)
+  prevSpace: boolean;  // edge-trigger for jump
 }
 
 // ─── Enemies renderer ─────────────────────────────────────────────────────
