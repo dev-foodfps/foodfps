@@ -1708,6 +1708,30 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       gameStateRef.current.enemies = enemies;
       gameStateRef.current.pickups = pickups;
 
+      // ── Read-only macro hook: publish live game state on window.__foodfps ──
+      try {
+        const pp = playerRef.current;
+        const w: any = window as any;
+        w.__foodfps = w.__foodfps || {};
+        w.__foodfps.mode = "2d-canvas";
+        w.__foodfps.canvas = { w: W, h: H };
+        w.__foodfps.player = {
+          x: pp.x, y: pp.y, z: pp.y, angle: 0,
+          hp: pp.hp ?? 100, maxHp: pp.maxHp ?? 100,
+          ammo: pp.ammo, maxAmmo: pp.maxAmmo,
+          weapon: pp.weapon, score: pp.score ?? 0,
+          isMelee: !!WEAPONS[pp.weapon]?.isMelee,
+        };
+        w.__foodfps.enemies = enemies.map((e: any) => ({
+          id: e.id, x: e.x, y: e.y, z: e.y, hp: e.hp,
+          dx: e.x - pp.x, dz: e.y - pp.y,
+          dist: Math.hypot(e.x - pp.x, e.y - pp.y),
+          angle: Math.atan2(e.y - pp.y, e.x - pp.x) * 180 / Math.PI,
+          screenX: e.x, screenY: e.y,
+        }));
+        w.__foodfps.t = performance.now();
+      } catch {}
+
       // Draw
       ctx.clearRect(0, 0, W, H);
 

@@ -17,41 +17,54 @@ export interface MacroHandle {
   donePromise: Promise<void>;
 }
 
+interface GameStateSnapshot {
+  mode?: string;
+  player?: {
+    x: number; y: number; z: number; angle: number;
+    hp: number; maxHp: number;
+    ammo: number; maxAmmo: number;
+    weapon: string; score: number;
+    isMelee: boolean;
+  };
+  enemies?: Array<{
+    id: string | number; x: number; y: number; z: number; hp: number;
+    dx: number; dz: number; dist: number; angle: number;
+    screenX?: number; screenY?: number;
+  }>;
+  canvas?: { w: number; h: number };
+  gameOver?: boolean;
+  cameraMode?: string;
+  t?: number;
+}
+
 interface MacroApi {
-  /** Hold a key down for `ms` then release. Defaults to 100ms. */
   press: (key: string, ms?: number) => Promise<void>;
-  /** Send a key down event (no auto-release). */
   keyDown: (key: string) => void;
-  /** Send a key up event. */
   keyUp: (key: string) => void;
-  /** Single tap (down + up). */
   tap: (key: string) => Promise<void>;
-  /** Wait for `ms` milliseconds. */
   wait: (ms: number) => Promise<void>;
-  /** Move the cursor to absolute viewport coords (and dispatch mousemove). */
   move: (x: number, y: number) => void;
-  /** Aim the cursor relative to viewport center (radius is in pixels). */
   aim: (angleDeg: number, radius?: number) => void;
-  /** Click at viewport coords (defaults to current center). */
   click: (x?: number, y?: number, button?: number) => void;
-  /** Hold mouse button down for `ms` ms (defaults to 200ms left button). */
   fire: (ms?: number, button?: number) => Promise<void>;
-  /** Loop fn `times` times sequentially. */
   loop: (times: number, fn: (i: number) => Promise<void> | void) => Promise<void>;
-  /** Navigate to a path within the site (e.g. "/zombie"). */
   goto: (path: string) => void;
-  /** Returns true when the macro has been stopped externally. */
   isStopped: () => boolean;
-  /** Log a message back to the host. */
   log: MacroLogger;
-  /** Convenience: walk forward by holding W. */
   forward: (ms?: number) => Promise<void>;
-  /** Convenience: walk backward by holding S. */
   back: (ms?: number) => Promise<void>;
-  /** Convenience: strafe left (A). */
   left: (ms?: number) => Promise<void>;
-  /** Convenience: strafe right (D). */
   right: (ms?: number) => Promise<void>;
+  /** Read live game state published by the running gamemode. */
+  getState: () => GameStateSnapshot;
+  /** Closest living enemy, or null. */
+  nearestEnemy: () => any;
+  /** Aim the cursor at an enemy (canvas coords for 2D, angle for 3D). */
+  aimAt: (enemy: any) => void;
+  /** Aim at an enemy and fire for `ms` ms (auto reloads when empty). */
+  aimAtAndFire: (enemy: any, ms?: number) => Promise<void>;
+  /** Press R to reload. */
+  reload: () => Promise<void>;
 }
 
 const KEY_TO_CODE: Record<string, string> = {
@@ -198,6 +211,57 @@ export function runMacro(source: string, log: MacroLogger): MacroHandle {
     back: async (ms = 500) => api.press("s", ms),
     left: async (ms = 500) => api.press("a", ms),
     right: async (ms = 500) => api.press("d", ms),
+    getState: () => ((window as any).__foodfps as GameStateSnapshot) || {},
+    nearestEnemy: () => {
+      const s = ((window as any).__foodfps as GameStateSnapshot) || {};
+      if (!s.enemies || s.enemies.length === 0) return null;
+      let best: any = null;
+      let bestD = Infinity;
+      for (const e of s.enemies) {
+        if (e.hp <= 0) continue;
+        if (e.dist < bestD) { bestD = e.dist; best = e; }
+      }
+      return best;
+    },
+    aimAt: (enemy: any) => {
+      if (stopped || !enemy) return;
+      const s = ((window as any).__foodfps as GameStateSnapshot) || {};
+      // 2D mode: convert canvas coords -> screen coords using <canvas> rect.
+      if (s.mode === "2d-canvas" && enemy.screenX != null) {
+        const canvas = document.querySelector("canvas") as HTMLCanvasElement | null;
+        if (canvas) {
+          const rect = canvas.getBoundingClientRect();
+          const sx = rect.left + (enemy.screenX / (s.canvas?.w || rect.width)) * rect.width;
+          const sy = rect.top + (enemy.screenY / (s.canvas?.h || rect.height)) * rect.height;
+          dispatchMouse("mousemove", sx, sy);
+          return;
+        }
+      }
+      // 3D mode (or fallback): aim by angle from screen center.
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight / 2;
+      const rad = (enemy.angle * Math.PI) / 180;
+      const r = 250;
+      dispatchMouse("mousemove", cx + Math.cos(rad) * r, cy + Math.sin(rad) * r);
+    },
+    aimAtAndFire: async (enemy: any, ms = 150) => {
+      if (stopped || !enemy) return;
+      api.aimAt(enemy);
+      await sleep(20);
+      const s = ((window as any).__foodfps as GameStateSnapshot) || {};
+      if (s.player && !s.player.isMelee && s.player.ammo <= 0 && s.player.maxAmmo < 999) {
+        await api.reload();
+        return;
+      }
+      await api.fire(ms);
+    },
+    reload: async () => {
+      if (stopped) return;
+      dispatchKey("keydown", "r");
+      await sleep(40);
+      dispatchKey("keyup", "r");
+      await sleep(400);
+    },
   };
 
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor as any;
@@ -207,11 +271,13 @@ export function runMacro(source: string, log: MacroLogger): MacroHandle {
       const fn = new AsyncFunction(
         "press", "keyDown", "keyUp", "tap", "wait", "move", "aim", "click",
         "fire", "loop", "goto", "isStopped", "log", "forward", "back", "left", "right",
+        "getState", "nearestEnemy", "aimAt", "aimAtAndFire", "reload",
         source,
       );
       await fn(
         api.press, api.keyDown, api.keyUp, api.tap, api.wait, api.move, api.aim, api.click,
         api.fire, api.loop, api.goto, api.isStopped, api.log, api.forward, api.back, api.left, api.right,
+        api.getState, api.nearestEnemy, api.aimAt, api.aimAtAndFire, api.reload,
       );
       if (!stopped) log("✅ Macro finished.");
     } catch (err) {
@@ -254,14 +320,19 @@ export function buildBookmarklet(source: string, name = "FoodFPS Macro"): string
       forward:function(m){return api.press("w",m||500)},
       back:function(m){return api.press("s",m||500)},
       left:function(m){return api.press("a",m||500)},
-      right:function(m){return api.press("d",m||500)}
+      right:function(m){return api.press("d",m||500)},
+      getState:function(){return window.__foodfps||{}},
+      nearestEnemy:function(){var s=window.__foodfps||{};if(!s.enemies||!s.enemies.length)return null;var b=null,bd=Infinity;for(var i=0;i<s.enemies.length;i++){var e=s.enemies[i];if(e.hp<=0)continue;if(e.dist<bd){bd=e.dist;b=e}}return b},
+      aimAt:function(en){if(stopped||!en)return;var s=window.__foodfps||{};if(s.mode==="2d-canvas"&&en.screenX!=null){var c=document.querySelector("canvas");if(c){var r=c.getBoundingClientRect();var sx=r.left+(en.screenX/((s.canvas&&s.canvas.w)||r.width))*r.width;var sy=r.top+(en.screenY/((s.canvas&&s.canvas.h)||r.height))*r.height;dm("mousemove",sx,sy);return}}var cx=innerWidth/2,cy=innerHeight/2,rd=en.angle*Math.PI/180;dm("mousemove",cx+Math.cos(rd)*250,cy+Math.sin(rd)*250)},
+      reload:function(){if(stopped)return Promise.resolve();dk("keydown","r");return sl(40).then(function(){dk("keyup","r");return sl(400)})},
+      aimAtAndFire:function(en,m){if(stopped||!en)return Promise.resolve();api.aimAt(en);return sl(20).then(function(){var s=window.__foodfps||{};if(s.player&&!s.player.isMelee&&s.player.ammo<=0&&s.player.maxAmmo<999){return api.reload()}return api.fire(m||150)})}
     };
     window.__foodfpsStopMacro=function(){stopped=true;console.log("[Macro] stopped")};
     var src=__SOURCE__;
     var AF=Object.getPrototypeOf(async function(){}).constructor;
     try{
-      var fn=new AF("press","keyDown","keyUp","tap","wait","move","aim","click","fire","loop","goto","isStopped","log","forward","back","left","right",src);
-      Promise.resolve(fn(api.press,api.keyDown,api.keyUp,api.tap,api.wait,api.move,api.aim,api.click,api.fire,api.loop,api.goto,api.isStopped,api.log,api.forward,api.back,api.left,api.right)).then(function(){console.log("[Macro] done")},function(e){console.error("[Macro] error",e)});
+      var fn=new AF("press","keyDown","keyUp","tap","wait","move","aim","click","fire","loop","goto","isStopped","log","forward","back","left","right","getState","nearestEnemy","aimAt","aimAtAndFire","reload",src);
+      Promise.resolve(fn(api.press,api.keyDown,api.keyUp,api.tap,api.wait,api.move,api.aim,api.click,api.fire,api.loop,api.goto,api.isStopped,api.log,api.forward,api.back,api.left,api.right,api.getState,api.nearestEnemy,api.aimAt,api.aimAtAndFire,api.reload)).then(function(){console.log("[Macro] done")},function(e){console.error("[Macro] error",e)});
       console.log("%c"+__NAME__+" running. Run window.__foodfpsStopMacro() to stop.","color:#0f0;font-weight:bold");
     }catch(e){console.error("[Macro] compile error",e)}
   })();`;

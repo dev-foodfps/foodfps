@@ -668,6 +668,29 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
     g.time += dt;
     const p = g.player;
 
+    // ── Read-only macro hook: publish live game state on window.__foodfps ──
+    try {
+      const w: any = window as any;
+      w.__foodfps = w.__foodfps || {};
+      w.__foodfps.mode = "3d-solo";
+      w.__foodfps.player = {
+        x: p.x, y: p.z, z: p.z, angle: p.angle,
+        hp: p.hp, maxHp: p.maxHp,
+        ammo: p.ammo, maxAmmo: p.maxAmmo,
+        weapon: p.weapon, score: p.score,
+        isMelee: !!WEAPONS[p.weapon]?.isMelee,
+      };
+      w.__foodfps.enemies = g.enemies.map((e) => ({
+        id: e.id, x: e.x, y: e.z, z: e.z, hp: e.hp,
+        dx: e.x - p.x, dz: e.z - p.z,
+        dist: Math.hypot(e.x - p.x, e.z - p.z),
+        angle: Math.atan2(e.z - p.z, e.x - p.x) * 180 / Math.PI,
+      }));
+      w.__foodfps.gameOver = !!g.gameOver;
+      w.__foodfps.cameraMode = g.cameraMode;
+      w.__foodfps.t = g.time;
+    } catch {}
+
     if (p.hp <= 0 && !g.godMode) {
       if (!g.gameOver) { g.gameOver = true; onStateChange(); }
       updateCamera();
