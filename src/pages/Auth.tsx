@@ -66,6 +66,12 @@ export const Auth = () => {
       return;
     }
 
+    if (parseInt(captchaInput, 10) !== captcha.answer) {
+      toast.error("Captcha incorrect");
+      refreshCaptcha();
+      return;
+    }
+
     setLoading(true);
     try {
       if (isLogin) {
