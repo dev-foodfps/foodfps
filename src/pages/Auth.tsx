@@ -12,6 +12,12 @@ import { ForgotPasswordModal } from "@/components/game/ForgotPasswordModal";
 
 const DEBUG_PANEL_PASSWORD = import.meta.env.VITE_DEBUG_PANEL_PASSWORD || "";
 
+const makeCaptcha = () => {
+  const a = Math.floor(Math.random() * 9) + 1;
+  const b = Math.floor(Math.random() * 9) + 1;
+  return { a, b, answer: a + b };
+};
+
 export const Auth = () => {
   const [isLogin, setIsLogin] = useState(true);
   const [username, setUsername] = useState("");
@@ -20,7 +26,14 @@ export const Auth = () => {
   const [loading, setLoading] = useState(false);
   const [authMode, setAuthMode] = useState<"regular" | "class">("regular");
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
+  const [captcha, setCaptcha] = useState(makeCaptcha);
+  const [captchaInput, setCaptchaInput] = useState("");
   const navigate = useNavigate();
+
+  const refreshCaptcha = () => {
+    setCaptcha(makeCaptcha());
+    setCaptchaInput("");
+  };
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
