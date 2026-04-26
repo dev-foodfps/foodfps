@@ -1361,9 +1361,17 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     return () => { cancelled = true; };
   }, []);
 
-  // Load saved progress
-  useEffect(() => {
-    let cancelled = false;
+  // Touch device detection (matches the convention used by other modes).
+  const [isTouchDevice] = useState(() => {
+    if (typeof window === "undefined") return false;
+    if (localStorage.getItem("foodfps_touchscreen") === "true") return true;
+    const ua = navigator.userAgent || "";
+    const isMob = /(iphone|ipod|android.*mobile|ipad|tablet)/i.test(ua);
+    const isTouch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+    return isMob || (isTouch && Math.max(window.innerWidth, window.innerHeight) < 1100);
+  });
+
+
     (async () => {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) return;
