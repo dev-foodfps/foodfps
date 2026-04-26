@@ -112,7 +112,6 @@ export const useGameStatus = (userId: string | null) => {
   }, [userId]);
 
   useEffect(() => {
-  useEffect(() => {
     let interval: ReturnType<typeof setInterval> | null = null;
     let channels: any[] = [];
 
