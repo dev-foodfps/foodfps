@@ -1414,14 +1414,32 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     }
   }, [discovered, saveProgress]);
 
-  const handleCoinPickup = useCallback(async (_coin: Coin) => {
+  // Coin pickup: accumulate locally, flush to DB in batches every 1.5s.
+  const pendingCoinsRef = useRef(0);
+  const coinFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushPendingCoins = useCallback(async () => {
+    coinFlushTimerRef.current = null;
+    const amount = pendingCoinsRef.current;
+    if (amount <= 0) return;
+    pendingCoinsRef.current = 0;
+    const uid = userIdRef.current;
+    if (!uid) return;
+    await (supabase.rpc as any)("add_player_currency", { _user_id: uid, _coins: amount, _gems: 0, _gold: 0 });
+    setWalletCoins(c => c + amount);
+  }, []);
+  const handleCoinPickup = useCallback((_coin: Coin) => {
     setCoinsCollected(c => c + 1);
     setCoinsVersion(v => v + 1);
+    pendingCoinsRef.current += 5;
     toast.success("+5 Coins", { duration: 1500 });
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user) return;
-    await (supabase.rpc as any)("add_player_currency", { _user_id: auth.user.id, _coins: 5, _gems: 0, _gold: 0 });
-  }, []);
+    if (!coinFlushTimerRef.current) {
+      coinFlushTimerRef.current = setTimeout(() => { void flushPendingCoins(); }, 1500);
+    }
+  }, [flushPendingCoins]);
+  // Flush any pending coins on unmount so the player doesn't lose them.
+  useEffect(() => {
+    return () => { void flushPendingCoins(); };
+  }, [flushPendingCoins]);
 
   const handleEnemyHit = useCallback(() => {
     setEnemiesVersion(v => v + 1);
