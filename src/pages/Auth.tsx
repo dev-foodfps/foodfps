@@ -145,7 +145,7 @@ export const Auth = () => {
     setLoading(true);
     try {
       if (isLogin) {
-        const email = `${username}@foodfps.game`;
+        const email = `${effectiveUsername}@foodfps.game`;
         const { error } = await supabase.auth.signInWithPassword({
           email,
           password,
@@ -154,12 +154,12 @@ export const Auth = () => {
         toast.success("Welcome back!");
         navigate("/");
       } else {
-        const email = `${username}@foodfps.game`;
+        const email = `${effectiveUsername}@foodfps.game`;
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
-            data: { username },
+            data: { username: effectiveUsername },
             emailRedirectTo: `${window.location.origin}/`,
           },
         });
@@ -169,7 +169,7 @@ export const Auth = () => {
         if (data.user) {
           try {
             await supabase.functions.invoke('sync-account', {
-              body: { email, password, username }
+              body: { email, password, username: effectiveUsername }
             });
             console.log('Account synced to Website B');
           } catch (syncError) {
