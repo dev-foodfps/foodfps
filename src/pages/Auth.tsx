@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
@@ -11,12 +11,18 @@ import { GraduationCap, User, Chrome, KeyRound } from "lucide-react";
 import { ForgotPasswordModal } from "@/components/game/ForgotPasswordModal";
 
 const DEBUG_PANEL_PASSWORD = import.meta.env.VITE_DEBUG_PANEL_PASSWORD || "";
+const RECAPTCHA_SITE_KEY = "6LfRyMosAAAAAKGrPiFsMWb3j6x4i5jOaBLhIj73";
 
-const makeCaptcha = () => {
-  const a = Math.floor(Math.random() * 9) + 1;
-  const b = Math.floor(Math.random() * 9) + 1;
-  return { a, b, answer: a + b };
-};
+declare global {
+  interface Window {
+    grecaptcha?: {
+      render: (container: string | HTMLElement, params: Record<string, unknown>) => number;
+      reset: (widgetId?: number) => void;
+      getResponse: (widgetId?: number) => string;
+    };
+    onRecaptchaLoad?: () => void;
+  }
+}
 
 export const Auth = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -26,20 +32,62 @@ export const Auth = () => {
   const [loading, setLoading] = useState(false);
   const [authMode, setAuthMode] = useState<"regular" | "class">("regular");
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
-  const [captcha, setCaptcha] = useState(makeCaptcha);
-  const [captchaInput, setCaptchaInput] = useState("");
+  const recaptchaRef = useRef<HTMLDivElement>(null);
+  const widgetIdRef = useRef<number | null>(null);
   const navigate = useNavigate();
-
-  const refreshCaptcha = () => {
-    setCaptcha(makeCaptcha());
-    setCaptchaInput("");
-  };
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) navigate("/");
     });
   }, [navigate]);
+
+  // Load reCAPTCHA script and render widget when on regular tab
+  useEffect(() => {
+    if (authMode !== "regular") return;
+
+    const renderWidget = () => {
+      if (!window.grecaptcha || !recaptchaRef.current || widgetIdRef.current !== null) return;
+      try {
+        widgetIdRef.current = window.grecaptcha.render(recaptchaRef.current, {
+          sitekey: RECAPTCHA_SITE_KEY,
+          theme: "dark",
+        });
+      } catch (err) {
+        console.error("reCAPTCHA render failed", err);
+      }
+    };
+
+    if (window.grecaptcha && typeof window.grecaptcha.render === "function") {
+      renderWidget();
+      return;
+    }
+
+    window.onRecaptchaLoad = renderWidget;
+
+    const existing = document.querySelector<HTMLScriptElement>('script[data-recaptcha="true"]');
+    if (!existing) {
+      const script = document.createElement("script");
+      script.src = "https://www.google.com/recaptcha/api.js?onload=onRecaptchaLoad&render=explicit";
+      script.async = true;
+      script.defer = true;
+      script.dataset.recaptcha = "true";
+      document.head.appendChild(script);
+    }
+  }, [authMode]);
+
+  const resetCaptcha = () => {
+    if (window.grecaptcha && widgetIdRef.current !== null) {
+      try { window.grecaptcha.reset(widgetIdRef.current); } catch {}
+    }
+  };
+
+  const getCaptchaResponse = (): string => {
+    if (window.grecaptcha && widgetIdRef.current !== null) {
+      try { return window.grecaptcha.getResponse(widgetIdRef.current) || ""; } catch { return ""; }
+    }
+    return "";
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,9 +114,8 @@ export const Auth = () => {
       return;
     }
 
-    if (parseInt(captchaInput, 10) !== captcha.answer) {
-      toast.error("Captcha incorrect");
-      refreshCaptcha();
+    if (!getCaptchaResponse()) {
+      toast.error("Please complete the reCAPTCHA");
       return;
     }
 
@@ -112,6 +159,7 @@ export const Auth = () => {
       }
     } catch (error: any) {
       toast.error(error.message || "Authentication failed");
+      resetCaptcha();
     } finally {
       setLoading(false);
     }
@@ -258,25 +306,8 @@ export const Auth = () => {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm text-muted-foreground flex items-center justify-between">
-                  <span>Captcha: what is {captcha.a} + {captcha.b}?</span>
-                  <button
-                    type="button"
-                    onClick={refreshCaptcha}
-                    className="text-xs text-primary hover:underline"
-                    disabled={loading}
-                  >
-                    Refresh
-                  </button>
-                </label>
-                <Input
-                  inputMode="numeric"
-                  value={captchaInput}
-                  onChange={(e) => setCaptchaInput(e.target.value.replace(/[^0-9-]/g, ""))}
-                  placeholder="Answer"
-                  className="bg-input border-border"
-                  disabled={loading}
-                />
+                <label className="text-sm text-muted-foreground">Verification</label>
+                <div ref={recaptchaRef} className="flex justify-center" />
               </div>
 
               <Button
