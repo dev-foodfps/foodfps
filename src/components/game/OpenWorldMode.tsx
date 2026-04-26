@@ -1371,7 +1371,9 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     return isMob || (isTouch && Math.max(window.innerWidth, window.innerHeight) < 1100);
   });
 
-
+  // Load saved progress
+  useEffect(() => {
+    let cancelled = false;
     (async () => {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) return;
