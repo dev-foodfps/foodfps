@@ -1368,6 +1368,7 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     (async () => {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) return;
+      userIdRef.current = auth.user.id;
       const { data } = await (supabase.from("open_world_progress" as any) as any)
         .select("discovered_pois, last_x, last_z")
         .eq("user_id", auth.user.id)
@@ -1382,10 +1383,10 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
   }, []);
 
   const saveProgress = useCallback(async (discoveredSet: Set<string>) => {
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user) return;
+    const uid = userIdRef.current;
+    if (!uid) return;
     const payload = {
-      user_id: auth.user.id,
+      user_id: uid,
       discovered_pois: Array.from(discoveredSet),
       last_x: stateRef.current.px,
       last_z: stateRef.current.pz,
