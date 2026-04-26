@@ -1352,6 +1352,15 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
   const [paused, setPaused] = useState(false);
   const lastSaveRef = useRef(0);
   const canvasContainerRef = useRef<HTMLDivElement>(null);
+  // Cache the auth user once — avoids hundreds of supabase.auth.getUser() round-trips
+  const userIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    supabase.auth.getUser().then(({ data }) => {
+      if (!cancelled) userIdRef.current = data.user?.id ?? null;
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   // Load saved progress
   useEffect(() => {
