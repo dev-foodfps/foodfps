@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback } from "react";
 import { record } from "rrweb";
 import { supabase } from "@/integrations/supabase/client";
+import { isIdle } from "@/utils/idleGate";
 
 const FLUSH_INTERVAL_MS = 30_000; // flush every 30s
 const MAX_EVENTS_PER_FLUSH = 500;
