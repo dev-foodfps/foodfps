@@ -60,6 +60,9 @@ import { ServicePanel } from "@/components/game/ServicePanel";
 import { ImpersonationBanner } from "@/components/game/ImpersonationBanner";
 import { GamemodeCreator } from "@/components/game/GamemodeCreator";
 import { MysteryBoxModal } from "@/components/game/MysteryBoxModal";
+import { EggShopModal } from "@/components/game/EggShopModal";
+import { PetInventoryModal } from "@/components/game/PetInventoryModal";
+import { PetRuntime } from "@/components/game/PetRuntime";
 import { PartyModal } from "@/components/game/PartyModal";
 import { VoiceChatButton } from "@/components/game/VoiceChatButton";
 import { OGMode } from "@/components/game/OGMode";
@@ -152,6 +155,8 @@ const Index = () => {
   const [showServicePanel, setShowServicePanel] = useState(false);
   const [showGamemodeCreator, setShowGamemodeCreator] = useState(false);
   const [showMysteryBox, setShowMysteryBox] = useState(false);
+  const [showEggShop, setShowEggShop] = useState(false);
+  const [showPetInventory, setShowPetInventory] = useState(false);
   const [touchscreenMode, setTouchscreenMode] = useState(false);
   const [showParty, setShowParty] = useState(false);
   const [threeDMode, setThreeDMode] = useState(false);
@@ -612,6 +617,8 @@ const Index = () => {
           onShowItemShop={() => setShowItemShop(true)}
           onShowGamemodeCreator={() => setShowGamemodeCreator(true)}
           onShowMysteryBox={() => setShowMysteryBox(true)}
+          onShowEggShop={() => setShowEggShop(true)}
+          onShowPetInventory={() => setShowPetInventory(true)}
           onShowAdminPanel={handleAdminClick}
           onShowOwnerPanel={() => setShowOwnerPanel(true)}
           onShowTeacherPanel={() => setShowTeacherPanel(true)}
@@ -739,6 +746,9 @@ const Index = () => {
       <ServicePanel open={showServicePanel} onOpenChange={setShowServicePanel} />
       <GamemodeCreator open={showGamemodeCreator} onOpenChange={setShowGamemodeCreator} />
       <MysteryBoxModal open={showMysteryBox} onOpenChange={setShowMysteryBox} />
+      <EggShopModal open={showEggShop} onOpenChange={setShowEggShop} />
+      <PetInventoryModal open={showPetInventory} onOpenChange={setShowPetInventory} />
+      <PetRuntime />
       {user && (
         <PartyModal
           open={showParty}
