@@ -38,6 +38,7 @@ export const useGameStatus = (userId: string | null) => {
   const shownBroadcastsRef = useRef<Set<string>>(new Set());
 
   const checkStatus = useCallback(async () => {
+    if (isIdle()) return; // pause network when user inactive
     try {
       // Check website status
       const { data: settings } = await supabase
