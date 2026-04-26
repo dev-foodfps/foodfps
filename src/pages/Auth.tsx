@@ -114,9 +114,8 @@ export const Auth = () => {
       return;
     }
 
-    if (parseInt(captchaInput, 10) !== captcha.answer) {
-      toast.error("Captcha incorrect");
-      refreshCaptcha();
+    if (!getCaptchaResponse()) {
+      toast.error("Please complete the reCAPTCHA");
       return;
     }
 
