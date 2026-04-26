@@ -61,6 +61,8 @@ interface GameHubProps {
   onShowItemShop?: () => void;
   onShowGamemodeCreator?: () => void;
   onShowMysteryBox?: () => void;
+  onShowEggShop?: () => void;
+  onShowPetInventory?: () => void;
   onShowAdminPanel: () => void;
   onShowOwnerPanel: () => void;
   onShowTeacherPanel: () => void;
