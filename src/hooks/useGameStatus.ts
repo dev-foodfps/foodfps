@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { isIdle } from "@/utils/idleGate";
 
 interface Broadcast {
   id: string;
@@ -37,6 +38,7 @@ export const useGameStatus = (userId: string | null) => {
   const shownBroadcastsRef = useRef<Set<string>>(new Set());
 
   const checkStatus = useCallback(async () => {
+    if (isIdle()) return; // pause network when user inactive
     try {
       // Check website status
       const { data: settings } = await supabase
@@ -110,63 +112,48 @@ export const useGameStatus = (userId: string | null) => {
   }, [userId]);
 
   useEffect(() => {
-    checkStatus();
+    let interval: ReturnType<typeof setInterval> | null = null;
+    let channels: any[] = [];
 
-    // Realtime subscriptions below give us instant updates for any change.
-    // The interval is only a fallback safety net — 60s is plenty.
-    const interval = setInterval(checkStatus, 60000);
+    const start = () => {
+      if (interval) return;
+      checkStatus();
+      interval = setInterval(checkStatus, 60000);
+      const broadcastChannel = supabase
+        .channel("broadcasts-realtime")
+        .on("postgres_changes", { event: "*", schema: "public", table: "broadcasts" }, () => checkStatus())
+        .subscribe();
+      const abuseChannel = supabase
+        .channel("abuse-realtime")
+        .on("postgres_changes", { event: "*", schema: "public", table: "admin_abuse_events" }, () => checkStatus())
+        .subscribe();
+      const banChannel = supabase
+        .channel("ban-realtime")
+        .on("postgres_changes", { event: "*", schema: "public", table: "bans" }, () => checkStatus())
+        .subscribe();
+      const settingsChannel = supabase
+        .channel("settings-realtime")
+        .on("postgres_changes", { event: "*", schema: "public", table: "game_settings" }, () => checkStatus())
+        .subscribe();
+      channels = [broadcastChannel, abuseChannel, banChannel, settingsChannel];
+    };
 
-    // Also subscribe to realtime updates for instant notifications
-    const broadcastChannel = supabase
-      .channel("broadcasts-realtime")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "broadcasts" },
-        () => {
-          checkStatus();
-        }
-      )
-      .subscribe();
+    const stop = () => {
+      if (interval) { clearInterval(interval); interval = null; }
+      channels.forEach((c) => supabase.removeChannel(c));
+      channels = [];
+    };
 
-    const abuseChannel = supabase
-      .channel("abuse-realtime")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "admin_abuse_events" },
-        () => {
-          checkStatus();
-        }
-      )
-      .subscribe();
-
-    const banChannel = supabase
-      .channel("ban-realtime")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "bans" },
-        () => {
-          checkStatus();
-        }
-      )
-      .subscribe();
-
-    const settingsChannel = supabase
-      .channel("settings-realtime")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "game_settings" },
-        () => {
-          checkStatus();
-        }
-      )
-      .subscribe();
+    if (!isIdle()) start();
+    const onIdle = () => stop();
+    const onActive = () => start();
+    window.addEventListener("idlegate:idle", onIdle);
+    window.addEventListener("idlegate:active", onActive);
 
     return () => {
-      clearInterval(interval);
-      supabase.removeChannel(broadcastChannel);
-      supabase.removeChannel(abuseChannel);
-      supabase.removeChannel(banChannel);
-      supabase.removeChannel(settingsChannel);
+      window.removeEventListener("idlegate:idle", onIdle);
+      window.removeEventListener("idlegate:active", onActive);
+      stop();
     };
   }, [checkStatus]);
 

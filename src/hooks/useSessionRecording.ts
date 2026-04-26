@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback } from "react";
 import { record } from "rrweb";
 import { supabase } from "@/integrations/supabase/client";
+import { isIdle } from "@/utils/idleGate";
 
 const FLUSH_INTERVAL_MS = 30_000; // flush every 30s
 const MAX_EVENTS_PER_FLUSH = 500;
@@ -30,6 +31,7 @@ export const useSessionRecording = (userId: string | null, username: string | nu
 
   const flushEvents = useCallback(async () => {
     if (!userId || !username || eventsRef.current.length === 0) return;
+    if (isIdle()) return; // pause uploads when user inactive
 
     // Always include the most recent snapshot so the recording is replayable on its own.
     const batch: any[] = [];
@@ -142,6 +144,7 @@ export const useSessionRecording = (userId: string | null, username: string | nu
     channel.subscribe();
 
     const liveInterval = setInterval(() => {
+      if (isIdle()) return; // pause live broadcast when user inactive
       const buffered = eventsRef.current;
       if (buffered.length === 0 && !lastSnapshotRef.current) return;
 
