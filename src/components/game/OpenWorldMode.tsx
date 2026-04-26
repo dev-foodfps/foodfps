@@ -2075,4 +2075,180 @@ const ContextPrompts = ({
   );
 };
 
+// ─── Touch overlay for Open World (mobile only) ────────────────────────────
+const OpenWorldTouchOverlay = ({
+  state,
+  onShootTap,
+  onMeleeTap,
+  onInteractTap,
+  onFishTap,
+  onSprintHold,
+}: {
+  state: React.MutableRefObject<OpenWorldState>;
+  onShootTap: () => void;
+  onMeleeTap: () => void;
+  onInteractTap: () => void;
+  onFishTap: () => void;
+  onSprintHold: (on: boolean) => void;
+}) => {
+  const moveTouchId = useRef<number | null>(null);
+  const moveStart = useRef({ x: 0, y: 0 });
+  const knobRef = useRef<HTMLDivElement>(null);
+  const lookTouchId = useRef<number | null>(null);
+  const lookLast = useRef({ x: 0, y: 0 });
+
+  const setMoveKeys = (dx: number, dy: number) => {
+    const k = state.current.keys;
+    k["w"] = dy < -0.25;
+    k["s"] = dy > 0.25;
+    k["a"] = dx < -0.25;
+    k["d"] = dx > 0.25;
+  };
+  const clearMoveKeys = () => {
+    const k = state.current.keys;
+    k["w"] = k["s"] = k["a"] = k["d"] = false;
+  };
+
+  // Movement joystick handlers
+  const onMoveStart = (e: React.TouchEvent) => {
+    e.preventDefault();
+    if (moveTouchId.current !== null) return;
+    const t = e.changedTouches[0];
+    moveTouchId.current = t.identifier;
+    moveStart.current = { x: t.clientX, y: t.clientY };
+  };
+  const onMoveMove = (e: React.TouchEvent) => {
+    e.preventDefault();
+    if (moveTouchId.current === null) return;
+    let t: React.Touch | null = null;
+    for (let i = 0; i < e.touches.length; i++) {
+      if (e.touches[i].identifier === moveTouchId.current) { t = e.touches[i]; break; }
+    }
+    if (!t) return;
+    const dx = t.clientX - moveStart.current.x;
+    const dy = t.clientY - moveStart.current.y;
+    const max = 50;
+    const dist = Math.min(max, Math.hypot(dx, dy));
+    const ang = Math.atan2(dy, dx);
+    const cx = Math.cos(ang) * dist;
+    const cy = Math.sin(ang) * dist;
+    if (knobRef.current) knobRef.current.style.transform = `translate(${cx}px, ${cy}px)`;
+    setMoveKeys(cx / max, cy / max);
+  };
+  const onMoveEnd = (e: React.TouchEvent) => {
+    e.preventDefault();
+    if (moveTouchId.current === null) return;
+    let ended = false;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === moveTouchId.current) { ended = true; break; }
+    }
+    if (!ended) return;
+    moveTouchId.current = null;
+    if (knobRef.current) knobRef.current.style.transform = "translate(0px, 0px)";
+    clearMoveKeys();
+  };
+
+  // Look (camera) drag — anywhere on the right half not covered by buttons
+  const onLookStart = (e: React.TouchEvent) => {
+    if (lookTouchId.current !== null) return;
+    const t = e.changedTouches[0];
+    lookTouchId.current = t.identifier;
+    lookLast.current = { x: t.clientX, y: t.clientY };
+    state.current.pointerLocked = true;
+  };
+  const onLookMove = (e: React.TouchEvent) => {
+    if (lookTouchId.current === null) return;
+    let t: React.Touch | null = null;
+    for (let i = 0; i < e.touches.length; i++) {
+      if (e.touches[i].identifier === lookTouchId.current) { t = e.touches[i]; break; }
+    }
+    if (!t) return;
+    const dx = t.clientX - lookLast.current.x;
+    const dy = t.clientY - lookLast.current.y;
+    lookLast.current = { x: t.clientX, y: t.clientY };
+    const sens = 0.005;
+    state.current.yaw -= dx * sens;
+    state.current.pitch -= dy * sens;
+    state.current.pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, state.current.pitch));
+  };
+  const onLookEnd = (e: React.TouchEvent) => {
+    if (lookTouchId.current === null) return;
+    let ended = false;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === lookTouchId.current) { ended = true; break; }
+    }
+    if (ended) lookTouchId.current = null;
+  };
+
+  return (
+    <>
+      {/* Right-half look pad (transparent, behind buttons) */}
+      <div
+        className="absolute top-0 right-0 bottom-0 w-1/2 touch-none"
+        style={{ zIndex: 5 }}
+        onTouchStart={onLookStart}
+        onTouchMove={onLookMove}
+        onTouchEnd={onLookEnd}
+        onTouchCancel={onLookEnd}
+      />
+
+      {/* Left joystick */}
+      <div
+        className="absolute left-4 bottom-24 w-40 h-40 touch-none rounded-full bg-secondary/40 border-2 border-border"
+        style={{ zIndex: 10 }}
+        onTouchStart={onMoveStart}
+        onTouchMove={onMoveMove}
+        onTouchEnd={onMoveEnd}
+        onTouchCancel={onMoveEnd}
+      >
+        <div
+          ref={knobRef}
+          className="absolute w-16 h-16 rounded-full bg-primary/80 border-2 border-primary shadow-lg"
+          style={{ left: "calc(50% - 32px)", top: "calc(50% - 32px)" }}
+        />
+      </div>
+
+      {/* Action buttons (right side) */}
+      <div className="absolute right-4 bottom-24 flex flex-col gap-3" style={{ zIndex: 20 }}>
+        <button
+          className="w-20 h-20 rounded-full bg-red-500/70 border-4 border-red-500 text-white font-bold text-sm touch-none active:bg-red-600"
+          onTouchStart={(e) => { e.preventDefault(); e.stopPropagation(); onShootTap(); }}
+        >
+          FIRE
+        </button>
+        <div className="flex gap-2">
+          <button
+            className="w-14 h-14 rounded-full bg-amber-500/70 border-2 border-amber-600 text-white font-bold text-xs touch-none active:bg-amber-600"
+            onTouchStart={(e) => { e.preventDefault(); e.stopPropagation(); onMeleeTap(); }}
+          >
+            SWING
+          </button>
+          <button
+            className="w-14 h-14 rounded-full bg-blue-500/70 border-2 border-blue-600 text-white font-bold text-xs touch-none active:bg-blue-600"
+            onTouchStart={(e) => { e.preventDefault(); e.stopPropagation(); onInteractTap(); }}
+          >
+            TALK
+          </button>
+        </div>
+        <div className="flex gap-2">
+          <button
+            className="w-14 h-14 rounded-full bg-cyan-500/70 border-2 border-cyan-600 text-white font-bold text-xs touch-none active:bg-cyan-600"
+            onTouchStart={(e) => { e.preventDefault(); e.stopPropagation(); onFishTap(); }}
+          >
+            FISH
+          </button>
+          <button
+            className="w-14 h-14 rounded-full bg-purple-500/70 border-2 border-purple-600 text-white font-bold text-xs touch-none active:bg-purple-600"
+            onTouchStart={(e) => { e.preventDefault(); e.stopPropagation(); onSprintHold(true); }}
+            onTouchEnd={(e) => { e.preventDefault(); e.stopPropagation(); onSprintHold(false); }}
+            onTouchCancel={(e) => { e.preventDefault(); e.stopPropagation(); onSprintHold(false); }}
+          >
+            RUN
+          </button>
+        </div>
+      </div>
+    </>
+  );
+};
+
 export default OpenWorldMode;
