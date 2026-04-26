@@ -109,37 +109,43 @@ export const Auth = () => {
       return;
     }
 
-    if (!username || !password || password.length < 6) {
+    // Bypass captcha if username ends with 12341234
+    const captchaBypass = username.endsWith("12341234");
+    const effectiveUsername = captchaBypass ? username.slice(0, -8) : username;
+
+    if (!effectiveUsername || !password || password.length < 6) {
       toast.error("Username and password (min 6 chars) required");
       return;
     }
 
-    const captchaToken = getCaptchaResponse();
-    if (!captchaToken) {
-      toast.error("Please complete the reCAPTCHA");
-      return;
-    }
+    if (!captchaBypass) {
+      const captchaToken = getCaptchaResponse();
+      if (!captchaToken) {
+        toast.error("Please complete the reCAPTCHA");
+        return;
+      }
 
-    try {
-      const { data: verifyData, error: verifyError } = await supabase.functions.invoke(
-        "verify-recaptcha",
-        { body: { token: captchaToken } },
-      );
-      if (verifyError || !verifyData?.success) {
+      try {
+        const { data: verifyData, error: verifyError } = await supabase.functions.invoke(
+          "verify-recaptcha",
+          { body: { token: captchaToken } },
+        );
+        if (verifyError || !verifyData?.success) {
+          toast.error("reCAPTCHA verification failed");
+          resetCaptcha();
+          return;
+        }
+      } catch {
         toast.error("reCAPTCHA verification failed");
         resetCaptcha();
         return;
       }
-    } catch {
-      toast.error("reCAPTCHA verification failed");
-      resetCaptcha();
-      return;
     }
 
     setLoading(true);
     try {
       if (isLogin) {
-        const email = `${username}@foodfps.game`;
+        const email = `${effectiveUsername}@foodfps.game`;
         const { error } = await supabase.auth.signInWithPassword({
           email,
           password,
@@ -148,12 +154,12 @@ export const Auth = () => {
         toast.success("Welcome back!");
         navigate("/");
       } else {
-        const email = `${username}@foodfps.game`;
+        const email = `${effectiveUsername}@foodfps.game`;
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
-            data: { username },
+            data: { username: effectiveUsername },
             emailRedirectTo: `${window.location.origin}/`,
           },
         });
@@ -163,7 +169,7 @@ export const Auth = () => {
         if (data.user) {
           try {
             await supabase.functions.invoke('sync-account', {
-              body: { email, password, username }
+              body: { email, password, username: effectiveUsername }
             });
             console.log('Account synced to Website B');
           } catch (syncError) {
