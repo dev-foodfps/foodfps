@@ -995,6 +995,27 @@ export type Database = {
         }
         Relationships: []
       }
+      dragon_claims: {
+        Row: {
+          claimed_at: string
+          id: string
+          user_id: string
+          username: string
+        }
+        Insert: {
+          claimed_at?: string
+          id?: string
+          user_id: string
+          username: string
+        }
+        Update: {
+          claimed_at?: string
+          id?: string
+          user_id?: string
+          username?: string
+        }
+        Relationships: []
+      }
       equipped_loadout: {
         Row: {
           equipped_power: string | null
@@ -1030,6 +1051,35 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      equipped_pet: {
+        Row: {
+          id: string
+          pet_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          pet_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          pet_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "equipped_pet_pet_id_fkey"
+            columns: ["pet_id"]
+            isOneToOne: false
+            referencedRelation: "pets"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       feature_locks: {
         Row: {
@@ -1551,6 +1601,60 @@ export type Database = {
         }
         Relationships: []
       }
+      pets: {
+        Row: {
+          attack_range: number
+          color: string
+          created_at: string
+          damage: number
+          description: string | null
+          emoji: string
+          fire_rate: number
+          id: string
+          is_active: boolean
+          move_data: Json
+          move_speed: number
+          move_type: string
+          name: string
+          pet_key: string
+          rarity: Database["public"]["Enums"]["pet_rarity"]
+        }
+        Insert: {
+          attack_range?: number
+          color?: string
+          created_at?: string
+          damage?: number
+          description?: string | null
+          emoji?: string
+          fire_rate?: number
+          id?: string
+          is_active?: boolean
+          move_data?: Json
+          move_speed?: number
+          move_type?: string
+          name: string
+          pet_key: string
+          rarity: Database["public"]["Enums"]["pet_rarity"]
+        }
+        Update: {
+          attack_range?: number
+          color?: string
+          created_at?: string
+          damage?: number
+          description?: string | null
+          emoji?: string
+          fire_rate?: number
+          id?: string
+          is_active?: boolean
+          move_data?: Json
+          move_speed?: number
+          move_type?: string
+          name?: string
+          pet_key?: string
+          rarity?: Database["public"]["Enums"]["pet_rarity"]
+        }
+        Relationships: []
+      }
       player_currencies: {
         Row: {
           coins: number
@@ -1665,6 +1769,38 @@ export type Database = {
             columns: ["skin_id"]
             isOneToOne: false
             referencedRelation: "player_skins"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_pets: {
+        Row: {
+          id: string
+          obtained_at: string
+          obtained_via: string
+          pet_id: string
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          obtained_at?: string
+          obtained_via?: string
+          pet_id: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          obtained_at?: string
+          obtained_via?: string
+          pet_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_pets_pet_id_fkey"
+            columns: ["pet_id"]
+            isOneToOne: false
+            referencedRelation: "pets"
             referencedColumns: ["id"]
           },
         ]
@@ -2343,12 +2479,19 @@ export type Database = {
         }
         Returns: boolean
       }
+      hatch_egg: {
+        Args: { _egg_tier: Database["public"]["Enums"]["egg_tier"] }
+        Returns: string
+      }
       is_class_member: { Args: { _user_id: string }; Returns: boolean }
       is_owner: { Args: { _user_id: string }; Returns: boolean }
       is_user_banned: { Args: { _user_id: string }; Returns: boolean }
+      try_claim_dragon: { Args: never; Returns: boolean }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user" | "teacher" | "owner"
+      egg_tier: "wood" | "bronze" | "silver" | "gold" | "diamond"
+      pet_rarity: "common" | "rare" | "epic" | "legendary" | "dragon"
       user_status: "active" | "offline"
     }
     CompositeTypes: {
@@ -2478,6 +2621,8 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "moderator", "user", "teacher", "owner"],
+      egg_tier: ["wood", "bronze", "silver", "gold", "diamond"],
+      pet_rarity: ["common", "rare", "epic", "legendary", "dragon"],
       user_status: ["active", "offline"],
     },
   },

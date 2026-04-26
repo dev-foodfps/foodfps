@@ -1730,6 +1730,82 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           screenX: e.x, screenY: e.y,
         }));
         w.__foodfps.t = performance.now();
+        // ── Pet runtime hook: expose mutators so equipped pets can fight ──
+        w.__foodfps.canvasSize = { w: W, h: H };
+        w.__foodfps.pet = {
+          damageEnemy: (id: string, dmg: number) => {
+            const e = enemies.find((en: any) => en.id === id);
+            if (!e) return false;
+            e.hp -= dmg;
+            e.lastHit = performance.now() / 1000;
+            if (e.hp <= 0) {
+              spawnParticles(e.x, e.y, e.color || "#FF6B6B", 12);
+              const idx = enemies.indexOf(e);
+              if (idx >= 0) enemies.splice(idx, 1);
+              if (pp) pp.score = (pp.score || 0) + 1;
+              return true;
+            }
+            return false;
+          },
+          stunEnemy: (id: string, seconds: number) => {
+            const e = enemies.find((en: any) => en.id === id);
+            if (e) e.stun = Math.max(e.stun || 0, seconds);
+          },
+          stunAll: (seconds: number) => {
+            enemies.forEach((e: any) => { e.stun = Math.max(e.stun || 0, seconds); });
+          },
+          knockback: (cx: number, cy: number, radius: number, force: number, dmg: number) => {
+            for (let i = enemies.length - 1; i >= 0; i--) {
+              const e = enemies[i];
+              const dx = e.x - cx, dy = e.y - cy;
+              const d = Math.hypot(dx, dy);
+              if (d < radius && d > 0) {
+                e.x += (dx / d) * force;
+                e.y += (dy / d) * force;
+                e.hp -= dmg;
+                if (e.hp <= 0) {
+                  spawnParticles(e.x, e.y, e.color || "#FF6B6B", 12);
+                  enemies.splice(i, 1);
+                  if (pp) pp.score = (pp.score || 0) + 1;
+                }
+              }
+            }
+          },
+          aoeDamage: (cx: number, cy: number, radius: number, dmg: number) => {
+            for (let i = enemies.length - 1; i >= 0; i--) {
+              const e = enemies[i];
+              if (Math.hypot(e.x - cx, e.y - cy) < radius) {
+                e.hp -= dmg;
+                if (e.hp <= 0) {
+                  spawnParticles(e.x, e.y, e.color || "#FF6B6B", 14);
+                  enemies.splice(i, 1);
+                  if (pp) pp.score = (pp.score || 0) + 1;
+                }
+              }
+            }
+          },
+          spawnCloneOf: (id: string) => {
+            const src = enemies.find((en: any) => en.id === id);
+            if (!src) return;
+            const newId = `enemy_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+            enemies.push({
+              id: newId,
+              x: src.x + (Math.random() * 40 - 20),
+              y: src.y + (Math.random() * 40 - 20),
+              r: src.r,
+              speed: src.speed,
+              hp: src.maxHp || src.hp || 60,
+              maxHp: src.maxHp || src.hp || 60,
+              color: src.color,
+              stun: 0,
+              lastHit: 0,
+              lastShot: src.lastShot != null ? src.lastShot : -1,
+            });
+          },
+          healPlayerToFull: () => {
+            if (pp) pp.hp = pp.maxHp || 100;
+          },
+        };
       } catch {}
 
       // Draw

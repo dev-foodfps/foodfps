@@ -61,6 +61,8 @@ interface GameHubProps {
   onShowItemShop?: () => void;
   onShowGamemodeCreator?: () => void;
   onShowMysteryBox?: () => void;
+  onShowEggShop?: () => void;
+  onShowPetInventory?: () => void;
   onShowAdminPanel: () => void;
   onShowOwnerPanel: () => void;
   onShowTeacherPanel: () => void;
@@ -113,6 +115,8 @@ export const GameHub = ({
   onShowItemShop,
   onShowGamemodeCreator,
   onShowMysteryBox,
+  onShowEggShop,
+  onShowPetInventory,
   onShowAdminPanel,
   onShowOwnerPanel,
   onShowTeacherPanel,
@@ -409,6 +413,20 @@ export const GameHub = ({
               label="Mystery"
               onClick={() => guardFeature("mystery_box", onShowMysteryBox)}
               locked={isLocked("mystery_box", userRole)}
+            />
+          )}
+          {onShowEggShop && (
+            <SmallButton
+              icon={Package}
+              label="Eggs"
+              onClick={onShowEggShop}
+            />
+          )}
+          {onShowPetInventory && (
+            <SmallButton
+              icon={Backpack}
+              label="Pets"
+              onClick={onShowPetInventory}
             />
           )}
           {(isBetaTester || isModerator || isAdmin || isOwner) && (
