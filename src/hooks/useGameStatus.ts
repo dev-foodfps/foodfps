@@ -111,9 +111,10 @@ export const useGameStatus = (userId: string | null) => {
 
   useEffect(() => {
     checkStatus();
-    
-    // Check every 2 seconds (less aggressive, still responsive)
-    const interval = setInterval(checkStatus, 2000);
+
+    // Realtime subscriptions below give us instant updates for any change.
+    // The interval is only a fallback safety net — 60s is plenty.
+    const interval = setInterval(checkStatus, 60000);
 
     // Also subscribe to realtime updates for instant notifications
     const broadcastChannel = supabase
