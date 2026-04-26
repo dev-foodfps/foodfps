@@ -1757,6 +1757,31 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
         )}
       </div>
 
+      {/* Touch controls overlay (mobile only) */}
+      {isTouchDevice && !paused && !traderOpen && !inventoryOpen && !fishingState?.active && (
+        <OpenWorldTouchOverlay
+          state={stateRef}
+          onShootTap={() => {
+            stateRef.current.pointerLocked = true;
+            stateRef.current.keys["mouse0"] = true;
+            setTimeout(() => { stateRef.current.keys["mouse0"] = false; }, 80);
+          }}
+          onMeleeTap={() => {
+            stateRef.current.keys[" "] = true;
+            setTimeout(() => { stateRef.current.keys[" "] = false; }, 80);
+          }}
+          onInteractTap={() => {
+            stateRef.current.keys["e"] = true;
+            setTimeout(() => { stateRef.current.keys["e"] = false; }, 80);
+          }}
+          onFishTap={() => {
+            stateRef.current.keys["f"] = true;
+            setTimeout(() => { stateRef.current.keys["f"] = false; }, 80);
+          }}
+          onSprintHold={(on) => { stateRef.current.keys["shift"] = on; }}
+        />
+      )}
+
       {/* Top bar */}
       <div className="absolute top-4 left-4 right-4 flex items-center justify-between pointer-events-none">
         <div className="flex items-center gap-2 pointer-events-auto">
