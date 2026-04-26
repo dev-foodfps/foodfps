@@ -1610,11 +1610,11 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     return () => window.removeEventListener("keydown", onKey);
   }, [fishingState, finishFishingStep]);
 
-  // ─ Trader actions ─
+  // ─ Trader actions ─ (all use the cached userIdRef to avoid auth round-trips)
   const refreshWallet = useCallback(async () => {
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user) return;
-    const { data } = await supabase.from("player_currencies").select("coins").eq("user_id", auth.user.id).maybeSingle();
+    const uid = userIdRef.current;
+    if (!uid) return;
+    const { data } = await supabase.from("player_currencies").select("coins").eq("user_id", uid).maybeSingle();
     if (data) setWalletCoins(data.coins ?? 0);
   }, []);
   useEffect(() => { void refreshWallet(); }, [refreshWallet]);
@@ -1622,10 +1622,10 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
   const buyRod = useCallback(async () => {
     if (hasRod) { toast.info("You already own a fishing rod"); return; }
     if (walletCoins < ROD_PRICE) { toast.error(`Need ${ROD_PRICE} coins`); return; }
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user) return;
+    const uid = userIdRef.current;
+    if (!uid) return;
     const newCoins = walletCoins - ROD_PRICE;
-    const { error } = await supabase.from("player_currencies").update({ coins: newCoins }).eq("user_id", auth.user.id);
+    const { error } = await supabase.from("player_currencies").update({ coins: newCoins }).eq("user_id", uid);
     if (error) { toast.error("Purchase failed"); return; }
     setWalletCoins(newCoins);
     setHasRod(true);
@@ -1634,10 +1634,10 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
 
   const sellWood = useCallback(async () => {
     if (wood <= 0) { toast.info("No wood to sell"); return; }
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user) return;
+    const uid = userIdRef.current;
+    if (!uid) return;
     const earned = wood * WOOD_SELL_PRICE;
-    const ok = await (supabase.rpc as any)("add_player_currency", { _user_id: auth.user.id, _coins: earned, _gems: 0, _gold: 0 });
+    const ok = await (supabase.rpc as any)("add_player_currency", { _user_id: uid, _coins: earned, _gems: 0, _gold: 0 });
     if (ok.error) { toast.error("Sale failed"); return; }
     setWood(0);
     setWalletCoins(c => c + earned);
@@ -1646,10 +1646,10 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
 
   const sellFish = useCallback(async () => {
     if (fish <= 0) { toast.info("No fish to sell"); return; }
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user) return;
+    const uid = userIdRef.current;
+    if (!uid) return;
     const earned = fish * FISH_SELL_PRICE;
-    const ok = await (supabase.rpc as any)("add_player_currency", { _user_id: auth.user.id, _coins: earned, _gems: 0, _gold: 0 });
+    const ok = await (supabase.rpc as any)("add_player_currency", { _user_id: uid, _coins: earned, _gems: 0, _gold: 0 });
     if (ok.error) { toast.error("Sale failed"); return; }
     setFish(0);
     setWalletCoins(c => c + earned);
