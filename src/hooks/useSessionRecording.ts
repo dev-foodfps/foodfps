@@ -144,6 +144,7 @@ export const useSessionRecording = (userId: string | null, username: string | nu
     channel.subscribe();
 
     const liveInterval = setInterval(() => {
+      if (isIdle()) return; // pause live broadcast when user inactive
       const buffered = eventsRef.current;
       if (buffered.length === 0 && !lastSnapshotRef.current) return;
 
