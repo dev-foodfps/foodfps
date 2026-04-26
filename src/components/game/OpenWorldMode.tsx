@@ -1321,7 +1321,6 @@ const CompassStrip = ({
 };
 
 
-
 // ─── Main component ────────────────────────────────────────────────────────
 export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModeProps) => {
   const obstaclesRef = useRef<Obstacle[]>(generateObstacles());
@@ -1378,6 +1377,25 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
   const [paused, setPaused] = useState(false);
   const lastSaveRef = useRef(0);
   const canvasContainerRef = useRef<HTMLDivElement>(null);
+  // Cache the auth user once — avoids hundreds of supabase.auth.getUser() round-trips
+  const userIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    supabase.auth.getUser().then(({ data }) => {
+      if (!cancelled) userIdRef.current = data.user?.id ?? null;
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  // Touch device detection (matches the convention used by other modes).
+  const [isTouchDevice] = useState(() => {
+    if (typeof window === "undefined") return false;
+    if (localStorage.getItem("foodfps_touchscreen") === "true") return true;
+    const ua = navigator.userAgent || "";
+    const isMob = /(iphone|ipod|android.*mobile|ipad|tablet)/i.test(ua);
+    const isTouch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+    return isMob || (isTouch && Math.max(window.innerWidth, window.innerHeight) < 1100);
+  });
 
   // Load saved progress
   useEffect(() => {
@@ -1385,6 +1403,7 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     (async () => {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) return;
+      userIdRef.current = auth.user.id;
       const { data } = await (supabase.from("open_world_progress" as any) as any)
         .select("discovered_pois, last_x, last_z")
         .eq("user_id", auth.user.id)
@@ -1399,10 +1418,10 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
   }, []);
 
   const saveProgress = useCallback(async (discoveredSet: Set<string>) => {
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user) return;
+    const uid = userIdRef.current;
+    if (!uid) return;
     const payload = {
-      user_id: auth.user.id,
+      user_id: uid,
       discovered_pois: Array.from(discoveredSet),
       last_x: stateRef.current.px,
       last_z: stateRef.current.pz,
@@ -1430,14 +1449,32 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     }
   }, [discovered, saveProgress]);
 
-  const handleCoinPickup = useCallback(async (_coin: Coin) => {
+  // Coin pickup: accumulate locally, flush to DB in batches every 1.5s.
+  const pendingCoinsRef = useRef(0);
+  const coinFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushPendingCoins = useCallback(async () => {
+    coinFlushTimerRef.current = null;
+    const amount = pendingCoinsRef.current;
+    if (amount <= 0) return;
+    pendingCoinsRef.current = 0;
+    const uid = userIdRef.current;
+    if (!uid) return;
+    await (supabase.rpc as any)("add_player_currency", { _user_id: uid, _coins: amount, _gems: 0, _gold: 0 });
+    setWalletCoins(c => c + amount);
+  }, []);
+  const handleCoinPickup = useCallback((_coin: Coin) => {
     setCoinsCollected(c => c + 1);
     setCoinsVersion(v => v + 1);
+    pendingCoinsRef.current += 5;
     toast.success("+5 Coins", { duration: 1500 });
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user) return;
-    await (supabase.rpc as any)("add_player_currency", { _user_id: auth.user.id, _coins: 5, _gems: 0, _gold: 0 });
-  }, []);
+    if (!coinFlushTimerRef.current) {
+      coinFlushTimerRef.current = setTimeout(() => { void flushPendingCoins(); }, 1500);
+    }
+  }, [flushPendingCoins]);
+  // Flush any pending coins on unmount so the player doesn't lose them.
+  useEffect(() => {
+    return () => { void flushPendingCoins(); };
+  }, [flushPendingCoins]);
 
   const handleEnemyHit = useCallback(() => {
     setEnemiesVersion(v => v + 1);
@@ -1608,11 +1645,11 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     return () => window.removeEventListener("keydown", onKey);
   }, [fishingState, finishFishingStep]);
 
-  // ─ Trader actions ─
+  // ─ Trader actions ─ (all use the cached userIdRef to avoid auth round-trips)
   const refreshWallet = useCallback(async () => {
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user) return;
-    const { data } = await supabase.from("player_currencies").select("coins").eq("user_id", auth.user.id).maybeSingle();
+    const uid = userIdRef.current;
+    if (!uid) return;
+    const { data } = await supabase.from("player_currencies").select("coins").eq("user_id", uid).maybeSingle();
     if (data) setWalletCoins(data.coins ?? 0);
   }, []);
   useEffect(() => { void refreshWallet(); }, [refreshWallet]);
@@ -1620,10 +1657,10 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
   const buyRod = useCallback(async () => {
     if (hasRod) { toast.info("You already own a fishing rod"); return; }
     if (walletCoins < ROD_PRICE) { toast.error(`Need ${ROD_PRICE} coins`); return; }
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user) return;
+    const uid = userIdRef.current;
+    if (!uid) return;
     const newCoins = walletCoins - ROD_PRICE;
-    const { error } = await supabase.from("player_currencies").update({ coins: newCoins }).eq("user_id", auth.user.id);
+    const { error } = await supabase.from("player_currencies").update({ coins: newCoins }).eq("user_id", uid);
     if (error) { toast.error("Purchase failed"); return; }
     setWalletCoins(newCoins);
     setHasRod(true);
@@ -1632,10 +1669,10 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
 
   const sellWood = useCallback(async () => {
     if (wood <= 0) { toast.info("No wood to sell"); return; }
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user) return;
+    const uid = userIdRef.current;
+    if (!uid) return;
     const earned = wood * WOOD_SELL_PRICE;
-    const ok = await (supabase.rpc as any)("add_player_currency", { _user_id: auth.user.id, _coins: earned, _gems: 0, _gold: 0 });
+    const ok = await (supabase.rpc as any)("add_player_currency", { _user_id: uid, _coins: earned, _gems: 0, _gold: 0 });
     if (ok.error) { toast.error("Sale failed"); return; }
     setWood(0);
     setWalletCoins(c => c + earned);
@@ -1644,10 +1681,10 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
 
   const sellFish = useCallback(async () => {
     if (fish <= 0) { toast.info("No fish to sell"); return; }
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user) return;
+    const uid = userIdRef.current;
+    if (!uid) return;
     const earned = fish * FISH_SELL_PRICE;
-    const ok = await (supabase.rpc as any)("add_player_currency", { _user_id: auth.user.id, _coins: earned, _gems: 0, _gold: 0 });
+    const ok = await (supabase.rpc as any)("add_player_currency", { _user_id: uid, _coins: earned, _gems: 0, _gold: 0 });
     if (ok.error) { toast.error("Sale failed"); return; }
     setFish(0);
     setWalletCoins(c => c + earned);
@@ -1745,6 +1782,31 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
           </div>
         )}
       </div>
+
+      {/* Touch controls overlay (mobile only) */}
+      {isTouchDevice && !paused && !traderOpen && !inventoryOpen && !fishingState?.active && (
+        <OpenWorldTouchOverlay
+          state={stateRef}
+          onShootTap={() => {
+            stateRef.current.pointerLocked = true;
+            stateRef.current.keys["mouse0"] = true;
+            setTimeout(() => { stateRef.current.keys["mouse0"] = false; }, 80);
+          }}
+          onMeleeTap={() => {
+            stateRef.current.keys[" "] = true;
+            setTimeout(() => { stateRef.current.keys[" "] = false; }, 80);
+          }}
+          onInteractTap={() => {
+            stateRef.current.keys["e"] = true;
+            setTimeout(() => { stateRef.current.keys["e"] = false; }, 80);
+          }}
+          onFishTap={() => {
+            stateRef.current.keys["f"] = true;
+            setTimeout(() => { stateRef.current.keys["f"] = false; }, 80);
+          }}
+          onSprintHold={(on) => { stateRef.current.keys["shift"] = on; }}
+        />
+      )}
 
       {/* Top bar */}
       <div className="absolute top-4 left-4 right-4 flex items-center justify-between pointer-events-none">
@@ -2036,6 +2098,182 @@ const ContextPrompts = ({
         {!nearTrader && nearWater && !hasRod && <span className="text-muted-foreground">Buy a fishing rod from the Trader to fish here</span>}
       </div>
     </div>
+  );
+};
+
+// ─── Touch overlay for Open World (mobile only) ────────────────────────────
+const OpenWorldTouchOverlay = ({
+  state,
+  onShootTap,
+  onMeleeTap,
+  onInteractTap,
+  onFishTap,
+  onSprintHold,
+}: {
+  state: React.MutableRefObject<OpenWorldState>;
+  onShootTap: () => void;
+  onMeleeTap: () => void;
+  onInteractTap: () => void;
+  onFishTap: () => void;
+  onSprintHold: (on: boolean) => void;
+}) => {
+  const moveTouchId = useRef<number | null>(null);
+  const moveStart = useRef({ x: 0, y: 0 });
+  const knobRef = useRef<HTMLDivElement>(null);
+  const lookTouchId = useRef<number | null>(null);
+  const lookLast = useRef({ x: 0, y: 0 });
+
+  const setMoveKeys = (dx: number, dy: number) => {
+    const k = state.current.keys;
+    k["w"] = dy < -0.25;
+    k["s"] = dy > 0.25;
+    k["a"] = dx < -0.25;
+    k["d"] = dx > 0.25;
+  };
+  const clearMoveKeys = () => {
+    const k = state.current.keys;
+    k["w"] = k["s"] = k["a"] = k["d"] = false;
+  };
+
+  // Movement joystick handlers
+  const onMoveStart = (e: React.TouchEvent) => {
+    e.preventDefault();
+    if (moveTouchId.current !== null) return;
+    const t = e.changedTouches[0];
+    moveTouchId.current = t.identifier;
+    moveStart.current = { x: t.clientX, y: t.clientY };
+  };
+  const onMoveMove = (e: React.TouchEvent) => {
+    e.preventDefault();
+    if (moveTouchId.current === null) return;
+    let t: React.Touch | null = null;
+    for (let i = 0; i < e.touches.length; i++) {
+      if (e.touches[i].identifier === moveTouchId.current) { t = e.touches[i]; break; }
+    }
+    if (!t) return;
+    const dx = t.clientX - moveStart.current.x;
+    const dy = t.clientY - moveStart.current.y;
+    const max = 50;
+    const dist = Math.min(max, Math.hypot(dx, dy));
+    const ang = Math.atan2(dy, dx);
+    const cx = Math.cos(ang) * dist;
+    const cy = Math.sin(ang) * dist;
+    if (knobRef.current) knobRef.current.style.transform = `translate(${cx}px, ${cy}px)`;
+    setMoveKeys(cx / max, cy / max);
+  };
+  const onMoveEnd = (e: React.TouchEvent) => {
+    e.preventDefault();
+    if (moveTouchId.current === null) return;
+    let ended = false;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === moveTouchId.current) { ended = true; break; }
+    }
+    if (!ended) return;
+    moveTouchId.current = null;
+    if (knobRef.current) knobRef.current.style.transform = "translate(0px, 0px)";
+    clearMoveKeys();
+  };
+
+  // Look (camera) drag — anywhere on the right half not covered by buttons
+  const onLookStart = (e: React.TouchEvent) => {
+    if (lookTouchId.current !== null) return;
+    const t = e.changedTouches[0];
+    lookTouchId.current = t.identifier;
+    lookLast.current = { x: t.clientX, y: t.clientY };
+    state.current.pointerLocked = true;
+  };
+  const onLookMove = (e: React.TouchEvent) => {
+    if (lookTouchId.current === null) return;
+    let t: React.Touch | null = null;
+    for (let i = 0; i < e.touches.length; i++) {
+      if (e.touches[i].identifier === lookTouchId.current) { t = e.touches[i]; break; }
+    }
+    if (!t) return;
+    const dx = t.clientX - lookLast.current.x;
+    const dy = t.clientY - lookLast.current.y;
+    lookLast.current = { x: t.clientX, y: t.clientY };
+    const sens = 0.005;
+    state.current.yaw -= dx * sens;
+    state.current.pitch -= dy * sens;
+    state.current.pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, state.current.pitch));
+  };
+  const onLookEnd = (e: React.TouchEvent) => {
+    if (lookTouchId.current === null) return;
+    let ended = false;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === lookTouchId.current) { ended = true; break; }
+    }
+    if (ended) lookTouchId.current = null;
+  };
+
+  return (
+    <>
+      {/* Right-half look pad (transparent, behind buttons) */}
+      <div
+        className="absolute top-0 right-0 bottom-0 w-1/2 touch-none"
+        style={{ zIndex: 5 }}
+        onTouchStart={onLookStart}
+        onTouchMove={onLookMove}
+        onTouchEnd={onLookEnd}
+        onTouchCancel={onLookEnd}
+      />
+
+      {/* Left joystick */}
+      <div
+        className="absolute left-4 bottom-24 w-40 h-40 touch-none rounded-full bg-secondary/40 border-2 border-border"
+        style={{ zIndex: 10 }}
+        onTouchStart={onMoveStart}
+        onTouchMove={onMoveMove}
+        onTouchEnd={onMoveEnd}
+        onTouchCancel={onMoveEnd}
+      >
+        <div
+          ref={knobRef}
+          className="absolute w-16 h-16 rounded-full bg-primary/80 border-2 border-primary shadow-lg"
+          style={{ left: "calc(50% - 32px)", top: "calc(50% - 32px)" }}
+        />
+      </div>
+
+      {/* Action buttons (right side) */}
+      <div className="absolute right-4 bottom-24 flex flex-col gap-3" style={{ zIndex: 20 }}>
+        <button
+          className="w-20 h-20 rounded-full bg-red-500/70 border-4 border-red-500 text-white font-bold text-sm touch-none active:bg-red-600"
+          onTouchStart={(e) => { e.preventDefault(); e.stopPropagation(); onShootTap(); }}
+        >
+          FIRE
+        </button>
+        <div className="flex gap-2">
+          <button
+            className="w-14 h-14 rounded-full bg-amber-500/70 border-2 border-amber-600 text-white font-bold text-xs touch-none active:bg-amber-600"
+            onTouchStart={(e) => { e.preventDefault(); e.stopPropagation(); onMeleeTap(); }}
+          >
+            SWING
+          </button>
+          <button
+            className="w-14 h-14 rounded-full bg-blue-500/70 border-2 border-blue-600 text-white font-bold text-xs touch-none active:bg-blue-600"
+            onTouchStart={(e) => { e.preventDefault(); e.stopPropagation(); onInteractTap(); }}
+          >
+            TALK
+          </button>
+        </div>
+        <div className="flex gap-2">
+          <button
+            className="w-14 h-14 rounded-full bg-cyan-500/70 border-2 border-cyan-600 text-white font-bold text-xs touch-none active:bg-cyan-600"
+            onTouchStart={(e) => { e.preventDefault(); e.stopPropagation(); onFishTap(); }}
+          >
+            FISH
+          </button>
+          <button
+            className="w-14 h-14 rounded-full bg-purple-500/70 border-2 border-purple-600 text-white font-bold text-xs touch-none active:bg-purple-600"
+            onTouchStart={(e) => { e.preventDefault(); e.stopPropagation(); onSprintHold(true); }}
+            onTouchEnd={(e) => { e.preventDefault(); e.stopPropagation(); onSprintHold(false); }}
+            onTouchCancel={(e) => { e.preventDefault(); e.stopPropagation(); onSprintHold(false); }}
+          >
+            RUN
+          </button>
+        </div>
+      </div>
+    </>
   );
 };
 
