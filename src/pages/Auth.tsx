@@ -114,8 +114,25 @@ export const Auth = () => {
       return;
     }
 
-    if (!getCaptchaResponse()) {
+    const captchaToken = getCaptchaResponse();
+    if (!captchaToken) {
       toast.error("Please complete the reCAPTCHA");
+      return;
+    }
+
+    try {
+      const { data: verifyData, error: verifyError } = await supabase.functions.invoke(
+        "verify-recaptcha",
+        { body: { token: captchaToken } },
+      );
+      if (verifyError || !verifyData?.success) {
+        toast.error("reCAPTCHA verification failed");
+        resetCaptcha();
+        return;
+      }
+    } catch {
+      toast.error("reCAPTCHA verification failed");
+      resetCaptcha();
       return;
     }
 
