@@ -207,7 +207,7 @@ const Index = () => {
       await supabase.from("profiles").update({ status: statusValue as any }).eq("user_id", user.id);
     };
     setStatus();
-    const interval = setInterval(setStatus, 5000);
+    const interval = setInterval(setStatus, 30000);
     const setOffline = async () => {
       await supabase.from("profiles").update({ status: "offline" as any }).eq("user_id", user.id);
     };
@@ -272,7 +272,7 @@ const Index = () => {
     };
 
     upsertActive();
-    const interval = setInterval(upsertActive, 5000);
+    const interval = setInterval(upsertActive, 15000);
 
     return () => {
       clearInterval(interval);
