@@ -257,6 +257,28 @@ export const Auth = () => {
                 />
               </div>
 
+              <div className="space-y-2">
+                <label className="text-sm text-muted-foreground flex items-center justify-between">
+                  <span>Captcha: what is {captcha.a} + {captcha.b}?</span>
+                  <button
+                    type="button"
+                    onClick={refreshCaptcha}
+                    className="text-xs text-primary hover:underline"
+                    disabled={loading}
+                  >
+                    Refresh
+                  </button>
+                </label>
+                <Input
+                  inputMode="numeric"
+                  value={captchaInput}
+                  onChange={(e) => setCaptchaInput(e.target.value.replace(/[^0-9-]/g, ""))}
+                  placeholder="Answer"
+                  className="bg-input border-border"
+                  disabled={loading}
+                />
+              </div>
+
               <Button
                 type="submit"
                 variant="gaming"
