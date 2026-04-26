@@ -63,17 +63,16 @@ export const useEquippedPet = (): Pet | null => {
     const p = getPetById(petId);
     if (p) {
       setPet(p);
-    } else {
-      // registry may still be loading; subscribe once
-      const unsub = subscribePetRegistry(() => {
-        const px = getPetById(petId);
-        if (px) {
-          setPet(px);
-          unsub();
-        }
-      });
-      return unsub;
+      return;
     }
+    // registry may still be loading; subscribe once
+    const unsub = subscribePetRegistry(() => {
+      const px = getPetById(petId);
+      if (px) {
+        setPet(px);
+      }
+    });
+    return () => { unsub(); };
   }, [petId]);
 
   return pet;
