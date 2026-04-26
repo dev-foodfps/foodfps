@@ -31,6 +31,7 @@ export const useSessionRecording = (userId: string | null, username: string | nu
 
   const flushEvents = useCallback(async () => {
     if (!userId || !username || eventsRef.current.length === 0) return;
+    if (isIdle()) return; // pause uploads when user inactive
 
     // Always include the most recent snapshot so the recording is replayable on its own.
     const batch: any[] = [];
