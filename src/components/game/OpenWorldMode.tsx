@@ -714,7 +714,13 @@ const PlayerController = ({
     const onLockChange = () => {
       state.current.pointerLocked = document.pointerLockElement === gl.domElement;
     };
-    const onKeyDown = (e: KeyboardEvent) => { state.current.keys[e.key.toLowerCase()] = true; };
+    const onKeyDown = (e: KeyboardEvent) => {
+      state.current.keys[e.key.toLowerCase()] = true;
+      // Ctrl releases pointer lock so the cursor is freed.
+      if ((e.key === "Control" || e.key === "Ctrl") && document.pointerLockElement) {
+        document.exitPointerLock?.();
+      }
+    };
     const onKeyUp = (e: KeyboardEvent) => { state.current.keys[e.key.toLowerCase()] = false; };
     const onMouseDown = (e: MouseEvent) => {
       if (e.button === 0) state.current.keys["mouse0"] = true;

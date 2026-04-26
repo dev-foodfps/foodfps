@@ -12,6 +12,12 @@ import { ForgotPasswordModal } from "@/components/game/ForgotPasswordModal";
 
 const DEBUG_PANEL_PASSWORD = import.meta.env.VITE_DEBUG_PANEL_PASSWORD || "";
 
+const makeCaptcha = () => {
+  const a = Math.floor(Math.random() * 9) + 1;
+  const b = Math.floor(Math.random() * 9) + 1;
+  return { a, b, answer: a + b };
+};
+
 export const Auth = () => {
   const [isLogin, setIsLogin] = useState(true);
   const [username, setUsername] = useState("");
@@ -20,7 +26,14 @@ export const Auth = () => {
   const [loading, setLoading] = useState(false);
   const [authMode, setAuthMode] = useState<"regular" | "class">("regular");
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
+  const [captcha, setCaptcha] = useState(makeCaptcha);
+  const [captchaInput, setCaptchaInput] = useState("");
   const navigate = useNavigate();
+
+  const refreshCaptcha = () => {
+    setCaptcha(makeCaptcha());
+    setCaptchaInput("");
+  };
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -50,6 +63,12 @@ export const Auth = () => {
 
     if (!username || !password || password.length < 6) {
       toast.error("Username and password (min 6 chars) required");
+      return;
+    }
+
+    if (parseInt(captchaInput, 10) !== captcha.answer) {
+      toast.error("Captcha incorrect");
+      refreshCaptcha();
       return;
     }
 
@@ -235,6 +254,28 @@ export const Auth = () => {
                   className="bg-input border-border"
                   disabled={loading}
                   minLength={6}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm text-muted-foreground flex items-center justify-between">
+                  <span>Captcha: what is {captcha.a} + {captcha.b}?</span>
+                  <button
+                    type="button"
+                    onClick={refreshCaptcha}
+                    className="text-xs text-primary hover:underline"
+                    disabled={loading}
+                  >
+                    Refresh
+                  </button>
+                </label>
+                <Input
+                  inputMode="numeric"
+                  value={captchaInput}
+                  onChange={(e) => setCaptchaInput(e.target.value.replace(/[^0-9-]/g, ""))}
+                  placeholder="Answer"
+                  className="bg-input border-border"
+                  disabled={loading}
                 />
               </div>
 
