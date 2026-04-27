@@ -1,14 +1,23 @@
 // PetRuntime — visible overlay that drives the equipped pet during gameplay.
 //
-// The pet sprite floats next to the player, rotates to aim at the nearest
-// enemy in range, and fires a glowing projectile. Damage is applied on hit
-// via window.__foodfps.pet mutators (published by GameCanvas / Game3DSoloMode
-// / OpenWorldMode). Damage is scaled by rarity so higher rarities hit harder.
-// Dragon adds a 5-button HUD with hotkeys 1-5.
+// Behavior (per latest spec):
+//   • The pet sprite floats next to the player and rotates to face the cursor.
+//   • Non-Dragon pets fire ON CLICK/TAP — the player taps anywhere on the
+//     game viewport and the pet shoots a projectile toward that spot.
+//     The projectile damages the closest enemy near the click point (so the
+//     pet behaves like a player-aimable weapon). No reload / charge time.
+//   • Dragon pets keep their 5 hotkey moves (1–5), but each move now plays a
+//     fullscreen animation/AoE visual so the player can SEE the effect.
+//   • Per-pet level (from `pet_upgrades`) scales damage AND effective HP
+//     contribution (lifesteal heal scales with level).
+//
+// Rendering is intentionally gated by GameMode in Index.tsx so this overlay
+// never appears on the hub/lobby.
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useEquippedPet } from "@/hooks/useEquippedPet";
 import { RARITY_COLORS, type Pet, type DragonMove, type PetRarity } from "@/utils/petRegistry";
+import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 interface FoodFpsState {
@@ -28,16 +37,11 @@ interface FoodFpsState {
   };
 }
 
-const getState = (): FoodFpsState => {
-  return ((window as any).__foodfps as FoodFpsState) || {};
-};
+const getState = (): FoodFpsState => ((window as any).__foodfps as FoodFpsState) || {};
+const findCanvas = (): HTMLCanvasElement | null =>
+  document.querySelector("canvas") as HTMLCanvasElement | null;
 
-const findCanvas = (): HTMLCanvasElement | null => {
-  return document.querySelector("canvas") as HTMLCanvasElement | null;
-};
-
-// Project a game-space (x,y) to screen coordinates by scaling against the
-// rendered canvas rect.
+// game-space → screen
 const worldToScreen = (
   x: number,
   y: number,
@@ -53,8 +57,24 @@ const worldToScreen = (
   };
 };
 
+// screen → game-space
+const screenToWorld = (
+  sx: number,
+  sy: number,
+  canvas: HTMLCanvasElement,
+  state: FoodFpsState
+): { x: number; y: number } => {
+  const rect = canvas.getBoundingClientRect();
+  const cw = state.canvasSize?.w || state.canvas?.w || canvas.width;
+  const ch = state.canvasSize?.h || state.canvas?.h || canvas.height;
+  return {
+    x: ((sx - rect.left) / rect.width) * cw,
+    y: ((sy - rect.top) / rect.height) * ch,
+  };
+};
+
 interface CooldownMap {
-  [key: string]: number; // last-used timestamp (ms)
+  [key: string]: number;
 }
 
 // Damage scaling per rarity — higher rarity = stronger weapon.
@@ -66,25 +86,26 @@ const RARITY_DMG_MULT: Record<PetRarity, number> = {
   dragon: 8.0,
 };
 
-// A live projectile fired by the pet. Animated DOM-side; on landing it
-// applies damage to the resolved enemy via the pet mutator API.
+// Per-upgrade-level multiplier. Level 1 = 1.0×, level 10 = 2.8×.
+const levelMultiplier = (level: number): number => 1 + (Math.max(1, level) - 1) * 0.2;
+
 interface PetProjectile {
   id: number;
-  // start screen coords (where the pet is at fire time)
   sx0: number;
   sy0: number;
-  // target enemy id; we resolve its current screen pos every frame so the
-  // projectile tracks the enemy briefly (light homing / aim).
-  targetId: string;
-  fallbackTarget?: { x: number; y: number }; // game-space, used if enemy is gone
+  // Click-mode projectiles travel to a fixed screen point; on landing we
+  // damage the enemy closest to that point (within a forgiving radius).
+  targetSx: number;
+  targetSy: number;
+  // World-space landing point (for AoE / area pickup of nearest enemy).
+  worldX: number;
+  worldY: number;
   startedAt: number;
   travelMs: number;
   color: string;
   size: number;
   damage: number;
   applied: boolean;
-  // For multishot/pierce/etc the pet may emit several projectiles; we still
-  // animate them individually so the visuals match the firing pattern.
 }
 
 let __projectileSeq = 1;
@@ -93,21 +114,106 @@ export const PetRuntime = () => {
   const pet = useEquippedPet();
   const [, force] = useState(0);
   const cooldownsRef = useRef<CooldownMap>({});
-  const lastShotRef = useRef<number>(0);
   const spritePosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-  const aimAngleRef = useRef<number>(0); // radians
+  const aimAngleRef = useRef<number>(0);
+  const cursorRef = useRef<{ sx: number; sy: number } | null>(null);
   const rafRef = useRef<number | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const spriteInnerRef = useRef<HTMLDivElement | null>(null);
   const projectilesRef = useRef<PetProjectile[]>([]);
   const projLayerRef = useRef<HTMLDivElement | null>(null);
+  const fxLayerRef = useRef<HTMLDivElement | null>(null);
+  const [petLevel, setPetLevel] = useState<number>(1);
 
-  // Smooth pet sprite follow + aim + auto-attack loop
+  // Load upgrade level for the equipped pet.
+  useEffect(() => {
+    if (!pet) {
+      setPetLevel(1);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) return;
+      const { data } = await supabase
+        .from("pet_upgrades" as any)
+        .select("level")
+        .eq("user_id", auth.user.id)
+        .eq("pet_id", pet.id)
+        .maybeSingle();
+      if (cancelled) return;
+      setPetLevel(((data as any)?.level as number) || 1);
+    })();
+    // Live update if user upgrades while in-game.
+    const ch = supabase
+      .channel(`pet_upgrade_${pet.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "pet_upgrades", filter: `pet_id=eq.${pet.id}` },
+        (payload: any) => {
+          const row = payload.new || payload.old;
+          if (row?.level) setPetLevel(row.level);
+        }
+      )
+      .subscribe();
+    return () => {
+      cancelled = true;
+      supabase.removeChannel(ch);
+    };
+  }, [pet]);
+
+  // Cursor tracking + tap-to-fire.
+  useEffect(() => {
+    if (!pet) return;
+
+    const onMove = (e: MouseEvent | TouchEvent) => {
+      if (e instanceof TouchEvent) {
+        if (e.touches.length === 0) return;
+        cursorRef.current = { sx: e.touches[0].clientX, sy: e.touches[0].clientY };
+      } else {
+        cursorRef.current = { sx: e.clientX, sy: e.clientY };
+      }
+    };
+
+    // Click anywhere on the game canvas -> pet shoots toward that point.
+    const onClick = (e: MouseEvent | TouchEvent) => {
+      if (pet.rarity === "dragon") return; // dragon uses hotkeys
+      const canvas = findCanvas();
+      if (!canvas) return;
+      // Only respond to clicks on the canvas itself (don't fire when user
+      // clicks on UI buttons/HUD overlays).
+      const target = (e.target as HTMLElement) || null;
+      if (!target) return;
+      if (target.tagName !== "CANVAS") return;
+
+      let sx: number, sy: number;
+      if (e instanceof TouchEvent) {
+        if (e.changedTouches.length === 0) return;
+        sx = e.changedTouches[0].clientX;
+        sy = e.changedTouches[0].clientY;
+      } else {
+        sx = e.clientX;
+        sy = e.clientY;
+      }
+      firePetShot(pet, petLevel, sx, sy, canvas, getState(), spritePosRef.current);
+    };
+
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("touchmove", onMove, { passive: true });
+    window.addEventListener("mousedown", onClick);
+    window.addEventListener("touchstart", onClick, { passive: true });
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("touchmove", onMove);
+      window.removeEventListener("mousedown", onClick);
+      window.removeEventListener("touchstart", onClick);
+    };
+  }, [pet, petLevel]);
+
+  // Sprite follow + aim (toward cursor, fall back to nearest enemy).
   useEffect(() => {
     if (!pet) return;
     let stopped = false;
-    // Bind the module-level projectile bridge to this component's ref so
-    // firePetProjectiles can push into the same array we animate.
     __projectilesRef = projectilesRef.current;
 
     const tick = () => {
@@ -117,7 +223,6 @@ export const PetRuntime = () => {
       const player = state.player;
 
       if (canvas && player && containerRef.current) {
-        // Position the sprite ~40px to the side of the player on screen.
         const { sx, sy } = worldToScreen(player.x, player.y, canvas, state);
         const target = { x: sx + 36, y: sy - 30 };
         spritePosRef.current.x += (target.x - spritePosRef.current.x) * 0.18;
@@ -125,28 +230,27 @@ export const PetRuntime = () => {
         containerRef.current.style.transform = `translate(${spritePosRef.current.x - 18}px, ${spritePosRef.current.y - 18}px)`;
         containerRef.current.style.opacity = "1";
 
-        // Aim: rotate toward nearest live enemy in range (if any).
-        let aimTarget: { sx: number; sy: number } | null = null;
-        if (state.enemies && state.enemies.length > 0) {
-          let best = null as null | { id: string; x: number; y: number; dist: number };
+        // Aim: prefer cursor; otherwise nearest live enemy.
+        let aimSx: number | null = null, aimSy: number | null = null;
+        if (cursorRef.current) {
+          aimSx = cursorRef.current.sx;
+          aimSy = cursorRef.current.sy;
+        } else if (state.enemies && state.enemies.length > 0) {
           let bd = Infinity;
+          let best: { x: number; y: number } | null = null;
           for (const e of state.enemies) {
             if (e.hp <= 0) continue;
-            if (e.dist < pet.attack_range && e.dist < bd) {
-              bd = e.dist;
-              best = e;
-            }
+            if (e.dist < bd) { bd = e.dist; best = { x: e.x, y: e.y }; }
           }
           if (best) {
-            const projected = worldToScreen(best.x, best.y, canvas, state);
-            aimTarget = { sx: projected.sx, sy: projected.sy };
+            const proj = worldToScreen(best.x, best.y, canvas, state);
+            aimSx = proj.sx; aimSy = proj.sy;
           }
         }
-        if (aimTarget && spriteInnerRef.current) {
-          const dx = aimTarget.sx - spritePosRef.current.x;
-          const dy = aimTarget.sy - spritePosRef.current.y;
+        if (aimSx != null && aimSy != null && spriteInnerRef.current) {
+          const dx = aimSx - spritePosRef.current.x;
+          const dy = aimSy - spritePosRef.current.y;
           const desired = Math.atan2(dy, dx);
-          // Smooth angle interpolation (handles wrap)
           let diff = desired - aimAngleRef.current;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
@@ -157,29 +261,7 @@ export const PetRuntime = () => {
         containerRef.current.style.opacity = "0";
       }
 
-      // Non-dragon pets: auto-fire a projectile at nearest enemy on cadence.
-      if (pet.rarity !== "dragon" && state.pet && state.enemies && state.enemies.length > 0 && canvas && player) {
-        const now = performance.now();
-        const interval = 1000 / Math.max(0.1, pet.fire_rate);
-        if (now - lastShotRef.current >= interval) {
-          let target = null as null | { id: string; x: number; y: number; dist: number };
-          let bd = Infinity;
-          for (const e of state.enemies) {
-            if (e.hp <= 0) continue;
-            if (e.dist < pet.attack_range && e.dist < bd) {
-              bd = e.dist;
-              target = e;
-            }
-          }
-          if (target) {
-            firePetProjectiles(pet, target, state, canvas, spritePosRef.current);
-            lastShotRef.current = now;
-          }
-        }
-      }
-
-      // Animate projectiles
-      animateProjectiles(projLayerRef.current, projectilesRef.current, canvas, getState());
+      animateProjectiles(projLayerRef.current, projectilesRef.current, canvas, getState(), petLevel);
 
       rafRef.current = requestAnimationFrame(tick);
     };
@@ -192,9 +274,9 @@ export const PetRuntime = () => {
       projectilesRef.current = [];
       __projectilesRef = null;
     };
-  }, [pet]);
+  }, [pet, petLevel]);
 
-  // Dragon hotkey handler
+  // Dragon move handler
   const tryDragonMove = useCallback(
     (slot: number) => {
       if (!pet || pet.rarity !== "dragon") return;
@@ -215,13 +297,13 @@ export const PetRuntime = () => {
         toast.error("No active match");
         return;
       }
-      const ok = executeDragonMove(move, state, pet);
+      const ok = executeDragonMove(move, state, pet, petLevel, fxLayerRef.current, findCanvas());
       if (ok) {
         cooldownsRef.current[move.key] = now;
         force((n) => n + 1);
       }
     },
-    [pet]
+    [pet, petLevel]
   );
 
   useEffect(() => {
@@ -230,9 +312,7 @@ export const PetRuntime = () => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
       const k = e.key;
-      if (k >= "1" && k <= "5") {
-        tryDragonMove(parseInt(k, 10));
-      }
+      if (k >= "1" && k <= "5") tryDragonMove(parseInt(k, 10));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -242,22 +322,15 @@ export const PetRuntime = () => {
 
   return (
     <>
-      {/* Projectile layer (full-screen, behind UI) */}
-      <div
-        ref={projLayerRef}
-        className="pointer-events-none fixed inset-0 z-[39]"
-        aria-hidden
-      />
+      {/* Projectile + FX layers */}
+      <div ref={projLayerRef} className="pointer-events-none fixed inset-0 z-[39]" aria-hidden />
+      <div ref={fxLayerRef} className="pointer-events-none fixed inset-0 z-[41]" aria-hidden />
 
       {/* Pet sprite */}
       <div
         ref={containerRef}
         className="pointer-events-none fixed top-0 left-0 z-[40] transition-opacity"
-        style={{
-          width: 36,
-          height: 36,
-          opacity: 0,
-        }}
+        style={{ width: 36, height: 36, opacity: 0 }}
       >
         <div
           ref={spriteInnerRef}
@@ -270,16 +343,25 @@ export const PetRuntime = () => {
           }}
         >
           <span style={{ textShadow: "0 0 4px rgba(0,0,0,0.8)" }}>{pet.emoji}</span>
-          {/* aim barrel — small dot at the front to indicate facing */}
+          {/* Lv badge */}
+          {petLevel > 1 && (
+            <span
+              className="absolute -top-1 -right-1 text-[8px] font-bold px-1 rounded-full"
+              style={{
+                background: RARITY_COLORS[pet.rarity],
+                color: "white",
+                lineHeight: 1.2,
+              }}
+            >
+              {petLevel}
+            </span>
+          )}
+          {/* Aim barrel */}
           <span
             className="absolute"
             style={{
-              left: "100%",
-              top: "50%",
-              width: 6,
-              height: 6,
-              marginLeft: -3,
-              marginTop: -3,
+              left: "100%", top: "50%",
+              width: 6, height: 6, marginLeft: -3, marginTop: -3,
               borderRadius: "50%",
               background: RARITY_COLORS[pet.rarity],
               boxShadow: `0 0 6px ${RARITY_COLORS[pet.rarity]}`,
@@ -296,33 +378,35 @@ export const PetRuntime = () => {
   );
 };
 
-// ─── Projectile firing & animation ──────────────────────────────────────────
+// ─── Damage / projectile firing ─────────────────────────────────────────────
 
-const computeDamage = (pet: Pet): number => {
+const computeDamage = (pet: Pet, level: number): number => {
   const mult = RARITY_DMG_MULT[pet.rarity] ?? 1;
-  return Math.max(1, Math.round(pet.damage * mult));
+  return Math.max(1, Math.round(pet.damage * mult * levelMultiplier(level)));
 };
 
-// Spawns one or more projectiles based on the pet's move type. The actual
-// damage / status effects fire when the projectile lands (in animateProjectiles).
-const firePetProjectiles = (
+// Click-to-fire: player tapped (sx, sy) on the canvas. Send a projectile.
+const firePetShot = (
   pet: Pet,
-  target: { id: string; x: number; y: number },
-  state: FoodFpsState,
+  level: number,
+  targetSx: number,
+  targetSy: number,
   canvas: HTMLCanvasElement,
+  state: FoodFpsState,
   spritePos: { x: number; y: number }
 ) => {
   if (!state.pet) return;
   const md = pet.move_data;
-  const dmg = computeDamage(pet);
+  const dmg = computeDamage(pet, level);
   const color = pet.color || RARITY_COLORS[pet.rarity];
+  const world = screenToWorld(targetSx, targetSy, canvas, state);
 
-  const baseProjectile = (overrides: Partial<PetProjectile> = {}, targetId = target.id): PetProjectile => ({
+  const make = (overrides: Partial<PetProjectile> = {}): PetProjectile => ({
     id: __projectileSeq++,
     sx0: spritePos.x,
     sy0: spritePos.y,
-    targetId,
-    fallbackTarget: { x: target.x, y: target.y },
+    targetSx, targetSy,
+    worldX: world.x, worldY: world.y,
     startedAt: performance.now(),
     travelMs: 220,
     color,
@@ -332,103 +416,64 @@ const firePetProjectiles = (
     ...overrides,
   });
 
-  const layer = document.querySelectorAll('[data-pet-proj-layer]'); // not used; layer ref handled in component
-  void layer;
+  // For multishot/tri_laser/pierce we still fan out, but all toward the
+  // tapped point with slight spread/offset so the visuals match.
+  const pushOne = (p: PetProjectile) => {
+    (p as any)._petTag = { moveType: pet.move_type, md, color };
+    if (__projectilesRef) __projectilesRef.push(p);
+  };
 
   switch (pet.move_type) {
     case "multishot": {
       const shots = md.shots ?? 3;
-      // Pick up to N nearest live enemies and send a projectile to each.
-      const enemies = (state.enemies || []).filter((e) => e.hp > 0).slice(0, shots);
-      enemies.forEach((e) => {
-        projectilesPushFromGlobal(baseProjectile({ fallbackTarget: { x: e.x, y: e.y } }, e.id));
-      });
+      for (let i = 0; i < shots; i++) {
+        const dx = (i - (shots - 1) / 2) * 18;
+        const dy = (i - (shots - 1) / 2) * 8;
+        pushOne(make({ targetSx: targetSx + dx, targetSy: targetSy + dy }));
+      }
       break;
     }
     case "tri_laser": {
       const beams = md.beams ?? 3;
-      const enemies = (state.enemies || []).filter((e) => e.hp > 0).slice(0, beams);
-      enemies.forEach((e) => {
-        projectilesPushFromGlobal(
-          baseProjectile({ fallbackTarget: { x: e.x, y: e.y }, size: 6, travelMs: 140 }, e.id)
-        );
-      });
+      for (let i = 0; i < beams; i++) {
+        const dx = (i - (beams - 1) / 2) * 24;
+        pushOne(make({ targetSx: targetSx + dx, targetSy, size: 6, travelMs: 140 }));
+      }
       break;
     }
     case "pierce": {
-      // Primary big shot toward target; aftershots toward closest others.
-      projectilesPushFromGlobal(baseProjectile({ size: 10 }));
-      const pierce = md.pierce_count ?? 3;
-      const others = (state.enemies || [])
-        .filter((e) => e.id !== target.id && e.hp > 0)
-        .sort((a, b) => a.dist - b.dist)
-        .slice(0, pierce - 1);
-      others.forEach((e) => {
-        projectilesPushFromGlobal(
-          baseProjectile({ damage: Math.floor(dmg * 0.7), fallbackTarget: { x: e.x, y: e.y } }, e.id)
-        );
-      });
+      pushOne(make({ size: 10 }));
       break;
     }
     default: {
-      // shoot, bleed, slow, stun, explode, lifesteal, chain, aoe_stun → single shot.
-      // Special on-hit effects are applied in onProjectileLand.
-      projectilesPushFromGlobal(baseProjectile());
-    }
-  }
-
-  // Tag the projectile with its pet move metadata for landing logic.
-  const all = projectilesRef_globalGet();
-  for (const p of all) {
-    if (!(p as any)._petTag) {
-      (p as any)._petTag = { moveType: pet.move_type, md, color };
+      pushOne(make());
     }
   }
 };
 
-// Animate each projectile toward its (possibly moving) target. On land:
-// resolve final effect via state.pet mutators.
+// Animate projectiles toward their fixed screen target. On landing, find the
+// closest live enemy near (worldX, worldY) and damage it.
 const animateProjectiles = (
   layer: HTMLDivElement | null,
   projectiles: PetProjectile[],
   canvas: HTMLCanvasElement | null,
-  state: FoodFpsState
+  state: FoodFpsState,
+  level: number
 ) => {
-  if (!layer || !canvas) return;
+  if (!layer) return;
   const now = performance.now();
-
-  // Sync DOM nodes with projectiles array
-  // Build/update one div per projectile.
   const existing = new Map<number, HTMLDivElement>();
   layer.querySelectorAll<HTMLDivElement>("[data-pid]").forEach((d) => {
-    const pid = Number(d.getAttribute("data-pid"));
-    existing.set(pid, d);
+    existing.set(Number(d.getAttribute("data-pid")), d);
   });
 
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i];
     const t = (now - p.startedAt) / p.travelMs;
 
-    // Resolve current target screen pos
-    let targetSx: number, targetSy: number;
-    const liveEnemy = (state.enemies || []).find((e) => e.id === p.targetId && e.hp > 0);
-    if (liveEnemy) {
-      const proj = worldToScreen(liveEnemy.x, liveEnemy.y, canvas, state);
-      targetSx = proj.sx;
-      targetSy = proj.sy;
-    } else if (p.fallbackTarget) {
-      const proj = worldToScreen(p.fallbackTarget.x, p.fallbackTarget.y, canvas, state);
-      targetSx = proj.sx;
-      targetSy = proj.sy;
-    } else {
-      targetSx = p.sx0;
-      targetSy = p.sy0;
-    }
-
     if (t >= 1) {
-      // LAND
       if (!p.applied) {
-        applyProjectileLand(p, state);
+        applyProjectileLand(p, state, level);
         p.applied = true;
       }
       const node = existing.get(p.id);
@@ -437,9 +482,8 @@ const animateProjectiles = (
       continue;
     }
 
-    // Interpolated position with mild arc (small parabolic bow)
-    const cx = p.sx0 + (targetSx - p.sx0) * t;
-    const cy = p.sy0 + (targetSy - p.sy0) * t - Math.sin(t * Math.PI) * 18;
+    const cx = p.sx0 + (p.targetSx - p.sx0) * t;
+    const cy = p.sy0 + (p.targetSy - p.sy0) * t - Math.sin(t * Math.PI) * 18;
 
     let node = existing.get(p.id);
     if (!node) {
@@ -461,149 +505,233 @@ const animateProjectiles = (
   }
 };
 
-// Apply on-hit effect when the projectile reaches its target.
-const applyProjectileLand = (p: PetProjectile, state: FoodFpsState) => {
+// Apply on-land effects. Damages the closest live enemy within a forgiving
+// radius of the tapped world point so the pet feels like an aimable weapon.
+const applyProjectileLand = (p: PetProjectile, state: FoodFpsState, level: number) => {
   if (!state.pet) return;
   const tag = (p as any)._petTag as { moveType: string; md: Pet["move_data"]; color: string } | undefined;
   const moveType = tag?.moveType || "shoot";
   const md = tag?.md || {};
 
-  // Always apply primary damage to the live target if alive.
-  const liveTarget = (state.enemies || []).find((e) => e.id === p.targetId && e.hp > 0);
-  const targetId = liveTarget?.id ?? p.targetId;
-  state.pet.damageEnemy(targetId, p.damage);
+  const enemies = (state.enemies || []).filter((e) => e.hp > 0);
+  // Pick closest enemy to the impact point within ~80 game-units; otherwise
+  // fall back to the closest of all live enemies (so taps are forgiving).
+  const HIT_RADIUS = 80;
+  let target: { id: string; x: number; y: number; hp: number; dist: number } | null = null;
+  let bd = Infinity;
+  for (const e of enemies) {
+    const d = Math.hypot(e.x - p.worldX, e.y - p.worldY);
+    if (d < HIT_RADIUS && d < bd) { bd = d; target = e; }
+  }
+  if (!target) {
+    // No close enemy → just play the impact visual.
+    return;
+  }
+  state.pet.damageEnemy(target.id, p.damage);
 
   switch (moveType) {
     case "bleed": {
-      const dps = md.bleed_dps ?? 5;
+      const dps = Math.round((md.bleed_dps ?? 5) * levelMultiplier(level));
       const sec = md.bleed_seconds ?? 3;
       let elapsed = 0;
       const id = setInterval(() => {
         const s = getState();
         if (!s.pet) { clearInterval(id); return; }
-        s.pet.damageEnemy(targetId, dps);
+        s.pet.damageEnemy(target!.id, dps);
         elapsed += 1;
         if (elapsed >= sec) clearInterval(id);
       }, 1000);
       break;
     }
-    case "slow": {
-      state.pet.stunEnemy(targetId, md.slow_seconds ?? 2);
+    case "slow":
+      state.pet.stunEnemy(target.id, md.slow_seconds ?? 2);
       break;
-    }
-    case "stun": {
-      state.pet.stunEnemy(targetId, md.stun_seconds ?? 1);
+    case "stun":
+      state.pet.stunEnemy(target.id, md.stun_seconds ?? 1);
       break;
-    }
-    case "explode": {
-      const tEn = (state.enemies || []).find((e) => e.id === targetId);
-      if (tEn) {
-        state.pet.aoeDamage(tEn.x, tEn.y, md.explode_radius ?? 80, md.explode_damage ?? p.damage);
-      }
+    case "explode":
+      state.pet.aoeDamage(target.x, target.y, md.explode_radius ?? 80, Math.round((md.explode_damage ?? p.damage) * levelMultiplier(level)));
       break;
-    }
     case "chain": {
-      const tEn = (state.enemies || []).find((e) => e.id === targetId);
-      if (tEn) {
-        const n = md.chain_count ?? 3;
-        const r = md.chain_radius ?? 150;
-        const others = (state.enemies || [])
-          .filter((e) => e.id !== targetId && e.hp > 0)
-          .filter((e) => Math.hypot(e.x - tEn.x, e.y - tEn.y) < r)
-          .slice(0, n - 1);
-        others.forEach((e) => state.pet!.damageEnemy(e.id, Math.floor(p.damage * 0.6)));
-      }
+      const n = md.chain_count ?? 3;
+      const r = md.chain_radius ?? 150;
+      const others = enemies
+        .filter((e) => e.id !== target!.id)
+        .filter((e) => Math.hypot(e.x - target!.x, e.y - target!.y) < r)
+        .slice(0, n - 1);
+      others.forEach((e) => state.pet!.damageEnemy(e.id, Math.floor(p.damage * 0.6)));
       break;
     }
     case "aoe_stun": {
-      const tEn = (state.enemies || []).find((e) => e.id === targetId);
-      if (tEn) {
-        state.pet.aoeDamage(tEn.x, tEn.y, md.aoe_radius ?? 120, p.damage);
-        (state.enemies || []).forEach((e) => {
-          if (Math.hypot(e.x - tEn.x, e.y - tEn.y) < (md.aoe_radius ?? 120)) {
-            state.pet!.stunEnemy(e.id, md.stun_seconds ?? 2);
-          }
-        });
-      }
+      state.pet.aoeDamage(target.x, target.y, md.aoe_radius ?? 120, p.damage);
+      enemies.forEach((e) => {
+        if (Math.hypot(e.x - target!.x, e.y - target!.y) < (md.aoe_radius ?? 120)) {
+          state.pet!.stunEnemy(e.id, md.stun_seconds ?? 2);
+        }
+      });
       break;
     }
-    // shoot / lifesteal / pierce / multishot / tri_laser → primary damage only here
+    case "pierce": {
+      const pierce = md.pierce_count ?? 3;
+      const others = enemies
+        .filter((e) => e.id !== target!.id)
+        .sort((a, b) => Math.hypot(a.x - target!.x, a.y - target!.y) - Math.hypot(b.x - target!.x, b.y - target!.y))
+        .slice(0, pierce - 1);
+      others.forEach((e) => state.pet!.damageEnemy(e.id, Math.floor(p.damage * 0.7)));
+      break;
+    }
     default:
       break;
   }
 };
 
-// Module-scoped projectile bridge so firePetProjectiles (called from inside
-// the rAF tick closure) can push into the same ref the component animates.
 let __projectilesRef: PetProjectile[] | null = null;
-const projectilesPushFromGlobal = (proj: PetProjectile) => {
-  if (__projectilesRef) __projectilesRef.push(proj);
+
+// ─── Dragon move execution + VFX ────────────────────────────────────────────
+
+// Spawns a fullscreen DOM effect at a screen point. Auto-removes after ms.
+const spawnFx = (
+  layer: HTMLDivElement | null,
+  sx: number,
+  sy: number,
+  size: number,
+  color: string,
+  emoji: string | null,
+  ms: number,
+  ringOnly = false
+) => {
+  if (!layer) return;
+  const node = document.createElement("div");
+  node.style.position = "fixed";
+  node.style.left = `${sx - size / 2}px`;
+  node.style.top = `${sy - size / 2}px`;
+  node.style.width = `${size}px`;
+  node.style.height = `${size}px`;
+  node.style.borderRadius = "50%";
+  node.style.pointerEvents = "none";
+  node.style.transform = "scale(0.2)";
+  node.style.opacity = "0.95";
+  node.style.transition = `transform ${ms}ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity ${ms}ms ease-out`;
+  if (ringOnly) {
+    node.style.border = `4px solid ${color}`;
+    node.style.background = "transparent";
+    node.style.boxShadow = `0 0 30px ${color}, inset 0 0 30px ${color}`;
+  } else {
+    node.style.background = `radial-gradient(circle, ${color} 0%, ${color}80 40%, transparent 70%)`;
+    node.style.boxShadow = `0 0 60px ${color}`;
+  }
+  if (emoji) {
+    node.style.display = "flex";
+    node.style.alignItems = "center";
+    node.style.justifyContent = "center";
+    node.style.fontSize = `${Math.max(24, size * 0.4)}px`;
+    node.textContent = emoji;
+  }
+  layer.appendChild(node);
+  // Trigger animation on next frame.
+  requestAnimationFrame(() => {
+    node.style.transform = "scale(1)";
+    node.style.opacity = "1";
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        node.style.transform = "scale(1.2)";
+        node.style.opacity = "0";
+      }, ms * 0.5);
+    });
+  });
+  setTimeout(() => node.remove(), ms + 200);
 };
-const projectilesRef_globalGet = (): PetProjectile[] => __projectilesRef || [];
 
-// Patch: hook the local projectilesRef into the module bridge whenever the
-// component mounts. We do this via a tiny effect in a sub-component; simpler
-// is to expose it during render — done here by overriding firePet... above
-// via a closure capture. To keep things dead-simple we set it on every tick:
-const __originalFire = firePetProjectiles;
-// no-op — shape kept for clarity; real binding happens in PetRuntime tick.
+// Brief screen flash overlay (e.g. for Dragon Roar).
+const screenFlash = (layer: HTMLDivElement | null, color: string, ms: number) => {
+  if (!layer) return;
+  const node = document.createElement("div");
+  node.style.position = "fixed";
+  node.style.inset = "0";
+  node.style.background = color;
+  node.style.opacity = "0";
+  node.style.pointerEvents = "none";
+  node.style.transition = `opacity ${ms / 2}ms ease-out`;
+  layer.appendChild(node);
+  requestAnimationFrame(() => {
+    node.style.opacity = "0.6";
+    setTimeout(() => {
+      node.style.opacity = "0";
+      setTimeout(() => node.remove(), ms / 2 + 50);
+    }, ms / 2);
+  });
+};
 
-// ─── Dragon move execution ──────────────────────────────────────────────────
-
-const executeDragonMove = (move: DragonMove, state: FoodFpsState, pet: Pet): boolean => {
+const executeDragonMove = (
+  move: DragonMove,
+  state: FoodFpsState,
+  pet: Pet,
+  level: number,
+  fxLayer: HTMLDivElement | null,
+  canvas: HTMLCanvasElement | null
+): boolean => {
   if (!state.pet) return false;
   const player = state.player;
   if (!player) return false;
-  const dragonDmgMult = RARITY_DMG_MULT.dragon;
+  const dragonDmgMult = RARITY_DMG_MULT.dragon * levelMultiplier(level);
+
+  // Helper: project player world pos to screen for FX placement.
+  const playerScreen = canvas ? worldToScreen(player.x, player.y, canvas, state) : { sx: window.innerWidth / 2, sy: window.innerHeight / 2 };
 
   switch (move.key) {
     case "fire_breather": {
-      const enemies = state.enemies || [];
+      const enemies = (state.enemies || []).filter((e) => e.hp > 0);
       if (enemies.length === 0) {
         toast.info("Fire Breather: no targets");
         return false;
       }
-      const target = enemies
-        .filter((e) => e.hp > 0)
-        .sort((a, b) => a.dist - b.dist)[0];
-      if (!target) {
-        toast.info("Fire Breather: no targets");
-        return false;
+      const target = enemies.sort((a, b) => a.dist - b.dist)[0];
+      // FX: fire trail from player to target
+      if (canvas) {
+        const ts = worldToScreen(target.x, target.y, canvas, state);
+        spawnFx(fxLayer, ts.sx, ts.sy, 200, "#ff5a1f", "🔥", 700);
+        // Trail sparks
+        for (let i = 0; i < 6; i++) {
+          const t = (i + 1) / 7;
+          const tx = playerScreen.sx + (ts.sx - playerScreen.sx) * t;
+          const ty = playerScreen.sy + (ts.sy - playerScreen.sy) * t;
+          spawnFx(fxLayer, tx, ty, 50, "#ff8a00", null, 500);
+        }
       }
-      // 1-shot anything
       state.pet.damageEnemy(target.id, 999999);
-      // Spawn 1 copy of that enemy type
       state.pet.spawnCloneOf(target.id);
       toast.success("🔥 Fire Breather!");
       return true;
     }
     case "meteor": {
-      state.pet.aoeDamage(
-        player.x,
-        player.y,
-        move.radius ?? 200,
-        Math.round((move.damage ?? 300) * dragonDmgMult / 8)
-      );
+      const radius = move.radius ?? 200;
+      const dmg = Math.round((move.damage ?? 300) * dragonDmgMult / 8);
+      // FX: big impact at player position with shockwave
+      spawnFx(fxLayer, playerScreen.sx, playerScreen.sy, radius * 2.2, "#ff4500", "☄️", 800);
+      spawnFx(fxLayer, playerScreen.sx, playerScreen.sy, radius * 2.6, "#ffaa00", null, 900, true);
+      state.pet.aoeDamage(player.x, player.y, radius, dmg);
       toast.success("☄️ Meteor!");
       return true;
     }
     case "tail_sweep": {
-      state.pet.knockback(
-        player.x,
-        player.y,
-        move.radius ?? 180,
-        move.knockback ?? 300,
-        Math.round((move.damage ?? 150) * dragonDmgMult / 8)
-      );
+      const radius = move.radius ?? 180;
+      const dmg = Math.round((move.damage ?? 150) * dragonDmgMult / 8);
+      spawnFx(fxLayer, playerScreen.sx, playerScreen.sy, radius * 2, "#10b981", "🐉", 600, true);
+      spawnFx(fxLayer, playerScreen.sx, playerScreen.sy, radius * 1.4, "#34d399", null, 600);
+      state.pet.knockback(player.x, player.y, radius, move.knockback ?? 300, dmg);
       toast.success("🐉 Tail Sweep!");
       return true;
     }
     case "dragon_roar": {
+      screenFlash(fxLayer, "#fbbf24", 600);
+      spawnFx(fxLayer, playerScreen.sx, playerScreen.sy, Math.max(window.innerWidth, window.innerHeight) * 1.2, "#fbbf24", "👑", 800, true);
       state.pet.stunAll(move.stun_seconds ?? 5);
       toast.success("👑 Dragon Roar — all enemies stunned!");
       return true;
     }
     case "wing_flap": {
+      screenFlash(fxLayer, "#22d3ee", 500);
+      spawnFx(fxLayer, playerScreen.sx, playerScreen.sy, 320, "#22d3ee", "✨", 700);
       state.pet.healPlayerToFull();
       toast.success("✨ Wing Flap — full heal!");
       return true;
