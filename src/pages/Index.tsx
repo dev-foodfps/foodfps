@@ -63,6 +63,8 @@ import { MysteryBoxModal } from "@/components/game/MysteryBoxModal";
 import { EggShopModal } from "@/components/game/EggShopModal";
 import { PetInventoryModal } from "@/components/game/PetInventoryModal";
 import { PetRuntime } from "@/components/game/PetRuntime";
+import { QuestsModal } from "@/components/game/QuestsModal";
+import { QuestRuntime } from "@/components/game/QuestRuntime";
 import { PartyModal } from "@/components/game/PartyModal";
 import { VoiceChatButton } from "@/components/game/VoiceChatButton";
 import { OGMode } from "@/components/game/OGMode";
@@ -157,6 +159,7 @@ const Index = () => {
   const [showMysteryBox, setShowMysteryBox] = useState(false);
   const [showEggShop, setShowEggShop] = useState(false);
   const [showPetInventory, setShowPetInventory] = useState(false);
+  const [showQuests, setShowQuests] = useState(false);
   const [touchscreenMode, setTouchscreenMode] = useState(false);
   const [showParty, setShowParty] = useState(false);
   const [threeDMode, setThreeDMode] = useState(false);
@@ -619,6 +622,7 @@ const Index = () => {
           onShowMysteryBox={() => setShowMysteryBox(true)}
           onShowEggShop={() => setShowEggShop(true)}
           onShowPetInventory={() => setShowPetInventory(true)}
+          onShowQuests={() => setShowQuests(true)}
           onShowAdminPanel={handleAdminClick}
           onShowOwnerPanel={() => setShowOwnerPanel(true)}
           onShowTeacherPanel={() => setShowTeacherPanel(true)}
@@ -748,8 +752,11 @@ const Index = () => {
       <MysteryBoxModal open={showMysteryBox} onOpenChange={setShowMysteryBox} />
       <EggShopModal open={showEggShop} onOpenChange={setShowEggShop} />
       <PetInventoryModal open={showPetInventory} onOpenChange={setShowPetInventory} />
+      <QuestsModal open={showQuests} onOpenChange={setShowQuests} />
       {/* Pet overlay only renders during an active match — never on hub/lobby. */}
       {gameMode && <PetRuntime />}
+      {/* Quest tracking only runs during an active match. */}
+      {gameMode && <QuestRuntime />}
       {user && (
         <PartyModal
           open={showParty}
