@@ -25,6 +25,7 @@ import {
   Users,
   Lock as LockIcon,
   Gavel,
+  ScrollText,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useFeatureLocks } from "@/hooks/useFeatureLocks";
@@ -63,6 +64,7 @@ interface GameHubProps {
   onShowMysteryBox?: () => void;
   onShowEggShop?: () => void;
   onShowPetInventory?: () => void;
+  onShowQuests?: () => void;
   onShowAdminPanel: () => void;
   onShowOwnerPanel: () => void;
   onShowTeacherPanel: () => void;
@@ -117,6 +119,7 @@ export const GameHub = ({
   onShowMysteryBox,
   onShowEggShop,
   onShowPetInventory,
+  onShowQuests,
   onShowAdminPanel,
   onShowOwnerPanel,
   onShowTeacherPanel,
@@ -427,6 +430,13 @@ export const GameHub = ({
               icon={Backpack}
               label="Pets"
               onClick={onShowPetInventory}
+            />
+          )}
+          {onShowQuests && (
+            <SmallButton
+              icon={ScrollText}
+              label="Quests"
+              onClick={onShowQuests}
             />
           )}
           {(isBetaTester || isModerator || isAdmin || isOwner) && (
