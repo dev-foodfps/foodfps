@@ -43,6 +43,20 @@ export const PetInventoryModal = ({ open, onOpenChange }: PetInventoryModalProps
       if (!auth.user) return;
       setUserId(auth.user.id);
 
+      // Owners auto-receive every pet (idempotent on the server).
+      try {
+        const { data: roles } = await supabase
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", auth.user.id);
+        const isOwner = (roles || []).some((r: any) => r.role === "owner");
+        if (isOwner) {
+          await supabase.rpc("grant_all_pets_to_owner" as any);
+        }
+      } catch (e) {
+        console.warn("owner pet grant skipped", e);
+      }
+
       const [{ data: ownedRows }, { data: equipped }] = await Promise.all([
         supabase.from("player_pets" as any).select("pet_id").eq("user_id", auth.user.id),
         supabase
