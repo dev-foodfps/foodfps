@@ -2464,6 +2464,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      grant_all_pets_to_owner: { Args: never; Returns: number }
       has_ad_exemption: { Args: { _user_id: string }; Returns: boolean }
       has_any_role: {
         Args: {
