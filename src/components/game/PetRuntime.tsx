@@ -106,6 +106,9 @@ export const PetRuntime = () => {
   useEffect(() => {
     if (!pet) return;
     let stopped = false;
+    // Bind the module-level projectile bridge to this component's ref so
+    // firePetProjectiles can push into the same array we animate.
+    __projectilesRef = projectilesRef.current;
 
     const tick = () => {
       if (stopped) return;
