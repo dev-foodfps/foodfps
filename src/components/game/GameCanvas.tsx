@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { useMultiplayer } from "@/hooks/useMultiplayer";
 import { usePartySync } from "@/hooks/usePartySync";
 import { getAdminGunProfile } from "@/utils/adminGun";
+import { emitQuestEvent } from "@/utils/questEvents";
 
 interface GameCanvasProps {
   mode: Exclude<GameMode, null | "boss">;
@@ -1628,6 +1629,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         waveEnemiesRemaining = 5 + waveNumber * 3;
         enemySpawnInterval = Math.max(0.5, 2.5 - waveNumber * 0.15);
         toast.success(`Wave ${waveNumber}! ${waveEnemiesRemaining} enemies incoming!`);
+        emitQuestEvent("waves_survived", 1);
       }
 
       // Arena win condition
