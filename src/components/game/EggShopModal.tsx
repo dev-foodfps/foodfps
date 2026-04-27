@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -6,7 +6,15 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { initPetRegistry, getPetByKey, RARITY_COLORS, RARITY_LABELS, type PetRarity } from "@/utils/petRegistry";
+import {
+  initPetRegistry,
+  getPetByKey,
+  getAllPets,
+  RARITY_COLORS,
+  RARITY_LABELS,
+  type Pet,
+  type PetRarity,
+} from "@/utils/petRegistry";
 import { Egg, Coins, Gem, Award } from "lucide-react";
 
 interface EggShopModalProps {
@@ -89,18 +97,151 @@ const EGGS: EggDef[] = [
   },
 ];
 
+// ─── Spinning wheel reveal ──────────────────────────────────────────────────
+// Cycles through every active pet rapidly (Mario-Party / CS:GO crate style)
+// and decelerates onto the actual rolled pet.
+
+interface WheelProps {
+  finalPet: Pet;
+  onDone: () => void;
+}
+
+const SpinningWheel = ({ finalPet, onDone }: WheelProps) => {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [done, setDone] = useState(false);
+  const allPets = useRef<Pet[]>(getAllPets());
+  const startedAt = useRef<number>(performance.now());
+
+  useEffect(() => {
+    if (allPets.current.length === 0) {
+      // Registry not loaded; just show final
+      setDone(true);
+      const t = setTimeout(onDone, 1200);
+      return () => clearTimeout(t);
+    }
+
+    const finalIdx = allPets.current.findIndex((p) => p.id === finalPet.id);
+    const safeFinalIdx = finalIdx >= 0 ? finalIdx : 0;
+    let raf = 0;
+    let stopped = false;
+
+    const TOTAL_MS = 2600; // total spin duration
+    const tick = () => {
+      if (stopped) return;
+      const elapsed = performance.now() - startedAt.current;
+      const t = Math.min(1, elapsed / TOTAL_MS);
+      // Ease-out cubic: starts fast, slows to a stop
+      const eased = 1 - Math.pow(1 - t, 3);
+      // Total cycles to spin through (~6 full passes of the pet list)
+      const totalSteps = allPets.current.length * 6 + safeFinalIdx;
+      const stepsDone = Math.floor(eased * totalSteps);
+      const idx = stepsDone % allPets.current.length;
+      setCurrentIndex(idx);
+
+      if (t >= 1) {
+        // snap exactly to the final pet
+        setCurrentIndex(safeFinalIdx);
+        setDone(true);
+        const t2 = setTimeout(onDone, 1500);
+        return () => clearTimeout(t2);
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(raf);
+    };
+  }, [finalPet, onDone]);
+
+  const shown = allPets.current[currentIndex] || finalPet;
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm"
+      onClick={() => done && onDone()}
+    >
+      <Card
+        className="p-8 text-center max-w-sm transition-all duration-300"
+        style={{
+          borderColor: RARITY_COLORS[shown.rarity],
+          borderWidth: 3,
+          boxShadow: done
+            ? `0 0 60px ${RARITY_COLORS[shown.rarity]}, 0 0 120px ${RARITY_COLORS[shown.rarity]}80`
+            : `0 0 30px ${RARITY_COLORS[shown.rarity]}80`,
+          transform: done ? "scale(1.1)" : "scale(1)",
+        }}
+      >
+        <div className="text-xs uppercase tracking-widest text-muted-foreground mb-2">
+          {done ? "🎉 You got" : "Hatching..."}
+        </div>
+        <div
+          className="text-7xl mb-3 transition-transform"
+          style={{
+            transform: done ? "scale(1.2) rotate(0deg)" : "scale(1)",
+            filter: `drop-shadow(0 0 12px ${RARITY_COLORS[shown.rarity]})`,
+          }}
+        >
+          {shown.emoji}
+        </div>
+        <div className="text-2xl font-bold mb-2">{shown.name}</div>
+        <Badge
+          style={{ background: RARITY_COLORS[shown.rarity] }}
+          className="text-white text-sm"
+        >
+          {RARITY_LABELS[shown.rarity]}
+        </Badge>
+        {done && (
+          <p className="text-xs text-muted-foreground mt-4 animate-pulse">
+            Click anywhere to close
+          </p>
+        )}
+      </Card>
+    </div>
+  );
+};
+
 export const EggShopModal = ({ open, onOpenChange }: EggShopModalProps) => {
   const [hatching, setHatching] = useState<EggTier | null>(null);
   const [dragonsClaimed, setDragonsClaimed] = useState<number>(0);
   const [currencies, setCurrencies] = useState({ coins: 0, gems: 0, gold: 0 });
-  const [reveal, setReveal] = useState<{ name: string; emoji: string; rarity: PetRarity } | null>(null);
+  const [reveal, setReveal] = useState<Pet | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    initPetRegistry();
-    void loadDragonCount();
-    void loadCurrencies();
+    void (async () => {
+      await initPetRegistry();
+      void loadDragonCount();
+      void loadCurrencies();
+      void grantAllPetsIfOwner();
+    })();
   }, [open]);
+
+  // Owners automatically receive every active pet.
+  const grantAllPetsIfOwner = async () => {
+    try {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) return;
+      const { data: roles } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", auth.user.id);
+      const isOwner = (roles || []).some((r: any) => r.role === "owner");
+      if (!isOwner) return;
+      const { data, error } = await supabase.rpc("grant_all_pets_to_owner" as any);
+      if (error) {
+        console.warn("grant_all_pets_to_owner error", error);
+        return;
+      }
+      const granted = Number(data) || 0;
+      if (granted > 0) {
+        toast.success(`👑 Owner unlock: ${granted} new pets added`);
+      }
+    } catch (e) {
+      console.warn("grant owner pets failed", e);
+    }
+  };
 
   const loadDragonCount = async () => {
     const { count } = await supabase
@@ -140,16 +281,14 @@ export const EggShopModal = ({ open, onOpenChange }: EggShopModalProps) => {
       const petKey = data as string;
       const pet = getPetByKey(petKey);
       if (pet) {
-        setReveal({ name: pet.name, emoji: pet.emoji, rarity: pet.rarity });
+        setReveal(pet);
         if (pet.rarity === "dragon") {
-          toast.success(`🐉 You hatched a DRAGON! Only ${5 - (dragonsClaimed + 1)} remain.`);
-        } else {
-          toast.success(`Hatched ${pet.name} (${RARITY_LABELS[pet.rarity]})`);
+          // Re-fetch count to reflect the new claim (skipped for owners server-side).
+          void loadDragonCount();
         }
       } else {
         toast.success(`Hatched ${petKey}!`);
       }
-      await loadDragonCount();
       await loadCurrencies();
     } catch (e: any) {
       toast.error(e?.message || "Hatch failed");
@@ -231,26 +370,17 @@ export const EggShopModal = ({ open, onOpenChange }: EggShopModalProps) => {
         </ScrollArea>
 
         {reveal && (
-          <div
-            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm"
-            onClick={() => setReveal(null)}
-          >
-            <Card
-              className="p-8 text-center animate-in zoom-in-95 max-w-sm"
-              style={{
-                borderColor: RARITY_COLORS[reveal.rarity],
-                borderWidth: 3,
-                boxShadow: `0 0 40px ${RARITY_COLORS[reveal.rarity]}`,
-              }}
-            >
-              <div className="text-6xl mb-3">{reveal.emoji}</div>
-              <div className="text-2xl font-bold mb-1">{reveal.name}</div>
-              <Badge style={{ background: RARITY_COLORS[reveal.rarity] }} className="text-white">
-                {RARITY_LABELS[reveal.rarity]}
-              </Badge>
-              <p className="text-xs text-muted-foreground mt-3">Click anywhere to close</p>
-            </Card>
-          </div>
+          <SpinningWheel
+            finalPet={reveal}
+            onDone={() => {
+              if (reveal.rarity === "dragon") {
+                toast.success(`🐉 You hatched the ${reveal.name} (DRAGON)!`);
+              } else {
+                toast.success(`Hatched ${reveal.name} (${RARITY_LABELS[reveal.rarity]})`);
+              }
+              setReveal(null);
+            }}
+          />
         )}
       </DialogContent>
     </Dialog>
