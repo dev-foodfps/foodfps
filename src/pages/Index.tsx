@@ -748,7 +748,8 @@ const Index = () => {
       <MysteryBoxModal open={showMysteryBox} onOpenChange={setShowMysteryBox} />
       <EggShopModal open={showEggShop} onOpenChange={setShowEggShop} />
       <PetInventoryModal open={showPetInventory} onOpenChange={setShowPetInventory} />
-      <PetRuntime />
+      {/* Pet overlay only renders during an active match — never on hub/lobby. */}
+      {gameMode && <PetRuntime />}
       {user && (
         <PartyModal
           open={showParty}

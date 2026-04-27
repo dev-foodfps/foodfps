@@ -299,7 +299,7 @@ export const EggShopModal = ({ open, onOpenChange }: EggShopModalProps) => {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[85vh] overflow-hidden flex flex-col">
+      <DialogContent className="max-w-3xl max-h-[85vh] h-[85vh] overflow-hidden flex flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Egg className="w-5 h-5" /> Pet Eggs
@@ -324,7 +324,7 @@ export const EggShopModal = ({ open, onOpenChange }: EggShopModalProps) => {
           <span className="flex items-center gap-1"><Award className="w-4 h-4 text-yellow-400" /> {currencies.gold}</span>
         </div>
 
-        <ScrollArea className="flex-1 pr-2">
+        <ScrollArea className="flex-1 min-h-0 pr-2">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-3">
             {EGGS.map((egg) => (
               <Card key={egg.tier} className="p-4 flex flex-col gap-3">
