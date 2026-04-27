@@ -188,9 +188,9 @@ export const PetRuntime = () => {
     return () => {
       stopped = true;
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      // Clear visuals
       if (projLayerRef.current) projLayerRef.current.innerHTML = "";
       projectilesRef.current = [];
+      __projectilesRef = null;
     };
   }, [pet]);
 
