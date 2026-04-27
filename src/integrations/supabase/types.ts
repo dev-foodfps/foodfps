@@ -1601,6 +1601,38 @@ export type Database = {
         }
         Relationships: []
       }
+      pet_upgrades: {
+        Row: {
+          id: string
+          level: number
+          pet_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          level?: number
+          pet_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          level?: number
+          pet_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pet_upgrades_pet_id_fkey"
+            columns: ["pet_id"]
+            isOneToOne: false
+            referencedRelation: "pets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pets: {
         Row: {
           attack_range: number
@@ -2488,6 +2520,7 @@ export type Database = {
       is_owner: { Args: { _user_id: string }; Returns: boolean }
       is_user_banned: { Args: { _user_id: string }; Returns: boolean }
       try_claim_dragon: { Args: never; Returns: boolean }
+      upgrade_pet: { Args: { _pet_id: string }; Returns: number }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user" | "teacher" | "owner"
