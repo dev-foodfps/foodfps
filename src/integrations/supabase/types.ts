@@ -1861,6 +1861,50 @@ export type Database = {
         }
         Relationships: []
       }
+      player_quests: {
+        Row: {
+          claimed: boolean
+          completed: boolean
+          completed_at: string | null
+          expires_at: string | null
+          id: string
+          progress: number
+          quest_id: string
+          started_at: string
+          user_id: string
+        }
+        Insert: {
+          claimed?: boolean
+          completed?: boolean
+          completed_at?: string | null
+          expires_at?: string | null
+          id?: string
+          progress?: number
+          quest_id: string
+          started_at?: string
+          user_id: string
+        }
+        Update: {
+          claimed?: boolean
+          completed?: boolean
+          completed_at?: string | null
+          expires_at?: string | null
+          id?: string
+          progress?: number
+          quest_id?: string
+          started_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_quests_quest_id_fkey"
+            columns: ["quest_id"]
+            isOneToOne: false
+            referencedRelation: "quests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       player_skins: {
         Row: {
           color: string
@@ -2008,6 +2052,87 @@ export type Database = {
           id?: string
           private_key?: string
           public_key?: string
+        }
+        Relationships: []
+      }
+      quest_chains: {
+        Row: {
+          active: boolean
+          created_at: string
+          description: string
+          id: string
+          name: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          description?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          description?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      quests: {
+        Row: {
+          active: boolean
+          chain_id: string | null
+          chain_order: number
+          created_at: string
+          created_by: string | null
+          description: string
+          id: string
+          map: string | null
+          name: string
+          objective_type: string
+          objective_value: number
+          quest_type: string
+          reward_coins: number
+          reward_gems: number
+          reward_gold: number
+          reward_xp: number
+        }
+        Insert: {
+          active?: boolean
+          chain_id?: string | null
+          chain_order?: number
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          id?: string
+          map?: string | null
+          name: string
+          objective_type: string
+          objective_value?: number
+          quest_type: string
+          reward_coins?: number
+          reward_gems?: number
+          reward_gold?: number
+          reward_xp?: number
+        }
+        Update: {
+          active?: boolean
+          chain_id?: string | null
+          chain_order?: number
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          id?: string
+          map?: string | null
+          name?: string
+          objective_type?: string
+          objective_value?: number
+          quest_type?: string
+          reward_coins?: number
+          reward_gems?: number
+          reward_gold?: number
+          reward_xp?: number
         }
         Relationships: []
       }
@@ -2467,10 +2592,12 @@ export type Database = {
         }
         Returns: boolean
       }
+      assign_daily_quests: { Args: never; Returns: number }
       check_rate_limit_and_ban: {
         Args: { _action_type: string; _user_id: string }
         Returns: boolean
       }
+      claim_quest_reward: { Args: { _player_quest_id: string }; Returns: Json }
       get_ban_info: {
         Args: { _user_id: string }
         Returns: {
@@ -2516,9 +2643,17 @@ export type Database = {
         Args: { _egg_tier: Database["public"]["Enums"]["egg_tier"] }
         Returns: string
       }
+      increment_quest_progress: {
+        Args: { _amount?: number; _objective_type: string }
+        Returns: number
+      }
       is_class_member: { Args: { _user_id: string }; Returns: boolean }
       is_owner: { Args: { _user_id: string }; Returns: boolean }
       is_user_banned: { Args: { _user_id: string }; Returns: boolean }
+      set_quest_progress_max: {
+        Args: { _objective_type: string; _value: number }
+        Returns: number
+      }
       try_claim_dragon: { Args: never; Returns: boolean }
       upgrade_pet: { Args: { _pet_id: string }; Returns: number }
     }
