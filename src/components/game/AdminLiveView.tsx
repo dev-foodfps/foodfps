@@ -3,7 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Eye, MousePointer, X, Search, Play, Trash2, Users, AlertTriangle } from "lucide-react";
+import { Eye, MousePointer, X, Search, Play, Trash2, Users, AlertTriangle, Bot, Send } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 
 interface RecordingRow {
@@ -30,7 +31,7 @@ interface AltDetection {
 }
 
 export const AdminLiveView = () => {
-  const [activeTab, setActiveTab] = useState<"live" | "recordings" | "alts">("recordings");
+  const [activeTab, setActiveTab] = useState<"live" | "recordings" | "alts" | "bots">("recordings");
   const [recordings, setRecordings] = useState<RecordingRow[]>([]);
   const [searchUsername, setSearchUsername] = useState("");
   const [liveTargetId, setLiveTargetId] = useState<string | null>(null);
@@ -335,6 +336,13 @@ export const AdminLiveView = () => {
         >
           <AlertTriangle className="w-4 h-4 mr-1" /> Alt Detections {pendingAlts.length > 0 && `(${pendingAlts.length})`}
         </Button>
+        <Button
+          variant={activeTab === "bots" ? "default" : "outline"}
+          onClick={() => setActiveTab("bots")}
+          size="sm"
+        >
+          <Bot className="w-4 h-4 mr-1" /> Bots
+        </Button>
       </div>
 
       {activeTab === "recordings" && (
@@ -499,6 +507,10 @@ export const AdminLiveView = () => {
         </div>
       )}
 
+      {activeTab === "bots" && (
+        <BotsPanel onWatch={(uid, uname) => startLiveView(uid, uname)} />
+      )}
+
       {/* Recording player modal */}
       {playingRecording && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
@@ -547,6 +559,152 @@ const ActivePlayersList = ({ onSelect }: { onSelect: (userId: string, username: 
           <Button key={p.user_id} size="sm" variant="outline" className="text-xs h-7" onClick={() => onSelect(p.user_id, p.username)}>
             <Users className="w-3 h-3 mr-1" /> {p.username}
           </Button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// Sub-component: Bots panel — see what each bot is doing live and instruct them.
+interface BotStatusRow {
+  user_id: string;
+  username: string;
+  current_mode: string | null;
+  current_action: string | null;
+  target: string | null;
+  last_message: string | null;
+  updated_at: string;
+}
+
+const INSTRUCTIONS = [
+  { value: "send_chat", label: "Send chat message" },
+  { value: "switch_mode", label: "Switch game mode" },
+  { value: "join_tournament", label: "Join tournament" },
+  { value: "give_currency", label: "Give currency" },
+  { value: "stop", label: "Stop / idle" },
+];
+
+const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) => void }) => {
+  const [bots, setBots] = useState<BotStatusRow[]>([]);
+  const [selectedBot, setSelectedBot] = useState<string>("");
+  const [instruction, setInstruction] = useState<string>("send_chat");
+  const [payloadText, setPayloadText] = useState<string>("");
+
+  const load = useCallback(async () => {
+    // Join bot_accounts with bot_status so we always show every bot.
+    const { data: accts } = await (supabase.from("bot_accounts" as any) as any)
+      .select("user_id, username").eq("is_active", true);
+    const { data: stats } = await (supabase.from("bot_status" as any) as any).select("*");
+    const map = new Map<string, any>((stats || []).map((s: any) => [s.user_id, s]));
+    const rows: BotStatusRow[] = (accts || []).map((a: any) => ({
+      user_id: a.user_id,
+      username: a.username,
+      current_mode: map.get(a.user_id)?.current_mode ?? null,
+      current_action: map.get(a.user_id)?.current_action ?? "(no activity yet)",
+      target: map.get(a.user_id)?.target ?? null,
+      last_message: map.get(a.user_id)?.last_message ?? null,
+      updated_at: map.get(a.user_id)?.updated_at ?? "",
+    }));
+    setBots(rows);
+  }, []);
+
+  useEffect(() => {
+    load();
+    const channel = supabase.channel("bot-status-watch")
+      .on("postgres_changes", { event: "*", schema: "public", table: "bot_status" }, () => load())
+      .subscribe();
+    const interval = setInterval(load, 5000);
+    return () => {
+      supabase.removeChannel(channel);
+      clearInterval(interval);
+    };
+  }, [load]);
+
+  const queueInstruction = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { toast.error("Not authenticated"); return; }
+    let payload: any = {};
+    if (payloadText.trim()) {
+      try { payload = JSON.parse(payloadText); }
+      catch {
+        // For send_chat: treat raw text as message.
+        if (instruction === "send_chat") payload = { message: payloadText };
+        else { toast.error("Payload must be JSON"); return; }
+      }
+    }
+    const { error } = await (supabase.from("bot_instructions" as any) as any).insert({
+      bot_user_id: selectedBot || null,
+      instruction,
+      payload,
+      created_by: user.id,
+    });
+    if (error) { toast.error(error.message); return; }
+    toast.success(`Instruction queued${selectedBot ? "" : " for ALL bots"}`);
+    setPayloadText("");
+    // Trigger the worker now so it runs immediately.
+    supabase.functions.invoke("bot-activity").catch(() => {});
+  };
+
+  return (
+    <div className="space-y-3">
+      <Card className="p-3 space-y-2">
+        <h4 className="font-bold text-sm flex items-center gap-2"><Send className="w-4 h-4" /> Instruct Bots</h4>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+          <select
+            className="bg-background border rounded px-2 py-1 text-sm"
+            value={selectedBot}
+            onChange={(e) => setSelectedBot(e.target.value)}
+          >
+            <option value="">— ALL bots —</option>
+            {bots.map(b => <option key={b.user_id} value={b.user_id}>{b.username}</option>)}
+          </select>
+          <select
+            className="bg-background border rounded px-2 py-1 text-sm"
+            value={instruction}
+            onChange={(e) => setInstruction(e.target.value)}
+          >
+            {INSTRUCTIONS.map(i => <option key={i.value} value={i.value}>{i.label}</option>)}
+          </select>
+          <Button size="sm" onClick={queueInstruction}>
+            <Send className="w-4 h-4 mr-1" /> Queue
+          </Button>
+        </div>
+        <Textarea
+          placeholder={
+            instruction === "send_chat" ? "Message text (or {\"message\":\"hi\"})" :
+            instruction === "switch_mode" ? '{"mode":"arena"}' :
+            instruction === "give_currency" ? '{"coins":100,"gems":1,"gold":0}' :
+            "Optional JSON payload"
+          }
+          value={payloadText}
+          onChange={(e) => setPayloadText(e.target.value)}
+          className="text-xs font-mono min-h-[60px]"
+        />
+      </Card>
+
+      <div className="space-y-1">
+        <p className="text-xs text-muted-foreground">{bots.length} bots — refreshes every 5s + on changes</p>
+        {bots.length === 0 && (
+          <p className="text-sm text-muted-foreground">No bots created yet. Use the secret code <code>spawnbots</code> in the Hall of Fame panel.</p>
+        )}
+        {bots.map((b) => (
+          <Card key={b.user_id} className="p-2 flex items-center justify-between gap-2 text-xs">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <Bot className="w-3 h-3 text-primary shrink-0" />
+                <span className="font-bold truncate">{b.username}</span>
+                {b.current_mode && <span className="px-1.5 py-0.5 rounded bg-secondary text-[10px]">{b.current_mode}</span>}
+              </div>
+              <div className="text-muted-foreground truncate">
+                {b.current_action}
+                {b.target && <span className="ml-1 text-[10px]">→ {b.target}</span>}
+              </div>
+              {b.last_message && <div className="italic text-[10px] truncate">"{b.last_message}"</div>}
+            </div>
+            <Button size="sm" variant="outline" className="h-7" onClick={() => onWatch(b.user_id, b.username)}>
+              <Eye className="w-3 h-3 mr-1" /> Watch
+            </Button>
+          </Card>
         ))}
       </div>
     </div>

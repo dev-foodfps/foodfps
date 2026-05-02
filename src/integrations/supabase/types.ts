@@ -511,6 +511,72 @@ export type Database = {
         }
         Relationships: []
       }
+      bot_instructions: {
+        Row: {
+          bot_user_id: string | null
+          consumed_at: string | null
+          created_at: string
+          created_by: string
+          id: string
+          instruction: string
+          payload: Json | null
+          status: string
+        }
+        Insert: {
+          bot_user_id?: string | null
+          consumed_at?: string | null
+          created_at?: string
+          created_by: string
+          id?: string
+          instruction: string
+          payload?: Json | null
+          status?: string
+        }
+        Update: {
+          bot_user_id?: string | null
+          consumed_at?: string | null
+          created_at?: string
+          created_by?: string
+          id?: string
+          instruction?: string
+          payload?: Json | null
+          status?: string
+        }
+        Relationships: []
+      }
+      bot_status: {
+        Row: {
+          current_action: string | null
+          current_mode: string | null
+          id: string
+          last_message: string | null
+          target: string | null
+          updated_at: string
+          user_id: string
+          username: string
+        }
+        Insert: {
+          current_action?: string | null
+          current_mode?: string | null
+          id?: string
+          last_message?: string | null
+          target?: string | null
+          updated_at?: string
+          user_id: string
+          username: string
+        }
+        Update: {
+          current_action?: string | null
+          current_mode?: string | null
+          id?: string
+          last_message?: string | null
+          target?: string | null
+          updated_at?: string
+          user_id?: string
+          username?: string
+        }
+        Relationships: []
+      }
       broadcasts: {
         Row: {
           created_at: string
