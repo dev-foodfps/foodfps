@@ -171,6 +171,7 @@ export function runMacro(source: string, log: MacroLogger): MacroHandle {
     wait: (ms) => sleep(ms),
     move: (x, y) => {
       if (stopped) return;
+      lastAim = { x, y };
       dispatchMouse("mousemove", x, y);
     },
     aim: (angleDeg, radius = 200) => {
@@ -178,24 +179,27 @@ export function runMacro(source: string, log: MacroLogger): MacroHandle {
       const cx = window.innerWidth / 2;
       const cy = window.innerHeight / 2;
       const rad = (angleDeg * Math.PI) / 180;
-      dispatchMouse("mousemove", cx + Math.cos(rad) * radius, cy + Math.sin(rad) * radius);
+      const x = cx + Math.cos(rad) * radius;
+      const y = cy + Math.sin(rad) * radius;
+      lastAim = { x, y };
+      dispatchMouse("mousemove", x, y);
     },
     click: (x, y, button = 0) => {
       if (stopped) return;
-      const px = x ?? window.innerWidth / 2;
-      const py = y ?? window.innerHeight / 2;
+      const px = x ?? lastAim.x;
+      const py = y ?? lastAim.y;
       dispatchMouse("mousedown", px, py, button);
       dispatchMouse("mouseup", px, py, button);
       dispatchMouse("click", px, py, button);
     },
     fire: async (ms = 200, button = 0) => {
       if (stopped) return;
-      const cx = window.innerWidth / 2;
-      const cy = window.innerHeight / 2;
-      dispatchMouse("mousedown", cx, cy, button);
+      const px = lastAim.x;
+      const py = lastAim.y;
+      dispatchMouse("mousedown", px, py, button);
       await sleep(ms);
-      dispatchMouse("mouseup", cx, cy, button);
-      dispatchMouse("click", cx, cy, button);
+      dispatchMouse("mouseup", px, py, button);
+      dispatchMouse("click", px, py, button);
     },
     loop: async (times, fn) => {
       for (let i = 0; i < times; i++) {
