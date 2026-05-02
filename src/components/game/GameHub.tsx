@@ -26,7 +26,10 @@ import {
   Lock as LockIcon,
   Gavel,
   ScrollText,
+  Award,
 } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { supabase } from "@/integrations/supabase/client";
 import { useFeatureLocks } from "@/hooks/useFeatureLocks";
 import { toast } from "sonner";
@@ -165,6 +168,7 @@ export const GameHub = ({
   const [lobbyBg, setLobbyBg] = useState("default");
   const [currencies, setCurrencies] = useState({ coins: 0, gems: 0, gold: 0 });
   const [showModeSelector, setShowModeSelector] = useState(false);
+  const [showHallOfFame, setShowHallOfFame] = useState(false);
   const { isLocked } = useFeatureLocks();
 
   // Determine user's role string for feature lock checks
@@ -472,6 +476,11 @@ export const GameHub = ({
               onClick={onShowQuests}
             />
           )}
+          <SmallButton
+            icon={Award}
+            label="Hall of Fame"
+            onClick={() => setShowHallOfFame(true)}
+          />
           {(isBetaTester || isModerator || isAdmin || isOwner) && (
             <SmallButton
               icon={FlaskConical}
@@ -526,18 +535,27 @@ export const GameHub = ({
           </button>
         </div>
 
-        <div className="mt-3 w-full max-w-6xl rounded-2xl border border-white/20 bg-black/30 p-4 backdrop-blur-sm">
-          <h2 className="text-center text-lg font-bold text-white">Hall of Fame</h2>
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {HALL_OF_FAME.map((member) => (
-              <div key={member.name} className="relative rounded-lg border border-white/20 bg-white/10 p-3 text-white">
-                {member.owner && <Crown className="absolute -top-2 -right-2 h-4 w-4 text-yellow-300" />}
-                <p className="text-sm font-bold">{member.name}</p>
-                <p className="text-xs text-white/80">{member.bio}</p>
+        <Dialog open={showHallOfFame} onOpenChange={setShowHallOfFame}>
+          <DialogContent className="sm:max-w-lg max-h-[80vh] flex flex-col">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Award className="w-5 h-5 text-yellow-400" />
+                Hall of Fame
+              </DialogTitle>
+            </DialogHeader>
+            <ScrollArea className="flex-1 pr-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {HALL_OF_FAME.map((member) => (
+                  <div key={member.name} className="relative rounded-lg border border-border bg-card p-3">
+                    {member.owner && <Crown className="absolute -top-2 -right-2 h-4 w-4 text-yellow-400" />}
+                    <p className="text-sm font-bold">{member.name}</p>
+                    <p className="text-xs text-muted-foreground">{member.bio}</p>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </div>
+            </ScrollArea>
+          </DialogContent>
+        </Dialog>
       </div>
 
       {/* Mode Selector Modal */}
