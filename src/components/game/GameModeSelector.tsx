@@ -71,6 +71,7 @@ const ALL_MODES: ModeCard[] = [
   { mode: "freezetag" as any, title: "Freeze Tag", description: "Freeze all enemies", difficulty: "Medium", estMinutes: "6-10m", colorClass: "group-hover:bg-cyan-400", icon: Snowflake },
   { mode: "battleroyale" as any, title: "Battle Royale", description: "Last one alive", difficulty: "Hard", estMinutes: "5-10m", colorClass: "group-hover:bg-orange-500", icon: Crown },
   { mode: "openworld", title: "Open World", description: "Explore & discover", difficulty: "Easy", estMinutes: "10-30m", colorClass: "group-hover:bg-primary", icon: Mountain, ownerOnly: true },
+  { mode: "tournament" as any, title: "Tournament", description: "Weekly 50-FFA, win a wish", difficulty: "Hard", estMinutes: "10-15m", colorClass: "group-hover:bg-yellow-500", icon: Crown },
 ];
 
 const FAVORITES_KEY = "foodfps_mode_favorites";

@@ -27,6 +27,7 @@ import { DemolitionMode } from "@/components/game/DemolitionMode";
 import { MedicMode } from "@/components/game/MedicMode";
 import { FreezeTagMode } from "@/components/game/FreezeTagMode";
 import { BattleRoyaleMode } from "@/components/game/BattleRoyaleMode";
+import { TournamentMode } from "@/components/game/TournamentMode";
 import { AdminPanel } from "@/components/game/AdminPanel";
 import { ModPanel } from "@/components/game/ModPanel";
 import { AdminCodeModal } from "@/components/game/AdminCodeModal";
@@ -82,7 +83,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { applyRainbowToDocument, removeRainbowFromDocument } from "@/utils/rainbowEffect";
 
-export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | "og" | "freezetag" | "battleroyale" | "openworld" | null;
+export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | "og" | "freezetag" | "battleroyale" | "tournament" | "openworld" | null;
 
 const Index = () => {
   const { user, loading } = useAuth();
@@ -289,7 +290,7 @@ const Index = () => {
     };
   }, [user, username, gameMode, autoPartyCode, isInParty, partyCode, clientIP, isIdle]);
 
-  const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay", "og", "openworld"]);
+  const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay", "og", "openworld", "tournament", "battleroyale", "freezetag"]);
 
   const syncUrlForMode = (mode: GameMode) => {
     if (!mode) {
@@ -580,6 +581,8 @@ const Index = () => {
         return <FreezeTagMode username={username} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />;
       case "battleroyale":
         return <BattleRoyaleMode username={username} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />;
+      case "tournament":
+        return <TournamentMode username={username} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} />;
       default:
         return <GameCanvas mode={gameMode as Exclude<GameMode, null | "boss">} username={username} roomCode={roomCode} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />;
     }
