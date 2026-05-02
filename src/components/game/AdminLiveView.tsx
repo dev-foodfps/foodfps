@@ -4,7 +4,6 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Eye, MousePointer, X, Search, Play, Trash2, Users, AlertTriangle, Bot, Send } from "lucide-react";
-import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 
 interface RecordingRow {
@@ -576,22 +575,48 @@ interface BotStatusRow {
   updated_at: string;
 }
 
-const INSTRUCTIONS = [
-  { value: "send_chat", label: "Send chat message" },
-  { value: "switch_mode", label: "Switch game mode" },
-  { value: "join_tournament", label: "Join tournament" },
-  { value: "give_currency", label: "Give currency" },
-  { value: "stop", label: "Stop / idle" },
-];
+// Parse a plain-text command into { instruction, payload }.
+// Examples:
+//   "say hi everyone"        -> send_chat  {message:"hi everyone"}
+//   "mode arena"             -> switch_mode {mode:"arena"}
+//   "tournament" / "join"    -> join_tournament
+//   "give 100 5 0"           -> give_currency {coins:100,gems:5,gold:0}
+//   "stop" / "idle"          -> stop
+function parseCommand(text: string): { instruction: string; payload: any } | null {
+  const t = text.trim();
+  if (!t) return null;
+  const lower = t.toLowerCase();
+  const [head, ...rest] = t.split(/\s+/);
+  const restStr = rest.join(" ");
+  const h = head.toLowerCase();
+
+  if (h === "say" || h === "chat" || h === "msg") {
+    return { instruction: "send_chat", payload: { message: restStr || "hi" } };
+  }
+  if (h === "mode" || h === "switch") {
+    return { instruction: "switch_mode", payload: { mode: rest[0] || "arena" } };
+  }
+  if (h === "tournament" || h === "join" || lower === "join tournament") {
+    return { instruction: "join_tournament", payload: {} };
+  }
+  if (h === "give" || h === "currency") {
+    const [c, g, go] = rest.map((n) => Number(n) || 0);
+    return { instruction: "give_currency", payload: { coins: c, gems: g, gold: go } };
+  }
+  if (h === "stop" || h === "idle") {
+    return { instruction: "stop", payload: {} };
+  }
+  // Fallback: treat the whole thing as a chat message.
+  return { instruction: "send_chat", payload: { message: t } };
+}
 
 const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) => void }) => {
   const [bots, setBots] = useState<BotStatusRow[]>([]);
   const [selectedBot, setSelectedBot] = useState<string>("");
-  const [instruction, setInstruction] = useState<string>("send_chat");
-  const [payloadText, setPayloadText] = useState<string>("");
+  const [commandText, setCommandText] = useState<string>("");
+  const [screenBot, setScreenBot] = useState<BotStatusRow | null>(null);
 
   const load = useCallback(async () => {
-    // Join bot_accounts with bot_status so we always show every bot.
     const { data: accts } = await (supabase.from("bot_accounts" as any) as any)
       .select("user_id, username").eq("is_active", true);
     const { data: stats } = await (supabase.from("bot_status" as any) as any).select("*");
@@ -606,6 +631,8 @@ const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) =>
       updated_at: map.get(a.user_id)?.updated_at ?? "",
     }));
     setBots(rows);
+    // Keep open screen synced
+    setScreenBot((prev) => prev ? rows.find(r => r.user_id === prev.user_id) || prev : null);
   }, []);
 
   useEffect(() => {
@@ -620,36 +647,28 @@ const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) =>
     };
   }, [load]);
 
-  const queueInstruction = async () => {
+  const sendCommand = async () => {
+    const parsed = parseCommand(commandText);
+    if (!parsed) { toast.error("Type a command"); return; }
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { toast.error("Not authenticated"); return; }
-    let payload: any = {};
-    if (payloadText.trim()) {
-      try { payload = JSON.parse(payloadText); }
-      catch {
-        // For send_chat: treat raw text as message.
-        if (instruction === "send_chat") payload = { message: payloadText };
-        else { toast.error("Payload must be JSON"); return; }
-      }
-    }
     const { error } = await (supabase.from("bot_instructions" as any) as any).insert({
       bot_user_id: selectedBot || null,
-      instruction,
-      payload,
+      instruction: parsed.instruction,
+      payload: parsed.payload,
       created_by: user.id,
     });
     if (error) { toast.error(error.message); return; }
-    toast.success(`Instruction queued${selectedBot ? "" : " for ALL bots"}`);
-    setPayloadText("");
-    // Trigger the worker now so it runs immediately.
+    toast.success(`Sent "${parsed.instruction}" to ${selectedBot ? "1 bot" : "ALL bots"}`);
+    setCommandText("");
     supabase.functions.invoke("bot-activity").catch(() => {});
   };
 
   return (
     <div className="space-y-3">
       <Card className="p-3 space-y-2">
-        <h4 className="font-bold text-sm flex items-center gap-2"><Send className="w-4 h-4" /> Instruct Bots</h4>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+        <h4 className="font-bold text-sm flex items-center gap-2"><Send className="w-4 h-4" /> Instruct Bots (plain text)</h4>
+        <div className="flex gap-2 flex-wrap">
           <select
             className="bg-background border rounded px-2 py-1 text-sm"
             value={selectedBot}
@@ -658,28 +677,20 @@ const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) =>
             <option value="">— ALL bots —</option>
             {bots.map(b => <option key={b.user_id} value={b.user_id}>{b.username}</option>)}
           </select>
-          <select
-            className="bg-background border rounded px-2 py-1 text-sm"
-            value={instruction}
-            onChange={(e) => setInstruction(e.target.value)}
-          >
-            {INSTRUCTIONS.map(i => <option key={i.value} value={i.value}>{i.label}</option>)}
-          </select>
-          <Button size="sm" onClick={queueInstruction}>
-            <Send className="w-4 h-4 mr-1" /> Queue
+          <Input
+            placeholder='try: "say hi everyone", "mode arena", "tournament", "give 100 5 0", "stop"'
+            value={commandText}
+            onChange={(e) => setCommandText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") sendCommand(); }}
+            className="flex-1 min-w-[240px] text-sm"
+          />
+          <Button size="sm" onClick={sendCommand}>
+            <Send className="w-4 h-4 mr-1" /> Send
           </Button>
         </div>
-        <Textarea
-          placeholder={
-            instruction === "send_chat" ? "Message text (or {\"message\":\"hi\"})" :
-            instruction === "switch_mode" ? '{"mode":"arena"}' :
-            instruction === "give_currency" ? '{"coins":100,"gems":1,"gold":0}' :
-            "Optional JSON payload"
-          }
-          value={payloadText}
-          onChange={(e) => setPayloadText(e.target.value)}
-          className="text-xs font-mono min-h-[60px]"
-        />
+        <p className="text-[10px] text-muted-foreground">
+          Commands: <code>say &lt;text&gt;</code> · <code>mode &lt;name&gt;</code> · <code>tournament</code> · <code>give &lt;coins&gt; &lt;gems&gt; &lt;gold&gt;</code> · <code>stop</code>
+        </p>
       </Card>
 
       <div className="space-y-1">
@@ -701,12 +712,144 @@ const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) =>
               </div>
               {b.last_message && <div className="italic text-[10px] truncate">"{b.last_message}"</div>}
             </div>
-            <Button size="sm" variant="outline" className="h-7" onClick={() => onWatch(b.user_id, b.username)}>
-              <Eye className="w-3 h-3 mr-1" /> Watch
+            <Button size="sm" variant="default" className="h-7" onClick={() => setScreenBot(b)}>
+              <Eye className="w-3 h-3 mr-1" /> See Screen
             </Button>
           </Card>
         ))}
       </div>
+
+      {screenBot && (
+        <BotScreenModal bot={screenBot} onClose={() => setScreenBot(null)} />
+      )}
+    </div>
+  );
+};
+
+// Simulated "bot screen" — a fake game HUD that visualises what the bot is currently doing.
+const BotScreenModal = ({ bot, onClose }: { bot: BotStatusRow; onClose: () => void }) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [stats, setStats] = useState<{ kills: number; deaths: number; score: number }>({ kills: 0, deaths: 0, score: 0 });
+  const [recentChat, setRecentChat] = useState<string[]>([]);
+
+  // Pull real stats so the simulated screen matches the bot's actual progress.
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      const [{ data: ks }, { data: prof }, { data: chats }] = await Promise.all([
+        supabase.from("kill_stats").select("kills, deaths").eq("user_id", bot.user_id),
+        supabase.from("profiles").select("total_score").eq("user_id", bot.user_id).maybeSingle(),
+        supabase.from("global_chat").select("message").eq("user_id", bot.user_id)
+          .order("created_at", { ascending: false }).limit(5),
+      ]);
+      if (cancelled) return;
+      const k = (ks || []).reduce((a, r: any) => a + (r.kills || 0), 0);
+      const d = (ks || []).reduce((a, r: any) => a + (r.deaths || 0), 0);
+      setStats({ kills: k, deaths: d, score: prof?.total_score ?? 0 });
+      setRecentChat((chats || []).map((c: any) => c.message));
+    };
+    load();
+    const i = setInterval(load, 3000);
+    return () => { cancelled = true; clearInterval(i); };
+  }, [bot.user_id]);
+
+  // Animate a tiny top-down canvas with the bot moving + shooting based on action.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const W = canvas.width, H = canvas.height;
+    let raf = 0;
+    let t = 0;
+    const enemies = Array.from({ length: 6 }, (_, i) => ({
+      x: (W / 7) * (i + 1) + Math.random() * 40,
+      y: 60 + Math.random() * (H - 120),
+      vy: (Math.random() - 0.5) * 1.2,
+    }));
+    const draw = () => {
+      t += 1;
+      // background
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, "#0a0a1a");
+      grad.addColorStop(1, "#1a1a2e");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+      // grid
+      ctx.strokeStyle = "rgba(255,255,255,0.05)";
+      for (let x = 0; x < W; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      for (let y = 0; y < H; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      // bot
+      const bx = W / 2 + Math.sin(t * 0.04) * 80;
+      const by = H / 2 + Math.cos(t * 0.03) * 50;
+      ctx.fillStyle = "#FFB84D";
+      ctx.beginPath(); ctx.arc(bx, by, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#000";
+      ctx.font = "bold 10px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("YOU", bx, by + 3);
+      // enemies
+      for (const e of enemies) {
+        e.y += e.vy;
+        if (e.y < 30 || e.y > H - 30) e.vy *= -1;
+        ctx.fillStyle = "#FF4444";
+        ctx.beginPath(); ctx.arc(e.x, e.y, 9, 0, Math.PI * 2); ctx.fill();
+      }
+      // muzzle flash if "shooting"
+      if ((bot.current_action || "").includes("shoot") && t % 12 < 3) {
+        const target = enemies[Math.floor(t / 12) % enemies.length];
+        ctx.strokeStyle = "rgba(255,200,80,0.9)";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(target.x, target.y); ctx.stroke();
+      }
+      // HUD
+      ctx.fillStyle = "rgba(0,0,0,0.5)";
+      ctx.fillRect(8, 8, 200, 56);
+      ctx.fillStyle = "#fff";
+      ctx.font = "11px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`${bot.username}  |  ${bot.current_mode || "—"}`, 14, 24);
+      ctx.fillText(`HP 100   K ${stats.kills}  D ${stats.deaths}`, 14, 40);
+      ctx.fillText(`Score ${stats.score}`, 14, 56);
+      // action banner
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      ctx.fillRect(0, H - 28, W, 28);
+      ctx.fillStyle = "#FFB84D";
+      ctx.textAlign = "center";
+      ctx.fillText(bot.current_action || "", W / 2, H - 10);
+      raf = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => cancelAnimationFrame(raf);
+  }, [bot.username, bot.current_mode, bot.current_action, stats.kills, stats.deaths, stats.score]);
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onClick={onClose}>
+      <Card className="w-full max-w-3xl p-4" onClick={(e) => e.stopPropagation()}>
+        <div className="flex justify-between items-center mb-2">
+          <h3 className="font-bold text-sm flex items-center gap-2">
+            <Bot className="w-4 h-4 text-primary" /> {bot.username}'s screen
+            {bot.current_mode && <span className="text-xs text-muted-foreground">— {bot.current_mode}</span>}
+          </h3>
+          <Button size="sm" variant="ghost" onClick={onClose}><X className="w-4 h-4" /></Button>
+        </div>
+        <canvas ref={canvasRef} width={720} height={400} className="w-full bg-black rounded border border-border" />
+        <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+          <div className="bg-secondary/30 rounded p-2">
+            <div className="font-bold mb-1">Stats</div>
+            <div>Kills: {stats.kills} · Deaths: {stats.deaths}</div>
+            <div>Total Score: {stats.score}</div>
+            <div>Action: {bot.current_action}</div>
+            {bot.target && <div>Target: {bot.target}</div>}
+          </div>
+          <div className="bg-secondary/30 rounded p-2">
+            <div className="font-bold mb-1">Recent chat</div>
+            {recentChat.length === 0 ? (
+              <div className="text-muted-foreground italic">no messages yet</div>
+            ) : recentChat.map((m, i) => <div key={i} className="truncate">"{m}"</div>)}
+          </div>
+        </div>
+      </Card>
     </div>
   );
 };
