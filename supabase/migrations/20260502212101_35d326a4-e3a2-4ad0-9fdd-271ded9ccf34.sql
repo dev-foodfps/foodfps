@@ -1,0 +1,1 @@
+UPDATE public.profiles SET bio = NULL WHERE user_id IN (SELECT user_id FROM public.bot_accounts);
