@@ -12,6 +12,7 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json().catch(() => ({}));
     const token = typeof body?.token === "string" ? body.token : "";
+    const expectedAction = typeof body?.action === "string" ? body.action : "";
 
     if (!token) {
       return new Response(
@@ -40,8 +41,23 @@ Deno.serve(async (req) => {
 
     const result = await verifyRes.json();
 
+    // reCAPTCHA v3: validate score and (optionally) action
+    const score = typeof result.score === "number" ? result.score : 0;
+    const action = typeof result.action === "string" ? result.action : "";
+    const SCORE_THRESHOLD = 0.5;
+
+    const passed =
+      !!result.success &&
+      score >= SCORE_THRESHOLD &&
+      (!expectedAction || action === expectedAction);
+
     return new Response(
-      JSON.stringify({ success: !!result.success, errors: result["error-codes"] ?? [] }),
+      JSON.stringify({
+        success: passed,
+        score,
+        action,
+        errors: result["error-codes"] ?? [],
+      }),
       {
         status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
