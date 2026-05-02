@@ -4,9 +4,11 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { KeyRound } from "lucide-react";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 const TRIGGER = "D3F4ULT";
 const UNLOCK_CODE = "open";
+const BOTS_CODE = "spawnbots";
 
 interface SecretOpenWorldUnlockProps {
   onUnlock: () => void;
