@@ -3,7 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Eye, MousePointer, X, Search, Play, Trash2, Users, AlertTriangle, Bot, Send } from "lucide-react";
+import { Eye, MousePointer, X, Search, Play, Trash2, Users, AlertTriangle, Bot, Send, LogIn } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 interface RecordingRow {
@@ -615,6 +616,14 @@ const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) =>
   const [selectedBot, setSelectedBot] = useState<string>("");
   const [commandText, setCommandText] = useState<string>("");
   const [screenBot, setScreenBot] = useState<BotStatusRow | null>(null);
+  const navigate = useNavigate();
+
+  const joinBot = (mode: string | null | undefined, username: string) => {
+    const m = mode || "arena";
+    toast.success(`Joining ${username}'s match (${m})`);
+    navigate(`/?mode=${encodeURIComponent(m)}`);
+    setTimeout(() => window.location.reload(), 50);
+  };
 
   const load = useCallback(async () => {
     const { data: accts } = await (supabase.from("bot_accounts" as any) as any)
@@ -714,6 +723,9 @@ const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) =>
             </div>
             <Button size="sm" variant="default" className="h-7" onClick={() => setScreenBot(b)}>
               <Eye className="w-3 h-3 mr-1" /> See Screen
+            </Button>
+            <Button size="sm" variant="secondary" className="h-7" onClick={() => joinBot(b.current_mode, b.username)}>
+              <LogIn className="w-3 h-3 mr-1" /> Join
             </Button>
           </Card>
         ))}
