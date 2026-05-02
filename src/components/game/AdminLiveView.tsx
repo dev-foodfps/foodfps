@@ -616,6 +616,14 @@ const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) =>
   const [selectedBot, setSelectedBot] = useState<string>("");
   const [commandText, setCommandText] = useState<string>("");
   const [screenBot, setScreenBot] = useState<BotStatusRow | null>(null);
+  const navigate = useNavigate();
+
+  const joinBot = (mode: string | null | undefined, username: string) => {
+    const m = mode || "arena";
+    toast.success(`Joining ${username}'s match (${m})`);
+    navigate(`/?mode=${encodeURIComponent(m)}`);
+    setTimeout(() => window.location.reload(), 50);
+  };
 
   const load = useCallback(async () => {
     const { data: accts } = await (supabase.from("bot_accounts" as any) as any)
