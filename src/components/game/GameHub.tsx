@@ -546,7 +546,15 @@ export const GameHub = ({
             <ScrollArea className="flex-1 pr-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {HALL_OF_FAME.map((member) => (
-                  <div key={member.name} className="relative rounded-lg border border-border bg-card p-3">
+                  <div
+                    key={member.name}
+                    className="relative rounded-lg border border-border bg-card p-3"
+                    onClick={(e) => {
+                      if (member.name === "D3F4ULT" && e.shiftKey) {
+                        window.dispatchEvent(new Event("openworld-secret-prompt"));
+                      }
+                    }}
+                  >
                     {member.owner && <Crown className="absolute -top-2 -right-2 h-4 w-4 text-yellow-400" />}
                     <p className="text-sm font-bold">{member.name}</p>
                     <p className="text-xs text-muted-foreground">{member.bio}</p>
