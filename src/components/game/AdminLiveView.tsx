@@ -753,7 +753,7 @@ const BotScreenModal = ({ bot, onClose }: { bot: BotStatusRow; onClose: () => vo
     return () => { cancelled = true; clearInterval(i); };
   }, [bot.user_id]);
 
-  // Animate a tiny top-down canvas with the bot moving + shooting based on action.
+  // Animate a top-down canvas with a real chasing/shooting AI.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -762,66 +762,175 @@ const BotScreenModal = ({ bot, onClose }: { bot: BotStatusRow; onClose: () => vo
     const W = canvas.width, H = canvas.height;
     let raf = 0;
     let t = 0;
-    const enemies = Array.from({ length: 6 }, (_, i) => ({
-      x: (W / 7) * (i + 1) + Math.random() * 40,
+    const me = {
+      x: W / 2, y: H / 2, vx: 0, vy: 0, angle: 0,
+      hp: 100, ammo: 12, maxAmmo: 12,
+      reloadUntil: 0, fireCooldown: 0,
+    };
+    const enemies = Array.from({ length: 8 }, () => ({
+      x: 60 + Math.random() * (W - 120),
       y: 60 + Math.random() * (H - 120),
-      vy: (Math.random() - 0.5) * 1.2,
+      hp: 100, hitFlash: 0, vx: 0, vy: 0,
     }));
+    const bullets: Array<{ x: number; y: number; vx: number; vy: number; life: number; from: "me" | "enemy" }> = [];
+    const flashes: Array<{ x: number; y: number; life: number; max: number; color: string }> = [];
+    const getAct = () => (canvas as any).dataset.act || "";
+
     const draw = () => {
       t += 1;
-      // background
+      const act = getAct();
+      const passive = /(loot|shop|inventory|leaderboard|chat|message|switch|received|joined|idle|said)/i.test(act);
+      const retreating = me.hp < 35 || /retreat|flee|respawn/i.test(act);
+
+      // Pick nearest alive enemy
+      let target: typeof enemies[0] | null = null;
+      let bd = Infinity;
+      for (const e of enemies) {
+        if (e.hp <= 0) continue;
+        const d = Math.hypot(e.x - me.x, e.y - me.y);
+        if (d < bd) { bd = d; target = e; }
+      }
+      // Respawn enemies
+      for (const e of enemies) {
+        if (e.hp <= 0 && Math.random() < 0.006) {
+          e.x = 40 + Math.random() * (W - 80);
+          e.y = 40 + Math.random() * (H - 80);
+          e.hp = 100;
+        }
+      }
+
+      if (target) {
+        const dx = target.x - me.x, dy = target.y - me.y;
+        const d = Math.hypot(dx, dy) || 1;
+        me.angle = Math.atan2(dy, dx);
+        const strafe = Math.sin(t * 0.06);
+        if (retreating) { me.vx = -dx / d * 1.4; me.vy = -dy / d * 1.4; }
+        else if (passive) { me.vx *= 0.85; me.vy *= 0.85; }
+        else if (d > 200) { me.vx = dx / d * 1.6; me.vy = dy / d * 1.6; }
+        else { me.vx = -dy / d * strafe * 1.5; me.vy = dx / d * strafe * 1.5; }
+
+        if (!passive && !retreating && t > me.reloadUntil && me.ammo > 0
+            && t > me.fireCooldown && d < 340) {
+          me.ammo -= 1; me.fireCooldown = t + 7;
+          bullets.push({
+            x: me.x + Math.cos(me.angle) * 16, y: me.y + Math.sin(me.angle) * 16,
+            vx: Math.cos(me.angle) * 8, vy: Math.sin(me.angle) * 8,
+            life: 70, from: "me",
+          });
+          flashes.push({ x: me.x + Math.cos(me.angle) * 18, y: me.y + Math.sin(me.angle) * 18,
+            life: 6, max: 6, color: "#FFC857" });
+        }
+        if (me.ammo <= 0 && t > me.reloadUntil) me.reloadUntil = t + 55;
+        if (t === me.reloadUntil) me.ammo = me.maxAmmo;
+
+        // Enemies fire back occasionally
+        if (!passive && Math.random() < 0.012 && d < 280) {
+          const ang = Math.atan2(me.y - target.y, me.x - target.x);
+          bullets.push({
+            x: target.x + Math.cos(ang) * 14, y: target.y + Math.sin(ang) * 14,
+            vx: Math.cos(ang) * 5.5, vy: Math.sin(ang) * 5.5,
+            life: 80, from: "enemy",
+          });
+        }
+      } else {
+        me.vx *= 0.9; me.vy *= 0.9;
+      }
+
+      me.x = Math.max(20, Math.min(W - 20, me.x + me.vx));
+      me.y = Math.max(20, Math.min(H - 20, me.y + me.vy));
+      // HP regen when not shot recently
+      if (me.hp < 100) me.hp = Math.min(100, me.hp + 0.05);
+
+      // Bullet sim
+      for (const b of bullets) {
+        b.x += b.vx; b.y += b.vy; b.life -= 1;
+        if (b.from === "me") {
+          for (const e of enemies) {
+            if (e.hp <= 0) continue;
+            if (Math.hypot(e.x - b.x, e.y - b.y) < 12) {
+              e.hp -= 25; e.hitFlash = 8; b.life = 0;
+              flashes.push({ x: e.x, y: e.y, life: 8, max: 8, color: "#FF5555" });
+              break;
+            }
+          }
+        } else {
+          if (Math.hypot(me.x - b.x, me.y - b.y) < 13) {
+            me.hp = Math.max(0, me.hp - 6); b.life = 0;
+            flashes.push({ x: me.x, y: me.y, life: 8, max: 8, color: "#FF8855" });
+          }
+        }
+      }
+      for (let i = bullets.length - 1; i >= 0; i--) if (bullets[i].life <= 0) bullets.splice(i, 1);
+      if (me.hp <= 0) { me.hp = 100; me.x = W / 2; me.y = H / 2; }
+
+      // Render
       const grad = ctx.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, "#0a0a1a");
-      grad.addColorStop(1, "#1a1a2e");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, W, H);
-      // grid
+      grad.addColorStop(0, "#0a0a1a"); grad.addColorStop(1, "#1a1a2e");
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
       ctx.strokeStyle = "rgba(255,255,255,0.05)";
       for (let x = 0; x < W; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
       for (let y = 0; y < H; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-      // bot
-      const bx = W / 2 + Math.sin(t * 0.04) * 80;
-      const by = H / 2 + Math.cos(t * 0.03) * 50;
-      ctx.fillStyle = "#FFB84D";
-      ctx.beginPath(); ctx.arc(bx, by, 12, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#000";
-      ctx.font = "bold 10px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("YOU", bx, by + 3);
-      // enemies
+
       for (const e of enemies) {
-        e.y += e.vy;
-        if (e.y < 30 || e.y > H - 30) e.vy *= -1;
-        ctx.fillStyle = "#FF4444";
-        ctx.beginPath(); ctx.arc(e.x, e.y, 9, 0, Math.PI * 2); ctx.fill();
+        if (e.hp <= 0) continue;
+        ctx.fillStyle = e.hitFlash > 0 ? "#FFF" : "#FF4444";
+        if (e.hitFlash > 0) e.hitFlash -= 1;
+        ctx.beginPath(); ctx.arc(e.x, e.y, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#000"; ctx.fillRect(e.x - 14, e.y - 20, 28, 4);
+        ctx.fillStyle = "#5f5"; ctx.fillRect(e.x - 14, e.y - 20, 28 * (e.hp / 100), 4);
       }
-      // muzzle flash if "shooting"
-      if ((bot.current_action || "").includes("shoot") && t % 12 < 3) {
-        const target = enemies[Math.floor(t / 12) % enemies.length];
-        ctx.strokeStyle = "rgba(255,200,80,0.9)";
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(target.x, target.y); ctx.stroke();
+
+      for (const b of bullets) {
+        ctx.fillStyle = b.from === "me" ? "#FFE066" : "#FF8855";
+        ctx.beginPath(); ctx.arc(b.x, b.y, 3, 0, Math.PI * 2); ctx.fill();
       }
-      // HUD
-      ctx.fillStyle = "rgba(0,0,0,0.5)";
-      ctx.fillRect(8, 8, 200, 56);
-      ctx.fillStyle = "#fff";
-      ctx.font = "11px sans-serif";
-      ctx.textAlign = "left";
-      ctx.fillText(`${bot.username}  |  ${bot.current_mode || "—"}`, 14, 24);
-      ctx.fillText(`HP 100   K ${stats.kills}  D ${stats.deaths}`, 14, 40);
-      ctx.fillText(`Score ${stats.score}`, 14, 56);
-      // action banner
-      ctx.fillStyle = "rgba(0,0,0,0.55)";
-      ctx.fillRect(0, H - 28, W, 28);
+
+      ctx.save();
+      ctx.translate(me.x, me.y); ctx.rotate(me.angle);
       ctx.fillStyle = "#FFB84D";
-      ctx.textAlign = "center";
-      ctx.fillText(bot.current_action || "", W / 2, H - 10);
+      ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#444"; ctx.fillRect(8, -3, 14, 6);
+      ctx.restore();
+      ctx.fillStyle = "#000"; ctx.font = "bold 10px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("YOU", me.x, me.y + 3);
+
+      for (const f of flashes) {
+        ctx.globalAlpha = Math.max(0, f.life / f.max);
+        ctx.fillStyle = f.color;
+        ctx.beginPath(); ctx.arc(f.x, f.y, 6 + (f.max - f.life), 0, Math.PI * 2); ctx.fill();
+        f.life -= 1;
+      }
+      ctx.globalAlpha = 1;
+      for (let i = flashes.length - 1; i >= 0; i--) if (flashes[i].life <= 0) flashes.splice(i, 1);
+
+      const user = (canvas as any).dataset.user || "";
+      const mode = (canvas as any).dataset.mode || "—";
+      ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(8, 8, 230, 74);
+      ctx.fillStyle = "#fff"; ctx.font = "11px sans-serif"; ctx.textAlign = "left";
+      ctx.fillText(`${user}  |  ${mode}`, 14, 24);
+      ctx.fillText(`HP ${Math.round(me.hp)}   Ammo ${t < me.reloadUntil ? "RELOAD" : me.ammo + "/" + me.maxAmmo}`, 14, 40);
+      ctx.fillText(`K ${stats.kills}  D ${stats.deaths}  Score ${stats.score}`, 14, 56);
+      ctx.fillText(`Enemies alive: ${enemies.filter(e => e.hp > 0).length}`, 14, 72);
+
+      ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(0, H - 28, W, 28);
+      ctx.fillStyle = "#FFB84D"; ctx.textAlign = "center";
+      ctx.fillText(act || "idle", W / 2, H - 10);
+
       raf = requestAnimationFrame(draw);
     };
     draw();
     return () => cancelAnimationFrame(raf);
-  }, [bot.username, bot.current_mode, bot.current_action, stats.kills, stats.deaths, stats.score]);
+  }, [stats.kills, stats.deaths, stats.score]);
+
+  // Push live bot status into canvas dataset so the animation picks it up
+  // without restarting (avoids the "yellow circle" reset on every poll).
+  useEffect(() => {
+    const c = canvasRef.current as any;
+    if (!c) return;
+    c.dataset.act = bot.current_action || "";
+    c.dataset.user = bot.username || "";
+    c.dataset.mode = bot.current_mode || "";
+  }, [bot.current_action, bot.username, bot.current_mode]);
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onClick={onClose}>
