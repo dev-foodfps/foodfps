@@ -336,6 +336,13 @@ export const AdminLiveView = () => {
         >
           <AlertTriangle className="w-4 h-4 mr-1" /> Alt Detections {pendingAlts.length > 0 && `(${pendingAlts.length})`}
         </Button>
+        <Button
+          variant={activeTab === "bots" ? "default" : "outline"}
+          onClick={() => setActiveTab("bots")}
+          size="sm"
+        >
+          <Bot className="w-4 h-4 mr-1" /> Bots
+        </Button>
       </div>
 
       {activeTab === "recordings" && (
