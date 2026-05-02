@@ -388,16 +388,32 @@ serve(async (req) => {
     }
 
     const classification = classifyInput(normalized);
+    const dataset = await loadDataset();
+    const datasetMatch = matchDataset(message, dataset);
     const referenceSnippet = await readReferenceSnippet(normalized);
 
+    const chitChat = ["greeting", "farewell", "thanks", "praise"];
+    const onlyChitChat =
+      classification.categories.length > 0 &&
+      classification.categories.every((c) => chitChat.includes(c));
+
     if (classification.categories.length > 0) {
-      const chitChat = ["greeting", "farewell", "thanks", "praise"];
-      const onlyChitChat = classification.categories.every((c) => chitChat.includes(c));
       const parts: string[] = [classification.replies[0]];
       if (!onlyChitChat) {
+        if (datasetMatch) parts.push(datasetMatch.answer);
         if (referenceSnippet) parts.push(`Reference:\n${referenceSnippet}`);
         parts.push("If you need further help, press Create Support Ticket or email support@foodfps.com.");
       }
+      return new Response(JSON.stringify({ response: parts.join("\n\n") }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // No keyword category matched — try the dataset directly.
+    if (datasetMatch) {
+      const parts = [datasetMatch.answer];
+      if (referenceSnippet) parts.push(`Reference:\n${referenceSnippet}`);
+      parts.push("If you need further help, press Create Support Ticket or email support@foodfps.com.");
       return new Response(JSON.stringify({ response: parts.join("\n\n") }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
