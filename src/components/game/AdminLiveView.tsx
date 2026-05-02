@@ -507,6 +507,10 @@ export const AdminLiveView = () => {
         </div>
       )}
 
+      {activeTab === "bots" && (
+        <BotsPanel onWatch={(uid, uname) => startLiveView(uid, uname)} />
+      )}
+
       {/* Recording player modal */}
       {playingRecording && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
