@@ -171,8 +171,10 @@ export function runMacro(source: string, log: MacroLogger): MacroHandle {
     wait: (ms) => sleep(ms),
     move: (x, y) => {
       if (stopped) return;
-      lastAim = { x, y };
-      dispatchMouse("mousemove", x, y);
+      const cx = Math.max(0, Math.min(window.innerWidth - 1, x));
+      const cy = Math.max(0, Math.min(window.innerHeight - 1, y));
+      lastAim = { x: cx, y: cy };
+      dispatchMouse("mousemove", cx, cy);
     },
     aim: (angleDeg, radius = 200) => {
       if (stopped) return;
