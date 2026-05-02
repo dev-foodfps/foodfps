@@ -11,16 +11,14 @@ import { GraduationCap, User, Chrome, KeyRound } from "lucide-react";
 import { ForgotPasswordModal } from "@/components/game/ForgotPasswordModal";
 
 const DEBUG_PANEL_PASSWORD = import.meta.env.VITE_DEBUG_PANEL_PASSWORD || "";
-const RECAPTCHA_SITE_KEY = "6LfRyMosAAAAAKGrPiFsMWb3j6x4i5jOaBLhIj73";
+const RECAPTCHA_SITE_KEY = "6LfO4tUsAAAAAJMxr8foxpvQ4lLi9T063kQIZxvf";
 
 declare global {
   interface Window {
     grecaptcha?: {
-      render: (container: string | HTMLElement, params: Record<string, unknown>) => number;
-      reset: (widgetId?: number) => void;
-      getResponse: (widgetId?: number) => string;
+      ready: (cb: () => void) => void;
+      execute: (siteKey: string, opts: { action: string }) => Promise<string>;
     };
-    onRecaptchaLoad?: () => void;
   }
 }
 
@@ -32,8 +30,6 @@ export const Auth = () => {
   const [loading, setLoading] = useState(false);
   const [authMode, setAuthMode] = useState<"regular" | "class">("regular");
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
-  const recaptchaRef = useRef<HTMLDivElement>(null);
-  const widgetIdRef = useRef<number | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -42,51 +38,32 @@ export const Auth = () => {
     });
   }, [navigate]);
 
-  // Load reCAPTCHA script and render widget when on regular tab
+  // Load reCAPTCHA v3 script (invisible, token-on-demand)
   useEffect(() => {
     if (authMode !== "regular") return;
-
-    const renderWidget = () => {
-      if (!window.grecaptcha || !recaptchaRef.current || widgetIdRef.current !== null) return;
-      try {
-        widgetIdRef.current = window.grecaptcha.render(recaptchaRef.current, {
-          sitekey: RECAPTCHA_SITE_KEY,
-          theme: "dark",
-        });
-      } catch (err) {
-        console.error("reCAPTCHA render failed", err);
-      }
-    };
-
-    if (window.grecaptcha && typeof window.grecaptcha.render === "function") {
-      renderWidget();
-      return;
-    }
-
-    window.onRecaptchaLoad = renderWidget;
-
     const existing = document.querySelector<HTMLScriptElement>('script[data-recaptcha="true"]');
-    if (!existing) {
-      const script = document.createElement("script");
-      script.src = "https://www.google.com/recaptcha/api.js?onload=onRecaptchaLoad&render=explicit";
-      script.async = true;
-      script.defer = true;
-      script.dataset.recaptcha = "true";
-      document.head.appendChild(script);
-    }
+    if (existing) return;
+    const script = document.createElement("script");
+    script.src = `https://www.google.com/recaptcha/api.js?render=${RECAPTCHA_SITE_KEY}`;
+    script.async = true;
+    script.defer = true;
+    script.dataset.recaptcha = "true";
+    document.head.appendChild(script);
   }, [authMode]);
 
-  const resetCaptcha = () => {
-    if (window.grecaptcha && widgetIdRef.current !== null) {
-      try { window.grecaptcha.reset(widgetIdRef.current); } catch {}
-    }
-  };
-
-  const getCaptchaResponse = (): string => {
-    if (window.grecaptcha && widgetIdRef.current !== null) {
-      try { return window.grecaptcha.getResponse(widgetIdRef.current) || ""; } catch { return ""; }
-    }
-    return "";
+  const getCaptchaToken = async (action: string): Promise<string> => {
+    if (!window.grecaptcha) return "";
+    return new Promise((resolve) => {
+      window.grecaptcha!.ready(async () => {
+        try {
+          const token = await window.grecaptcha!.execute(RECAPTCHA_SITE_KEY, { action });
+          resolve(token || "");
+        } catch (err) {
+          console.error("reCAPTCHA execute failed", err);
+          resolve("");
+        }
+      });
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
