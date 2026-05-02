@@ -619,9 +619,11 @@ const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) =>
   const navigate = useNavigate();
 
   const joinBot = (mode: string | null | undefined, username: string) => {
-    const m = mode || "arena";
-    toast.success(`Joining ${username}'s match (${m})`);
-    navigate(`/?mode=${encodeURIComponent(m)}`);
+    // Force the next Arena match to fight this specific bot directly,
+    // regardless of which mode the bot reports being in.
+    sessionStorage.setItem("arena_force_bot_username", username);
+    toast.success(`Joining ${username}'s match`);
+    navigate(`/?mode=arena`);
     setTimeout(() => window.location.reload(), 50);
   };
 
