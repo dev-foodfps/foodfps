@@ -179,8 +179,11 @@ export function runMacro(source: string, log: MacroLogger): MacroHandle {
       const cx = window.innerWidth / 2;
       const cy = window.innerHeight / 2;
       const rad = (angleDeg * Math.PI) / 180;
-      const x = cx + Math.cos(rad) * radius;
-      const y = cy + Math.sin(rad) * radius;
+      // Clamp radius so aim never lands outside the visible window.
+      const maxR = Math.min(cx, cy) - 8;
+      const r = Math.min(radius, Math.max(20, maxR));
+      const x = Math.max(0, Math.min(window.innerWidth - 1, cx + Math.cos(rad) * r));
+      const y = Math.max(0, Math.min(window.innerHeight - 1, cy + Math.sin(rad) * r));
       lastAim = { x, y };
       dispatchMouse("mousemove", x, y);
     },
