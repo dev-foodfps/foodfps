@@ -87,6 +87,39 @@ const LOBBY_BACKGROUNDS: Record<string, string> = {
   desert: "linear-gradient(135deg, #1a0e05 0%, #3d2b1f 30%, #8b6914 60%, #d4a574 100%)",
 };
 
+const HALL_OF_FAME = [
+  {
+    name: "D3F4ULT",
+    bio: "Full coder and manager of the intire website",
+    owner: true,
+  },
+  {
+    name: "AMIR",
+    bio: "Best friend of the owner and helps with coding the site",
+    owner: true,
+  },
+  {
+    name: "marpsl",
+    bio: "Designer",
+    owner: false,
+  },
+  {
+    name: "hello",
+    bio: "Tester",
+    owner: false,
+  },
+  {
+    name: "noodlenibbler1000",
+    bio: "Tester",
+    owner: true,
+  },
+  {
+    name: "sigmaboy",
+    bio: "Mod and tester",
+    owner: false,
+  },
+] as const;
+
 export const GameHub = ({
   username,
   onModeSelect,
@@ -491,6 +524,19 @@ export const GameHub = ({
             <Gift className="w-4 h-4" />
             <span className="text-sm font-bold">Rewards</span>
           </button>
+        </div>
+
+        <div className="mt-3 w-full max-w-6xl rounded-2xl border border-white/20 bg-black/30 p-4 backdrop-blur-sm">
+          <h2 className="text-center text-lg font-bold text-white">Hall of Fame</h2>
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {HALL_OF_FAME.map((member) => (
+              <div key={member.name} className="relative rounded-lg border border-white/20 bg-white/10 p-3 text-white">
+                {member.owner && <Crown className="absolute -top-2 -right-2 h-4 w-4 text-yellow-300" />}
+                <p className="text-sm font-bold">{member.name}</p>
+                <p className="text-xs text-white/80">{member.bio}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
