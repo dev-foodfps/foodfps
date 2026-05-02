@@ -241,25 +241,27 @@ export function runMacro(source: string, log: MacroLogger): MacroHandle {
     aimAt: (enemy: any) => {
       if (stopped || !enemy) return;
       const s = ((window as any).__foodfps as GameStateSnapshot) || {};
+      const clampX = (v: number) => Math.max(0, Math.min(window.innerWidth - 1, v));
+      const clampY = (v: number) => Math.max(0, Math.min(window.innerHeight - 1, v));
       // 2D mode: convert canvas coords -> screen coords using <canvas> rect.
       if (s.mode === "2d-canvas" && enemy.screenX != null) {
         const canvas = document.querySelector("canvas") as HTMLCanvasElement | null;
         if (canvas) {
           const rect = canvas.getBoundingClientRect();
-          const sx = rect.left + (enemy.screenX / (s.canvas?.w || rect.width)) * rect.width;
-          const sy = rect.top + (enemy.screenY / (s.canvas?.h || rect.height)) * rect.height;
+          const sx = clampX(rect.left + (enemy.screenX / (s.canvas?.w || rect.width)) * rect.width);
+          const sy = clampY(rect.top + (enemy.screenY / (s.canvas?.h || rect.height)) * rect.height);
           lastAim = { x: sx, y: sy };
           dispatchMouse("mousemove", sx, sy);
           return;
         }
       }
-      // 3D mode (or fallback): aim by angle from screen center.
+      // 3D mode (or fallback): aim by angle from screen center, clamped to viewport.
       const cx = window.innerWidth / 2;
       const cy = window.innerHeight / 2;
       const rad = (enemy.angle * Math.PI) / 180;
-      const r = 250;
-      const x = cx + Math.cos(rad) * r;
-      const y = cy + Math.sin(rad) * r;
+      const r = Math.min(250, Math.min(cx, cy) - 8);
+      const x = clampX(cx + Math.cos(rad) * r);
+      const y = clampY(cy + Math.sin(rad) * r);
       lastAim = { x, y };
       dispatchMouse("mousemove", x, y);
     },
