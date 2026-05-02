@@ -9,6 +9,80 @@ const corsHeaders = {
 const ADMIN_CODE = Deno.env.get("SUPPORT_ADMIN_CODE") || "";
 const REFERENCE_URL = "https://foodfps.com/ai.md";
 
+// ── Local Q&A dataset (foodfps_ai_dataset.txt) ──
+// Loaded once on cold start. Format: alternating "User: ..." / "AI: ..." lines.
+type QAPair = { question: string; answer: string; tokens: Set<string> };
+
+const STOPWORDS = new Set([
+  "a","an","the","and","or","but","if","then","of","to","in","on","at","for","with","by","from","as","is","are","was","were","be","been","being","do","does","did","have","has","had","i","you","he","she","it","we","they","me","him","her","them","my","your","his","its","our","their","this","that","these","those","what","which","who","whom","how","why","when","where","can","could","should","would","will","just","about","than","into","over","under","up","down","out","off","not","no","yes","please","help","im","i'm","ive","i've","ill","i'll",
+]);
+
+const tokenize = (text: string): string[] =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 2 && !STOPWORDS.has(w));
+
+let DATASET: QAPair[] | null = null;
+
+const loadDataset = async (): Promise<QAPair[]> => {
+  if (DATASET) return DATASET;
+  try {
+    const url = new URL("./dataset.txt", import.meta.url);
+    const raw = await Deno.readTextFile(url);
+    const pairs: QAPair[] = [];
+    const lines = raw.split(/\r?\n/);
+    let pendingQ: string | null = null;
+    for (const line of lines) {
+      // Strip optional "N: " line-number prefixes if present.
+      const cleaned = line.replace(/^\s*\d+:\s?/, "").trim();
+      if (!cleaned) continue;
+      const userMatch = cleaned.match(/^User:\s*(.+)$/i);
+      const aiMatch = cleaned.match(/^AI:\s*(.+)$/i);
+      if (userMatch) {
+        pendingQ = userMatch[1].trim();
+      } else if (aiMatch && pendingQ) {
+        const q = pendingQ;
+        const a = aiMatch[1].trim();
+        const tokens = new Set(tokenize(q));
+        if (tokens.size > 0 && a.length > 0) {
+          pairs.push({ question: q, answer: a, tokens });
+        }
+        pendingQ = null;
+      }
+    }
+    DATASET = pairs;
+    console.log(`support-agent dataset loaded: ${pairs.length} Q&A pairs`);
+  } catch (err) {
+    console.error("support-agent dataset load failed:", err);
+    DATASET = [];
+  }
+  return DATASET;
+};
+
+/** Find the best matching dataset answer using token-overlap (Jaccard-like) scoring. */
+const matchDataset = (userText: string, pairs: QAPair[]): { answer: string; score: number } | null => {
+  const queryTokens = tokenize(userText);
+  if (queryTokens.length === 0 || pairs.length === 0) return null;
+  const querySet = new Set(queryTokens);
+
+  let best: { answer: string; score: number } | null = null;
+  for (const pair of pairs) {
+    let overlap = 0;
+    for (const t of querySet) if (pair.tokens.has(t)) overlap++;
+    if (overlap === 0) continue;
+    const union = pair.tokens.size + querySet.size - overlap;
+    const score = overlap / union;
+    if (!best || score > best.score) best = { answer: pair.answer, score };
+  }
+
+  // Require a meaningful overlap to avoid random matches.
+  if (best && best.score >= 0.18) return best;
+  return null;
+};
+
+
 type RoleLabel = "owner" | "admin" | "user" | "teacher" | "beta tester";
 
 // ── Keyword knowledge base (derived from foodfps_keywords_5000_plus.txt) ──
