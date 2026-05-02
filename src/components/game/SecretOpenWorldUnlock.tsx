@@ -20,41 +20,9 @@ export const SecretOpenWorldUnlock = ({ onUnlock, enabled = true }: SecretOpenWo
 
   useEffect(() => {
     if (!enabled) return;
-    let buffer = "";
-    let resetTimer: ReturnType<typeof setTimeout> | null = null;
-
-    // Map e.code -> the logical character we expect in TRIGGER
-    const codeToChar = (code: string): string => {
-      if (code.startsWith("Key") && code.length === 4) return code[3].toUpperCase();
-      if (code.startsWith("Digit") && code.length === 6) return code[5];
-      return "";
-    };
-
-    const handler = (e: KeyboardEvent) => {
-      if (!e.shiftKey) { buffer = ""; return; }
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
-
-      const ch = codeToChar(e.code);
-      if (!ch) return;
-
-      buffer += ch;
-      if (resetTimer) clearTimeout(resetTimer);
-      resetTimer = setTimeout(() => { buffer = ""; }, 2000);
-
-      if (!TRIGGER.startsWith(buffer)) {
-        buffer = TRIGGER.startsWith(ch) ? ch : "";
-      }
-      if (buffer === TRIGGER) {
-        buffer = "";
-        setOpen(true);
-      }
-    };
-    window.addEventListener("keydown", handler);
-    return () => {
-      window.removeEventListener("keydown", handler);
-      if (resetTimer) clearTimeout(resetTimer);
-    };
+    const openHandler = () => setOpen(true);
+    window.addEventListener("openworld-secret-prompt", openHandler);
+    return () => window.removeEventListener("openworld-secret-prompt", openHandler);
   }, [enabled]);
 
   const handleSubmit = (e: React.FormEvent) => {
