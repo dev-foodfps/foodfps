@@ -268,20 +268,36 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
       }
     }, 1000);
 
-    // Timeout: start with bot opponent
-    queueTimeout = setTimeout(() => {
-      if (!active || matchIdRef.current) return;
+    // If owner asked to "Join" a specific bot from the Owner Panel, skip
+    // matchmaking entirely and drop straight into a 1v1 against that bot.
+    const forcedBotName = sessionStorage.getItem("arena_force_bot_username");
+    if (forcedBotName) {
+      sessionStorage.removeItem("arena_force_bot_username");
       matchIdRef.current = "bot_match";
       opponentIdRef.current = "arena_bot";
-      setOpponentName("ArenaBot");
+      setOpponentName(forcedBotName);
       setIsQueueing(false);
-      // Create a fake remote player for the bot
       remotePlayerRef.current = {
-        id: "arena_bot", username: "ArenaBot",
+        id: "arena_bot", username: forcedBotName,
         x: W / 2, y: H / 4, angle: 0, hp: 100, weapon: "pistol", kills: 0, skin: "#60A5FA",
       };
-      toast.info("No opponent found — fighting ArenaBot!");
-    }, QUEUE_TIMEOUT_MS);
+      toast.success(`Joined ${forcedBotName}'s match!`);
+    } else {
+      // Timeout: start with bot opponent
+      queueTimeout = setTimeout(() => {
+        if (!active || matchIdRef.current) return;
+        matchIdRef.current = "bot_match";
+        opponentIdRef.current = "arena_bot";
+        setOpponentName("ArenaBot");
+        setIsQueueing(false);
+        // Create a fake remote player for the bot
+        remotePlayerRef.current = {
+          id: "arena_bot", username: "ArenaBot",
+          x: W / 2, y: H / 4, angle: 0, hp: 100, weapon: "pistol", kills: 0, skin: "#60A5FA",
+        };
+        toast.info("No opponent found — fighting ArenaBot!");
+      }, QUEUE_TIMEOUT_MS);
+    }
 
     return () => {
       active = false;
