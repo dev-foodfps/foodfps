@@ -302,10 +302,9 @@ export const Auth = () => {
                 />
               </div>
 
-              <div className="space-y-2">
-                <label className="text-sm text-muted-foreground">Verification</label>
-                <div ref={recaptchaRef} className="flex justify-center" />
-              </div>
+              <p className="text-xs text-muted-foreground text-center">
+                Protected by reCAPTCHA — verification happens automatically.
+              </p>
 
               <Button
                 type="submit"
