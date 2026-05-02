@@ -3,7 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Eye, MousePointer, X, Search, Play, Trash2, Users, AlertTriangle, Bot, Send } from "lucide-react";
+import { Eye, MousePointer, X, Search, Play, Trash2, Users, AlertTriangle, Bot, Send, LogIn } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 interface RecordingRow {
