@@ -23,25 +23,27 @@ export const SecretOpenWorldUnlock = ({ onUnlock, enabled = true }: SecretOpenWo
     let buffer = "";
     let resetTimer: ReturnType<typeof setTimeout> | null = null;
 
+    // Map e.code -> the logical character we expect in TRIGGER
+    const codeToChar = (code: string): string => {
+      if (code.startsWith("Key") && code.length === 4) return code[3].toUpperCase();
+      if (code.startsWith("Digit") && code.length === 6) return code[5];
+      return "";
+    };
+
     const handler = (e: KeyboardEvent) => {
-      // Require Shift to be held
-      if (!e.shiftKey) {
-        buffer = "";
-        return;
-      }
-      // Ignore when typing in inputs/textareas
+      if (!e.shiftKey) { buffer = ""; return; }
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
-        return;
-      }
-      const key = e.key.length === 1 ? e.key.toUpperCase() : "";
-      if (!key) return;
-      buffer += key;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+
+      const ch = codeToChar(e.code);
+      if (!ch) return;
+
+      buffer += ch;
       if (resetTimer) clearTimeout(resetTimer);
       resetTimer = setTimeout(() => { buffer = ""; }, 2000);
 
       if (!TRIGGER.startsWith(buffer)) {
-        buffer = TRIGGER.startsWith(key) ? key : "";
+        buffer = TRIGGER.startsWith(ch) ? ch : "";
       }
       if (buffer === TRIGGER) {
         buffer = "";
