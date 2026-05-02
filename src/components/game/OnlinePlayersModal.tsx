@@ -68,7 +68,27 @@ export const OnlinePlayersModal = ({
         }
       });
 
+    // Merge bot accounts (always-on, headless — not in presence channel).
+    const loadBots = async () => {
+      const cutoff = new Date(Date.now() - 120000).toISOString();
+      const { data } = await supabase
+        .from('active_players')
+        .select('username, mode')
+        .gt('last_seen', cutoff);
+      if (!data) return;
+      setPlayers((prev) => {
+        const have = new Set(prev.map((p) => p.username));
+        const extras = data
+          .filter((d: any) => d.username && d.username !== currentUsername && !have.has(d.username))
+          .map((d: any) => ({ username: d.username, roomCode: d.mode || 'N/A', status: 'online' }));
+        return [...prev, ...extras];
+      });
+    };
+    loadBots();
+    const interval = setInterval(loadBots, 10000);
+
     return () => {
+      clearInterval(interval);
       supabase.removeChannel(channel);
     };
   }, [open, currentUsername]);
