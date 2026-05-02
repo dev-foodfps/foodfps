@@ -26,7 +26,10 @@ import {
   Lock as LockIcon,
   Gavel,
   ScrollText,
+  Award,
 } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { supabase } from "@/integrations/supabase/client";
 import { useFeatureLocks } from "@/hooks/useFeatureLocks";
 import { toast } from "sonner";
