@@ -69,6 +69,7 @@ import { PartyModal } from "@/components/game/PartyModal";
 import { VoiceChatButton } from "@/components/game/VoiceChatButton";
 import { OGMode } from "@/components/game/OGMode";
 import { OpenWorldMode } from "@/components/game/OpenWorldMode";
+import { SecretOpenWorldUnlock } from "@/components/game/SecretOpenWorldUnlock";
 import { useParty } from "@/hooks/useParty";
 import { LoginStreakTracker } from "@/components/game/LoginStreakTracker";
 import { TermsModal } from "@/components/game/TermsModal";
