@@ -12,79 +12,129 @@ const REFERENCE_URL = "https://foodfps.com/ai.md";
 type RoleLabel = "owner" | "admin" | "user" | "teacher" | "beta tester";
 
 // ── Keyword knowledge base (derived from foodfps_keywords_5000_plus.txt) ──
-// Each category maps keywords → a pre-classified intent with a suggested response direction.
-const KEYWORD_KB: Record<string, { keywords: string[]; detected: string; guidance: string }> = {
+// Each category maps keywords → a pre-classified intent with rotating user-facing replies.
+const KEYWORD_KB: Record<string, { keywords: string[]; detected: string; replies: string[] }> = {
   GREETING: {
     keywords: ["hello", "hey", "hi", "sup", "what's", "yo"],
     detected: "greeting",
-    guidance: "Greet the player warmly and ask how you can help them with FoodFPS.",
+    replies: [
+      "Hey! Welcome to FoodFPS support. What can I help you with?",
+      "Hi there! Ask me anything about FoodFPS — gameplay, accounts, bugs, or anything else.",
+      "Hello! How can I help you today?",
+    ],
   },
   FAREWELL: {
     keywords: ["bye", "goodbye", "later", "see"],
     detected: "farewell",
-    guidance: "Say goodbye politely and remind them they can return anytime for help.",
+    replies: [
+      "Take care! Come back anytime if you need help.",
+      "See you later! Happy gaming.",
+      "Goodbye! Reach out whenever you need support.",
+    ],
   },
   BUG: {
-    keywords: ["broken", "bug", "crash", "error", "freeze", "glitch", "lag", "not working"],
+    keywords: ["broken", "bug", "crash", "error", "freeze", "glitch", "not working"],
     detected: "bug report",
-    guidance:
-      "Acknowledge the bug, ask for details (what happened, steps to reproduce, browser/device), and suggest creating a support ticket if it persists.",
+    replies: [
+      "Sorry about that bug. Can you share what happened, the steps to reproduce it, and your browser/device? If it keeps happening, press Create Support Ticket.",
+      "Thanks for the report. Please include exact steps, what you expected, and what actually happened — screenshots help a lot.",
+    ],
   },
   ACCOUNT: {
     keywords: ["account", "login", "password", "sign", "username"],
     detected: "account issue",
-    guidance:
-      "Help with account access: suggest password reset, checking email, clearing cache, or trying a different browser.",
+    replies: [
+      "For account issues: try resetting your password, then fully close and reopen the site before signing in again. Clearing your cache or using a different browser also helps.",
+      "If you can't sign in, double-check your username spelling and reset your password. Still stuck? Press Create Support Ticket.",
+    ],
   },
   COMPLAINT: {
-    keywords: ["annoying", "bad", "broken", "hate", "terrible", "worst"],
+    keywords: ["annoying", "bad", "hate", "terrible", "worst"],
     detected: "complaint",
-    guidance: "Empathize with the player's frustration, ask for specifics, and offer to escalate via a support ticket.",
+    replies: [
+      "Sorry you're having a rough time. Tell me exactly what's bothering you and I'll do my best to help — or press Create Support Ticket to escalate.",
+      "That sounds frustrating. Share specifics so we can look into it.",
+    ],
   },
   FEATURE: {
-    keywords: ["add", "feature", "idea", "new", "suggestion", "update"],
+    keywords: ["add", "feature", "idea", "new", "suggestion"],
     detected: "feature request",
-    guidance:
-      "Thank the player for the suggestion, note it will be passed along, and mention they can use the Feedback button.",
+    replies: [
+      "Thanks for the idea! Use the Feedback button in the sidebar to send it directly to the team.",
+      "Great suggestion — pass it along through the Feedback button so the owner sees it.",
+    ],
   },
   GAMEPLAY: {
-    keywords: ["controls", "fps", "game", "lag", "match", "ping", "server"],
+    keywords: ["controls", "fps", "game", "match", "ping", "server"],
     detected: "gameplay question",
-    guidance:
-      "Help with gameplay: explain controls (WASD move, mouse aim/shoot), game modes, weapons, or troubleshoot performance issues.",
+    replies: [
+      "Default controls: WASD to move, mouse to aim, click to shoot, R to reload, 1-5 to switch loadout slots. Anything specific you want to know?",
+      "For gameplay: pick a mode from the lobby, manual reload with R, and you respawn at the map center with 5s immunity.",
+    ],
+  },
+  LAG: {
+    keywords: ["lag", "stutter", "performance", "slow"],
+    detected: "performance issue",
+    replies: [
+      "For lag/performance: lower graphics in Settings, close background tabs/apps, and use a stable connection.",
+      "Try a different browser or restart your device — that fixes most performance issues.",
+    ],
   },
   PRAISE: {
     keywords: ["amazing", "awesome", "good", "great"],
     detected: "praise",
-    guidance: "Thank the player for the kind words and encourage them to keep playing!",
+    replies: [
+      "Thanks so much! Glad you're enjoying FoodFPS — keep playing!",
+      "Appreciate it! Have fun out there.",
+    ],
   },
   THANKS: {
     keywords: ["thank", "thanks", "thx", "ty"],
     detected: "thanks",
-    guidance: "Respond warmly, let them know you're always here to help.",
+    replies: [
+      "You're welcome! I'm here whenever you need help.",
+      "Anytime! Just ask if anything else comes up.",
+    ],
   },
   WEBSITE: {
-    keywords: ["down", "loading", "not", "page", "slow", "website"],
+    keywords: ["down", "loading", "page", "website"],
     detected: "website issue",
-    guidance:
-      "Help troubleshoot: suggest refreshing, clearing cache, trying a different browser, or checking internet connection.",
+    replies: [
+      "Try refreshing the page, clearing your cache, or switching browsers. Also check your internet connection.",
+      "If the site won't load, try an incognito window or a different network.",
+    ],
+  },
+  BAN: {
+    keywords: ["ban", "banned", "suspended", "appeal"],
+    detected: "ban question",
+    replies: [
+      "For ban questions, share your username, roughly when it happened, and any context. Press Create Support Ticket so admins can review it.",
+    ],
+  },
+  CURRENCY: {
+    keywords: ["coins", "gems", "gold", "reward", "shop"],
+    detected: "currency issue",
+    replies: [
+      "For missing currency or rewards, share your username, what you expected, and when the transaction happened. Press Create Support Ticket if it's not resolved.",
+    ],
   },
 };
 
 /** Classify user input against the keyword knowledge base. Returns all matching categories. */
-const classifyInput = (normalized: string): { categories: string[]; guidance: string[] } => {
+const classifyInput = (normalized: string): { categories: string[]; replies: string[] } => {
   const words = normalized.split(/\W+/).filter(Boolean);
   const matched: string[] = [];
-  const guides: string[] = [];
+  const replies: string[] = [];
 
-  for (const [category, data] of Object.entries(KEYWORD_KB)) {
+  for (const [, data] of Object.entries(KEYWORD_KB)) {
     const hit = data.keywords.some((kw) => words.includes(kw) || normalized.includes(kw));
     if (hit) {
       matched.push(data.detected);
-      guides.push(data.guidance);
+      const pick = data.replies[Math.floor(Math.random() * data.replies.length)];
+      replies.push(pick);
     }
   }
-  return { categories: matched, guidance: guides };
+  return { categories: matched, replies };
 };
 
 const SUPPORT_SYSTEM_PROMPT = `You are a support AI designed to help players with questions, troubleshooting, and general assistance related to FoodFPS. Your primary goal is to provide helpful, accurate, and friendly support.
