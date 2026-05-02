@@ -125,11 +125,22 @@ Deno.serve(async (req) => {
       });
     }
 
-    // 3. Random chat from ~3 bots.
+    // 3. Random chat from ~3 bots — say what they're actually doing.
     const chatters = [...bots].sort(() => Math.random() - 0.5).slice(0, 3);
     for (const b of chatters) {
-      if (Math.random() < 0.4) {
-        const msg = pick(CHAT_LINES);
+      if (Math.random() < 0.6) {
+        const { data: st } = await admin.from("bot_status")
+          .select("current_action, current_mode, target").eq("user_id", b.user_id).maybeSingle();
+        const action = st?.current_action || pick(ACTIONS);
+        const mode = st?.current_mode || pick(MODES);
+        const flavor = [
+          `${action} in ${mode}`,
+          `currently ${action}`,
+          `${mode} run — ${action}`,
+          st?.target ? `${action} → ${st.target}` : `${action} rn`,
+          pick(CHAT_LINES),
+        ];
+        const msg = pick(flavor);
         await admin.from("global_chat").insert({
           user_id: b.user_id, username: b.username, message: msg,
         });
@@ -137,11 +148,12 @@ Deno.serve(async (req) => {
       }
     }
 
-    // 4. Kill stats + currency for ~5 bots.
+    // 4. Kill stats + currency + total_score for ~5 bots.
     const players = [...bots].sort(() => Math.random() - 0.5).slice(0, 5);
     for (const b of players) {
       const k = Math.floor(Math.random() * 6);
       const d = Math.floor(Math.random() * 4);
+      const scoreGain = k * 100 + Math.floor(Math.random() * 50);
       await admin.from("kill_stats").insert({
         user_id: b.user_id, kills: k, deaths: d,
       });
@@ -151,6 +163,15 @@ Deno.serve(async (req) => {
       await admin.from("player_currencies").upsert({
         user_id: b.user_id, coins: cc + k * 25, gems: cg + (Math.random() < 0.2 ? 1 : 0), gold: cgo,
       } as any, { onConflict: "user_id" });
+      // Bump total_score on profile so bots appear on the leaderboard.
+      const { data: prof } = await admin.from("profiles")
+        .select("total_score").eq("user_id", b.user_id).maybeSingle();
+      await admin.from("profiles").update({
+        total_score: (prof?.total_score ?? 0) + scoreGain,
+      }).eq("user_id", b.user_id);
+      await setStatus(admin, b, {
+        current_action: `+${scoreGain} score (${k}K/${d}D)`,
+      });
     }
 
     // 5. Auto-join the open tournament.
