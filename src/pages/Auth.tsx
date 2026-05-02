@@ -96,25 +96,23 @@ export const Auth = () => {
     }
 
     if (!captchaBypass) {
-      const captchaToken = getCaptchaResponse();
+      const captchaToken = await getCaptchaToken(isLogin ? "login" : "signup");
       if (!captchaToken) {
-        toast.error("Please complete the reCAPTCHA");
+        toast.error("reCAPTCHA failed to load. Please refresh and try again.");
         return;
       }
 
       try {
         const { data: verifyData, error: verifyError } = await supabase.functions.invoke(
           "verify-recaptcha",
-          { body: { token: captchaToken } },
+          { body: { token: captchaToken, action: isLogin ? "login" : "signup" } },
         );
         if (verifyError || !verifyData?.success) {
           toast.error("reCAPTCHA verification failed");
-          resetCaptcha();
           return;
         }
       } catch {
         toast.error("reCAPTCHA verification failed");
-        resetCaptcha();
         return;
       }
     }
