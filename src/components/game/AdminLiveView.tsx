@@ -724,6 +724,9 @@ const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) =>
             <Button size="sm" variant="default" className="h-7" onClick={() => setScreenBot(b)}>
               <Eye className="w-3 h-3 mr-1" /> See Screen
             </Button>
+            <Button size="sm" variant="secondary" className="h-7" onClick={() => joinBot(b.current_mode, b.username)}>
+              <LogIn className="w-3 h-3 mr-1" /> Join
+            </Button>
           </Card>
         ))}
       </div>
