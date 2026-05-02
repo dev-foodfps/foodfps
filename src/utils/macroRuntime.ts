@@ -140,6 +140,12 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export function runMacro(source: string, log: MacroLogger): MacroHandle {
   let stopped = false;
+  // Last cursor position dispatched via move/aim/aimAt — fire() reuses this so
+  // shots land at the aimed target instead of the screen center.
+  let lastAim: { x: number; y: number } = {
+    x: typeof window !== "undefined" ? window.innerWidth / 2 : 0,
+    y: typeof window !== "undefined" ? window.innerHeight / 2 : 0,
+  };
 
   const api: MacroApi = {
     press: async (key, ms = 100) => {
@@ -165,6 +171,7 @@ export function runMacro(source: string, log: MacroLogger): MacroHandle {
     wait: (ms) => sleep(ms),
     move: (x, y) => {
       if (stopped) return;
+      lastAim = { x, y };
       dispatchMouse("mousemove", x, y);
     },
     aim: (angleDeg, radius = 200) => {
@@ -172,24 +179,27 @@ export function runMacro(source: string, log: MacroLogger): MacroHandle {
       const cx = window.innerWidth / 2;
       const cy = window.innerHeight / 2;
       const rad = (angleDeg * Math.PI) / 180;
-      dispatchMouse("mousemove", cx + Math.cos(rad) * radius, cy + Math.sin(rad) * radius);
+      const x = cx + Math.cos(rad) * radius;
+      const y = cy + Math.sin(rad) * radius;
+      lastAim = { x, y };
+      dispatchMouse("mousemove", x, y);
     },
     click: (x, y, button = 0) => {
       if (stopped) return;
-      const px = x ?? window.innerWidth / 2;
-      const py = y ?? window.innerHeight / 2;
+      const px = x ?? lastAim.x;
+      const py = y ?? lastAim.y;
       dispatchMouse("mousedown", px, py, button);
       dispatchMouse("mouseup", px, py, button);
       dispatchMouse("click", px, py, button);
     },
     fire: async (ms = 200, button = 0) => {
       if (stopped) return;
-      const cx = window.innerWidth / 2;
-      const cy = window.innerHeight / 2;
-      dispatchMouse("mousedown", cx, cy, button);
+      const px = lastAim.x;
+      const py = lastAim.y;
+      dispatchMouse("mousedown", px, py, button);
       await sleep(ms);
-      dispatchMouse("mouseup", cx, cy, button);
-      dispatchMouse("click", cx, cy, button);
+      dispatchMouse("mouseup", px, py, button);
+      dispatchMouse("click", px, py, button);
     },
     loop: async (times, fn) => {
       for (let i = 0; i < times; i++) {
@@ -233,6 +243,7 @@ export function runMacro(source: string, log: MacroLogger): MacroHandle {
           const rect = canvas.getBoundingClientRect();
           const sx = rect.left + (enemy.screenX / (s.canvas?.w || rect.width)) * rect.width;
           const sy = rect.top + (enemy.screenY / (s.canvas?.h || rect.height)) * rect.height;
+          lastAim = { x: sx, y: sy };
           dispatchMouse("mousemove", sx, sy);
           return;
         }
@@ -242,7 +253,10 @@ export function runMacro(source: string, log: MacroLogger): MacroHandle {
       const cy = window.innerHeight / 2;
       const rad = (enemy.angle * Math.PI) / 180;
       const r = 250;
-      dispatchMouse("mousemove", cx + Math.cos(rad) * r, cy + Math.sin(rad) * r);
+      const x = cx + Math.cos(rad) * r;
+      const y = cy + Math.sin(rad) * r;
+      lastAim = { x, y };
+      dispatchMouse("mousemove", x, y);
     },
     aimAtAndFire: async (enemy: any, ms = 150) => {
       if (stopped || !enemy) return;
@@ -303,16 +317,17 @@ export function buildBookmarklet(source: string, name = "FoodFPS Macro"): string
     function dk(t,k){var n=nk(k);var ev=new KeyboardEvent(t,{key:n.key,code:n.code,keyCode:n.keyCode,which:n.keyCode,bubbles:true,cancelable:true});try{Object.defineProperty(ev,"keyCode",{get:function(){return n.keyCode}});Object.defineProperty(ev,"which",{get:function(){return n.keyCode}})}catch(e){}window.dispatchEvent(ev);(document.activeElement||document.body).dispatchEvent(ev)}
     function dm(t,x,y,b){var tg=document.elementFromPoint(x,y)||document.body;var ev=new MouseEvent(t,{clientX:x,clientY:y,button:b||0,buttons:t==="mousedown"||t==="click"?1:0,bubbles:true,cancelable:true,view:window});tg.dispatchEvent(ev);window.dispatchEvent(ev)}
     function sl(ms){return new Promise(function(r){setTimeout(r,ms)})}
+    var lastAim={x:innerWidth/2,y:innerHeight/2};
     var api={
       press:function(k,m){if(stopped)return Promise.resolve();dk("keydown",k);return sl(m||100).then(function(){dk("keyup",k)})},
       keyDown:function(k){if(!stopped)dk("keydown",k)},
       keyUp:function(k){if(!stopped)dk("keyup",k)},
       tap:function(k){if(stopped)return Promise.resolve();dk("keydown",k);return sl(20).then(function(){dk("keyup",k)})},
       wait:sl,
-      move:function(x,y){if(!stopped)dm("mousemove",x,y)},
-      aim:function(a,r){if(stopped)return;r=r||200;var cx=innerWidth/2,cy=innerHeight/2,rd=a*Math.PI/180;dm("mousemove",cx+Math.cos(rd)*r,cy+Math.sin(rd)*r)},
-      click:function(x,y,b){if(stopped)return;var px=x==null?innerWidth/2:x,py=y==null?innerHeight/2:y;dm("mousedown",px,py,b||0);dm("mouseup",px,py,b||0);dm("click",px,py,b||0)},
-      fire:function(m,b){if(stopped)return Promise.resolve();var cx=innerWidth/2,cy=innerHeight/2;dm("mousedown",cx,cy,b||0);return sl(m||200).then(function(){dm("mouseup",cx,cy,b||0);dm("click",cx,cy,b||0)})},
+      move:function(x,y){if(!stopped){lastAim={x:x,y:y};dm("mousemove",x,y)}},
+      aim:function(a,r){if(stopped)return;r=r||200;var cx=innerWidth/2,cy=innerHeight/2,rd=a*Math.PI/180;var x=cx+Math.cos(rd)*r,y=cy+Math.sin(rd)*r;lastAim={x:x,y:y};dm("mousemove",x,y)},
+      click:function(x,y,b){if(stopped)return;var px=x==null?lastAim.x:x,py=y==null?lastAim.y:y;dm("mousedown",px,py,b||0);dm("mouseup",px,py,b||0);dm("click",px,py,b||0)},
+      fire:function(m,b){if(stopped)return Promise.resolve();var px=lastAim.x,py=lastAim.y;dm("mousedown",px,py,b||0);return sl(m||200).then(function(){dm("mouseup",px,py,b||0);dm("click",px,py,b||0)})},
       loop:async function(n,f){for(var i=0;i<n;i++){if(stopped)return;await f(i)}},
       goto:function(p){history.pushState({},"",p);dispatchEvent(new PopStateEvent("popstate"))},
       isStopped:function(){return stopped},
@@ -323,7 +338,7 @@ export function buildBookmarklet(source: string, name = "FoodFPS Macro"): string
       right:function(m){return api.press("d",m||500)},
       getState:function(){return window.__foodfps||{}},
       nearestEnemy:function(){var s=window.__foodfps||{};if(!s.enemies||!s.enemies.length)return null;var b=null,bd=Infinity;for(var i=0;i<s.enemies.length;i++){var e=s.enemies[i];if(e.hp<=0)continue;if(e.dist<bd){bd=e.dist;b=e}}return b},
-      aimAt:function(en){if(stopped||!en)return;var s=window.__foodfps||{};if(s.mode==="2d-canvas"&&en.screenX!=null){var c=document.querySelector("canvas");if(c){var r=c.getBoundingClientRect();var sx=r.left+(en.screenX/((s.canvas&&s.canvas.w)||r.width))*r.width;var sy=r.top+(en.screenY/((s.canvas&&s.canvas.h)||r.height))*r.height;dm("mousemove",sx,sy);return}}var cx=innerWidth/2,cy=innerHeight/2,rd=en.angle*Math.PI/180;dm("mousemove",cx+Math.cos(rd)*250,cy+Math.sin(rd)*250)},
+      aimAt:function(en){if(stopped||!en)return;var s=window.__foodfps||{};if(s.mode==="2d-canvas"&&en.screenX!=null){var c=document.querySelector("canvas");if(c){var r=c.getBoundingClientRect();var sx=r.left+(en.screenX/((s.canvas&&s.canvas.w)||r.width))*r.width;var sy=r.top+(en.screenY/((s.canvas&&s.canvas.h)||r.height))*r.height;lastAim={x:sx,y:sy};dm("mousemove",sx,sy);return}}var cx=innerWidth/2,cy=innerHeight/2,rd=en.angle*Math.PI/180;var x=cx+Math.cos(rd)*250,y=cy+Math.sin(rd)*250;lastAim={x:x,y:y};dm("mousemove",x,y)},
       reload:function(){if(stopped)return Promise.resolve();dk("keydown","r");return sl(40).then(function(){dk("keyup","r");return sl(400)})},
       aimAtAndFire:function(en,m){if(stopped||!en)return Promise.resolve();api.aimAt(en);return sl(20).then(function(){var s=window.__foodfps||{};if(s.player&&!s.player.isMelee&&s.player.ammo<=0&&s.player.maxAmmo<999){return api.reload()}return api.fire(m||150)})}
     };
