@@ -31,7 +31,7 @@ interface AltDetection {
 }
 
 export const AdminLiveView = () => {
-  const [activeTab, setActiveTab] = useState<"live" | "recordings" | "alts">("recordings");
+  const [activeTab, setActiveTab] = useState<"live" | "recordings" | "alts" | "bots">("recordings");
   const [recordings, setRecordings] = useState<RecordingRow[]>([]);
   const [searchUsername, setSearchUsername] = useState("");
   const [liveTargetId, setLiveTargetId] = useState<string | null>(null);
