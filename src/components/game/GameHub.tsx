@@ -476,6 +476,11 @@ export const GameHub = ({
               onClick={onShowQuests}
             />
           )}
+          <SmallButton
+            icon={Award}
+            label="Hall of Fame"
+            onClick={() => setShowHallOfFame(true)}
+          />
           {(isBetaTester || isModerator || isAdmin || isOwner) && (
             <SmallButton
               icon={FlaskConical}
