@@ -669,6 +669,7 @@ const Index = () => {
 
       <UsernameModal open={showUsernameModal} onUsernameSet={handleUsernameSet} />
       <TutorialModal open={showTutorial} onComplete={handleTutorialComplete} />
+      <SecretOpenWorldUnlock enabled={!gameMode} onUnlock={() => setGameMode("openworld")} />
 
       {/* Open World — self-contained 3D explorer (not part of 2D/3D solo paths) */}
       {gameMode === "openworld" && (
