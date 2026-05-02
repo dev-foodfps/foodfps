@@ -316,41 +316,7 @@ export const Auth = () => {
               </Button>
             </form>
 
-            <div className="relative my-4">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-border" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-card px-2 text-muted-foreground">or</span>
-              </div>
-            </div>
 
-            <Button
-              variant="outline"
-              className="w-full gap-2"
-              disabled={loading}
-              onClick={async () => {
-                setLoading(true);
-                try {
-                  const result = await lovable.auth.signInWithOAuth("google", {
-                    redirect_uri: window.location.origin,
-                  });
-                  if (result.error) {
-                    toast.error("Google sign-in failed");
-                  } else if (!result.redirected) {
-                    toast.success("Welcome!");
-                    navigate("/");
-                  }
-                } catch (err: any) {
-                  toast.error(err.message || "Google sign-in failed");
-                } finally {
-                  setLoading(false);
-                }
-              }}
-            >
-              <Chrome className="w-4 h-4" />
-              Continue with Google
-            </Button>
 
             <div className="mt-4 text-center space-y-2">
               <button
