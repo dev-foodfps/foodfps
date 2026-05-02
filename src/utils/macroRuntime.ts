@@ -140,6 +140,12 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export function runMacro(source: string, log: MacroLogger): MacroHandle {
   let stopped = false;
+  // Last cursor position dispatched via move/aim/aimAt — fire() reuses this so
+  // shots land at the aimed target instead of the screen center.
+  let lastAim: { x: number; y: number } = {
+    x: typeof window !== "undefined" ? window.innerWidth / 2 : 0,
+    y: typeof window !== "undefined" ? window.innerHeight / 2 : 0,
+  };
 
   const api: MacroApi = {
     press: async (key, ms = 100) => {
