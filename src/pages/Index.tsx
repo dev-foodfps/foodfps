@@ -69,6 +69,7 @@ import { PartyModal } from "@/components/game/PartyModal";
 import { VoiceChatButton } from "@/components/game/VoiceChatButton";
 import { OGMode } from "@/components/game/OGMode";
 import { OpenWorldMode } from "@/components/game/OpenWorldMode";
+import { SecretOpenWorldUnlock } from "@/components/game/SecretOpenWorldUnlock";
 import { useParty } from "@/hooks/useParty";
 import { LoginStreakTracker } from "@/components/game/LoginStreakTracker";
 import { TermsModal } from "@/components/game/TermsModal";
@@ -668,6 +669,7 @@ const Index = () => {
 
       <UsernameModal open={showUsernameModal} onUsernameSet={handleUsernameSet} />
       <TutorialModal open={showTutorial} onComplete={handleTutorialComplete} />
+      <SecretOpenWorldUnlock enabled={!gameMode} onUnlock={() => setGameMode("openworld")} />
 
       {/* Open World — self-contained 3D explorer (not part of 2D/3D solo paths) */}
       {gameMode === "openworld" && (
