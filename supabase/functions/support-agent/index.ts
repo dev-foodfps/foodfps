@@ -317,11 +317,14 @@ serve(async (req) => {
     const referenceSnippet = await readReferenceSnippet(normalized);
 
     if (classification.categories.length > 0) {
-      const fallback =
-        classification.guidance[0] +
-        (referenceSnippet ? `\n\nReference:\n${referenceSnippet}` : "") +
-        "\n\nIf you need further help, press Create Support Ticket or email support@foodfps.com.";
-      return new Response(JSON.stringify({ response: fallback }), {
+      const chitChat = ["greeting", "farewell", "thanks", "praise"];
+      const onlyChitChat = classification.categories.every((c) => chitChat.includes(c));
+      const parts: string[] = [classification.replies[0]];
+      if (!onlyChitChat) {
+        if (referenceSnippet) parts.push(`Reference:\n${referenceSnippet}`);
+        parts.push("If you need further help, press Create Support Ticket or email support@foodfps.com.");
+      }
+      return new Response(JSON.stringify({ response: parts.join("\n\n") }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
