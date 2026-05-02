@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
 
       // Profile is created by handle_new_user trigger.
       // Ensure username matches (trigger uses metadata fallback already).
-      await admin.from("profiles").update({ username: name, bio: "🤖 Always-on bot" })
+      await admin.from("profiles").update({ username: name, bio: null })
         .eq("user_id", newUser.user.id);
       await admin.from("player_currencies").upsert({
         user_id: newUser.user.id, coins: 5000, gems: 100, gold: 10,
