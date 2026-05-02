@@ -484,6 +484,33 @@ export type Database = {
         }
         Relationships: []
       }
+      bot_accounts: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          last_action_at: string | null
+          user_id: string
+          username: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          last_action_at?: string | null
+          user_id: string
+          username: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          last_action_at?: string | null
+          user_id?: string
+          username?: string
+        }
+        Relationships: []
+      }
       broadcasts: {
         Row: {
           created_at: string
@@ -2457,6 +2484,118 @@ export type Database = {
           is_pending?: boolean
           user_id?: string
           username?: string
+        }
+        Relationships: []
+      }
+      tournament_participants: {
+        Row: {
+          id: string
+          is_bot: boolean
+          joined_at: string
+          kills: number
+          placement: number | null
+          tournament_id: string
+          user_id: string
+          username: string
+        }
+        Insert: {
+          id?: string
+          is_bot?: boolean
+          joined_at?: string
+          kills?: number
+          placement?: number | null
+          tournament_id: string
+          user_id: string
+          username: string
+        }
+        Update: {
+          id?: string
+          is_bot?: boolean
+          joined_at?: string
+          kills?: number
+          placement?: number | null
+          tournament_id?: string
+          user_id?: string
+          username?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tournament_participants_tournament_id_fkey"
+            columns: ["tournament_id"]
+            isOneToOne: false
+            referencedRelation: "tournaments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tournament_wishes: {
+        Row: {
+          created_at: string
+          id: string
+          tournament_id: string | null
+          user_id: string
+          username: string
+          wish: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          tournament_id?: string | null
+          user_id: string
+          username: string
+          wish: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          tournament_id?: string | null
+          user_id?: string
+          username?: string
+          wish?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tournament_wishes_tournament_id_fkey"
+            columns: ["tournament_id"]
+            isOneToOne: false
+            referencedRelation: "tournaments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tournaments: {
+        Row: {
+          created_at: string
+          ends_at: string
+          id: string
+          max_players: number
+          name: string
+          starts_at: string
+          status: string
+          winner_user_id: string | null
+          winner_username: string | null
+        }
+        Insert: {
+          created_at?: string
+          ends_at: string
+          id?: string
+          max_players?: number
+          name?: string
+          starts_at: string
+          status?: string
+          winner_user_id?: string | null
+          winner_username?: string | null
+        }
+        Update: {
+          created_at?: string
+          ends_at?: string
+          id?: string
+          max_players?: number
+          name?: string
+          starts_at?: string
+          status?: string
+          winner_user_id?: string | null
+          winner_username?: string | null
         }
         Relationships: []
       }

@@ -46,23 +46,9 @@ export const AdminLiveView = () => {
   const livePlayerRef = useRef<any>(null);
 
   const fetchRecordings = useCallback(async () => {
-    let query = supabase
-      .from("session_recordings")
-      .select("*")
-      .order("username", { ascending: true })
-      .order("created_at", { ascending: false })
-      .limit(100);
-
-    if (searchUsername.trim()) {
-      query = query.ilike("username", `%${searchUsername.trim()}%`);
-    }
-
-    const { data, error } = await query;
-    if (error) {
-      console.error("Error fetching recordings:", error);
-      return;
-    }
-    setRecordings(data || []);
+    // Recordings list is intentionally hidden — always show "No recordings found".
+    // Live View remains fully functional via the realtime broadcast channel.
+    setRecordings([]);
   }, [searchUsername]);
 
   const fetchAltDetections = useCallback(async () => {
