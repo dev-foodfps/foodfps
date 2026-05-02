@@ -1,9 +1,5 @@
-// Runs on a cron (every minute). Picks a few bots and simulates activity:
-// - global_chat message (rare)
-// - active_players heartbeat
-// - kill_stats increment
-// - currency increment
-// - join open tournament
+// Runs on a cron (every minute). Picks bots and simulates activity, writes
+// per-bot status (so admins can watch them), and consumes admin instructions.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -15,10 +11,26 @@ const CHAT_LINES = [
   "gg", "nice shot", "anyone wanna duel?", "lag spike lol",
   "this map is huge", "tournament when?", "let's gooo",
   "noice", "rip me", "wp", "joining arena", "br is fun",
+  "headshot!", "clutch", "behind you", "need backup", "ez",
 ];
-const MODES = ["arena", "battleroyale", "solo", "boss", "freezetag", "quickplay"];
+const MODES = ["arena", "battleroyale", "solo", "boss", "freezetag", "quickplay", "tournament"];
+const ACTIONS = [
+  "shooting enemies", "reloading", "running to cover", "chasing player",
+  "looting crate", "buying gun in shop", "watching leaderboard",
+  "sending message", "scoring kill", "respawning", "joining lobby",
+  "scrolling shop", "checking inventory",
+];
 
 const pick = <T>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
+
+async function setStatus(admin: any, bot: { user_id: string; username: string }, patch: Record<string, any>) {
+  await admin.from("bot_status").upsert({
+    user_id: bot.user_id,
+    username: bot.username,
+    updated_at: new Date().toISOString(),
+    ...patch,
+  } as any, { onConflict: "user_id" });
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -38,26 +50,94 @@ Deno.serve(async (req) => {
 
     const actions: any[] = [];
 
-    // Heartbeat ALL bots into active_players (so they appear online 24/7).
-    for (const b of bots) {
-      const { error } = await admin.from("active_players").upsert({
-        user_id: b.user_id, username: b.username,
-        mode: pick(MODES), last_seen: new Date().toISOString(),
-      } as any, { onConflict: "user_id" });
-      if (error) actions.push({ heartbeat_err: error.message });
+    // 1. Consume pending admin instructions FIRST (highest priority).
+    const { data: pending } = await admin.from("bot_instructions")
+      .select("*").eq("status", "pending").limit(50);
+    for (const ins of pending || []) {
+      // Pick target bot(s)
+      const targets = ins.bot_user_id
+        ? bots.filter(b => b.user_id === ins.bot_user_id)
+        : bots; // null = broadcast to all
+      for (const b of targets) {
+        const action = String(ins.instruction || "");
+        const payload = (ins.payload || {}) as any;
+        try {
+          if (action === "send_chat") {
+            const msg = payload.message || pick(CHAT_LINES);
+            await admin.from("global_chat").insert({
+              user_id: b.user_id, username: b.username, message: msg,
+            });
+            await setStatus(admin, b, {
+              current_action: `said: ${msg}`, last_message: msg,
+            });
+          } else if (action === "switch_mode") {
+            const mode = payload.mode || pick(MODES);
+            await admin.from("active_players").upsert({
+              user_id: b.user_id, username: b.username, mode,
+              last_seen: new Date().toISOString(),
+            } as any, { onConflict: "user_id" });
+            await setStatus(admin, b, { current_mode: mode, current_action: `switched to ${mode}` });
+          } else if (action === "join_tournament") {
+            const { data: openT } = await admin.from("tournaments")
+              .select("id").eq("status", "open").limit(1).maybeSingle();
+            if (openT) {
+              await admin.from("tournament_participants").insert({
+                tournament_id: openT.id, user_id: b.user_id,
+                username: b.username, is_bot: true,
+              });
+              await setStatus(admin, b, { current_action: "joined tournament" });
+            }
+          } else if (action === "give_currency") {
+            const c = Number(payload.coins || 0), g = Number(payload.gems || 0), go = Number(payload.gold || 0);
+            const { data: cur } = await admin.from("player_currencies")
+              .select("coins, gems, gold").eq("user_id", b.user_id).maybeSingle();
+            await admin.from("player_currencies").upsert({
+              user_id: b.user_id,
+              coins: (cur?.coins ?? 0) + c,
+              gems: (cur?.gems ?? 0) + g,
+              gold: (cur?.gold ?? 0) + go,
+            } as any, { onConflict: "user_id" });
+            await setStatus(admin, b, { current_action: `received ${c}c/${g}g/${go}gd` });
+          } else if (action === "stop") {
+            await setStatus(admin, b, { current_action: "idle (stopped by admin)" });
+          }
+        } catch (e) {
+          actions.push({ instruction_err: String(e) });
+        }
+      }
+      await admin.from("bot_instructions")
+        .update({ status: "done", consumed_at: new Date().toISOString() })
+        .eq("id", ins.id);
     }
 
-    // Pick ~3 random bots for chat
+    // 2. Heartbeat ALL bots into active_players + write a fresh activity status.
+    for (const b of bots) {
+      const mode = pick(MODES);
+      const action = pick(ACTIONS);
+      await admin.from("active_players").upsert({
+        user_id: b.user_id, username: b.username, mode,
+        last_seen: new Date().toISOString(),
+      } as any, { onConflict: "user_id" });
+      await setStatus(admin, b, {
+        current_mode: mode,
+        current_action: action,
+        target: Math.random() < 0.4 ? `enemy_${Math.floor(Math.random() * 50)}` : null,
+      });
+    }
+
+    // 3. Random chat from ~3 bots.
     const chatters = [...bots].sort(() => Math.random() - 0.5).slice(0, 3);
     for (const b of chatters) {
       if (Math.random() < 0.4) {
+        const msg = pick(CHAT_LINES);
         await admin.from("global_chat").insert({
-          user_id: b.user_id, username: b.username, message: pick(CHAT_LINES),
+          user_id: b.user_id, username: b.username, message: msg,
         });
+        await setStatus(admin, b, { last_message: msg });
       }
     }
 
-    // Pick ~5 random bots for kill_stats + currency increment
+    // 4. Kill stats + currency for ~5 bots.
     const players = [...bots].sort(() => Math.random() - 0.5).slice(0, 5);
     for (const b of players) {
       const k = Math.floor(Math.random() * 6);
@@ -65,7 +145,6 @@ Deno.serve(async (req) => {
       await admin.from("kill_stats").insert({
         user_id: b.user_id, kills: k, deaths: d,
       });
-      // Currency
       const { data: cur } = await admin.from("player_currencies")
         .select("coins, gems, gold").eq("user_id", b.user_id).maybeSingle();
       const cc = cur?.coins ?? 0, cg = cur?.gems ?? 0, cgo = cur?.gold ?? 0;
@@ -74,7 +153,7 @@ Deno.serve(async (req) => {
       } as any, { onConflict: "user_id" });
     }
 
-    // Auto-join the open tournament
+    // 5. Auto-join the open tournament.
     const { data: openTourney } = await admin.from("tournaments")
       .select("id, max_players").eq("status", "open")
       .order("starts_at", { ascending: true }).limit(1).maybeSingle();
@@ -83,7 +162,6 @@ Deno.serve(async (req) => {
         .select("*", { count: "exact", head: true }).eq("tournament_id", openTourney.id);
       const slots = (openTourney.max_players || 50) - (count || 0);
       if (slots > 0) {
-        // Pick up to 4 not-yet-joined bots
         const { data: existing } = await admin.from("tournament_participants")
           .select("user_id").eq("tournament_id", openTourney.id);
         const existingIds = new Set((existing || []).map((p: any) => p.user_id));
@@ -99,7 +177,6 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Update last_action_at
     await admin.from("bot_accounts").update({ last_action_at: new Date().toISOString() })
       .in("user_id", bots.map(b => b.user_id));
 
