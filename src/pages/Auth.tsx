@@ -157,7 +157,6 @@ export const Auth = () => {
       }
     } catch (error: any) {
       toast.error(error.message || "Authentication failed");
-      resetCaptcha();
     } finally {
       setLoading(false);
     }
