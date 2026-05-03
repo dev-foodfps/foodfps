@@ -2,6 +2,21 @@ import { useState, useEffect } from "react";
 import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
+const isRetryableAuthError = (error: unknown) => {
+  if (!error || typeof error !== "object") return false;
+
+  const maybeAuthError = error as {
+    __isAuthError?: boolean;
+    name?: string;
+    status?: number;
+  };
+
+  return Boolean(
+    maybeAuthError.__isAuthError &&
+      (maybeAuthError.name === "AuthRetryableFetchError" || maybeAuthError.status === 503)
+  );
+};
+
 export const useAuth = () => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
@@ -9,18 +24,27 @@ export const useAuth = () => {
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
+      (_event, nextSession) => {
+        setSession(nextSession);
+        setUser(nextSession?.user ?? null);
         setLoading(false);
       }
     );
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
+    supabase.auth
+      .getSession()
+      .then(({ data: { session: nextSession } }) => {
+        setSession(nextSession);
+        setUser(nextSession?.user ?? null);
+      })
+      .catch((error) => {
+        if (!isRetryableAuthError(error)) {
+          console.error("Failed to load auth session:", error);
+        }
+      })
+      .finally(() => {
+        setLoading(false);
+      });
 
     return () => subscription.unsubscribe();
   }, []);
