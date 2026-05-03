@@ -628,6 +628,18 @@ const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) =>
     setTimeout(() => window.location.reload(), 50);
   };
 
+  const joinBotParty = (partyCode: string | null, username: string) => {
+    if (!partyCode) {
+      toast.error(`${username} is not in a party yet — wait a few seconds.`);
+      return;
+    }
+    // Tell the hub to auto-join this party code on next mount.
+    sessionStorage.setItem("party_autojoin_code", partyCode);
+    toast.success(`Joining ${username}'s party (${partyCode})`);
+    navigate(`/`);
+    setTimeout(() => window.location.reload(), 50);
+  };
+
   const load = useCallback(async () => {
     const { data: accts } = await (supabase.from("bot_accounts" as any) as any)
       .select("user_id, username").eq("is_active", true);
@@ -641,6 +653,7 @@ const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) =>
       target: map.get(a.user_id)?.target ?? null,
       last_message: map.get(a.user_id)?.last_message ?? null,
       updated_at: map.get(a.user_id)?.updated_at ?? "",
+      party_code: map.get(a.user_id)?.party_code ?? null,
     }));
     setBots(rows);
     // Keep open screen synced
