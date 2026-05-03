@@ -2,6 +2,21 @@ import { useState, useEffect } from "react";
 import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
+const isRetryableAuthError = (error: unknown) => {
+  if (!error || typeof error !== "object") return false;
+
+  const maybeAuthError = error as {
+    __isAuthError?: boolean;
+    name?: string;
+    status?: number;
+  };
+
+  return Boolean(
+    maybeAuthError.__isAuthError &&
+      (maybeAuthError.name === "AuthRetryableFetchError" || maybeAuthError.status === 503)
+  );
+};
+
 export const useAuth = () => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
@@ -23,7 +38,13 @@ export const useAuth = () => {
         setUser(nextSession?.user ?? null);
       })
       .catch((error) => {
+ codex/fix-loading-screen-issue-uv3k3j
+        if (!isRetryableAuthError(error)) {
+          console.error("Failed to load auth session:", error);
+        }
+      
         console.error("Failed to load auth session:", error);
+main
       })
       .finally(() => {
         setLoading(false);
