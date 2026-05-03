@@ -660,6 +660,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       playerRef.current.maxHp = 100;
       setHealth(100);
       setGameOver(false);
+      gameSavedRef.current = false;
       spawnTimeRef.current = performance.now();
       spawnImmunityRef.current = true;
       setSpawnImmunity(true);
