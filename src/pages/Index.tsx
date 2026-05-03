@@ -359,7 +359,15 @@ const Index = () => {
 
   useEffect(() => {
     if (loading) return;
-    if (!user) { navigate("/auth"); return; }
+
+    if (!user) {
+      setProfileLoaded(true);
+      setTutorialChecked(true);
+      setTermsChecked(true);
+      navigate("/auth");
+      return;
+    }
+
     checkAdminRole(); checkTeacherRole(); checkModeratorRole(); checkBetaTester(); checkClassMemberStatus(); loadUserProfile(); loadUnreadMessages();
   }, [user, loading, navigate]);
 
