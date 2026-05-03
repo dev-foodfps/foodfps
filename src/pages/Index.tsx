@@ -187,6 +187,21 @@ const Index = () => {
   const gameStatus = useGameStatus(user?.id || null);
   const { party, createParty, joinParty, leaveParty, isInParty, partyMembers, partyCode, broadcastMode, startPartyGame, onLeaderStartGame, selectedMode } = useParty(user?.id || "", username);
 
+  // Auto-join a party when redirected from the Owner Panel "Join Party" button.
+  // The admin panel stores the 5-digit code in sessionStorage before navigating
+  // back to "/", and we consume it once the user + username are ready.
+  useEffect(() => {
+    if (!user || !username) return;
+    const code = sessionStorage.getItem("party_autojoin_code");
+    if (!code) return;
+    sessionStorage.removeItem("party_autojoin_code");
+    const ok = joinParty(code);
+    if (ok) {
+      setShowParty(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, username]);
+
   // Idle detection: if no mouse/keyboard/touch for 30s, set offline
   const [isIdle, setIsIdle] = useState(false);
   useEffect(() => {
