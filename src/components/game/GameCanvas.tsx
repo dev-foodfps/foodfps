@@ -14,6 +14,7 @@ import { useMultiplayer } from "@/hooks/useMultiplayer";
 import { usePartySync } from "@/hooks/usePartySync";
 import { getAdminGunProfile } from "@/utils/adminGun";
 import { emitQuestEvent } from "@/utils/questEvents";
+import { useAdminGunUnlock } from "@/hooks/useAdminGunUnlock";
 
 interface GameCanvasProps {
   mode: Exclude<GameMode, null | "boss">;
@@ -147,6 +148,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
   const [health, setHealth] = useState(100);
   const [maxHealth] = useState(100);
   const [unlockedWeapons, setUnlockedWeapons] = useState<Weapon[]>(["pistol"]);
+  useAdminGunUnlock(unlockedWeapons as any, setUnlockedWeapons as any);
   const [spawnImmunity, setSpawnImmunity] = useState(true);
   const [gameOver, setGameOver] = useState(false);
   const [showScoreboard, setShowScoreboard] = useState(false);

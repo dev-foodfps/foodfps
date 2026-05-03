@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { usePartySync } from "@/hooks/usePartySync";
 import { getAdminGunProfile } from "@/utils/adminGun";
+import { useAdminGunUnlock } from "@/hooks/useAdminGunUnlock";
 
 interface BossModeProps {
   username: string;
@@ -77,6 +78,7 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
   const [maxAmmo, setMaxAmmo] = useState(10);
   const [currentWeapon, setCurrentWeapon] = useState<Weapon>("pistol");
   const [unlockedWeapons, setUnlockedWeapons] = useState<Weapon[]>(["pistol"]);
+  useAdminGunUnlock(unlockedWeapons as any, setUnlockedWeapons as any);
   const [gameOver, setGameOver] = useState(false);
   const [bossDefeated, setBossDefeated] = useState(false);
   const [hasPermission, setHasPermission] = useState(false);

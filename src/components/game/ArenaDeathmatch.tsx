@@ -6,6 +6,7 @@ import { TouchControls } from "./TouchControls";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getAdminGunProfile } from "@/utils/adminGun";
+import { useAdminGunUnlock } from "@/hooks/useAdminGunUnlock";
 
 interface ArenaDeathmatchProps {
   username: string;
@@ -89,6 +90,7 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
   const [health, setHealth] = useState(100);
   const [maxHealth] = useState(100);
   const [unlockedWeapons, setUnlockedWeapons] = useState<Weapon[]>(["pistol"]);
+  useAdminGunUnlock(unlockedWeapons as any, setUnlockedWeapons as any);
   const [spawnImmunity, setSpawnImmunity] = useState(true);
   const [gameOver, setGameOver] = useState(false);
   const [kills, setKills] = useState(0);
