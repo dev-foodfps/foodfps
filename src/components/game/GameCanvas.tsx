@@ -1297,8 +1297,16 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       setDebugPlayerPos({ x: player.x, y: player.y });
 
       if (!antiCheatBanTriggeredRef.current && antiCheatRef.current.enabled) {
+        // Skip AFK check entirely while the tab is hidden / backgrounded —
+        // browsers throttle/pause input events, which produces false positives.
+        // Also skip if the most recent frame had a huge gap (tab freeze, GC, lag spike).
+        const tabHidden = typeof document !== "undefined" && document.hidden;
+        const frameStalled = dt > 1.5; // > 1.5s between frames = freeze, not AFK
         const afkDuration = Date.now() - lastActivityRef.current;
-        if (afkDuration > antiCheatRef.current.maxAfkMs) {
+        if (!tabHidden && !frameStalled && afkDuration > antiCheatRef.current.maxAfkMs) {
+          // Reset activity so we don't fire the warning every single frame
+          // (which would burn through all warnings -> instant ban in <1s).
+          lastActivityRef.current = Date.now();
           warnOrBan("AFK abuse detected");
           return;
         }
