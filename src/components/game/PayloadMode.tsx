@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { usePartySync } from "@/hooks/usePartySync";
 import { getAdminGunProfile } from "@/utils/adminGun";
+import { useAdminGunUnlock } from "@/hooks/useAdminGunUnlock";
 
 interface PayloadModeProps {
   username: string;
@@ -58,6 +59,7 @@ export const PayloadMode = ({ username, onBack, adminAbuseEvents = [], touchscre
   const [health, setHealth] = useState(100);
   const [maxHealth] = useState(100);
   const [unlockedWeapons, setUnlockedWeapons] = useState<Weapon[]>(["pistol"]);
+  useAdminGunUnlock(setUnlockedWeapons as any);
   const [spawnImmunity, setSpawnImmunity] = useState(true);
   const [gameOver, setGameOver] = useState(false);
   const [kills, setKills] = useState(0);

@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { usePartySync } from "@/hooks/usePartySync";
 import { getAdminGunProfile } from "@/utils/adminGun";
+import { useAdminGunUnlock } from "@/hooks/useAdminGunUnlock";
 
 interface RankedModeProps {
   username: string;
@@ -191,6 +192,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
   const [maxAmmo, setMaxAmmo] = useState(10);
   const [currentWeapon, setCurrentWeapon] = useState<Weapon>("pistol");
   const [unlockedWeapons, setUnlockedWeapons] = useState<Weapon[]>(["pistol"]);
+  useAdminGunUnlock(setUnlockedWeapons as any);
   const [kills, setKills] = useState(0);
   const [earnedRank, setEarnedRank] = useState<string | null>(null);
   const [earnedTier, setEarnedTier] = useState<number | null>(null);
