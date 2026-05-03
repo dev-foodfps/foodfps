@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { toUserErrorMessage } from "@/lib/errorMessage";
 
 interface GamemodeCreatorProps {
   open: boolean;
@@ -136,7 +137,7 @@ export const GamemodeCreator = ({ open, onOpenChange }: GamemodeCreatorProps) =>
         body: { prompt: aiPrompt.trim() },
       });
       if (error) throw error;
-      if (data?.error) { toast.error(data.error); return; }
+      if (data?.error) { toast.error(toUserErrorMessage(data.error, "Failed to generate gamemode.")); return; }
       if (data?.gamemode) {
         setAiResult(data.gamemode);
         toast.success("AI generated a gamemode! Review and submit it.");

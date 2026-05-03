@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { toUserErrorMessage } from "@/lib/errorMessage";
 import {
   initPetRegistry,
   getPetById,
@@ -97,7 +98,7 @@ export const PetInventoryModal = ({ open, onOpenChange }: PetInventoryModalProps
       .from("equipped_pet" as any)
       .upsert({ user_id: userId, pet_id: pet?.id ?? null, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
     if (error) {
-      toast.error(error.message);
+      toast.error(toUserErrorMessage(error));
       return;
     }
     setEquippedId(pet?.id ?? null);

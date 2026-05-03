@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "sonner";
+import { toUserErrorMessage } from "@/lib/errorMessage";
 import {
   ArrowLeft, User, Users, Shield, Gift, ShoppingBag, Heart, Swords, Lock,
   MessageSquare, Trophy, Zap, Ban, Crown, Package, Eye, Crosshair, Gauge
@@ -214,7 +215,7 @@ const DebugPanel = () => {
     const num = parseInt(value);
     if (isNaN(num)) return;
     const { error } = await supabase.from("player_currencies").update({ [field]: num } as any).eq("user_id", profile.user_id);
-    if (error) toast.error(error.message);
+    if (error) toast.error(toUserErrorMessage(error));
     else {
       toast.success(`${field} set to ${num}`);
       setCurrencies((prev: any) => prev ? { ...prev, [field]: num } : prev);
@@ -290,7 +291,7 @@ const DebugPanel = () => {
       expires_at: new Date(Date.now() + minutes * 60000).toISOString(),
       metadata: isGlobal ? { scope: "global" } : { scope: "user", target_user_id: profile?.user_id },
     });
-    if (error) toast.error(error.message);
+    if (error) toast.error(toUserErrorMessage(error));
     else {
       toast.success(`${newAbuseType} activated for ${minutes}min`);
       // Refresh
@@ -301,7 +302,7 @@ const DebugPanel = () => {
 
   const handleDeactivateAbuse = async (id: string) => {
     const { error } = await supabase.from("admin_abuse_events").update({ is_active: false }).eq("id", id);
-    if (error) toast.error(error.message);
+    if (error) toast.error(toUserErrorMessage(error));
     else {
       setAbuseEvents(prev => prev.map(e => e.id === id ? { ...e, is_active: false } : e));
       toast.success("Deactivated");
@@ -311,7 +312,7 @@ const DebugPanel = () => {
   // ---- Shop ----
   const handleToggleShopItem = async (itemId: string, currentActive: boolean) => {
     const { error } = await supabase.from("shop_items").update({ is_active: !currentActive }).eq("id", itemId);
-    if (error) toast.error(error.message);
+    if (error) toast.error(toUserErrorMessage(error));
     else {
       setShopItems(prev => prev.map(i => i.id === itemId ? { ...i, is_active: !currentActive } : i));
       toast.success(`Item ${!currentActive ? "enabled" : "disabled"}`);
@@ -323,7 +324,7 @@ const DebugPanel = () => {
     // Toggle between 'user' (open) and 'owner' (locked)
     const newRole = lock.min_role === "user" ? "owner" : "user";
     const { error } = await (supabase.from("feature_locks" as any) as any).update({ min_role: newRole }).eq("id", lock.id);
-    if (error) toast.error(error.message);
+    if (error) toast.error(toUserErrorMessage(error));
     else {
       setFeatureLocks(prev => prev.map(f => f.id === lock.id ? { ...f, min_role: newRole } : f));
       toast.success(`${lock.feature_key} → ${newRole}`);
