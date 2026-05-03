@@ -42,8 +42,8 @@ const EGGS: EggDef[] = [
       { rarity: "common", pct: 70 },
       { rarity: "rare", pct: 25 },
       { rarity: "epic", pct: 4 },
-      { rarity: "legendary", pct: 0.9 },
-      { rarity: "dragon", pct: 0.1 },
+      { rarity: "legendary", pct: 0.995 },
+      { rarity: "dragon", pct: 0.005 },
     ],
   },
   {
@@ -55,8 +55,8 @@ const EGGS: EggDef[] = [
       { rarity: "common", pct: 40 },
       { rarity: "rare", pct: 40 },
       { rarity: "epic", pct: 15 },
-      { rarity: "legendary", pct: 4 },
-      { rarity: "dragon", pct: 1 },
+      { rarity: "legendary", pct: 4.95 },
+      { rarity: "dragon", pct: 0.05 },
     ],
   },
   {
@@ -68,8 +68,8 @@ const EGGS: EggDef[] = [
       { rarity: "common", pct: 15 },
       { rarity: "rare", pct: 35 },
       { rarity: "epic", pct: 35 },
-      { rarity: "legendary", pct: 12 },
-      { rarity: "dragon", pct: 3 },
+      { rarity: "legendary", pct: 14.85 },
+      { rarity: "dragon", pct: 0.15 },
     ],
   },
   {
@@ -80,8 +80,8 @@ const EGGS: EggDef[] = [
     odds: [
       { rarity: "rare", pct: 10 },
       { rarity: "epic", pct: 35 },
-      { rarity: "legendary", pct: 47 },
-      { rarity: "dragon", pct: 8 },
+      { rarity: "legendary", pct: 54.6 },
+      { rarity: "dragon", pct: 0.4 },
     ],
   },
   {
@@ -91,8 +91,8 @@ const EGGS: EggDef[] = [
     color: "#B9F2FF",
     odds: [
       { rarity: "epic", pct: 20 },
-      { rarity: "legendary", pct: 71 },
-      { rarity: "dragon", pct: 9 },
+      { rarity: "legendary", pct: 79.5 },
+      { rarity: "dragon", pct: 0.5 },
     ],
   },
 ];
