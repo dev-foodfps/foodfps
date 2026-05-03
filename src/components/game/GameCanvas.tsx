@@ -2236,9 +2236,10 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
   }, [mode, soloVariant, deviceProfile, username, warnOrBan]);
 
   const handleBackWithScoreboard = async () => {
-    // Save progress when leaving the game
-    if (score > 0) {
-      saveProgress(scoreRef.current);
+    // Save progress when leaving the game (only if not already saved this round)
+    if (!gameSavedRef.current && scoreRef.current > 0) {
+      gameSavedRef.current = true;
+      await saveProgress(scoreRef.current);
     }
     
     if (mode === "host" || mode === "join") {
