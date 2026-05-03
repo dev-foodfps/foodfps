@@ -1,0 +1,1 @@
+ALTER TABLE public.bot_status ADD COLUMN IF NOT EXISTS party_code text;

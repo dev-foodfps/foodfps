@@ -574,6 +574,7 @@ interface BotStatusRow {
   target: string | null;
   last_message: string | null;
   updated_at: string;
+  party_code: string | null;
 }
 
 // Parse a plain-text command into { instruction, payload }.
@@ -627,6 +628,18 @@ const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) =>
     setTimeout(() => window.location.reload(), 50);
   };
 
+  const joinBotParty = (partyCode: string | null, username: string) => {
+    if (!partyCode) {
+      toast.error(`${username} is not in a party yet — wait a few seconds.`);
+      return;
+    }
+    // Tell the hub to auto-join this party code on next mount.
+    sessionStorage.setItem("party_autojoin_code", partyCode);
+    toast.success(`Joining ${username}'s party (${partyCode})`);
+    navigate(`/`);
+    setTimeout(() => window.location.reload(), 50);
+  };
+
   const load = useCallback(async () => {
     const { data: accts } = await (supabase.from("bot_accounts" as any) as any)
       .select("user_id, username").eq("is_active", true);
@@ -640,6 +653,7 @@ const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) =>
       target: map.get(a.user_id)?.target ?? null,
       last_message: map.get(a.user_id)?.last_message ?? null,
       updated_at: map.get(a.user_id)?.updated_at ?? "",
+      party_code: map.get(a.user_id)?.party_code ?? null,
     }));
     setBots(rows);
     // Keep open screen synced
@@ -716,6 +730,11 @@ const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) =>
                 <Bot className="w-3 h-3 text-primary shrink-0" />
                 <span className="font-bold truncate">{b.username}</span>
                 {b.current_mode && <span className="px-1.5 py-0.5 rounded bg-secondary text-[10px]">{b.current_mode}</span>}
+                {b.party_code && (
+                  <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-mono">
+                    party {b.party_code}
+                  </span>
+                )}
               </div>
               <div className="text-muted-foreground truncate">
                 {b.current_action}
@@ -728,6 +747,15 @@ const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) =>
             </Button>
             <Button size="sm" variant="secondary" className="h-7" onClick={() => joinBot(b.current_mode, b.username)}>
               <LogIn className="w-3 h-3 mr-1" /> Join
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7"
+              disabled={!b.party_code}
+              onClick={() => joinBotParty(b.party_code, b.username)}
+            >
+              <Users className="w-3 h-3 mr-1" /> Join Party
             </Button>
           </Card>
         ))}
