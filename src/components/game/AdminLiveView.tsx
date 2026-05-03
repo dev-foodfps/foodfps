@@ -730,6 +730,11 @@ const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) =>
                 <Bot className="w-3 h-3 text-primary shrink-0" />
                 <span className="font-bold truncate">{b.username}</span>
                 {b.current_mode && <span className="px-1.5 py-0.5 rounded bg-secondary text-[10px]">{b.current_mode}</span>}
+                {b.party_code && (
+                  <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary text-[10px] font-mono">
+                    party {b.party_code}
+                  </span>
+                )}
               </div>
               <div className="text-muted-foreground truncate">
                 {b.current_action}
@@ -742,6 +747,15 @@ const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) =>
             </Button>
             <Button size="sm" variant="secondary" className="h-7" onClick={() => joinBot(b.current_mode, b.username)}>
               <LogIn className="w-3 h-3 mr-1" /> Join
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7"
+              disabled={!b.party_code}
+              onClick={() => joinBotParty(b.party_code, b.username)}
+            >
+              <Users className="w-3 h-3 mr-1" /> Join Party
             </Button>
           </Card>
         ))}
