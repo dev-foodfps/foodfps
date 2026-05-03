@@ -550,6 +550,7 @@ export type Database = {
           current_mode: string | null
           id: string
           last_message: string | null
+          party_code: string | null
           target: string | null
           updated_at: string
           user_id: string
@@ -560,6 +561,7 @@ export type Database = {
           current_mode?: string | null
           id?: string
           last_message?: string | null
+          party_code?: string | null
           target?: string | null
           updated_at?: string
           user_id: string
@@ -570,6 +572,7 @@ export type Database = {
           current_mode?: string | null
           id?: string
           last_message?: string | null
+          party_code?: string | null
           target?: string | null
           updated_at?: string
           user_id?: string
