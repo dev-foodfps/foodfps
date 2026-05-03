@@ -1248,8 +1248,26 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       if (e.button === 0) mouse.down = false;
     };
 
+    // Global activity listener — any input anywhere counts as "not AFK".
+    // This prevents false positives when the cursor leaves the canvas, when
+    // overlays/modals capture input, or when the player uses touch.
+    const handleAnyActivity = () => {
+      lastActivityRef.current = Date.now();
+    };
+    // When the tab regains visibility, reset the AFK timer — time spent
+    // backgrounded must NOT be counted as AFK abuse.
+    const handleVisibility = () => {
+      if (!document.hidden) lastActivityRef.current = Date.now();
+    };
+
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
+    window.addEventListener("mousemove", handleAnyActivity, { passive: true });
+    window.addEventListener("mousedown", handleAnyActivity, { passive: true });
+    window.addEventListener("touchstart", handleAnyActivity, { passive: true });
+    window.addEventListener("touchmove", handleAnyActivity, { passive: true });
+    window.addEventListener("touchend", handleAnyActivity, { passive: true });
+    document.addEventListener("visibilitychange", handleVisibility);
     canvas.addEventListener("mousemove", handleMouseMove);
     canvas.addEventListener("mousedown", handleMouseDown);
     canvas.addEventListener("mouseup", handleMouseUp);
@@ -1297,8 +1315,16 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       setDebugPlayerPos({ x: player.x, y: player.y });
 
       if (!antiCheatBanTriggeredRef.current && antiCheatRef.current.enabled) {
+        // Skip AFK check entirely while the tab is hidden / backgrounded —
+        // browsers throttle/pause input events, which produces false positives.
+        // Also skip if the most recent frame had a huge gap (tab freeze, GC, lag spike).
+        const tabHidden = typeof document !== "undefined" && document.hidden;
+        const frameStalled = dt > 1.5; // > 1.5s between frames = freeze, not AFK
         const afkDuration = Date.now() - lastActivityRef.current;
-        if (afkDuration > antiCheatRef.current.maxAfkMs) {
+        if (!tabHidden && !frameStalled && afkDuration > antiCheatRef.current.maxAfkMs) {
+          // Reset activity so we don't fire the warning every single frame
+          // (which would burn through all warnings -> instant ban in <1s).
+          lastActivityRef.current = Date.now();
           warnOrBan("AFK abuse detected");
           return;
         }
@@ -2228,9 +2254,16 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       gameStateRef.current.mouse = mouse;
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
+      window.removeEventListener("mousemove", handleAnyActivity);
+      window.removeEventListener("mousedown", handleAnyActivity);
+      window.removeEventListener("touchstart", handleAnyActivity);
+      window.removeEventListener("touchmove", handleAnyActivity);
+      window.removeEventListener("touchend", handleAnyActivity);
+      document.removeEventListener("visibilitychange", handleVisibility);
       canvas.removeEventListener("mousemove", handleMouseMove);
       canvas.removeEventListener("mousedown", handleMouseDown);
       canvas.removeEventListener("mouseup", handleMouseUp);
+
       if (gameLoopRef.current) cancelAnimationFrame(gameLoopRef.current);
     };
   }, [mode, soloVariant, deviceProfile, username, warnOrBan]);
