@@ -223,6 +223,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
   killsRef.current = kills;
   const onBackRef = useRef(onBack);
   onBackRef.current = onBack;
+  const gameSavedRef = useRef(false);
 
   // Load anti-cheat settings from DB
   useEffect(() => {
