@@ -12,6 +12,7 @@ import type { GameMode } from "@/pages/Index";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getAdminGunProfile } from "@/utils/adminGun";
+import { useAdminGunUnlock } from "@/hooks/useAdminGunUnlock";
 
 // ── Types ──────────────────────────────────────────────────────────────
 interface Game3DSoloModeProps {
@@ -1864,6 +1865,7 @@ export const Game3DSoloMode = ({ mode, username, roomCode, onBack, adminAbuseEve
   const [health, setHealth] = useState(100);
   const [maxHealth] = useState(100);
   const [unlockedWeapons, setUnlockedWeapons] = useState<Weapon[]>(["pistol"]);
+  useAdminGunUnlock(unlockedWeapons as any, setUnlockedWeapons as any);
   const [gameOver, setGameOver] = useState(false);
   const [kills, setKills] = useState(0);
   const [deaths, setDeaths] = useState(0);
