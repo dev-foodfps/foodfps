@@ -28,7 +28,7 @@ export const FreezeTagMode = ({ username, onBack, adminAbuseEvents = [], touchsc
   const [health, setHealth] = useState(100);
   const [maxHealth] = useState(100);
   const [unlockedWeapons, setUnlockedWeapons] = useState<Weapon[]>(["freeze_ray", "pistol"]);
-  useAdminGunUnlock(setUnlockedWeapons as any);
+  useAdminGunUnlock(unlockedWeapons as any, setUnlockedWeapons as any);
   const [spawnImmunity, setSpawnImmunity] = useState(true);
   const [gameOver, setGameOver] = useState(false);
   const [kills, setKills] = useState(0);

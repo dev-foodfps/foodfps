@@ -72,7 +72,7 @@ export const SurvivalMode = ({ username, onBack, adminAbuseEvents = [], touchscr
   const [health, setHealth] = useState(100);
   const [maxHealth] = useState(100);
   const [unlockedWeapons, setUnlockedWeapons] = useState<Weapon[]>(["pistol"]);
-  useAdminGunUnlock(setUnlockedWeapons as any);
+  useAdminGunUnlock(unlockedWeapons as any, setUnlockedWeapons as any);
   const [spawnImmunity, setSpawnImmunity] = useState(true);
   const [gameOver, setGameOver] = useState(false);
   const [kills, setKills] = useState(0);
