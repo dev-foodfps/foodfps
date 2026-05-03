@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
+import { toUserErrorMessage } from "@/lib/errorMessage";
 import { GraduationCap, User, KeyRound } from "lucide-react";
 import { ForgotPasswordModal } from "@/components/game/ForgotPasswordModal";
 
@@ -156,7 +157,7 @@ export const Auth = () => {
         navigate("/");
       }
     } catch (error: any) {
-      toast.error(error.message || "Authentication failed");
+      toast.error(toUserErrorMessage(error, "Authentication failed"));
     } finally {
       setLoading(false);
     }

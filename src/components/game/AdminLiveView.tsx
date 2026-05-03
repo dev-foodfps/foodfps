@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Eye, MousePointer, X, Search, Play, Trash2, Users, AlertTriangle, Bot, Send, LogIn } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { toUserErrorMessage } from "@/lib/errorMessage";
 
 interface RecordingRow {
   id: string;
@@ -683,7 +684,7 @@ const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) =>
       payload: parsed.payload,
       created_by: user.id,
     });
-    if (error) { toast.error(error.message); return; }
+    if (error) { toast.error(toUserErrorMessage(error)); return; }
     toast.success(`Sent "${parsed.instruction}" to ${selectedBot ? "1 bot" : "ALL bots"}`);
     setCommandText("");
     supabase.functions.invoke("bot-activity").catch(() => {});
