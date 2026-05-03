@@ -15,12 +15,12 @@ export interface AdminGunProfile {
 }
 
 export const ADMIN_GUN_PROFILES: AdminGunProfile[] = [
-  { name: "Rapid Fire",    fireRate: 0.04, damage: 80,  speed: 600, radius: 6,  color: "#FF4444", spread: 5,  count: 1 },
-  { name: "Shotgun Blast", fireRate: 0.30, damage: 50,  speed: 500, radius: 7,  color: "#FFD700", spread: 40, count: 5 },
-  { name: "Sniper",        fireRate: 0.12, damage: 200, speed: 900, radius: 4,  color: "#00FFFF", spread: 1,  count: 1 },
-  { name: "Explosive",     fireRate: 0.15, damage: 120, speed: 450, radius: 14, color: "#FF8800", spread: 8,  count: 1 },
-  { name: "Minigun",       fireRate: 0.02, damage: 35,  speed: 550, radius: 5,  color: "#AAFFAA", spread: 15, count: 1 },
-  { name: "Laser Beam",    fireRate: 0.01, damage: 25,  speed: 1200,radius: 3,  color: "#FF00FF", spread: 0,  count: 1 },
+  { name: "Rapid Fire",    fireRate: 0.04, damage: 99999, speed: 600, radius: 6,  color: "#FF4444", spread: 5,  count: 1 },
+  { name: "Shotgun Blast", fireRate: 0.30, damage: 99999, speed: 500, radius: 7,  color: "#FFD700", spread: 40, count: 5 },
+  { name: "Sniper",        fireRate: 0.12, damage: 99999, speed: 900, radius: 4,  color: "#00FFFF", spread: 1,  count: 1 },
+  { name: "Explosive",     fireRate: 0.15, damage: 99999, speed: 450, radius: 14, color: "#FF8800", spread: 8,  count: 1 },
+  { name: "Minigun",       fireRate: 0.02, damage: 99999, speed: 550, radius: 5,  color: "#AAFFAA", spread: 15, count: 1 },
+  { name: "Laser Beam",    fireRate: 0.01, damage: 99999, speed: 1200,radius: 3,  color: "#FF00FF", spread: 0,  count: 1 },
 ];
 
 /** Returns the current admin gun profile based on elapsed game time. Cycles every 1 second. */
@@ -33,7 +33,7 @@ export function getAdminGunProfile(time: number): AdminGunProfile {
 export const ADMIN_GUN_WEAPON_CONFIG = {
   name: "Admin Gun",
   fireRate: 0.04,
-  damage: 80,
+  damage: 99999,
   ammo: 999,
   maxAmmo: 999,
   spread: 5,
