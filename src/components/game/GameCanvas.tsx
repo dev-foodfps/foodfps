@@ -2254,9 +2254,16 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       gameStateRef.current.mouse = mouse;
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
+      window.removeEventListener("mousemove", handleAnyActivity);
+      window.removeEventListener("mousedown", handleAnyActivity);
+      window.removeEventListener("touchstart", handleAnyActivity);
+      window.removeEventListener("touchmove", handleAnyActivity);
+      window.removeEventListener("touchend", handleAnyActivity);
+      document.removeEventListener("visibilitychange", handleVisibility);
       canvas.removeEventListener("mousemove", handleMouseMove);
       canvas.removeEventListener("mousedown", handleMouseDown);
       canvas.removeEventListener("mouseup", handleMouseUp);
+
       if (gameLoopRef.current) cancelAnimationFrame(gameLoopRef.current);
     };
   }, [mode, soloVariant, deviceProfile, username, warnOrBan]);
