@@ -1328,7 +1328,8 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
 
       // Check if game over
       if (player.hp <= 0 && !adminStateRef.current.godMode) {
-        if (!gameOver) {
+        if (!gameSavedRef.current) {
+          gameSavedRef.current = true;
           setGameOver(true);
           setDeaths(prev => prev + 1);
           saveProgress(scoreRef.current);
