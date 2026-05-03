@@ -1248,8 +1248,26 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       if (e.button === 0) mouse.down = false;
     };
 
+    // Global activity listener — any input anywhere counts as "not AFK".
+    // This prevents false positives when the cursor leaves the canvas, when
+    // overlays/modals capture input, or when the player uses touch.
+    const handleAnyActivity = () => {
+      lastActivityRef.current = Date.now();
+    };
+    // When the tab regains visibility, reset the AFK timer — time spent
+    // backgrounded must NOT be counted as AFK abuse.
+    const handleVisibility = () => {
+      if (!document.hidden) lastActivityRef.current = Date.now();
+    };
+
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
+    window.addEventListener("mousemove", handleAnyActivity, { passive: true });
+    window.addEventListener("mousedown", handleAnyActivity, { passive: true });
+    window.addEventListener("touchstart", handleAnyActivity, { passive: true });
+    window.addEventListener("touchmove", handleAnyActivity, { passive: true });
+    window.addEventListener("touchend", handleAnyActivity, { passive: true });
+    document.addEventListener("visibilitychange", handleVisibility);
     canvas.addEventListener("mousemove", handleMouseMove);
     canvas.addEventListener("mousedown", handleMouseDown);
     canvas.addEventListener("mouseup", handleMouseUp);
