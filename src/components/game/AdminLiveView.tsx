@@ -574,6 +574,7 @@ interface BotStatusRow {
   target: string | null;
   last_message: string | null;
   updated_at: string;
+  party_code: string | null;
 }
 
 // Parse a plain-text command into { instruction, payload }.
