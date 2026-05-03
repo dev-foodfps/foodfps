@@ -223,6 +223,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
   killsRef.current = kills;
   const onBackRef = useRef(onBack);
   onBackRef.current = onBack;
+  const gameSavedRef = useRef(false);
 
   // Load anti-cheat settings from DB
   useEffect(() => {
@@ -659,6 +660,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       playerRef.current.maxHp = 100;
       setHealth(100);
       setGameOver(false);
+      gameSavedRef.current = false;
       spawnTimeRef.current = performance.now();
       spawnImmunityRef.current = true;
       setSpawnImmunity(true);
@@ -1327,7 +1329,8 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
 
       // Check if game over
       if (player.hp <= 0 && !adminStateRef.current.godMode) {
-        if (!gameOver) {
+        if (!gameSavedRef.current) {
+          gameSavedRef.current = true;
           setGameOver(true);
           setDeaths(prev => prev + 1);
           saveProgress(scoreRef.current);
@@ -2233,9 +2236,10 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
   }, [mode, soloVariant, deviceProfile, username, warnOrBan]);
 
   const handleBackWithScoreboard = async () => {
-    // Save progress when leaving the game
-    if (score > 0) {
-      saveProgress(scoreRef.current);
+    // Save progress when leaving the game (only if not already saved this round)
+    if (!gameSavedRef.current && scoreRef.current > 0) {
+      gameSavedRef.current = true;
+      await saveProgress(scoreRef.current);
     }
     
     if (mode === "host" || mode === "join") {
