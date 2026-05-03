@@ -54,7 +54,7 @@ const LESSONS: Lesson[] = [
     details: [
       "Headshots and weak-spot hits deal more damage",
       "Some weapons are hitscan (instant); others fire projectiles",
-      "Press Esc (or Ctrl in Open World) to release the cursor",
+      "Press Esc (or Ctrl in Open World-Coming Soon) to release the cursor",
     ],
   },
   {
@@ -76,7 +76,7 @@ const LESSONS: Lesson[] = [
     details: [
       "Spend Coins, Gems, or Gold earned from playing",
       "Skins can grant special powers (extra speed, teleport, etc.)",
-      "In Open World, walk up to the Trader NPC and press E (or tap Interact)",
+      "In Open World (Coming Soon), walk up to the Trader NPC and press E (or tap Interact)",
     ],
   },
   {
@@ -104,12 +104,12 @@ const LESSONS: Lesson[] = [
   {
     icon: Trophy,
     title: "Modes & progression",
-    desktop: "Pick a game mode from the lobby. Solo to learn, Ranked to climb, Open World to explore.",
-    mobile: "Pick a mode in the lobby. Survival, Boss, and Open World work great with touch controls.",
+    desktop: "Pick a game mode from the lobby. Solo to learn, Ranked to climb, Open World (Coming Soon) to explore.",
+    mobile: "Pick a mode in the lobby. Survival, Boss, and Open World (Coming Soon) work great with touch controls.",
     details: [
       "Solo / 3D Solo — single-player practice",
       "Ranked — compete on the global leaderboard",
-      "Open World — explore, fish, chop wood, sell to the Trader",
+      "Open World (Coming Soon) — explore, fish, chop wood, sell to the Trader",
       "School Mode — gentler version with math-based reloads",
     ],
   },
