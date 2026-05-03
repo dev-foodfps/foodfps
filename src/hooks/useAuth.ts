@@ -38,9 +38,13 @@ export const useAuth = () => {
         setUser(nextSession?.user ?? null);
       })
       .catch((error) => {
+ codex/fix-loading-screen-issue-uv3k3j
         if (!isRetryableAuthError(error)) {
           console.error("Failed to load auth session:", error);
         }
+      
+        console.error("Failed to load auth session:", error);
+main
       })
       .finally(() => {
         setLoading(false);
