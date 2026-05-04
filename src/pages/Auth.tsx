@@ -206,20 +206,25 @@ export const Auth = () => {
       const tempPassword = `Class${classCode.toUpperCase()}User${username.toLowerCase().replace(/\s+/g, '')}123!`;
 
       // First try to sign in (in case user already exists)
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email,
-        password: tempPassword,
+      const { error: signInError } = await withAuthRetry(async () => {
+        const result = await supabase.auth.signInWithPassword({ email, password: tempPassword });
+        if (result.error && isRetryableAuthError(result.error)) throw result.error;
+        return result;
       });
       
       if (signInError) {
         // Account doesn't exist, create it
-        const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-          email,
-          password: tempPassword,
-          options: {
-            data: { username: username.trim(), isClassMember: true, classCode: classCode.toUpperCase() },
-            emailRedirectTo: `${window.location.origin}/`,
-          },
+        const { data: signUpData, error: signUpError } = await withAuthRetry(async () => {
+          const result = await supabase.auth.signUp({
+            email,
+            password: tempPassword,
+            options: {
+              data: { username: username.trim(), isClassMember: true, classCode: classCode.toUpperCase() },
+              emailRedirectTo: `${window.location.origin}/`,
+            },
+          });
+          if (result.error && isRetryableAuthError(result.error)) throw result.error;
+          return result;
         });
 
         if (signUpError) {
@@ -255,7 +260,7 @@ export const Auth = () => {
       navigate("/");
     } catch (error: any) {
       console.error("Class join error:", error);
-      toast.error("Failed to join class");
+      toast.error(isRetryableAuthError(error) ? RETRYABLE_AUTH_MESSAGE : "Failed to join class");
     } finally {
       setLoading(false);
     }
