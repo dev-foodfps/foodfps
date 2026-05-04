@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { toUserErrorMessage } from "@/lib/errorMessage";
+import { isRetryableAuthError, RETRYABLE_AUTH_MESSAGE, withAuthRetry } from "@/lib/authErrors";
 import { GraduationCap, User, KeyRound } from "lucide-react";
 import { ForgotPasswordModal } from "@/components/game/ForgotPasswordModal";
 
@@ -34,9 +35,13 @@ export const Auth = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) navigate("/");
-    });
+    withAuthRetry(() => supabase.auth.getSession())
+      .then(({ data: { session } }) => {
+        if (session) navigate("/");
+      })
+      .catch((error) => {
+        if (!isRetryableAuthError(error)) console.error("Failed to load auth session:", error);
+      });
   }, [navigate]);
 
   // Load reCAPTCHA v3 script (invisible, token-on-demand)
@@ -122,22 +127,27 @@ export const Auth = () => {
     try {
       if (isLogin) {
         const email = `${effectiveUsername}@foodfps.game`;
-        const { error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
+        const { error } = await withAuthRetry(async () => {
+          const result = await supabase.auth.signInWithPassword({ email, password });
+          if (result.error && isRetryableAuthError(result.error)) throw result.error;
+          return result;
         });
         if (error) throw error;
         toast.success("Welcome back!");
         navigate("/");
       } else {
         const email = `${effectiveUsername}@foodfps.game`;
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            data: { username: effectiveUsername },
-            emailRedirectTo: `${window.location.origin}/`,
-          },
+        const { data, error } = await withAuthRetry(async () => {
+          const result = await supabase.auth.signUp({
+            email,
+            password,
+            options: {
+              data: { username: effectiveUsername },
+              emailRedirectTo: `${window.location.origin}/`,
+            },
+          });
+          if (result.error && isRetryableAuthError(result.error)) throw result.error;
+          return result;
         });
         if (error) throw error;
         
@@ -157,7 +167,7 @@ export const Auth = () => {
         navigate("/");
       }
     } catch (error: any) {
-      toast.error(toUserErrorMessage(error, "Authentication failed"));
+      toast.error(isRetryableAuthError(error) ? RETRYABLE_AUTH_MESSAGE : toUserErrorMessage(error, "Authentication failed"));
     } finally {
       setLoading(false);
     }
@@ -196,20 +206,25 @@ export const Auth = () => {
       const tempPassword = `Class${classCode.toUpperCase()}User${username.toLowerCase().replace(/\s+/g, '')}123!`;
 
       // First try to sign in (in case user already exists)
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email,
-        password: tempPassword,
+      const { error: signInError } = await withAuthRetry(async () => {
+        const result = await supabase.auth.signInWithPassword({ email, password: tempPassword });
+        if (result.error && isRetryableAuthError(result.error)) throw result.error;
+        return result;
       });
       
       if (signInError) {
         // Account doesn't exist, create it
-        const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-          email,
-          password: tempPassword,
-          options: {
-            data: { username: username.trim(), isClassMember: true, classCode: classCode.toUpperCase() },
-            emailRedirectTo: `${window.location.origin}/`,
-          },
+        const { data: signUpData, error: signUpError } = await withAuthRetry(async () => {
+          const result = await supabase.auth.signUp({
+            email,
+            password: tempPassword,
+            options: {
+              data: { username: username.trim(), isClassMember: true, classCode: classCode.toUpperCase() },
+              emailRedirectTo: `${window.location.origin}/`,
+            },
+          });
+          if (result.error && isRetryableAuthError(result.error)) throw result.error;
+          return result;
         });
 
         if (signUpError) {
@@ -245,7 +260,7 @@ export const Auth = () => {
       navigate("/");
     } catch (error: any) {
       console.error("Class join error:", error);
-      toast.error("Failed to join class");
+      toast.error(isRetryableAuthError(error) ? RETRYABLE_AUTH_MESSAGE : "Failed to join class");
     } finally {
       setLoading(false);
     }
