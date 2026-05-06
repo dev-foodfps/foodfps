@@ -5,12 +5,20 @@ export const isRetryableAuthError = (error: unknown) => {
     __isAuthError?: boolean;
     name?: string;
     status?: number;
+    message?: string;
   };
 
-  return Boolean(
-    maybeAuthError.__isAuthError &&
-      (maybeAuthError.name === "AuthRetryableFetchError" || maybeAuthError.status === 503)
-  );
+  // Treat any auth fetch failure / 5xx / network error as retryable.
+  if (maybeAuthError.__isAuthError) {
+    if (maybeAuthError.name === "AuthRetryableFetchError") return true;
+    if (typeof maybeAuthError.status === "number" && maybeAuthError.status >= 500) return true;
+    if (maybeAuthError.status === 0) return true;
+  }
+  if (maybeAuthError.name === "AuthRetryableFetchError") return true;
+  if (typeof maybeAuthError.message === "string" && /failed to fetch|networkerror|load failed/i.test(maybeAuthError.message)) {
+    return true;
+  }
+  return false;
 };
 
 export const RETRYABLE_AUTH_MESSAGE =
@@ -18,7 +26,7 @@ export const RETRYABLE_AUTH_MESSAGE =
 
 const delay = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
-export const withAuthRetry = async <T>(operation: () => Promise<T>, attempts = 2): Promise<T> => {
+export const withAuthRetry = async <T>(operation: () => Promise<T>, attempts = 5): Promise<T> => {
   let lastError: unknown;
 
   for (let attempt = 0; attempt < attempts; attempt += 1) {
@@ -27,7 +35,9 @@ export const withAuthRetry = async <T>(operation: () => Promise<T>, attempts = 2
     } catch (error) {
       lastError = error;
       if (!isRetryableAuthError(error) || attempt === attempts - 1) break;
-      await delay(700 * (attempt + 1));
+      // Exponential-ish backoff with jitter: ~400ms, 900ms, 1600ms, 2500ms
+      const wait = 400 * Math.pow(attempt + 1, 1.4) + Math.random() * 200;
+      await delay(wait);
     }
   }
 
