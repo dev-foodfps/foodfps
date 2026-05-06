@@ -367,13 +367,14 @@ const Index = () => {
         setProfileLoaded(true);
         setTutorialChecked(true);
         setTermsChecked(true);
+        if (user) setTermsAccepted(false);
       }, 9000);
     }
 
     return () => {
       if (fallbackTimer) window.clearTimeout(fallbackTimer);
     };
-  }, [loading, checkingStatus, profileLoaded, tutorialChecked, termsChecked]);
+  }, [user, loading, checkingStatus, profileLoaded, tutorialChecked, termsChecked]);
 
   useEffect(() => {
     if (loading) return;
@@ -442,8 +443,7 @@ const Index = () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
-      });
-      window.clearTimeout(timeoutId);
+      }).finally(() => window.clearTimeout(timeoutId));
       const data = await res.json();
       if (res.status === 401 || data.banned) {
         setIpBanned(true);
@@ -481,7 +481,11 @@ const Index = () => {
   const loadUserProfile = async () => {
     if (!user) { setProfileLoaded(true); setTutorialChecked(true); setTermsChecked(true); return; }
     try {
-      const { data } = await supabase.from("profiles").select("username, tutorial_completed, terms_accepted").eq("user_id", user.id).maybeSingle();
+      const { data } = await withTimeout(
+        supabase.from("profiles").select("username, tutorial_completed, terms_accepted").eq("user_id", user.id).maybeSingle(),
+        6000,
+        "User profile"
+      );
       if (data) {
         setUsername(data.username);
         setTermsAccepted(data.terms_accepted || false);
