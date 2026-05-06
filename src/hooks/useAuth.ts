@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { isRetryableAuthError, withAuthRetry } from "@/lib/authErrors";
+import { isRetryableAuthError, withAuthRetry, withTimeout } from "@/lib/authErrors";
 
 export const useAuth = () => {
   const [user, setUser] = useState<User | null>(null);
@@ -17,7 +17,7 @@ export const useAuth = () => {
       }
     );
 
-    withAuthRetry(() => supabase.auth.getSession())
+    withAuthRetry(() => withTimeout(supabase.auth.getSession(), 8000, "Auth session"))
       .then(({ data: { session: nextSession } }) => {
         setSession(nextSession);
         setUser(nextSession?.user ?? null);
