@@ -5,12 +5,20 @@ export const isRetryableAuthError = (error: unknown) => {
     __isAuthError?: boolean;
     name?: string;
     status?: number;
+    message?: string;
   };
 
-  return Boolean(
-    maybeAuthError.__isAuthError &&
-      (maybeAuthError.name === "AuthRetryableFetchError" || maybeAuthError.status === 503)
-  );
+  // Treat any auth fetch failure / 5xx / network error as retryable.
+  if (maybeAuthError.__isAuthError) {
+    if (maybeAuthError.name === "AuthRetryableFetchError") return true;
+    if (typeof maybeAuthError.status === "number" && maybeAuthError.status >= 500) return true;
+    if (maybeAuthError.status === 0) return true;
+  }
+  if (maybeAuthError.name === "AuthRetryableFetchError") return true;
+  if (typeof maybeAuthError.message === "string" && /failed to fetch|networkerror|load failed/i.test(maybeAuthError.message)) {
+    return true;
+  }
+  return false;
 };
 
 export const RETRYABLE_AUTH_MESSAGE =
