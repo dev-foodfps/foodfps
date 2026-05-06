@@ -82,6 +82,7 @@ import { Shield, LogOut, GraduationCap, Crown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { applyRainbowToDocument, removeRainbowFromDocument } from "@/utils/rainbowEffect";
+import { withTimeout } from "@/lib/authErrors";
 
 export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | "og" | "freezetag" | "battleroyale" | "tournament" | "openworld" | null;
 
@@ -358,6 +359,23 @@ const Index = () => {
   }, [gameStatus.adminAbuseEvents]);
 
   useEffect(() => {
+    let fallbackTimer: ReturnType<typeof window.setTimeout> | undefined;
+
+    if (loading || checkingStatus || !profileLoaded || !tutorialChecked || !termsChecked) {
+      fallbackTimer = window.setTimeout(() => {
+        setCheckingStatus(false);
+        setProfileLoaded(true);
+        setTutorialChecked(true);
+        setTermsChecked(true);
+      }, 9000);
+    }
+
+    return () => {
+      if (fallbackTimer) window.clearTimeout(fallbackTimer);
+    };
+  }, [loading, checkingStatus, profileLoaded, tutorialChecked, termsChecked]);
+
+  useEffect(() => {
     if (loading) return;
 
     if (!user) {
@@ -403,7 +421,11 @@ const Index = () => {
 
   const checkWebsiteStatus = async () => {
     try {
-      const { data } = await supabase.from("game_settings").select("*").eq("id", "00000000-0000-0000-0000-000000000001").maybeSingle();
+      const { data } = await withTimeout(
+        supabase.from("game_settings").select("*").eq("id", "00000000-0000-0000-0000-000000000001").maybeSingle(),
+        5000,
+        "Website status"
+      );
       if (data) {
         setWebsiteEnabled(data.website_enabled); setDisabledMessage(data.disabled_message || "");
         setSoloDisabled((data as any).solo_disabled || false); setMultiplayerDisabled((data as any).multiplayer_disabled || false); setBossDisabled((data as any).boss_disabled || false);
@@ -414,10 +436,14 @@ const Index = () => {
   const checkIPBan = async () => {
     try {
       const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 5000);
       const res = await fetch(`https://${projectId}.supabase.co/functions/v1/check-ip-ban`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
       });
+      window.clearTimeout(timeoutId);
       const data = await res.json();
       if (res.status === 401 || data.banned) {
         setIpBanned(true);
