@@ -26,6 +26,23 @@ export const RETRYABLE_AUTH_MESSAGE =
 
 const delay = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
+export const withTimeout = async <T>(operation: PromiseLike<T>, timeoutMs = 8000, label = "Request"): Promise<T> => {
+  let timeoutId: ReturnType<typeof window.setTimeout> | undefined;
+
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<never>((_, reject) => {
+        timeoutId = window.setTimeout(() => {
+          reject(new Error(`${label} timed out`));
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timeoutId) window.clearTimeout(timeoutId);
+  }
+};
+
 export const withAuthRetry = async <T>(operation: () => Promise<T>, attempts = 5): Promise<T> => {
   let lastError: unknown;
 
