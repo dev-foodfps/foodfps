@@ -26,7 +26,7 @@ export const RETRYABLE_AUTH_MESSAGE =
 
 const delay = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
-export const withAuthRetry = async <T>(operation: () => Promise<T>, attempts = 2): Promise<T> => {
+export const withAuthRetry = async <T>(operation: () => Promise<T>, attempts = 5): Promise<T> => {
   let lastError: unknown;
 
   for (let attempt = 0; attempt < attempts; attempt += 1) {
@@ -35,7 +35,9 @@ export const withAuthRetry = async <T>(operation: () => Promise<T>, attempts = 2
     } catch (error) {
       lastError = error;
       if (!isRetryableAuthError(error) || attempt === attempts - 1) break;
-      await delay(700 * (attempt + 1));
+      // Exponential-ish backoff with jitter: ~400ms, 900ms, 1600ms, 2500ms
+      const wait = 400 * Math.pow(attempt + 1, 1.4) + Math.random() * 200;
+      await delay(wait);
     }
   }
 
