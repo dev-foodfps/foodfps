@@ -14,6 +14,9 @@ import { ForgotPasswordModal } from "@/components/game/ForgotPasswordModal";
 
 const DEBUG_PANEL_PASSWORD = import.meta.env.VITE_DEBUG_PANEL_PASSWORD || "";
 const RECAPTCHA_SITE_KEY = "6LfO4tUsAAAAAJMxr8foxpvQ4lLi9T063kQIZxvf";
+const CAPTCHA_ATTEMPT_KEY = "foodfps_auth_attempts";
+const CAPTCHA_WINDOW_MS = 60_000;
+const CAPTCHA_THRESHOLD = 3;
 
 declare global {
   interface Window {
@@ -35,7 +38,7 @@ export const Auth = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    withAuthRetry(() => supabase.auth.getSession())
+    withAuthRetry(() => supabase.auth.getSession(), 2)
       .then(({ data: { session } }) => {
         if (session) navigate("/");
       })
@@ -44,18 +47,37 @@ export const Auth = () => {
       });
   }, [navigate]);
 
-  // Load reCAPTCHA v3 script (invisible, token-on-demand)
-  useEffect(() => {
-    if (authMode !== "regular") return;
+  const getRecentAttempts = () => {
+    const now = Date.now();
+    const attempts = JSON.parse(localStorage.getItem(CAPTCHA_ATTEMPT_KEY) || "[]") as number[];
+    return attempts.filter((timestamp) => now - timestamp < CAPTCHA_WINDOW_MS);
+  };
+
+  const recordAuthAttempt = () => {
+    const attempts = [...getRecentAttempts(), Date.now()];
+    localStorage.setItem(CAPTCHA_ATTEMPT_KEY, JSON.stringify(attempts));
+    return attempts.length;
+  };
+
+  const clearAuthAttempts = () => localStorage.removeItem(CAPTCHA_ATTEMPT_KEY);
+
+  const loadCaptchaScript = () => new Promise<void>((resolve, reject) => {
     const existing = document.querySelector<HTMLScriptElement>('script[data-recaptcha="true"]');
-    if (existing) return;
+    if (existing) {
+      if (window.grecaptcha) resolve();
+      existing.addEventListener("load", () => resolve(), { once: true });
+      existing.addEventListener("error", () => reject(new Error("reCAPTCHA failed to load")), { once: true });
+      return;
+    }
     const script = document.createElement("script");
     script.src = `https://www.google.com/recaptcha/api.js?render=${RECAPTCHA_SITE_KEY}`;
     script.async = true;
     script.defer = true;
     script.dataset.recaptcha = "true";
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("reCAPTCHA failed to load"));
     document.head.appendChild(script);
-  }, [authMode]);
+  });
 
   const getCaptchaToken = async (action: string): Promise<string> => {
     if (!window.grecaptcha) return "";
@@ -101,10 +123,19 @@ export const Auth = () => {
       return;
     }
 
-    if (!captchaBypass) {
+    const shouldVerifyCaptcha = !captchaBypass && recordAuthAttempt() > CAPTCHA_THRESHOLD;
+
+    if (shouldVerifyCaptcha) {
+      try {
+        await loadCaptchaScript();
+      } catch {
+        toast.error("Please wait a minute before trying again.");
+        return;
+      }
+
       const captchaToken = await getCaptchaToken(isLogin ? "login" : "signup");
       if (!captchaToken) {
-        toast.error("reCAPTCHA failed to load. Please refresh and try again.");
+        toast.error("Please wait a minute before trying again.");
         return;
       }
 
@@ -114,11 +145,11 @@ export const Auth = () => {
           { body: { token: captchaToken, action: isLogin ? "login" : "signup" } },
         );
         if (verifyError || !verifyData?.success) {
-          toast.error("reCAPTCHA verification failed");
+          toast.error("Please wait a minute before trying again.");
           return;
         }
       } catch {
-        toast.error("reCAPTCHA verification failed");
+        toast.error("Please wait a minute before trying again.");
         return;
       }
     }
@@ -133,6 +164,7 @@ export const Auth = () => {
           return result;
         });
         if (error) throw error;
+        clearAuthAttempts();
         toast.success("Welcome back!");
         navigate("/");
       } else {
@@ -150,6 +182,7 @@ export const Auth = () => {
           return result;
         });
         if (error) throw error;
+        clearAuthAttempts();
         
         // Sync account to Website B (shooter1.lovable.app)
         if (data.user) {
@@ -317,10 +350,6 @@ export const Auth = () => {
                   minLength={6}
                 />
               </div>
-
-              <p className="text-xs text-muted-foreground text-center">
-                Protected by reCAPTCHA — verification happens automatically.
-              </p>
 
               <Button
                 type="submit"
