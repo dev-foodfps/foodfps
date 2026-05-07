@@ -248,7 +248,11 @@ export const Auth = () => {
 
       // First try to sign in (in case user already exists)
       const { error: signInError } = await withAuthRetry(async () => {
-        const result = await supabase.auth.signInWithPassword({ email, password: tempPassword });
+        const result = await withTimeout(
+          supabase.auth.signInWithPassword({ email, password: tempPassword }),
+          8000,
+          "Class login"
+        );
         if (result.error && isRetryableAuthError(result.error)) throw result.error;
         return result;
       });
@@ -256,14 +260,18 @@ export const Auth = () => {
       if (signInError) {
         // Account doesn't exist, create it
         const { data: signUpData, error: signUpError } = await withAuthRetry(async () => {
-          const result = await supabase.auth.signUp({
-            email,
-            password: tempPassword,
-            options: {
-              data: { username: username.trim(), isClassMember: true, classCode: classCode.toUpperCase() },
-              emailRedirectTo: `${window.location.origin}/`,
-            },
-          });
+          const result = await withTimeout(
+            supabase.auth.signUp({
+              email,
+              password: tempPassword,
+              options: {
+                data: { username: username.trim(), isClassMember: true, classCode: classCode.toUpperCase() },
+                emailRedirectTo: `${window.location.origin}/`,
+              },
+            }),
+            8000,
+            "Class signup"
+          );
           if (result.error && isRetryableAuthError(result.error)) throw result.error;
           return result;
         });
