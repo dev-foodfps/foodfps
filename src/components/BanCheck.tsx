@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Ban } from "lucide-react";
+import { withTimeout } from "@/lib/authErrors";
 
 interface BanCheckProps {
   children: React.ReactNode;
@@ -21,15 +22,19 @@ export const BanCheck = ({ children }: BanCheckProps) => {
 
   const checkBanStatus = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
+      const { data: { session } } = await withTimeout(supabase.auth.getSession(), 3000, "Ban auth check");
+      if (!session?.user) {
         setLoading(false);
         return;
       }
 
-      const { data, error } = await supabase.rpc("get_ban_info", {
-        _user_id: user.id,
-      });
+      const { data, error } = await withTimeout(
+        supabase.rpc("get_ban_info", {
+          _user_id: session.user.id,
+        }),
+        4000,
+        "Ban status"
+      );
 
       if (error) throw error;
 

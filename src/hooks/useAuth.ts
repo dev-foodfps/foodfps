@@ -17,7 +17,7 @@ export const useAuth = () => {
       }
     );
 
-    withAuthRetry(() => withTimeout(supabase.auth.getSession(), 8000, "Auth session"))
+    withAuthRetry(() => withTimeout(supabase.auth.getSession(), 4000, "Auth session"), 2)
       .then(({ data: { session: nextSession } }) => {
         setSession(nextSession);
         setUser(nextSession?.user ?? null);
