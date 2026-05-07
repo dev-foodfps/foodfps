@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { toUserErrorMessage } from "@/lib/errorMessage";
-import { isRetryableAuthError, RETRYABLE_AUTH_MESSAGE, withAuthRetry } from "@/lib/authErrors";
+import { isRetryableAuthError, RETRYABLE_AUTH_MESSAGE, withAuthRetry, withTimeout } from "@/lib/authErrors";
 import { GraduationCap, User, KeyRound } from "lucide-react";
 import { ForgotPasswordModal } from "@/components/game/ForgotPasswordModal";
 
@@ -38,7 +38,7 @@ export const Auth = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    withAuthRetry(() => supabase.auth.getSession(), 2)
+    withAuthRetry(() => withTimeout(supabase.auth.getSession(), 4000, "Auth session"), 2)
       .then(({ data: { session } }) => {
         if (session) navigate("/");
       })
@@ -159,7 +159,11 @@ export const Auth = () => {
       if (isLogin) {
         const email = `${effectiveUsername}@foodfps.game`;
         const { error } = await withAuthRetry(async () => {
-          const result = await supabase.auth.signInWithPassword({ email, password });
+          const result = await withTimeout(
+            supabase.auth.signInWithPassword({ email, password }),
+            8000,
+            "Login"
+          );
           if (result.error && isRetryableAuthError(result.error)) throw result.error;
           return result;
         });
@@ -170,14 +174,18 @@ export const Auth = () => {
       } else {
         const email = `${effectiveUsername}@foodfps.game`;
         const { data, error } = await withAuthRetry(async () => {
-          const result = await supabase.auth.signUp({
-            email,
-            password,
-            options: {
-              data: { username: effectiveUsername },
-              emailRedirectTo: `${window.location.origin}/`,
-            },
-          });
+          const result = await withTimeout(
+            supabase.auth.signUp({
+              email,
+              password,
+              options: {
+                data: { username: effectiveUsername },
+                emailRedirectTo: `${window.location.origin}/`,
+              },
+            }),
+            8000,
+            "Signup"
+          );
           if (result.error && isRetryableAuthError(result.error)) throw result.error;
           return result;
         });
