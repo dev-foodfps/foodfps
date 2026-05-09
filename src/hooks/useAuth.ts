@@ -3,42 +3,67 @@ import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { isRetryableAuthError, withAuthRetry, withTimeout } from "@/lib/authErrors";
 
+type AuthSnapshot = {
+  user: User | null;
+  session: Session | null;
+  loading: boolean;
+};
+
+let authSnapshot: AuthSnapshot = { user: null, session: null, loading: true };
+let authStarted = false;
+const authListeners = new Set<(snapshot: AuthSnapshot) => void>();
+
+const updateAuthSnapshot = (next: AuthSnapshot) => {
+  authSnapshot = next;
+  authListeners.forEach((listener) => listener(authSnapshot));
+};
+
+const startAuthOnce = () => {
+  if (authStarted) return;
+  authStarted = true;
+
+  const { data: { subscription } } = supabase.auth.onAuthStateChange(
+    (_event, nextSession) => {
+      updateAuthSnapshot({
+        session: nextSession,
+        user: nextSession?.user ?? null,
+        loading: false,
+      });
+    }
+  );
+
+  withAuthRetry(() => withTimeout(supabase.auth.getSession(), 3500, "Auth session"), 1)
+    .then(({ data: { session: nextSession } }) => {
+      updateAuthSnapshot({
+        session: nextSession,
+        user: nextSession?.user ?? null,
+        loading: false,
+      });
+    })
+    .catch((error) => {
+      if (!isRetryableAuthError(error)) {
+        console.error("Failed to load auth session:", error);
+      }
+      updateAuthSnapshot({ session: null, user: null, loading: false });
+    });
+
+  window.addEventListener("beforeunload", () => subscription.unsubscribe(), { once: true });
+};
+
 export const useAuth = () => {
-  const [user, setUser] = useState<User | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [snapshot, setSnapshot] = useState<AuthSnapshot>(authSnapshot);
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, nextSession) => {
-        setSession(nextSession);
-        setUser(nextSession?.user ?? null);
-        setLoading(false);
-      }
-    );
-
-    withAuthRetry(() => withTimeout(supabase.auth.getSession(), 4000, "Auth session"), 2)
-      .then(({ data: { session: nextSession } }) => {
-        setSession(nextSession);
-        setUser(nextSession?.user ?? null);
-      })
-      .catch((error) => {
-        if (!isRetryableAuthError(error)) {
-          console.error("Failed to load auth session:", error);
-        }
-        setSession(null);
-        setUser(null);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-
-    return () => subscription.unsubscribe();
+    startAuthOnce();
+    const listener = (nextSnapshot: AuthSnapshot) => setSnapshot(nextSnapshot);
+    authListeners.add(listener);
+    setSnapshot(authSnapshot);
+    return () => { authListeners.delete(listener); };
   }, []);
 
   const isGuest = () => {
-    return !user && localStorage.getItem("play_as_guest") === "true";
+    return !snapshot.user && localStorage.getItem("play_as_guest") === "true";
   };
 
-  return { user, session, loading, isGuest: isGuest() };
+  return { user: snapshot.user, session: snapshot.session, loading: snapshot.loading, isGuest: isGuest() };
 };
