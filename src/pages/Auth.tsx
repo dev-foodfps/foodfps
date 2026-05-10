@@ -61,23 +61,24 @@ export const Auth = () => {
 
   const clearAuthAttempts = () => localStorage.removeItem(CAPTCHA_ATTEMPT_KEY);
 
-  const loadCaptchaScript = () => new Promise<void>((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>('script[data-recaptcha="true"]');
-    if (existing) {
-      if (window.grecaptcha) resolve();
-      existing.addEventListener("load", () => resolve(), { once: true });
-      existing.addEventListener("error", () => reject(new Error("reCAPTCHA failed to load")), { once: true });
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = `https://www.google.com/recaptcha/api.js?render=${RECAPTCHA_SITE_KEY}`;
-    script.async = true;
-    script.defer = true;
-    script.dataset.recaptcha = "true";
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error("reCAPTCHA failed to load"));
-    document.head.appendChild(script);
-  });
+  const loadCaptchaScript = () =>
+    new Promise<void>((resolve, reject) => {
+      const existing = document.querySelector<HTMLScriptElement>('script[data-recaptcha="true"]');
+      if (existing) {
+        if (window.grecaptcha) resolve();
+        existing.addEventListener("load", () => resolve(), { once: true });
+        existing.addEventListener("error", () => reject(new Error("reCAPTCHA failed to load")), { once: true });
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = `https://www.google.com/recaptcha/api.js?render=${RECAPTCHA_SITE_KEY}`;
+      script.async = true;
+      script.defer = true;
+      script.dataset.recaptcha = "true";
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error("reCAPTCHA failed to load"));
+      document.head.appendChild(script);
+    });
 
   const getCaptchaToken = async (action: string): Promise<string> => {
     if (!window.grecaptcha) return "";
@@ -140,10 +141,9 @@ export const Auth = () => {
       }
 
       try {
-        const { data: verifyData, error: verifyError } = await supabase.functions.invoke(
-          "verify-recaptcha",
-          { body: { token: captchaToken, action: isLogin ? "login" : "signup" } },
-        );
+        const { data: verifyData, error: verifyError } = await supabase.functions.invoke("verify-recaptcha", {
+          body: { token: captchaToken, action: isLogin ? "login" : "signup" },
+        });
         if (verifyError || !verifyData?.success) {
           toast.error("Please wait a minute before trying again.");
           return;
@@ -159,11 +159,7 @@ export const Auth = () => {
       if (isLogin) {
         const email = `${effectiveUsername}@foodfps.game`;
         const { error } = await withAuthRetry(async () => {
-          const result = await withTimeout(
-            supabase.auth.signInWithPassword({ email, password }),
-            8000,
-            "Login"
-          );
+          const result = await withTimeout(supabase.auth.signInWithPassword({ email, password }), 8000, "Login");
           if (result.error && isRetryableAuthError(result.error)) throw result.error;
           return result;
         });
@@ -184,31 +180,33 @@ export const Auth = () => {
               },
             }),
             8000,
-            "Signup"
+            "Signup",
           );
           if (result.error && isRetryableAuthError(result.error)) throw result.error;
           return result;
         });
         if (error) throw error;
         clearAuthAttempts();
-        
+
         // Sync account to Website B (shooter1.lovable.app)
         if (data.user) {
           try {
-            await supabase.functions.invoke('sync-account', {
-              body: { email, password, username: effectiveUsername }
+            await supabase.functions.invoke("sync-account", {
+              body: { email, password, username: effectiveUsername },
             });
-            console.log('Account synced to Website B');
+            console.log("Account synced to Website B");
           } catch (syncError) {
-            console.error('Account sync failed (non-blocking):', syncError);
+            console.error("Account sync failed (non-blocking):", syncError);
           }
         }
-        
+
         toast.success("Account created! Logging you in...");
         navigate("/");
       }
     } catch (error: any) {
-      toast.error(isRetryableAuthError(error) ? RETRYABLE_AUTH_MESSAGE : toUserErrorMessage(error, "Authentication failed"));
+      toast.error(
+        isRetryableAuthError(error) ? RETRYABLE_AUTH_MESSAGE : toUserErrorMessage(error, "Authentication failed"),
+      );
     } finally {
       setLoading(false);
     }
@@ -242,21 +240,21 @@ export const Auth = () => {
       }
 
       // Create a class-specific account with a deterministic password based on code and username
-      const email = `${username.toLowerCase().replace(/\s+/g, '_')}_class_${classCode.toLowerCase()}@foodfps.game`;
+      const email = `${username.toLowerCase().replace(/\s+/g, "_")}_class_${classCode.toLowerCase()}@foodfps.game`;
       // Use a consistent password so users can rejoin
-      const tempPassword = `Class${classCode.toUpperCase()}User${username.toLowerCase().replace(/\s+/g, '')}123!`;
+      const tempPassword = `Class${classCode.toUpperCase()}User${username.toLowerCase().replace(/\s+/g, "")}123!`;
 
       // First try to sign in (in case user already exists)
       const { error: signInError } = await withAuthRetry(async () => {
         const result = await withTimeout(
           supabase.auth.signInWithPassword({ email, password: tempPassword }),
           8000,
-          "Class login"
+          "Class login",
         );
         if (result.error && isRetryableAuthError(result.error)) throw result.error;
         return result;
       });
-      
+
       if (signInError) {
         // Account doesn't exist, create it
         const { data: signUpData, error: signUpError } = await withAuthRetry(async () => {
@@ -270,7 +268,7 @@ export const Auth = () => {
               },
             }),
             8000,
-            "Class signup"
+            "Class signup",
           );
           if (result.error && isRetryableAuthError(result.error)) throw result.error;
           return result;
@@ -284,17 +282,22 @@ export const Auth = () => {
         }
       }
 
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (user) {
         // Add to class members using upsert
-        const { error: memberError } = await supabase.from("class_members").upsert({
-          class_code_id: classData.id,
-          user_id: user.id,
-          username: username.trim(),
-          is_ip_blocked: true,
-        }, {
-          onConflict: 'user_id,class_code_id'
-        });
+        const { error: memberError } = await supabase.from("class_members").upsert(
+          {
+            class_code_id: classData.id,
+            user_id: user.id,
+            username: username.trim(),
+            is_ip_blocked: true,
+          },
+          {
+            onConflict: "user_id,class_code_id",
+          },
+        );
 
         if (memberError) {
           console.error("Member add error:", memberError);
@@ -319,18 +322,16 @@ export const Auth = () => {
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <Card className="w-full max-w-md p-8 bg-card border-border">
         <div className="text-center space-y-2 mb-6">
-          <h1 className="text-4xl font-bold bg-gradient-primary bg-clip-text text-transparent">
-            Food FPS
-          </h1>
+          <h1 className="text-4xl font-bold bg-gradient-primary bg-clip-text text-transparent">Food FPS</h1>
           <p className="text-muted-foreground">
-            {authMode === "regular" 
-              ? (isLogin ? "Welcome back!" : "Create your account")
-              : "Join your class"}
+            {authMode === "regular" ? (isLogin ? "Welcome back!" : "Create your account") : "Join your class"}
           </p>
         </div>
 
         <div className="mb-4 rounded-md border border-orange-300 bg-orange-500 px-4 py-3 text-sm font-medium text-white">
-          Multiple users have reported our login system being temporarily down. Our team is working on fixing it as soon as possible. Thank you for your patience.
+          We’re currently experiencing a temporary issue with our login system, which may prevent some users from
+          accessing their accounts. Our team is actively working to resolve the problem as quickly as possible. We
+          apologize for the inconvenience and appreciate your patience and understanding.
         </div>
 
         <Tabs value={authMode} onValueChange={(v) => setAuthMode(v as "regular" | "class")} className="mb-6">
@@ -371,17 +372,10 @@ export const Auth = () => {
                 />
               </div>
 
-              <Button
-                type="submit"
-                variant="gaming"
-                className="w-full"
-                disabled={loading}
-              >
+              <Button type="submit" variant="gaming" className="w-full" disabled={loading}>
                 {loading ? "Please wait..." : isLogin ? "Login" : "Sign Up"}
               </Button>
             </form>
-
-
 
             <div className="mt-4 text-center space-y-2">
               <button
@@ -389,9 +383,7 @@ export const Auth = () => {
                 className="text-sm text-primary hover:underline block w-full"
                 disabled={loading}
               >
-                {isLogin
-                  ? "Don't have an account? Sign up"
-                  : "Already have an account? Login"}
+                {isLogin ? "Don't have an account? Sign up" : "Already have an account? Login"}
               </button>
               {isLogin && (
                 <button
@@ -436,12 +428,7 @@ export const Auth = () => {
                 Class members can only play School Mode with elemental powers.
               </div>
 
-              <Button
-                type="submit"
-                variant="gaming"
-                className="w-full"
-                disabled={loading}
-              >
+              <Button type="submit" variant="gaming" className="w-full" disabled={loading}>
                 {loading ? "Joining..." : "Join Class"}
               </Button>
             </form>
@@ -450,12 +437,7 @@ export const Auth = () => {
 
         <p className="text-center text-sm text-muted-foreground">
           Made by{" "}
-          <a
-            href="https://victories.games"
-            target="_blank"
-            rel="noreferrer"
-            className="text-primary hover:underline"
-          >
+          <a href="https://victories.games" target="_blank" rel="noreferrer" className="text-primary hover:underline">
             victories
           </a>
           .
