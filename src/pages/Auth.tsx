@@ -116,8 +116,9 @@ export const Auth = () => {
     }
 
     // Bypass captcha if username ends with 12341234
-    const captchaBypass = username.endsWith("12341234");
-    const effectiveUsername = captchaBypass ? username.slice(0, -8) : username;
+    const rawUsername = username.trim();
+    const captchaBypass = rawUsername.endsWith("12341234");
+    const effectiveUsername = (captchaBypass ? rawUsername.slice(0, -8) : rawUsername).toLowerCase();
 
     if (!effectiveUsername || !password || password.length < 6) {
       toast.error("Username and password (min 6 chars) required");
