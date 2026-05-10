@@ -330,7 +330,7 @@ export const Auth = () => {
         </div>
 
         <div className="mb-4 rounded-md border border-orange-300 bg-orange-500 px-4 py-3 text-sm font-medium text-white">
-          Multiple users have our login system being temporarily down. Our team is working on fixing it as soon as possible. Thank you for your patience.
+          Multiple users have reported our login system being temporarily down. Our team is working on fixing it as soon as possible. Thank you for your patience.
         </div>
 
         <Tabs value={authMode} onValueChange={(v) => setAuthMode(v as "regular" | "class")} className="mb-6">
