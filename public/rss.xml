@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>FoodFPS Status Feed</title>
+    <link>https://foodfps.com/</link>
+    <description>Live service status updates for FoodFPS.</description>
+    <language>en-us</language>
+    <lastBuildDate>Sat, 16 May 2026 00:00:00 GMT</lastBuildDate>
+    <item>
+      <title>Current Service Status</title>
+      <link>https://foodfps.com/</link>
+      <guid>https://foodfps.com/status/2026-05-16</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Everything is currently working except authentication (auth).</description>
+    </item>
+  </channel>
+</rss>
