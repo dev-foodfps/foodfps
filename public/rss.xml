@@ -1,17 +1,255 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
   <channel>
-    <title>FoodFPS Status Feed</title>
+    <title>FoodFPS Full Site Feed</title>
     <link>https://foodfps.com/</link>
-    <description>Live service status updates for FoodFPS.</description>
+    <description>Complete list of FoodFPS pages and sections. Everything is currently working except authentication (login/logout).</description>
     <language>en-us</language>
     <lastBuildDate>Sat, 16 May 2026 00:00:00 GMT</lastBuildDate>
     <item>
-      <title>Current Service Status</title>
+      <title>Service Status</title>
       <link>https://foodfps.com/</link>
-      <guid>https://foodfps.com/status/2026-05-16</guid>
+      <guid>https://foodfps.com/status/2026-05-16-full-site</guid>
       <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
-      <description>Everything is currently working except authentication (auth).</description>
+      <description>Everything is currently working except authentication (login/logout).</description>
+    </item>
+    <item>
+      <title>Page: /</title>
+      <link>https://foodfps.com/</link>
+      <guid>https://foodfps.com/</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /auth</title>
+      <link>https://foodfps.com/auth</link>
+      <guid>https://foodfps.com/auth</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /hacks</title>
+      <link>https://foodfps.com/hacks</link>
+      <guid>https://foodfps.com/hacks</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /about</title>
+      <link>https://foodfps.com/about</link>
+      <guid>https://foodfps.com/about</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /rules</title>
+      <link>https://foodfps.com/rules</link>
+      <guid>https://foodfps.com/rules</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /ownerpage</title>
+      <link>https://foodfps.com/ownerpage</link>
+      <guid>https://foodfps.com/ownerpage</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /userishackingorbanned</title>
+      <link>https://foodfps.com/userishackingorbanned</link>
+      <guid>https://foodfps.com/userishackingorbanned</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /privatestuffpasswordsandmore</title>
+      <link>https://foodfps.com/privatestuffpasswordsandmore</link>
+      <guid>https://foodfps.com/privatestuffpasswordsandmore</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?tab=play</title>
+      <link>https://foodfps.com/?tab=play</link>
+      <guid>https://foodfps.com/?tab=play</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?tab=leaderboard</title>
+      <link>https://foodfps.com/?tab=leaderboard</link>
+      <guid>https://foodfps.com/?tab=leaderboard</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?tab=shop</title>
+      <link>https://foodfps.com/?tab=shop</link>
+      <guid>https://foodfps.com/?tab=shop</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?tab=updates</title>
+      <link>https://foodfps.com/?tab=updates</link>
+      <guid>https://foodfps.com/?tab=updates</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?mode=ranked</title>
+      <link>https://foodfps.com/?mode=ranked</link>
+      <guid>https://foodfps.com/?mode=ranked</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?mode=arena-deathmatch</title>
+      <link>https://foodfps.com/?mode=arena-deathmatch</link>
+      <guid>https://foodfps.com/?mode=arena-deathmatch</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?mode=capture-the-flag</title>
+      <link>https://foodfps.com/?mode=capture-the-flag</link>
+      <guid>https://foodfps.com/?mode=capture-the-flag</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?mode=king-of-the-hill</title>
+      <link>https://foodfps.com/?mode=king-of-the-hill</link>
+      <guid>https://foodfps.com/?mode=king-of-the-hill</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?mode=gun-game</title>
+      <link>https://foodfps.com/?mode=gun-game</link>
+      <guid>https://foodfps.com/?mode=gun-game</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?mode=last-man-standing</title>
+      <link>https://foodfps.com/?mode=last-man-standing</link>
+      <guid>https://foodfps.com/?mode=last-man-standing</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?mode=survival</title>
+      <link>https://foodfps.com/?mode=survival</link>
+      <guid>https://foodfps.com/?mode=survival</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?mode=zombie</title>
+      <link>https://foodfps.com/?mode=zombie</link>
+      <guid>https://foodfps.com/?mode=zombie</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?mode=infection</title>
+      <link>https://foodfps.com/?mode=infection</link>
+      <guid>https://foodfps.com/?mode=infection</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?mode=dodgeball</title>
+      <link>https://foodfps.com/?mode=dodgeball</link>
+      <guid>https://foodfps.com/?mode=dodgeball</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?mode=school</title>
+      <link>https://foodfps.com/?mode=school</link>
+      <guid>https://foodfps.com/?mode=school</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?mode=you-vs-me</title>
+      <link>https://foodfps.com/?mode=you-vs-me</link>
+      <guid>https://foodfps.com/?mode=you-vs-me</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?mode=protect-the-vip</title>
+      <link>https://foodfps.com/?mode=protect-the-vip</link>
+      <guid>https://foodfps.com/?mode=protect-the-vip</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?section=global-chat</title>
+      <link>https://foodfps.com/?section=global-chat</link>
+      <guid>https://foodfps.com/?section=global-chat</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?section=social-feed</title>
+      <link>https://foodfps.com/?section=social-feed</link>
+      <guid>https://foodfps.com/?section=social-feed</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?section=daily-rewards</title>
+      <link>https://foodfps.com/?section=daily-rewards</link>
+      <guid>https://foodfps.com/?section=daily-rewards</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?section=inventory</title>
+      <link>https://foodfps.com/?section=inventory</link>
+      <guid>https://foodfps.com/?section=inventory</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /?section=food-pass</title>
+      <link>https://foodfps.com/?section=food-pass</link>
+      <guid>https://foodfps.com/?section=food-pass</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /sitemap.xml</title>
+      <link>https://foodfps.com/sitemap.xml</link>
+      <guid>https://foodfps.com/sitemap.xml</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /robots.txt</title>
+      <link>https://foodfps.com/robots.txt</link>
+      <guid>https://foodfps.com/robots.txt</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /BingSiteAuth.xml</title>
+      <link>https://foodfps.com/BingSiteAuth.xml</link>
+      <guid>https://foodfps.com/BingSiteAuth.xml</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
+    </item>
+    <item>
+      <title>Page: /favicon.ico</title>
+      <link>https://foodfps.com/favicon.ico</link>
+      <guid>https://foodfps.com/favicon.ico</guid>
+      <pubDate>Sat, 16 May 2026 00:00:00 GMT</pubDate>
+      <description>Listed in the complete FoodFPS website feed.</description>
     </item>
   </channel>
 </rss>
