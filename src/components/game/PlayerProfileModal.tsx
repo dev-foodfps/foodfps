@@ -14,8 +14,8 @@ import { toast } from "sonner";
 interface PlayerProfileModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  userId?: string;  // Optional: if provided, view another user's profile
-  viewOnly?: boolean; // If true, hide edit controls
+  userId?: string;
+  viewOnly?: boolean;
 }
 
 interface ProfileData {
@@ -34,7 +34,12 @@ const RANK_COLORS: Record<string, string> = {
   pro: "text-purple-500",
 };
 
-export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = false }: PlayerProfileModalProps) => {
+export const PlayerProfileModal = ({
+  open,
+  onOpenChange,
+  userId,
+  viewOnly = false,
+}: PlayerProfileModalProps) => {
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [bio, setBio] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -43,9 +48,7 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
 
   const [offending, setOffending] = useState(false);
   const [viewerUserId, setViewerUserId] = useState<string | null>(null);
-  const [canOffend, setCanOffend] = useState(false);
-  const [offendBanHours, setOffendBanHours] = useState("24");
-  const [offendReason, setOffendReason] = useState("Offend threshold reached from leaderboard profile.");
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -57,12 +60,17 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
 
   const loadProfile = async () => {
     setLoading(true);
+
     try {
       let targetUserId = userId;
-      
+
       if (!targetUserId) {
-        const { data: { user } } = await supabase.auth.getUser();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+
         if (!user) return;
+
         targetUserId = user.id;
       }
 
@@ -85,6 +93,7 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+
     if (!file) return;
 
     if (file.size > 2 * 1024 * 1024) {
@@ -98,28 +107,29 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
     }
 
     setUploading(true);
+
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
       if (!user) return;
 
       const fileExt = file.name.split(".").pop();
       const fileName = `${user.id}/avatar.${fileExt}`;
 
-      // Upload to storage
       const { error: uploadError } = await supabase.storage
         .from("avatars")
         .upload(fileName, file, { upsert: true });
 
       if (uploadError) throw uploadError;
 
-      // Get public URL
       const { data: urlData } = supabase.storage
         .from("avatars")
         .getPublicUrl(fileName);
 
       const avatarUrl = urlData.publicUrl + `?t=${Date.now()}`;
 
-      // Update profile
       const { error: updateError } = await supabase
         .from("profiles")
         .update({ avatar_url: avatarUrl })
@@ -127,7 +137,10 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
 
       if (updateError) throw updateError;
 
-      setProfile(prev => prev ? { ...prev, avatar_url: avatarUrl } : null);
+      setProfile((prev) =>
+        prev ? { ...prev, avatar_url: avatarUrl } : null
+      );
+
       toast.success("Avatar updated!");
     } catch (error) {
       console.error("Error uploading avatar:", error);
@@ -139,8 +152,12 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
 
   const saveBio = async () => {
     setSaving(true);
+
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
       if (!user) return;
 
       const { error } = await supabase
@@ -150,7 +167,10 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
 
       if (error) throw error;
 
-      setProfile(prev => prev ? { ...prev, bio: bio.trim() || null } : null);
+      setProfile((prev) =>
+        prev ? { ...prev, bio: bio.trim() || null } : null
+      );
+
       toast.success("Bio saved!");
     } catch (error) {
       console.error("Error saving bio:", error);
@@ -160,47 +180,24 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
     }
   };
 
-
-
   const loadViewerUser = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      setViewerUserId(null);
-      setCanOffend(false);
-      return;
-    }
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
-    setViewerUserId(user.id);
-
-    const { data: roleData, error: roleError } = await supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", user.id)
-      .in("role", ["moderator", "admin", "owner"]);
-
-    if (roleError) {
-      console.error("Error loading offend permissions:", roleError);
-      setCanOffend(false);
-      return;
-    }
-
-    setCanOffend((roleData?.length || 0) > 0);
+    setViewerUserId(user?.id || null);
   };
 
   const handleOffend = async () => {
     if (!userId || !viewerUserId) return;
-    if (!canOffend) {
-      toast.error("Only moderators and higher can offend players.");
-      return;
-    }
+
     if (userId === viewerUserId) {
       toast.error("You can't offend yourself.");
       return;
     }
-    const parsedHours = Math.max(1, parseInt(offendBanHours, 10) || 24);
-    const banReason = offendReason.trim() || "Offend threshold reached from leaderboard profile.";
 
     setOffending(true);
+
     try {
       const { data: existingWarning } = await supabase
         .from("chat_warnings")
@@ -208,33 +205,40 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
         .eq("user_id", userId)
         .maybeSingle();
 
-      const nextWarningCount = (existingWarning?.warning_count || 0) + 1;
+      const nextWarningCount =
+        (existingWarning?.warning_count || 0) + 1;
 
       const { error: warningError } = await supabase
         .from("chat_warnings")
-        .upsert({
-          user_id: userId,
-          warning_count: nextWarningCount,
-          is_chat_banned: nextWarningCount >= 2,
-          last_warning_at: new Date().toISOString(),
-        }, { onConflict: "user_id" });
+        .upsert(
+          {
+            user_id: userId,
+            warning_count: nextWarningCount,
+            is_chat_banned: nextWarningCount >= 2,
+            last_warning_at: new Date().toISOString(),
+          },
+          { onConflict: "user_id" }
+        );
 
       if (warningError) throw warningError;
 
       if (nextWarningCount >= 2) {
         const expiresAt = new Date();
-        expiresAt.setTime(expiresAt.getTime() + parsedHours * 60 * 60 * 1000);
+        expiresAt.setFullYear(expiresAt.getFullYear() + 10);
 
-        const { error: banError } = await supabase.from("bans").insert({
-          user_id: userId,
-          banned_by: viewerUserId,
-          hours: parsedHours,
-          expires_at: expiresAt.toISOString(),
-          reason: banReason,
-        });
+        const { error: banError } = await supabase
+          .from("bans")
+          .insert({
+            user_id: userId,
+            banned_by: viewerUserId,
+            expires_at: expiresAt.toISOString(),
+            reason:
+              "Banned after receiving 2 player offends from leaderboard profile.",
+          });
 
         if (banError) throw banError;
-        toast.success(`Player received 2 offends and was banned for ${parsedHours}h.`);
+
+        toast.success("Player received 2 offends and was banned.");
       } else {
         toast.success(`Offend recorded (${nextWarningCount}/2).`);
       }
@@ -249,13 +253,26 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
   const getRankDisplay = () => {
     if (!profile?.ranked_rank || !profile?.ranked_tier) return null;
 
-    const rankName = profile.ranked_rank.charAt(0).toUpperCase() + profile.ranked_rank.slice(1);
-    const tierDisplay = profile.ranked_rank === "pro" ? "" : ` ${["I", "II", "III", "IV", "V"][profile.ranked_tier - 1] || profile.ranked_tier}`;
-    
+    const rankName =
+      profile.ranked_rank.charAt(0).toUpperCase() +
+      profile.ranked_rank.slice(1);
+
+    const tierDisplay =
+      profile.ranked_rank === "pro"
+        ? ""
+        : ` ${
+            ["I", "II", "III", "IV", "V"][
+              profile.ranked_tier - 1
+            ] || profile.ranked_tier
+          }`;
+
     return (
-      <Badge className={`${RANK_COLORS[profile.ranked_rank]} bg-transparent border`}>
+      <Badge
+        className={`${RANK_COLORS[profile.ranked_rank]} bg-transparent border`}
+      >
         <Medal className="w-3 h-3 mr-1" />
-        {rankName}{tierDisplay}
+        {rankName}
+        {tierDisplay}
       </Badge>
     );
   };
@@ -276,15 +293,16 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
           </div>
         ) : profile ? (
           <div className="space-y-6">
-            {/* Avatar Section */}
             <div className="flex flex-col items-center gap-4">
               <div className="relative">
                 <Avatar className="w-24 h-24 border-4 border-primary">
                   <AvatarImage src={profile.avatar_url || undefined} />
+
                   <AvatarFallback className="text-2xl bg-gradient-to-br from-orange-400 to-red-400 text-white">
                     {profile.username.charAt(0).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
+
                 {!viewOnly && (
                   <Button
                     size="icon"
@@ -300,6 +318,7 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
                     )}
                   </Button>
                 )}
+
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -315,59 +334,55 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
               </div>
             </div>
 
-            {/* Stats Cards */}
             <div className="grid grid-cols-2 gap-3">
               <Card className="p-3 text-center">
                 <Trophy className="w-5 h-5 mx-auto mb-1 text-yellow-500" />
-                <p className="text-lg font-bold">{profile.total_score.toLocaleString()}</p>
-                <p className="text-xs text-muted-foreground">Total Score</p>
+
+                <p className="text-lg font-bold">
+                  {profile.total_score.toLocaleString()}
+                </p>
+
+                <p className="text-xs text-muted-foreground">
+                  Total Score
+                </p>
               </Card>
+
               <Card className="p-3 text-center">
                 <Swords className="w-5 h-5 mx-auto mb-1 text-red-500" />
-                <p className="text-lg font-bold">{profile.ranked_rank ? "Ranked" : "Unranked"}</p>
+
+                <p className="text-lg font-bold">
+                  {profile.ranked_rank ? "Ranked" : "Unranked"}
+                </p>
+
                 <p className="text-xs text-muted-foreground">Status</p>
               </Card>
             </div>
 
-
             {viewOnly && userId && (
-              <div className="space-y-2 p-3 border rounded-lg">
-                <Label>Ban hours after 2 offends</Label>
-                <Input
-                  type="number"
-                  min={1}
-                  value={offendBanHours}
-                  onChange={(e) => setOffendBanHours(e.target.value)}
-                  placeholder="24"
-                />
-                <Label>Ban reason after 2 offends</Label>
-                <Input
-                  value={offendReason}
-                  onChange={(e) => setOffendReason(e.target.value)}
-                  placeholder="Reason for auto-ban"
-                  maxLength={200}
-                />
-                <Button
-                  variant="destructive"
-                  className="w-full"
-                  onClick={handleOffend}
-                  disabled={offending || !viewerUserId || userId === viewerUserId || !canOffend}
-                >
-                  {offending ? (
-                    <div className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full" />
-                  ) : (
-                    <>
-                      <ShieldAlert className="w-4 h-4 mr-2" />
-                      Offend Player
-                    </>
-                  )}
-                </Button>
-              </div>
+              <Button
+                variant="destructive"
+                className="w-full"
+                onClick={handleOffend}
+                disabled={
+                  offending ||
+                  !viewerUserId ||
+                  userId === viewerUserId
+                }
+              >
+                {offending ? (
+                  <div className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full" />
+                ) : (
+                  <>
+                    <ShieldAlert className="w-4 h-4 mr-2" />
+                    Offend Player
+                  </>
+                )}
+              </Button>
             )}
 
-            {/* Bio Section */}
             <div className="space-y-2">
               <Label>Bio</Label>
+
               {viewOnly ? (
                 <p className="text-sm text-muted-foreground p-3 bg-muted rounded-lg min-h-[80px]">
                   {profile.bio || "No bio set"}
@@ -381,9 +396,17 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
                     rows={3}
                     maxLength={200}
                   />
+
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground">{bio.length}/200</span>
-                    <Button size="sm" onClick={saveBio} disabled={saving}>
+                    <span className="text-xs text-muted-foreground">
+                      {bio.length}/200
+                    </span>
+
+                    <Button
+                      size="sm"
+                      onClick={saveBio}
+                      disabled={saving}
+                    >
                       {saving ? (
                         <>
                           <div className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full mr-2" />
@@ -402,7 +425,9 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
             </div>
           </div>
         ) : (
-          <p className="text-center text-muted-foreground">Failed to load profile</p>
+          <p className="text-center text-muted-foreground">
+            Failed to load profile
+          </p>
         )}
       </DialogContent>
     </Dialog>

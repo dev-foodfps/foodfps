@@ -114,7 +114,7 @@ const HALL_OF_FAME = [
   },
   {
     name: "noodlenibbler1000",
-    bio: "Tester",
+    bio: "Weapon creator",
     owner: true,
   },
   {
@@ -462,32 +462,10 @@ export const GameHub = ({
               locked={isLocked("mystery_box", userRole)}
             />
           )}
-          {onShowEggShop && (
-            <SmallButton
-              icon={Package}
-              label="Eggs"
-              onClick={onShowEggShop}
-            />
-          )}
-          {onShowPetInventory && (
-            <SmallButton
-              icon={Backpack}
-              label="Pets"
-              onClick={onShowPetInventory}
-            />
-          )}
-          {onShowQuests && (
-            <SmallButton
-              icon={ScrollText}
-              label="Quests"
-              onClick={onShowQuests}
-            />
-          )}
-          <SmallButton
-            icon={Award}
-            label="Hall of Fame"
-            onClick={() => setShowHallOfFame(true)}
-          />
+          {onShowEggShop && <SmallButton icon={Package} label="Eggs" onClick={onShowEggShop} />}
+          {onShowPetInventory && <SmallButton icon={Backpack} label="Pets" onClick={onShowPetInventory} />}
+          {onShowQuests && <SmallButton icon={ScrollText} label="Quests" onClick={onShowQuests} />}
+          <SmallButton icon={Award} label="Hall of Fame" onClick={() => setShowHallOfFame(true)} />
           {(isBetaTester || isModerator || isAdmin || isOwner) && (
             <SmallButton
               icon={FlaskConical}
