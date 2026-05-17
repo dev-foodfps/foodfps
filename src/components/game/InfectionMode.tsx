@@ -452,7 +452,7 @@ export const InfectionMode = ({ username, onBack, adminAbuseEvents = [], touchsc
         if (time - lastSpawn > 3) { lastSpawn = time; for (let i = 0; i < 3; i++) spawnInfected(false); infectedCount += 3; setInfected(infectedCount); }
       }
 
-      // ==================== DRAW ====================
+      // DRAW
       ctx.clearRect(0, 0, W, H);
 
       // Dark green toxic background

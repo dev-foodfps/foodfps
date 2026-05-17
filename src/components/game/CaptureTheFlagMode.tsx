@@ -444,7 +444,7 @@ export const CaptureTheFlagMode = ({ username, onBack, adminAbuseEvents = [], to
         if (p.life <= 0) particles.splice(i, 1);
       }
 
-      // ==================== DRAW ====================
+      // DRAW
       ctx.clearRect(0, 0, W, H);
 
       // Two-tone background: blue left, red right

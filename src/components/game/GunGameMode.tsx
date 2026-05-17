@@ -224,7 +224,7 @@ export const GunGameMode = ({ username, onBack, adminAbuseEvents = [], touchscre
 
       for (let i = particles.length - 1; i >= 0; i--) { const p = particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.98; p.vy *= 0.98; p.life -= dt; if (p.life <= 0) particles.splice(i, 1); }
 
-      // ==================== DRAW ====================
+      // DRAW
       ctx.clearRect(0, 0, W, H);
       // Purple/pink themed background
       ctx.fillStyle = "#100818"; ctx.fillRect(0, 0, W, H);

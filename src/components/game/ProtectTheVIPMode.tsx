@@ -274,7 +274,7 @@ export const ProtectTheVIPMode = ({ username, onBack, adminAbuseEvents = [], tou
 
       for (let i = particles.length - 1; i >= 0; i--) { const p = particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.98; p.vy *= 0.98; p.life -= dt; if (p.life <= 0) particles.splice(i, 1); }
 
-      // ==================== DRAW ====================
+      // DRAW
       ctx.clearRect(0, 0, W, H);
       ctx.fillStyle = "#0a0808"; ctx.fillRect(0, 0, W, H);
       ctx.save(); ctx.globalAlpha = 0.05; ctx.strokeStyle = "#FFD700";
