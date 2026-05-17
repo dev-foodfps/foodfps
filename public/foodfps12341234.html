@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FoodFPS — Demolition Bot</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#09030d;color:#fff;font-family:'Courier New',monospace;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:28px 14px;gap:18px}
+h1{color:#ef4444;font-size:1.5rem;text-align:center;letter-spacing:1px}
+h1 span{color:#f97316}
+.sub{color:#666;font-size:.8rem;text-align:center;margin-top:-10px}
+.card{background:rgba(239,68,68,.06);border:1px solid rgba(239,68,68,.3);border-radius:12px;padding:18px 20px;width:100%;max-width:640px}
+.card h2{color:#ef4444;font-size:.85rem;margin-bottom:12px;text-transform:uppercase;letter-spacing:1px}
+a.bm{display:block;background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;text-decoration:none;text-align:center;padding:13px 18px;border-radius:8px;font-weight:bold;font-size:1rem;cursor:grab;border:none;transition:opacity .2s}
+a.bm:hover{opacity:.82}
+.hint{color:#555;font-size:.75rem;text-align:center;margin-top:8px;line-height:1.6}
+.hint b{color:#ef4444}
+.code{background:#0d0d0d;border:1px solid #222;border-radius:8px;padding:10px;font-size:.62rem;color:#666;max-height:130px;overflow-y:auto;word-break:break-all;white-space:pre-wrap;margin-bottom:10px;line-height:1.5}
+.row{display:flex;gap:8px}
+button{flex:1;padding:10px;border-radius:8px;border:none;cursor:pointer;font-family:inherit;font-weight:bold;font-size:.82rem;transition:background .2s}
+.cp{background:#ef4444;color:#fff}.cp:hover{background:#dc2626}
+.ok{background:#22c55e;color:#000}
+ul.steps{list-style:none;display:flex;flex-direction:column;gap:9px}
+ul.steps li{display:flex;gap:10px;font-size:.82rem;color:#ccc;align-items:flex-start}
+.n{background:#ef4444;color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:.7rem;flex-shrink:0;margin-top:1px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.feat{background:rgba(239,68,68,.07);border:1px solid rgba(239,68,68,.18);border-radius:8px;padding:10px 12px;font-size:.78rem;color:#fca5a5}
+.feat b{color:#ef4444;display:block;margin-bottom:3px}
+.warn{color:#f97316;font-size:.75rem;margin-top:9px;line-height:1.6}
+</style>
+</head>
+<body>
+
+<h1>💣 FoodFPS <span>Demolition</span> Bot</h1>
+<p class="sub">Activate in-game → auto-aims, kills enemies, plants bombs, reloads. Toggle with backtick `</p>
+
+<div class="card">
+  <h2>📌 Save the Bookmarklet</h2>
+  <a id="bmlink" class="bm" href="#">💣 FoodFPS Demo Bot — drag to bookmarks bar</a>
+  <p class="hint">Drag the button above to your bookmarks bar.<br>
+  <b>iPad / iPhone:</b> Bookmark <i>any</i> page → long-press it → Edit → replace the URL with the code below.</p>
+</div>
+
+<div class="card">
+  <h2>📋 Full Code (for iPad — paste into bookmark URL)</h2>
+  <div class="code" id="codeBox">loading…</div>
+  <div class="row">
+    <button class="cp" id="copyBtn" onclick="doCopy()">📋 Copy javascript: code</button>
+  </div>
+  <p class="warn">⚠️ The code must start with <b>javascript:</b> — keep that prefix when pasting.</p>
+</div>
+
+<div class="card">
+  <h2>🕹️ How to Use</h2>
+  <ul class="steps">
+    <li><span class="n">1</span>Open <b style="color:#ef4444">foodfps.lovable.app</b> and enter <b style="color:#ef4444">Demolition Mode</b></li>
+    <li><span class="n">2</span>Wait for the game canvas to appear (you should see the map)</li>
+    <li><span class="n">3</span>Click the <b style="color:#ef4444">Demo Bot</b> bookmark — red HUD appears at the top</li>
+    <li><span class="n">4</span>Bot takes control: navigates to bases, shoots enemies, auto-reloads</li>
+    <li><span class="n">5</span>Press <b style="color:#ef4444">` (backtick)</b> to pause/resume, or run the bookmark again to fully stop</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>⚡ What the Bot Does</h2>
+  <div class="grid">
+    <div class="feat"><b>👁️ Enemy Vision</b>Reads the live enemy list from React state every frame, locks onto the nearest one within 420px</div>
+    <div class="feat"><b>💣 Base Planting</b>Cycles all 3 bases in order, stands in the 55px plant zone, detects destruction via score jump and moves on</div>
+    <div class="feat"><b>🔫 Auto-Shoot + Reload</b>Fires as soon as an enemy enters range, reloads the instant ammo hits zero</div>
+    <div class="feat"><b>🏃 Strafe + Dodge</b>Orbits the base while planting to avoid bullets; backs away if an enemy closes within 60px</div>
+  </div>
+</div>
+
+<script>
+var SRC = `(function(){
+if(window.__demoBot){window.__demoBot();return;}
+
+var W=960,H=640;
+var BASES=[{x:150,y:150},{x:810,y:150},{x:480,y:520}];
+var PLANT_R=55,PLANT_TIME=7.2,SHOOT_RANGE=420,CLOSE_R=60;
+var STRAFE_SPD=2.2,STRAFE_R=32;
+var MELEE={sword:1,knife:1,axe:1,katana:1,whip:1,boomerang:1};
+
+var canvas=document.querySelector("canvas");
+if(!canvas)return alert("Open Demolition Mode first!");
+var fk=Object.keys(canvas).find(function(k){return k.indexOf("__reactFiber")===0;});
+if(!fk)return alert("React not found on canvas!");
+
+var fiber=canvas[fk];
+while(fiber){
+  var nm=(fiber.type&&(fiber.type.name||fiber.type.displayName))||"";
+  if(nm==="DemolitionMode")break;
+  fiber=fiber.return;
+}
+if(!fiber)return alert("Not in Demolition Mode! Navigate there first.");
+
+var playerRef=null,gsRef=null,hook=fiber.memoizedState;
+while(hook){
+  var ms=hook.memoizedState;
+  if(ms&&typeof ms==="object"&&"current"in ms){
+    var c=ms.current;
+    if(c&&typeof c.x==="number"&&typeof c.hp==="number"&&typeof c.weapon==="string"&&typeof c.ammo==="number")playerRef=ms;
+    if(c&&Array.isArray(c.enemies)&&"pickups"in c)gsRef=ms;
+  }
+  hook=hook.next;
+}
+if(!playerRef||!gsRef)return alert("Game refs not ready — wait for the match to start and try again!");
+
+var held={};
+function pk(k){if(held[k])return;held[k]=1;window.dispatchEvent(new KeyboardEvent("keydown",{key:k,bubbles:true}));}
+function rk(k){if(!held[k])return;delete held[k];window.dispatchEvent(new KeyboardEvent("keyup",{key:k,bubbles:true}));}
+function rAll(){["w","a","s","d"].forEach(rk);}
+var _ax=W/2,_ay=H/2;
+function cp(x,y){var r=canvas.getBoundingClientRect();return{cx:r.left+x*(r.width/W),cy:r.top+y*(r.height/H)};}
+function aimAt(x,y){_ax=x;_ay=y;var p=cp(x,y);canvas.dispatchEvent(new MouseEvent("mousemove",{clientX:p.cx,clientY:p.cy,bubbles:true}));}
+var _dn=false;
+function shoot(on){
+  if(_dn===on)return;_dn=on;
+  var p=cp(_ax,_ay);
+  canvas.dispatchEvent(new MouseEvent(on?"mousedown":"mouseup",{button:0,buttons:on?1:0,clientX:p.cx,clientY:p.cy,bubbles:true}));
+}
+function reload(){
+  window.dispatchEvent(new KeyboardEvent("keydown",{key:"r",bubbles:true}));
+  setTimeout(function(){window.dispatchEvent(new KeyboardEvent("keyup",{key:"r",bubbles:true}));},40);
+}
+function moveTo(px,py,tx,ty,thresh){
+  var dx=tx-px,dy=ty-py;
+  if(Math.hypot(dx,dy)<(thresh||40)){rAll();return true;}
+  dx>14?pk("d"):rk("d");dx<-14?pk("a"):rk("a");
+  dy>14?pk("s"):rk("s");dy<-14?pk("w"):rk("w");
+  return false;
+}
+
+var baseIdx=0,plantT=0,strafeAng=0,prevScore=-1,lastT=performance.now(),active=true;
+
+var hud=document.createElement("div");
+hud.style.cssText="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;padding:5px 14px;border-radius:8px;font-family:monospace;font-size:12px;font-weight:bold;pointer-events:none;background:rgba(10,4,0,.92);color:#ef4444;border:1px solid #ef4444;text-align:center;white-space:nowrap;";
+hud.textContent="DEMO BOT ON";
+document.body.appendChild(hud);
+
+function toggle(e){if(e.key==="\`"){active=!active;if(!active){rAll();shoot(false);}}}
+window.addEventListener("keydown",toggle);
+
+function nearest(arr,px,py){
+  var best=null,bd=Infinity;
+  for(var i=0;i<arr.length;i++){var e=arr[i];if(!e||e.hp<=0)continue;var d=Math.hypot(e.x-px,e.y-py);if(d<bd){bd=d;best=e;}}
+  return{e:best,d:bd};
+}
+
+var raf;
+function tick(){
+  raf=requestAnimationFrame(tick);
+  var now=performance.now(),dt=Math.min((now-lastT)/1000,.05);lastT=now;
+  var pl=playerRef.current,gs=gsRef.current;
+  if(!pl||!gs){hud.textContent="BOT: waiting for game...";return;}
+  if(pl.hp<=0){rAll();shoot(false);hud.textContent="DEAD — waiting for respawn";return;}
+  if(!active){hud.textContent="BOT PAUSED [\` resume]";return;}
+
+  var enemies=gs.enemies||[],isMelee=!!MELEE[pl.weapon];
+  if(!isMelee&&pl.ammo===0)reload();
+
+  var ne=nearest(enemies,pl.x,pl.y);
+  var base=BASES[baseIdx];
+  var bDist=Math.hypot(base.x-pl.x,base.y-pl.y);
+  var atBase=bDist<PLANT_R;
+
+  if(atBase)plantT+=dt;else plantT=0;
+  if(plantT>=PLANT_TIME){plantT=0;baseIdx=(baseIdx+1)%3;}
+  if(prevScore>=0&&pl.score>=prevScore+900){plantT=0;baseIdx=(baseIdx+1)%3;prevScore=pl.score;}
+  else if(pl.score>prevScore)prevScore=pl.score;
+
+  if(ne.e&&ne.d<SHOOT_RANGE){
+    _ax+=( ne.e.x-_ax)*0.45;_ay+=(ne.e.y-_ay)*0.45;
+    aimAt(_ax,_ay);shoot(true);
+  }else{shoot(false);aimAt(base.x,base.y);}
+
+  if(ne.e&&ne.d<CLOSE_R&&!isMelee){
+    var ang=Math.atan2(pl.y-ne.e.y,pl.x-ne.e.x);
+    moveTo(pl.x,pl.y,pl.x+Math.cos(ang)*100,pl.y+Math.sin(ang)*100,8);
+  }else if(atBase){
+    strafeAng+=STRAFE_SPD*dt;
+    moveTo(pl.x,pl.y,base.x+Math.cos(strafeAng)*STRAFE_R,base.y+Math.sin(strafeAng)*STRAFE_R,10);
+  }else{
+    moveTo(pl.x,pl.y,base.x,base.y,PLANT_R-6);
+  }
+
+  hud.innerHTML=
+    "💣 BOT | HP:"+Math.round(pl.hp)+" Sc:"+pl.score+
+    " | Base "+(baseIdx+1)+"/3 "+(atBase?"PLANTING "+plantT.toFixed(1)+"s":"moving "+Math.round(bDist)+"px")+
+    " | "+enemies.length+" enemies"+(ne.e&&ne.d<SHOOT_RANGE?" LOCKED":"");
+}
+tick();
+
+window.__demoBot=function(){
+  cancelAnimationFrame(raf);
+  window.removeEventListener("keydown",toggle);
+  rAll();shoot(false);hud.remove();
+  delete window.__demoBot;
+};
+})();`;
+
+function minify(s){
+  return s
+    .replace(/\/\*[\s\S]*?\*\//g,'')
+    .replace(/\/\/[^\n]*/g,'')
+    .replace(/\n\s*/g,' ')
+    .replace(/\s{2,}/g,' ')
+    .trim();
+}
+
+var bm = 'javascript:' + minify(SRC);
+document.getElementById('bmlink').href = bm;
+document.getElementById('codeBox').textContent = bm;
+
+function doCopy(){
+  var btn=document.getElementById('copyBtn');
+  function success(){btn.textContent='✅ Copied!';btn.className='ok';setTimeout(function(){btn.textContent='📋 Copy javascript: code';btn.className='cp';},2500);}
+  if(navigator.clipboard){navigator.clipboard.writeText(bm).then(success).catch(function(){fallback();});}
+  else fallback();
+  function fallback(){var t=document.createElement('textarea');t.value=bm;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();document.execCommand('copy');document.body.removeChild(t);success();}
+}
+</script>
+</body>
+</html>
