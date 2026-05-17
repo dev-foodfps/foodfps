@@ -33,6 +33,7 @@ export const DemolitionMode = ({ username, onBack, adminAbuseEvents = [], touchs
   const [gameOver, setGameOver] = useState(false);
   const [kills, setKills] = useState(0);
   const [basesDestroyed, setBasesDestroyed] = useState(0);
+  const [baseStage, setBaseStage] = useState(1);
   const [hasPermission, setHasPermission] = useState(false);
 
   const adminGunActiveRef = useRef(false);
@@ -73,23 +74,31 @@ export const DemolitionMode = ({ username, onBack, adminAbuseEvents = [], touchs
 
     let bullets: any[] = [], enemyBullets: any[] = [], enemies: any[] = [], pickups: any[] = [], particles: any[] = [];
     let time = 0, lastSpawn = 0, enemySpawnInterval = 1.8;
-    let modeWon = false, destroyed = 0;
+    let destroyed = 0, stage = 1;
     let last = performance.now();
     gameStateRef.current.enemies = enemies; gameStateRef.current.pickups = pickups;
     const rand = (min: number, max: number) => Math.random() * (max - min) + min;
 
-    // 3 bases to destroy
-    const bases = [
-      { x: 150, y: 150, hp: 100, maxHp: 100, plantProgress: 0, destroyed: false },
-      { x: W - 150, y: 150, hp: 100, maxHp: 100, plantProgress: 0, destroyed: false },
-      { x: W / 2, y: H - 120, hp: 100, maxHp: 100, plantProgress: 0, destroyed: false },
-    ];
+    const makeBaseSet = (newStage: number) => {
+      const hp = 100 + (newStage - 1) * 80;
+      const scoreReward = 1000 + (newStage - 1) * 400;
+      const plantTime = Math.max(2.5, 5 - (newStage - 1) * 0.3);
+      return [
+        { x: 150, y: 150, hp, maxHp: hp, plantProgress: 0, destroyed: false, scoreReward, plantTime },
+        { x: W - 150, y: 150, hp, maxHp: hp, plantProgress: 0, destroyed: false, scoreReward, plantTime },
+        { x: W / 2, y: H - 120, hp, maxHp: hp, plantProgress: 0, destroyed: false, scoreReward, plantTime },
+      ];
+    };
+    let bases = makeBaseSet(stage);
 
     const spawnEnemy = () => {
       const side = Math.floor(rand(0, 4));
       let x, y;
       if (side === 0) { x = rand(50, W - 50); y = -30; } else if (side === 1) { x = rand(50, W - 50); y = H + 30; } else if (side === 2) { x = -30; y = rand(50, H - 50); } else { x = W + 30; y = rand(50, H - 50); }
-      enemies.push({ id: `e_${Date.now()}_${Math.random().toString(36).substr(2,6)}`, x, y, r: 16, speed: rand(50, 90), hp: 70, maxHp: 70, color: "#EF4444", stun: 0, lastShot: -1 });
+      const hp = 70 + (stage - 1) * 22;
+      const speedMin = Math.min(180, 50 + (stage - 1) * 7);
+      const speedMax = Math.min(220, 90 + (stage - 1) * 10);
+      enemies.push({ id: `e_${Date.now()}_${Math.random().toString(36).substr(2,6)}`, x, y, r: 16, speed: rand(speedMin, speedMax), hp, maxHp: hp, color: "#EF4444", stun: 0, lastShot: -1 });
     };
     const spawnPickup = () => { pickups.push({ x: rand(80, W - 80), y: rand(80, H - 80), r: 10, amt: 3, ttl: 20 }); };
     const spawnParticles = (x: number, y: number, color: string, count = 10) => { for (let i = 0; i < count; i++) particles.push({ x, y, vx: rand(-120, 120), vy: rand(-120, 120), life: rand(0.3, 0.9), color }); };
@@ -110,7 +119,7 @@ export const DemolitionMode = ({ username, onBack, adminAbuseEvents = [], touchs
       if (weapon.isMelee) {
         if (mouse.down && t - player.lastMelee >= weapon.fireRate) {
           player.lastMelee = t; spawnParticles(player.x + Math.cos(player.angle) * 50, player.y + Math.sin(player.angle) * 50, weapon.color, 10);
-          for (let i = enemies.length - 1; i >= 0; i--) { const e = enemies[i], dx = e.x - player.x, dy = e.y - player.y; if (Math.hypot(dx, dy) <= 50 && Math.abs(Math.atan2(dy, dx) - player.angle) < 0.5) { e.hp -= weapon.damage; e.stun = 0.6; spawnParticles(e.x, e.y, weapon.color, 12); if (e.hp <= 0) { spawnParticles(e.x, e.y, "#EF4444", 20); setScore(p => { const ns = p + 10; player.score = ns; return ns; }); setKills(p => p + 1); if (Math.random() < 0.35) pickups.push({ x: e.x, y: e.y, r: 10, amt: 3, ttl: 18 }); enemies.splice(i, 1); } } }
+          for (let i = enemies.length - 1; i >= 0; i--) { const e = enemies[i], dx = e.x - player.x, dy = e.y - player.y; if (Math.hypot(dx, dy) <= 50 && Math.abs(Math.atan2(dy, dx) - player.angle) < 0.5) { e.hp -= weapon.damage; e.stun = 0.6; spawnParticles(e.x, e.y, weapon.color, 12); if (e.hp <= 0) { spawnParticles(e.x, e.y, "#EF4444", 20); setScore(p => { const ns = p + 100; player.score = ns; return ns; }); setKills(p => p + 1); if (Math.random() < 0.35) pickups.push({ x: e.x, y: e.y, r: 10, amt: 3, ttl: 18 }); enemies.splice(i, 1); } } }
         }
         return;
       }
@@ -169,14 +178,21 @@ export const DemolitionMode = ({ username, onBack, adminAbuseEvents = [], touchs
         const dist = Math.hypot(player.x - base.x, player.y - base.y);
         if (dist < 60) {
           base.plantProgress += dt;
-          if (base.plantProgress >= 5) {
+          if (base.plantProgress >= base.plantTime) {
             base.destroyed = true; destroyed++;
             setBasesDestroyed(destroyed);
-            setScore(p => { const ns = p + 100; player.score = ns; return ns; });
+            setScore(p => { const ns = p + base.scoreReward; player.score = ns; return ns; });
             spawnParticles(base.x, base.y, "#EF4444", 40);
             spawnParticles(base.x, base.y, "#F59E0B", 30);
-            toast.success(`💥 Base destroyed! ${destroyed}/3`);
-            if (destroyed >= 3 && !modeWon) { modeWon = true; saveProgress(score + 300); toast.success("🏆 All bases destroyed! +300 bonus!"); setScore(p => p + 300); }
+            toast.success(`💥 Base destroyed! +${base.scoreReward} (${destroyed}/3)`);
+            if (destroyed >= 3) {
+              stage += 1;
+              setBaseStage(stage);
+              destroyed = 0;
+              setBasesDestroyed(0);
+              bases = makeBaseSet(stage);
+              toast.success(`🔥 Stage ${stage} started: harder bases and enemies!`);
+            }
           }
         }
       }
@@ -184,15 +200,15 @@ export const DemolitionMode = ({ username, onBack, adminAbuseEvents = [], touchs
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
         if (b.life <= 0 || b.x < -50 || b.x > W + 50 || b.y < -50 || b.y > H + 50) { bullets.splice(i, 1); continue; }
-        for (let j = enemies.length - 1; j >= 0; j--) { const e = enemies[j]; if ((b.x - e.x) ** 2 + (b.y - e.y) ** 2 <= (b.r + e.r) ** 2) { e.hp -= b.dmg; e.stun = 0.6; spawnParticles(b.x, b.y, "#FFF3D6", 8); if (e.hp <= 0) { spawnParticles(e.x, e.y, "#EF4444", 16); setScore(p => { const ns = p + 10; player.score = ns; return ns; }); setKills(p => p + 1); if (Math.random() < 0.35) pickups.push({ x: e.x, y: e.y, r: 10, amt: 3, ttl: 18 }); enemies.splice(j, 1); } bullets.splice(i, 1); break; } }
+        for (let j = enemies.length - 1; j >= 0; j--) { const e = enemies[j]; if ((b.x - e.x) ** 2 + (b.y - e.y) ** 2 <= (b.r + e.r) ** 2) { e.hp -= b.dmg; e.stun = 0.6; spawnParticles(b.x, b.y, "#FFF3D6", 8); if (e.hp <= 0) { spawnParticles(e.x, e.y, "#EF4444", 16); setScore(p => { const ns = p + 100; player.score = ns; return ns; }); setKills(p => p + 1); if (Math.random() < 0.35) pickups.push({ x: e.x, y: e.y, r: 10, amt: 3, ttl: 18 }); enemies.splice(j, 1); } bullets.splice(i, 1); break; } }
       }
 
       const isImmune = spawnImmunityRef.current;
       for (let i = enemyBullets.length - 1; i >= 0; i--) { const b = enemyBullets[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (b.life <= 0) { enemyBullets.splice(i, 1); continue; } if ((b.x - player.x) ** 2 + (b.y - player.y) ** 2 <= (b.r + player.r) ** 2) { if (!adminStateRef.current.godMode && !isImmune) { player.hp -= b.dmg; setHealth(Math.max(0, player.hp)); } enemyBullets.splice(i, 1); } }
-      for (const e of enemies) { if (e.stun > 0) { e.stun -= dt; continue; } const vx = player.x - e.x, vy = player.y - e.y, d = Math.hypot(vx, vy); if (d > 0) { e.x += (vx / d) * e.speed * dt; e.y += (vy / d) * e.speed * dt; } if (d < player.r + e.r && !adminStateRef.current.godMode && !isImmune) { player.hp -= 5 * dt; setHealth(Math.max(0, player.hp)); } if (d < 350 && time - e.lastShot >= 3.5) { e.lastShot = time; const ang = Math.atan2(player.y - e.y, player.x - e.x); enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(ang) * 200, vy: Math.sin(ang) * 200, r: 6, life: 3, dmg: 10, color: "#EF4444" }); } }
+      for (const e of enemies) { if (e.stun > 0) { e.stun -= dt; continue; } const vx = player.x - e.x, vy = player.y - e.y, d = Math.hypot(vx, vy); if (d > 0) { e.x += (vx / d) * e.speed * dt; e.y += (vy / d) * e.speed * dt; } if (d < player.r + e.r && !adminStateRef.current.godMode && !isImmune) { player.hp -= (5 + (stage - 1) * 1.5) * dt; setHealth(Math.max(0, player.hp)); } if (d < 350 && time - e.lastShot >= Math.max(1.8, 3.5 - (stage - 1) * 0.2)) { e.lastShot = time; const ang = Math.atan2(player.y - e.y, player.x - e.x); enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(ang) * (200 + (stage - 1) * 15), vy: Math.sin(ang) * (200 + (stage - 1) * 15), r: 6, life: 3, dmg: 10 + (stage - 1) * 2, color: "#EF4444" }); } }
       for (let i = pickups.length - 1; i >= 0; i--) { const p = pickups[i]; p.ttl -= dt; if (p.ttl <= 0) { pickups.splice(i, 1); continue; } if ((player.x - p.x) ** 2 + (player.y - p.y) ** 2 <= (player.r + p.r) ** 2) { if (!WEAPONS[player.weapon].isMelee) { player.ammo = Math.min(player.maxAmmo, player.ammo + p.amt); setAmmo(player.ammo); } spawnParticles(p.x, p.y, "#A6FFB3", 10); pickups.splice(i, 1); } }
       for (let i = particles.length - 1; i >= 0; i--) { const p = particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.98; p.vy *= 0.98; p.life -= dt; if (p.life <= 0) particles.splice(i, 1); }
-      if (!modeWon && time - lastSpawn > enemySpawnInterval) { lastSpawn = time; spawnEnemy(); if (enemySpawnInterval > 0.8) enemySpawnInterval *= 0.995; }
+      if (time - lastSpawn > enemySpawnInterval) { lastSpawn = time; spawnEnemy(); if (enemySpawnInterval > 0.55) enemySpawnInterval *= 0.995; }
 
       // Draw
       ctx.clearRect(0, 0, W, H);
@@ -215,8 +231,8 @@ export const DemolitionMode = ({ username, onBack, adminAbuseEvents = [], touchs
           // Plant progress bar
           if (base.plantProgress > 0) {
             ctx.fillStyle = "#333"; ctx.fillRect(-25, 25, 50, 6);
-            ctx.fillStyle = "#F59E0B"; ctx.fillRect(-25, 25, 50 * (base.plantProgress / 5), 6);
-            ctx.fillStyle = "#fff"; ctx.font = "9px sans-serif"; ctx.fillText(`${Math.round(base.plantProgress / 5 * 100)}%`, 0, 30);
+            ctx.fillStyle = "#F59E0B"; ctx.fillRect(-25, 25, 50 * (base.plantProgress / base.plantTime), 6);
+            ctx.fillStyle = "#fff"; ctx.font = "9px sans-serif"; ctx.fillText(`${Math.round(base.plantProgress / base.plantTime * 100)}%`, 0, 30);
           }
           // HP bar
           ctx.fillStyle = "#333"; ctx.fillRect(-25, -28, 50, 4);
@@ -227,8 +243,8 @@ export const DemolitionMode = ({ username, onBack, adminAbuseEvents = [], touchs
 
       // HUD
       ctx.save(); ctx.fillStyle = "rgba(239,68,68,0.15)"; ctx.fillRect(W / 2 - 100, 8, 200, 30); ctx.strokeStyle = "#EF4444"; ctx.lineWidth = 1; ctx.strokeRect(W / 2 - 100, 8, 200, 30);
-      ctx.fillStyle = modeWon ? "#22C55E" : "#EF4444"; ctx.font = "bold 14px sans-serif"; ctx.textAlign = "center";
-      ctx.fillText(modeWon ? "🏆 ALL BASES DESTROYED!" : `💥 Bases: ${destroyed}/3`, W / 2, 28); ctx.restore();
+      ctx.fillStyle = "#EF4444"; ctx.font = "bold 14px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(`🔥 Stage ${stage} • 💥 Bases: ${destroyed}/3`, W / 2, 28); ctx.restore();
 
       for (const p of pickups) { ctx.save(); ctx.translate(p.x, p.y); ctx.fillStyle = "#A6FFB3"; ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#073"; ctx.font = "10px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("+" + p.amt, 0, 0); ctx.restore(); }
       for (const b of bullets) { ctx.save(); ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
@@ -269,7 +285,7 @@ export const DemolitionMode = ({ username, onBack, adminAbuseEvents = [], touchs
         </div>
       </div>
       <div className="fixed right-4 top-4 bg-card/80 backdrop-blur-sm border border-red-500/30 rounded-lg p-4 space-y-3 min-w-[180px]">
-        <div className="text-center text-red-400 font-bold">💥 Bases: {basesDestroyed}/3</div>
+        <div className="text-center text-red-400 font-bold">🔥 Stage {baseStage} • 💥 Bases: {basesDestroyed}/3</div>
         <div className="flex justify-between items-center"><span className="text-sm text-muted-foreground">Health</span><span className="font-bold text-lg">{Math.round(health)}</span></div>
         <div className="w-full bg-secondary rounded-full h-3 overflow-hidden"><div className="bg-gradient-to-r from-red-600 to-orange-400 h-full transition-all" style={{ width: `${(health / maxHealth) * 100}%` }} /></div>
         {spawnImmunity && <div className="flex items-center gap-2 text-red-400 text-sm"><Shield className="w-4 h-4" /><span>Spawn Protection</span></div>}
