@@ -329,12 +329,6 @@ export const Auth = () => {
           </p>
         </div>
 
-        <div className="mb-4 rounded-md border border-orange-300 bg-orange-500 px-4 py-3 text-sm font-medium text-white">
-          We’re currently experiencing a temporary issue with our login system, which may prevent some users from
-          accessing their accounts. Our team is actively working to resolve the problem as quickly as possible. We
-          apologize for the inconvenience and appreciate your patience and understanding.
-        </div>
-
         <Tabs value={authMode} onValueChange={(v) => setAuthMode(v as "regular" | "class")} className="mb-6">
           <TabsList className="w-full">
             <TabsTrigger value="regular" className="flex-1 gap-2">
