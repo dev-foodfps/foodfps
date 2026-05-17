@@ -164,6 +164,18 @@ export default function Support() {
       </div>
 
       <div className="max-w-4xl mx-auto px-4 py-6">
+        <div className="mb-4 rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80">
+          Need community help? Join our Discord server at{" "}
+          <a
+            href="https://discord.gg/B6qQ4U3YJz"
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold text-yellow-300 underline underline-offset-2 hover:text-yellow-200"
+          >
+            https://discord.gg/B6qQ4U3YJz
+          </a>
+          .
+        </div>
         {/* Tab bar */}
         <div className="flex gap-2 mb-6 flex-wrap">
           {tabs.map(t => (
