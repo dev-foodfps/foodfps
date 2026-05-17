@@ -28,47 +28,54 @@ ul.steps li{display:flex;gap:10px;font-size:.82rem;color:#ccc;align-items:flex-s
 .feat{background:rgba(239,68,68,.07);border:1px solid rgba(239,68,68,.18);border-radius:8px;padding:10px 12px;font-size:.78rem;color:#fca5a5}
 .feat b{color:#ef4444;display:block;margin-bottom:3px}
 .warn{color:#f97316;font-size:.75rem;margin-top:9px;line-height:1.6}
+.fix{background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.3);border-radius:8px;padding:10px 14px;font-size:.8rem;color:#86efac;margin-top:2px}
+.fix b{color:#22c55e}
 </style>
 </head>
 <body>
 
 <h1>💣 FoodFPS <span>Demolition</span> Bot</h1>
-<p class="sub">Activate in-game → auto-aims, kills enemies, plants bombs, reloads. Toggle with backtick `</p>
+<p class="sub">Works on foodfps.com — toggle with backtick `</p>
 
 <div class="card">
   <h2>📌 Save the Bookmarklet</h2>
   <a id="bmlink" class="bm" href="#">💣 FoodFPS Demo Bot — drag to bookmarks bar</a>
   <p class="hint">Drag the button above to your bookmarks bar.<br>
-  <b>iPad / iPhone:</b> Bookmark <i>any</i> page → long-press it → Edit → replace the URL with the code below.</p>
+  <b>iPad:</b> Bookmark <i>any</i> page → long-press it → Edit → replace the URL with the code below.</p>
 </div>
 
 <div class="card">
-  <h2>📋 Full Code (for iPad — paste into bookmark URL)</h2>
+  <h2>📋 Full Code (paste into bookmark URL on iPad)</h2>
   <div class="code" id="codeBox">loading…</div>
   <div class="row">
     <button class="cp" id="copyBtn" onclick="doCopy()">📋 Copy javascript: code</button>
   </div>
-  <p class="warn">⚠️ The code must start with <b>javascript:</b> — keep that prefix when pasting.</p>
+  <p class="warn">⚠️ Keep the <b>javascript:</b> prefix when pasting into the bookmark URL field.</p>
 </div>
 
 <div class="card">
   <h2>🕹️ How to Use</h2>
   <ul class="steps">
-    <li><span class="n">1</span>Open <b style="color:#ef4444">foodfps.lovable.app</b> and enter <b style="color:#ef4444">Demolition Mode</b></li>
-    <li><span class="n">2</span>Wait for the game canvas to appear (you should see the map)</li>
-    <li><span class="n">3</span>Click the <b style="color:#ef4444">Demo Bot</b> bookmark — red HUD appears at the top</li>
-    <li><span class="n">4</span>Bot takes control: navigates to bases, shoots enemies, auto-reloads</li>
-    <li><span class="n">5</span>Press <b style="color:#ef4444">` (backtick)</b> to pause/resume, or run the bookmark again to fully stop</li>
+    <li><span class="n">1</span>Go to <b style="color:#ef4444">foodfps.com</b> and start <b style="color:#ef4444">Demolition Mode</b></li>
+    <li><span class="n">2</span>Wait for the game canvas to fully appear</li>
+    <li><span class="n">3</span>Tap/click the <b style="color:#ef4444">Demo Bot</b> bookmark — red HUD appears at top</li>
+    <li><span class="n">4</span>Bot takes over: moves to bases, shoots enemies, auto-reloads</li>
+    <li><span class="n">5</span>Press <b style="color:#ef4444">` (backtick)</b> to pause/resume, or run the bookmark again to stop</li>
   </ul>
 </div>
 
 <div class="card">
-  <h2>⚡ What the Bot Does</h2>
+  <h2>✅ What Was Fixed</h2>
+  <div class="fix"><b>Production build minification</b> — the old bot searched for a component named <code>"DemolitionMode"</code> but React minifies all component names in production (foodfps.com uses the built version). The new bot ignores names entirely and instead walks the fiber tree looking directly for the hook shapes it needs — so it works on any build.</div>
+</div>
+
+<div class="card">
+  <h2>⚡ Features</h2>
   <div class="grid">
-    <div class="feat"><b>👁️ Enemy Vision</b>Reads the live enemy list from React state every frame, locks onto the nearest one within 420px</div>
-    <div class="feat"><b>💣 Base Planting</b>Cycles all 3 bases in order, stands in the 55px plant zone, detects destruction via score jump and moves on</div>
-    <div class="feat"><b>🔫 Auto-Shoot + Reload</b>Fires as soon as an enemy enters range, reloads the instant ammo hits zero</div>
-    <div class="feat"><b>🏃 Strafe + Dodge</b>Orbits the base while planting to avoid bullets; backs away if an enemy closes within 60px</div>
+    <div class="feat"><b>👁️ Enemy Vision</b>Reads live enemy positions from React state every frame, locks onto nearest one in range</div>
+    <div class="feat"><b>💣 Base Planting</b>Cycles all 3 bases, stands in plant zone, detects destruction via score jump then moves on</div>
+    <div class="feat"><b>🔫 Auto-Shoot + Reload</b>Fires whenever enemy is in range, reloads the instant ammo hits zero</div>
+    <div class="feat"><b>🏃 Strafe + Dodge</b>Orbits the base while planting; backs off if enemy gets within 60px</div>
   </div>
 </div>
 
@@ -82,43 +89,61 @@ var PLANT_R=55,PLANT_TIME=7.2,SHOOT_RANGE=420,CLOSE_R=60;
 var STRAFE_SPD=2.2,STRAFE_R=32;
 var MELEE={sword:1,knife:1,axe:1,katana:1,whip:1,boomerang:1};
 
+/* ── Find canvas ── */
 var canvas=document.querySelector("canvas");
-if(!canvas)return alert("Open Demolition Mode first!");
-var fk=Object.keys(canvas).find(function(k){return k.indexOf("__reactFiber")===0;});
-if(!fk)return alert("React not found on canvas!");
+if(!canvas)return alert("No canvas found. Make sure you are in Demolition Mode!");
 
+var fk=Object.keys(canvas).find(function(k){return k.indexOf("__reactFiber")===0;});
+if(!fk)return alert("React fiber not found on canvas!");
+
+/* ── Walk fiber tree upward looking for the right hooks ──
+   Production builds minify component names so we NEVER match by name.
+   Instead we scan each fiber's hook chain for the shapes we need:
+     playerRef  = { current: { x, y, hp, weapon, ammo, ... } }
+     gsRef      = { current: { enemies: [], pickups: [] } }
+   We stop at the first ancestor that has both.
+── */
 var fiber=canvas[fk];
+var playerRef=null,gsRef=null;
+
 while(fiber){
-  var nm=(fiber.type&&(fiber.type.name||fiber.type.displayName))||"";
-  if(nm==="DemolitionMode")break;
+  var tp=null,tg=null,hook=fiber.memoizedState;
+  while(hook){
+    var ms=hook.memoizedState;
+    if(ms&&typeof ms==="object"&&"current"in ms){
+      var c=ms.current;
+      if(c&&typeof c.x==="number"&&typeof c.hp==="number"&&
+         typeof c.weapon==="string"&&typeof c.ammo==="number")tp=ms;
+      if(c&&Array.isArray(c.enemies)&&"pickups"in c)tg=ms;
+    }
+    hook=hook.next;
+  }
+  if(tp&&tg){playerRef=tp;gsRef=tg;break;}
   fiber=fiber.return;
 }
-if(!fiber)return alert("Not in Demolition Mode! Navigate there first.");
 
-var playerRef=null,gsRef=null,hook=fiber.memoizedState;
-while(hook){
-  var ms=hook.memoizedState;
-  if(ms&&typeof ms==="object"&&"current"in ms){
-    var c=ms.current;
-    if(c&&typeof c.x==="number"&&typeof c.hp==="number"&&typeof c.weapon==="string"&&typeof c.ammo==="number")playerRef=ms;
-    if(c&&Array.isArray(c.enemies)&&"pickups"in c)gsRef=ms;
-  }
-  hook=hook.next;
-}
-if(!playerRef||!gsRef)return alert("Game refs not ready — wait for the match to start and try again!");
+if(!playerRef||!gsRef)
+  return alert("Game state not found. Make sure Demolition Mode is fully loaded and try again!");
 
+/* ── Input helpers ── */
 var held={};
 function pk(k){if(held[k])return;held[k]=1;window.dispatchEvent(new KeyboardEvent("keydown",{key:k,bubbles:true}));}
 function rk(k){if(!held[k])return;delete held[k];window.dispatchEvent(new KeyboardEvent("keyup",{key:k,bubbles:true}));}
 function rAll(){["w","a","s","d"].forEach(rk);}
+
 var _ax=W/2,_ay=H/2;
-function cp(x,y){var r=canvas.getBoundingClientRect();return{cx:r.left+x*(r.width/W),cy:r.top+y*(r.height/H)};}
-function aimAt(x,y){_ax=x;_ay=y;var p=cp(x,y);canvas.dispatchEvent(new MouseEvent("mousemove",{clientX:p.cx,clientY:p.cy,bubbles:true}));}
+function toClient(x,y){var r=canvas.getBoundingClientRect();return{cx:r.left+x*(r.width/W),cy:r.top+y*(r.height/H)};}
+function aimAt(x,y){
+  _ax=x;_ay=y;
+  var p=toClient(x,y);
+  canvas.dispatchEvent(new MouseEvent("mousemove",{clientX:p.cx,clientY:p.cy,bubbles:true}));
+}
 var _dn=false;
 function shoot(on){
   if(_dn===on)return;_dn=on;
-  var p=cp(_ax,_ay);
-  canvas.dispatchEvent(new MouseEvent(on?"mousedown":"mouseup",{button:0,buttons:on?1:0,clientX:p.cx,clientY:p.cy,bubbles:true}));
+  var p=toClient(_ax,_ay);
+  canvas.dispatchEvent(new MouseEvent(on?"mousedown":"mouseup",
+    {button:0,buttons:on?1:0,clientX:p.cx,clientY:p.cy,bubbles:true}));
 }
 function reload(){
   window.dispatchEvent(new KeyboardEvent("keydown",{key:"r",bubbles:true}));
@@ -132,19 +157,24 @@ function moveTo(px,py,tx,ty,thresh){
   return false;
 }
 
+/* ── Bot state ── */
 var baseIdx=0,plantT=0,strafeAng=0,prevScore=-1,lastT=performance.now(),active=true;
 
+/* ── HUD ── */
 var hud=document.createElement("div");
 hud.style.cssText="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;padding:5px 14px;border-radius:8px;font-family:monospace;font-size:12px;font-weight:bold;pointer-events:none;background:rgba(10,4,0,.92);color:#ef4444;border:1px solid #ef4444;text-align:center;white-space:nowrap;";
 hud.textContent="DEMO BOT ON";
 document.body.appendChild(hud);
 
-function toggle(e){if(e.key==="\`"){active=!active;if(!active){rAll();shoot(false);}}}
-window.addEventListener("keydown",toggle);
+function onKey(e){if(e.key==="\`"){active=!active;if(!active){rAll();shoot(false);}}}
+window.addEventListener("keydown",onKey);
 
 function nearest(arr,px,py){
   var best=null,bd=Infinity;
-  for(var i=0;i<arr.length;i++){var e=arr[i];if(!e||e.hp<=0)continue;var d=Math.hypot(e.x-px,e.y-py);if(d<bd){bd=d;best=e;}}
+  for(var i=0;i<arr.length;i++){
+    var e=arr[i];if(!e||e.hp<=0)continue;
+    var d=Math.hypot(e.x-px,e.y-py);if(d<bd){bd=d;best=e;}
+  }
   return{e:best,d:bd};
 }
 
@@ -154,8 +184,8 @@ function tick(){
   var now=performance.now(),dt=Math.min((now-lastT)/1000,.05);lastT=now;
   var pl=playerRef.current,gs=gsRef.current;
   if(!pl||!gs){hud.textContent="BOT: waiting for game...";return;}
-  if(pl.hp<=0){rAll();shoot(false);hud.textContent="DEAD — waiting for respawn";return;}
-  if(!active){hud.textContent="BOT PAUSED [\` resume]";return;}
+  if(pl.hp<=0){rAll();shoot(false);hud.textContent="DEAD - waiting for respawn";return;}
+  if(!active){hud.textContent="BOT PAUSED [\` to resume]";return;}
 
   var enemies=gs.enemies||[],isMelee=!!MELEE[pl.weapon];
   if(!isMelee&&pl.ammo===0)reload();
@@ -165,16 +195,21 @@ function tick(){
   var bDist=Math.hypot(base.x-pl.x,base.y-pl.y);
   var atBase=bDist<PLANT_R;
 
+  /* plant progress */
   if(atBase)plantT+=dt;else plantT=0;
   if(plantT>=PLANT_TIME){plantT=0;baseIdx=(baseIdx+1)%3;}
+
+  /* score-jump detection */
   if(prevScore>=0&&pl.score>=prevScore+900){plantT=0;baseIdx=(baseIdx+1)%3;prevScore=pl.score;}
   else if(pl.score>prevScore)prevScore=pl.score;
 
+  /* aim + shoot */
   if(ne.e&&ne.d<SHOOT_RANGE){
     _ax+=( ne.e.x-_ax)*0.45;_ay+=(ne.e.y-_ay)*0.45;
     aimAt(_ax,_ay);shoot(true);
   }else{shoot(false);aimAt(base.x,base.y);}
 
+  /* movement */
   if(ne.e&&ne.d<CLOSE_R&&!isMelee){
     var ang=Math.atan2(pl.y-ne.e.y,pl.x-ne.e.x);
     moveTo(pl.x,pl.y,pl.x+Math.cos(ang)*100,pl.y+Math.sin(ang)*100,8);
@@ -186,15 +221,15 @@ function tick(){
   }
 
   hud.innerHTML=
-    "💣 BOT | HP:"+Math.round(pl.hp)+" Sc:"+pl.score+
-    " | Base "+(baseIdx+1)+"/3 "+(atBase?"PLANTING "+plantT.toFixed(1)+"s":"moving "+Math.round(bDist)+"px")+
+    "DEMOLITION BOT | HP:"+Math.round(pl.hp)+" Sc:"+pl.score+
+    " | Base "+(baseIdx+1)+"/3 "+(atBase?"PLANTING "+plantT.toFixed(1)+"s":"going "+Math.round(bDist)+"px")+
     " | "+enemies.length+" enemies"+(ne.e&&ne.d<SHOOT_RANGE?" LOCKED":"");
 }
 tick();
 
 window.__demoBot=function(){
   cancelAnimationFrame(raf);
-  window.removeEventListener("keydown",toggle);
+  window.removeEventListener("keydown",onKey);
   rAll();shoot(false);hud.remove();
   delete window.__demoBot;
 };
@@ -209,16 +244,15 @@ function minify(s){
     .trim();
 }
 
-var bm = 'javascript:' + minify(SRC);
-document.getElementById('bmlink').href = bm;
-document.getElementById('codeBox').textContent = bm;
+var bm='javascript:'+minify(SRC);
+document.getElementById('bmlink').href=bm;
+document.getElementById('codeBox').textContent=bm;
 
 function doCopy(){
   var btn=document.getElementById('copyBtn');
-  function success(){btn.textContent='✅ Copied!';btn.className='ok';setTimeout(function(){btn.textContent='📋 Copy javascript: code';btn.className='cp';},2500);}
-  if(navigator.clipboard){navigator.clipboard.writeText(bm).then(success).catch(function(){fallback();});}
-  else fallback();
-  function fallback(){var t=document.createElement('textarea');t.value=bm;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();document.execCommand('copy');document.body.removeChild(t);success();}
+  function ok(){btn.textContent='✅ Copied!';btn.className='ok';setTimeout(function(){btn.textContent='📋 Copy javascript: code';btn.className='cp';},2500);}
+  if(navigator.clipboard){navigator.clipboard.writeText(bm).then(ok).catch(fb);}else fb();
+  function fb(){var t=document.createElement('textarea');t.value=bm;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();document.execCommand('copy');document.body.removeChild(t);ok();}
 }
 </script>
 </body>
