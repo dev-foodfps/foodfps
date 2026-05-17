@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Shield } from "lucide-react";
-import { getAdminGunProfile } from "@/utils/adminGun";
+import { getWeapon } from "@/utils/weaponRegistry";
 
 interface CustomGamemodeConfig {
   name: string;
@@ -28,43 +28,18 @@ interface CustomGamemodeCanvasProps {
   playerSkin?: string;
 }
 
-type Weapon = "pistol" | "shotgun" | "minigun" | "sniper" | "sword" | "knife" | "axe" | "rifle" | "smg" | "rpg" | "flamethrower" | "railgun" | "crossbow" | "laser_pistol" | "grenade_launcher" | "katana" | "dual_pistols" | "plasma_rifle" | "boomerang" | "whip" | "freeze_ray" | "harpoon_gun"|"admin_gun";
-
-const WEAPONS: Record<string, { name: string; fireRate: number; damage: number; ammo: number; maxAmmo: number; spread: number; bulletSpeed: number; color: string; isMelee: boolean }> = {
-  pistol: { name: "Pistol", fireRate: 0.18, damage: 40, ammo: 10, maxAmmo: 10, spread: 10, bulletSpeed: 420, color: "#FFB84D", isMelee: false },
-  shotgun: { name: "Shotgun", fireRate: 0.5, damage: 25, ammo: 6, maxAmmo: 6, spread: 40, bulletSpeed: 380, color: "#FF6B6B", isMelee: false },
-  sword: { name: "Sword", fireRate: 0.4, damage: 80, ammo: 999, maxAmmo: 999, spread: 0, bulletSpeed: 0, color: "#C0C0C0", isMelee: true },
-  rifle: { name: "Rifle", fireRate: 0.12, damage: 35, ammo: 30, maxAmmo: 30, spread: 5, bulletSpeed: 600, color: "#8B7355", isMelee: false },
-  sniper: { name: "Sniper", fireRate: 1.0, damage: 120, ammo: 5, maxAmmo: 5, spread: 0, bulletSpeed: 800, color: "#A6FFB3", isMelee: false },
-  smg: { name: "SMG", fireRate: 0.08, damage: 25, ammo: 40, maxAmmo: 40, spread: 15, bulletSpeed: 480, color: "#FFD700", isMelee: false },
-  knife: { name: "Knife", fireRate: 0.2, damage: 50, ammo: 999, maxAmmo: 999, spread: 0, bulletSpeed: 0, color: "#888888", isMelee: true },
-  rpg: { name: "RPG", fireRate: 2.5, damage: 200, ammo: 3, maxAmmo: 3, spread: 0, bulletSpeed: 300, color: "#FF00FF", isMelee: false },
-  axe: { name: "Axe", fireRate: 0.6, damage: 100, ammo: 999, maxAmmo: 999, spread: 0, bulletSpeed: 0, color: "#8B4513", isMelee: true },
-  flamethrower: { name: "Flamethrower", fireRate: 0.03, damage: 15, ammo: 200, maxAmmo: 200, spread: 25, bulletSpeed: 200, color: "#FF4500", isMelee: false },
-  minigun: { name: "Minigun", fireRate: 0.05, damage: 20, ammo: 100, maxAmmo: 100, spread: 20, bulletSpeed: 500, color: "#6BAFFF", isMelee: false },
-  railgun: { name: "Railgun", fireRate: 1.8, damage: 250, ammo: 4, maxAmmo: 4, spread: 0, bulletSpeed: 1200, color: "#00FFFF", isMelee: false },
-  crossbow: { name: "Crossbow", fireRate: 0.8, damage: 90, ammo: 8, maxAmmo: 8, spread: 2, bulletSpeed: 700, color: "#A0522D", isMelee: false },
-  laser_pistol: { name: "Laser Pistol", fireRate: 0.15, damage: 45, ammo: 15, maxAmmo: 15, spread: 3, bulletSpeed: 900, color: "#FF1493", isMelee: false },
-  grenade_launcher: { name: "Grenade Launcher", fireRate: 1.5, damage: 180, ammo: 4, maxAmmo: 4, spread: 8, bulletSpeed: 250, color: "#228B22", isMelee: false },
-  katana: { name: "Katana", fireRate: 0.3, damage: 110, ammo: 999, maxAmmo: 999, spread: 0, bulletSpeed: 0, color: "#DC143C", isMelee: true },
-  dual_pistols: { name: "Dual Pistols", fireRate: 0.1, damage: 30, ammo: 20, maxAmmo: 20, spread: 18, bulletSpeed: 420, color: "#DAA520", isMelee: false },
-  plasma_rifle: { name: "Plasma Rifle", fireRate: 0.2, damage: 55, ammo: 25, maxAmmo: 25, spread: 6, bulletSpeed: 650, color: "#7B68EE", isMelee: false },
-  boomerang: { name: "Boomerang", fireRate: 0.7, damage: 70, ammo: 999, maxAmmo: 999, spread: 0, bulletSpeed: 350, color: "#FF8C00", isMelee: false },
-  whip: { name: "Whip", fireRate: 0.35, damage: 65, ammo: 999, maxAmmo: 999, spread: 0, bulletSpeed: 0, color: "#8B0000", isMelee: true },
-  freeze_ray: { name: "Freeze Ray", fireRate: 0.12, damage: 20, ammo: 30, maxAmmo: 30, spread: 12, bulletSpeed: 400, color: "#ADD8E6", isMelee: false },
-  harpoon_gun: { name: "Harpoon Gun", fireRate: 1.2, damage: 160, ammo: 3, maxAmmo: 3, spread: 0, bulletSpeed: 550, color: "#4682B4", isMelee: false },
-};
-
 export const CustomGamemodeCanvas = ({ config, username, onBack, playerSkin = "#FFF3D6" }: CustomGamemodeCanvasProps) => {
+  const firstWeapon = config.allowed_weapons[0] || "pistol";
+  const firstWeaponStats = getWeapon(firstWeapon);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [score, setScore] = useState(0);
   const [health, setHealth] = useState(config.player_health);
   const [kills, setKills] = useState(0);
   const [deaths, setDeaths] = useState(0);
   const [gameOver, setGameOver] = useState(false);
-  const [currentWeapon, setCurrentWeapon] = useState<string>(config.allowed_weapons[0] || "pistol");
-  const [ammo, setAmmo] = useState(WEAPONS[config.allowed_weapons[0] || "pistol"]?.ammo || 10);
-  const [maxAmmo, setMaxAmmo] = useState(WEAPONS[config.allowed_weapons[0] || "pistol"]?.maxAmmo || 10);
+  const [currentWeapon, setCurrentWeapon] = useState<string>(firstWeapon);
+  const [ammo, setAmmo] = useState(firstWeaponStats.ammo || 10);
+  const [maxAmmo, setMaxAmmo] = useState(firstWeaponStats.maxAmmo || 10);
   const [spawnImmunity, setSpawnImmunity] = useState(true);
 
   const keysRef = useRef<Record<string, boolean>>({});
@@ -85,9 +60,9 @@ export const CustomGamemodeCanvas = ({ config, username, onBack, playerSkin = "#
     keysRef.current = {};
     playerRef.current = {
       x: W / 2, y: H / 2, radius: 14, hp: config.player_health, maxHp: config.player_health,
-      weapon: config.allowed_weapons[0] || "pistol",
-      ammo: WEAPONS[config.allowed_weapons[0] || "pistol"]?.ammo || 10,
-      maxAmmo: WEAPONS[config.allowed_weapons[0] || "pistol"]?.maxAmmo || 10,
+      weapon: firstWeapon,
+      ammo: firstWeaponStats.ammo || 10,
+      maxAmmo: firstWeaponStats.maxAmmo || 10,
       lastShot: 0, speed: 180 * config.player_speed_mult,
     };
 
@@ -136,7 +111,7 @@ export const CustomGamemodeCanvas = ({ config, username, onBack, playerSkin = "#
       p.y = Math.max(p.radius, Math.min(H - p.radius, p.y));
 
       // Shooting
-      const wConf = WEAPONS[p.weapon];
+      const wConf = getWeapon(p.weapon);
       if (shootingRef.current && wConf && now / 1000 - p.lastShot >= wConf.fireRate && p.ammo > 0) {
         p.lastShot = now / 1000;
         const angle = Math.atan2(mouseRef.current.y - p.y, mouseRef.current.x - p.x);
@@ -321,9 +296,9 @@ export const CustomGamemodeCanvas = ({ config, username, onBack, playerSkin = "#
           )}
           <div className="flex justify-between items-center">
             <span className="text-sm text-muted-foreground">Weapon</span>
-            <span className="font-bold" style={{ color: WEAPONS[currentWeapon]?.color }}>{WEAPONS[currentWeapon]?.name}</span>
+            <span className="font-bold" style={{ color: getWeapon(currentWeapon).color }}>{getWeapon(currentWeapon).name}</span>
           </div>
-          {!WEAPONS[currentWeapon]?.isMelee && (
+          {!getWeapon(currentWeapon).isMelee && (
             <div className="flex justify-between items-center">
               <span className="text-sm text-muted-foreground">Ammo</span>
               <span className="font-bold">{ammo}/{maxAmmo}</span>
@@ -366,19 +341,17 @@ export const CustomGamemodeCanvas = ({ config, username, onBack, playerSkin = "#
             onClick={() => {
               if (playerRef.current) {
                 playerRef.current.weapon = weapon;
-                const wConf = WEAPONS[weapon];
-                if (wConf) {
-                  playerRef.current.ammo = wConf.ammo;
-                  playerRef.current.maxAmmo = wConf.maxAmmo;
-                  setCurrentWeapon(weapon);
-                  setAmmo(wConf.ammo);
-                  setMaxAmmo(wConf.maxAmmo);
-                }
+                const wConf = getWeapon(weapon);
+                playerRef.current.ammo = wConf.ammo;
+                playerRef.current.maxAmmo = wConf.maxAmmo;
+                setCurrentWeapon(weapon);
+                setAmmo(wConf.ammo);
+                setMaxAmmo(wConf.maxAmmo);
               }
             }}
           >
             <span className="text-xs opacity-70">{i + 1}</span>
-            <span className="text-[10px] font-medium text-center">{WEAPONS[weapon]?.name}</span>
+            <span className="text-[10px] font-medium text-center">{getWeapon(weapon).name}</span>
           </div>
         ))}
       </div>
