@@ -15,6 +15,7 @@ import { usePartySync } from "@/hooks/usePartySync";
 import { getAdminGunProfile } from "@/utils/adminGun";
 import { emitQuestEvent } from "@/utils/questEvents";
 import { useAdminGunUnlock } from "@/hooks/useAdminGunUnlock";
+import { getWeapon, isWeaponEnabled } from "@/utils/weaponRegistry";
 
 interface GameCanvasProps {
   mode: Exclude<GameMode, null | "boss">;
@@ -75,6 +76,7 @@ const WEAPONS: Record<Weapon, WeaponConfig> = {
 };
 
 const WEAPON_ORDER: Weapon[] = ["pistol", "shotgun", "sword", "rifle", "sniper", "smg", "knife", "rpg", "axe", "flamethrower", "minigun", "railgun", "crossbow", "laser_pistol", "grenade_launcher", "katana", "dual_pistols", "plasma_rifle", "boomerang", "whip", "freeze_ray", "harpoon_gun"];
+const weaponOf = (key: string) => getWeapon(key);
 
 // Default anti-cheat config - overridden by DB settings
 const DEFAULT_ANTI_CHEAT = {
@@ -454,7 +456,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
 
   const handleTouchReload = useCallback(() => {
     if (playerRef.current) {
-      const weaponConfig = WEAPONS[playerRef.current.weapon as Weapon];
+      const weaponConfig = weaponOf(playerRef.current.weapon);
       playerRef.current.ammo = weaponConfig.maxAmmo;
       setAmmo(weaponConfig.maxAmmo);
     }
@@ -563,7 +565,6 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         ].filter(Boolean) as Weapon[];
 
         // Filter out disabled weapons; if everything is disabled, fall back to pistol.
-        const { isWeaponEnabled } = await import("@/utils/weaponRegistry");
         const enabledEquipped = equippedWeapons.filter(w => isWeaponEnabled(w));
         setUnlockedWeapons(enabledEquipped.length > 0 ? enabledEquipped : ["pistol"]);
         console.log("Loaded equipped weapons:", enabledEquipped);
@@ -628,7 +629,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
 
       const newlyUnlocked: Weapon[] = [];
       for (const weapon of WEAPON_ORDER) {
-        if (WEAPONS[weapon].unlockScore <= newTotal && !unlockedWeapons.includes(weapon)) {
+        if (weaponOf(weapon).unlockScore <= newTotal && !unlockedWeapons.includes(weapon)) {
           newlyUnlocked.push(weapon);
         }
       }
@@ -642,7 +643,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           .eq("user_id", user.id);
         
         newlyUnlocked.forEach(w => {
-          toast.success(`Weapon unlocked: ${WEAPONS[w].name}!`);
+          toast.success(`Weapon unlocked: ${weaponOf(w).name}!`);
         });
       }
     } catch (error) {
@@ -1023,7 +1024,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     };
 
     const tryShoot = (t: number) => {
-      const weapon = WEAPONS[player.weapon];
+      const weapon = weaponOf(player.weapon);
       const isMultiplayerCoopMelee = (mode === "host" || mode === "join") && coopModeRef.current;
       
       // Admin Gun: cycling profiles + godmode + infinite ammo
@@ -1169,7 +1170,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           toast.info(`2D Aimbot ${aimbotActiveRef.current ? "ON 🎯" : "OFF"}`);
         }
       }
-      if (e.key.toLowerCase() === "r" && player.ammo < player.maxAmmo && !WEAPONS[player.weapon].isMelee) {
+      if (e.key.toLowerCase() === "r" && player.ammo < player.maxAmmo && !weaponOf(player.weapon).isMelee) {
         player.ammo = player.maxAmmo;
         setAmmo(player.ammo);
       }
@@ -1216,7 +1217,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         const weapon = unlockedWeaponsRef.current[keyNum - 1];
         if (weapon) {
           player.weapon = weapon;
-          const weaponConfig = WEAPONS[weapon];
+          const weaponConfig = weaponOf(weapon);
           player.ammo = weaponConfig.ammo;
           player.maxAmmo = weaponConfig.maxAmmo;
           setCurrentWeapon(weapon);
@@ -1630,7 +1631,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           continue;
         }
         if ((player.x - p.x) ** 2 + (player.y - p.y) ** 2 <= (player.r + p.r) ** 2) {
-          if (!WEAPONS[player.weapon].isMelee) {
+          if (!weaponOf(player.weapon).isMelee) {
             player.ammo = Math.min(player.maxAmmo, player.ammo + p.amt);
             setAmmo(player.ammo);
           }
@@ -1753,7 +1754,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           hp: pp.hp ?? 100, maxHp: pp.maxHp ?? 100,
           ammo: pp.ammo, maxAmmo: pp.maxAmmo,
           weapon: pp.weapon, score: pp.score ?? 0,
-          isMelee: !!WEAPONS[pp.weapon]?.isMelee,
+          isMelee: weaponOf(pp.weapon).isMelee,
         };
         w.__foodfps.enemies = enemies.map((e: any) => ({
           id: e.id, x: e.x, y: e.y, z: e.y, hp: e.hp,
@@ -2077,9 +2078,9 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       ctx.fill();
       
       // Weapon color - for admin gun, use current cycling profile color
-      const weaponDrawColor = player.weapon === "admin_gun" ? getAdminGunProfile(time).color : WEAPONS[player.weapon].color;
+      const weaponDrawColor = player.weapon === "admin_gun" ? getAdminGunProfile(time).color : weaponOf(player.weapon).color;
       ctx.fillStyle = weaponDrawColor;
-      if (WEAPONS[player.weapon].isMelee) {
+      if (weaponOf(player.weapon).isMelee) {
         ctx.fillRect(player.r - 2, -3, 25, 6);
       } else {
         ctx.fillRect(player.r - 2, -6, 18, 12);
@@ -2137,7 +2138,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           ctx.fill();
           
           // Player weapon
-          const weaponConfig = WEAPONS[opWeapon];
+          const weaponConfig = weaponOf(opWeapon);
           ctx.fillStyle = weaponConfig?.color || "#FFB84D";
           if (weaponConfig?.isMelee) {
             ctx.fillRect(player.r - 2, -3, 25, 6);
@@ -2304,7 +2305,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           <div><span className="text-primary font-mono">WASD</span> move</div>
           <div><span className="text-primary font-mono">Mouse</span> aim</div>
           <div><span className="text-primary font-mono">LMB</span> shoot</div>
-          {!WEAPONS[currentWeapon].isMelee && <div><span className="text-primary font-mono">R</span> reload</div>}
+          {!weaponOf(currentWeapon).isMelee && <div><span className="text-primary font-mono">R</span> reload</div>}
           <div><span className="text-primary font-mono">1-{unlockedWeapons.length}</span> weapons</div>
           {isOwnerUser && <div><span className="text-primary font-mono">F9</span> aimbot</div>}
         </div>
@@ -2343,12 +2344,12 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
 
         <div className="flex justify-between items-center">
           <span className="text-sm text-muted-foreground">Weapon</span>
-          <span className="font-bold" style={{ color: WEAPONS[currentWeapon].color }}>
-            {WEAPONS[currentWeapon].name}
+          <span className="font-bold" style={{ color: weaponOf(currentWeapon).color }}>
+            {weaponOf(currentWeapon).name}
           </span>
         </div>
         
-        {!WEAPONS[currentWeapon].isMelee && (
+        {!weaponOf(currentWeapon).isMelee && (
           <>
             <div className="flex justify-between items-center">
               <span className="text-sm text-muted-foreground">Ammo</span>
@@ -2389,7 +2390,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
             onClick={() => {
               if (playerRef.current) {
                 playerRef.current.weapon = weapon;
-                const weaponConfig = WEAPONS[weapon];
+                const weaponConfig = weaponOf(weapon);
                 playerRef.current.ammo = weaponConfig.ammo;
                 playerRef.current.maxAmmo = weaponConfig.maxAmmo;
                 setCurrentWeapon(weapon);
@@ -2399,7 +2400,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
             }}
           >
             <span className="text-xs opacity-70">{index + 1}</span>
-            <span className="text-xs font-medium text-center">{WEAPONS[weapon].name}</span>
+            <span className="text-xs font-medium text-center">{weaponOf(weapon).name}</span>
           </div>
         ))}
         
@@ -2408,8 +2409,8 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
             key={weapon}
             className="w-16 h-16 rounded-lg flex flex-col items-center justify-center bg-secondary/40 opacity-50 relative"
           >
-            <span className="text-xs font-medium text-center">{WEAPONS[weapon].name}</span>
-            <span className="text-[10px] text-muted-foreground">{WEAPONS[weapon].unlockScore}</span>
+            <span className="text-xs font-medium text-center">{weaponOf(weapon).name}</span>
+            <span className="text-[10px] text-muted-foreground">{weaponOf(weapon).unlockScore}</span>
           </div>
         ))}
       </div>
