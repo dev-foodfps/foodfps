@@ -460,7 +460,7 @@ export const SurvivalMode = ({ username, onBack, adminAbuseEvents = [], touchscr
         waveEnemiesRemaining--;
       }
 
-      // ==================== DRAW ====================
+      // DRAW
       ctx.clearRect(0, 0, W, H);
 
       // Dark survival background with red-tinted grid

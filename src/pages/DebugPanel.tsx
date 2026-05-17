@@ -394,7 +394,7 @@ const DebugPanel = () => {
             <TabsTrigger value="rewards" className="gap-1 text-xs"><Trophy className="w-3 h-3" />Rewards</TabsTrigger>
           </TabsList>
 
-          {/* ============ PROFILE ============ */}
+          {/* PROFILE */}
           <TabsContent value="profile">
             <Card className="p-4 bg-card border-border space-y-4">
               <h2 className="font-bold text-foreground">Profile</h2>
@@ -450,7 +450,7 @@ const DebugPanel = () => {
             </Card>
           </TabsContent>
 
-          {/* ============ CURRENCY ============ */}
+          {/* CURRENCY */}
           <TabsContent value="currency">
             <Card className="p-4 bg-card border-border space-y-4">
               <h2 className="font-bold text-foreground">Currency</h2>
@@ -509,7 +509,7 @@ const DebugPanel = () => {
             </Card>
           </TabsContent>
 
-          {/* ============ GAMEPLAY ============ */}
+          {/* GAMEPLAY */}
           <TabsContent value="gameplay">
             <Card className="p-4 bg-card border-border space-y-4">
               <h2 className="font-bold text-foreground flex items-center gap-2"><Crosshair className="w-4 h-4" /> In-Game Overrides</h2>
@@ -570,7 +570,7 @@ const DebugPanel = () => {
             </Card>
           </TabsContent>
 
-          {/* ============ BAN ============ */}
+          {/* BAN */}
           <TabsContent value="ban">
             <Card className="p-4 bg-card border-border space-y-4">
               <h2 className="font-bold text-foreground flex items-center gap-2"><Ban className="w-4 h-4" /> Ban Management</h2>
@@ -604,7 +604,7 @@ const DebugPanel = () => {
             </Card>
           </TabsContent>
 
-          {/* ============ ROLES ============ */}
+          {/* ROLES */}
           <TabsContent value="roles">
             <Card className="p-4 bg-card border-border space-y-4">
               <h2 className="font-bold text-foreground flex items-center gap-2"><Crown className="w-4 h-4" /> Role Management</h2>
@@ -631,7 +631,7 @@ const DebugPanel = () => {
             </Card>
           </TabsContent>
 
-          {/* ============ FEATURES ============ */}
+          {/* FEATURES */}
           <TabsContent value="features">
             <Card className="p-4 bg-card border-border space-y-4">
               <h2 className="font-bold text-foreground">Feature Locks</h2>
@@ -659,7 +659,7 @@ const DebugPanel = () => {
             </Card>
           </TabsContent>
 
-          {/* ============ ANTI-CHEAT ============ */}
+          {/* ANTI-CHEAT */}
           <TabsContent value="anticheat">
             <Card className="p-4 bg-card border-border space-y-4">
               <h2 className="font-bold text-foreground">Anti-Cheat</h2>
@@ -692,7 +692,7 @@ const DebugPanel = () => {
             </Card>
           </TabsContent>
 
-          {/* ============ INVENTORY ============ */}
+          {/* INVENTORY */}
           <TabsContent value="inventory">
             <Card className="p-4 bg-card border-border space-y-4">
               <h2 className="font-bold text-foreground flex items-center gap-2"><Package className="w-4 h-4" /> Inventory</h2>
@@ -733,7 +733,7 @@ const DebugPanel = () => {
             </Card>
           </TabsContent>
 
-          {/* ============ ABUSE ============ */}
+          {/* ABUSE */}
           <TabsContent value="abuse">
             <Card className="p-4 bg-card border-border space-y-4">
               <h2 className="font-bold text-foreground flex items-center gap-2"><Zap className="w-4 h-4" /> Admin Abuse Events</h2>
@@ -775,7 +775,7 @@ const DebugPanel = () => {
             </Card>
           </TabsContent>
 
-          {/* ============ SHOP ============ */}
+          {/* SHOP */}
           <TabsContent value="shop">
             <Card className="p-4 bg-card border-border space-y-4">
               <h2 className="font-bold text-foreground">Shop Items</h2>
@@ -799,7 +799,7 @@ const DebugPanel = () => {
             </Card>
           </TabsContent>
 
-          {/* ============ MESSAGES ============ */}
+          {/* MESSAGES */}
           <TabsContent value="messages">
             <Card className="p-4 bg-card border-border space-y-4">
               <h2 className="font-bold text-foreground">Messages</h2>
@@ -825,7 +825,7 @@ const DebugPanel = () => {
             </Card>
           </TabsContent>
 
-          {/* ============ REWARDS ============ */}
+          {/* REWARDS */}
           <TabsContent value="rewards">
             <Card className="p-4 bg-card border-border space-y-4">
               <h2 className="font-bold text-foreground">Daily Rewards</h2>
