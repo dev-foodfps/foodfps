@@ -44,6 +44,8 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
   const [offending, setOffending] = useState(false);
   const [viewerUserId, setViewerUserId] = useState<string | null>(null);
   const [canOffend, setCanOffend] = useState(false);
+  const [offendBanHours, setOffendBanHours] = useState("24");
+  const [offendReason, setOffendReason] = useState("Offend threshold reached from leaderboard profile.");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -195,6 +197,8 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
       toast.error("You can't offend yourself.");
       return;
     }
+    const parsedHours = Math.max(1, parseInt(offendBanHours, 10) || 24);
+    const banReason = offendReason.trim() || "Offend threshold reached from leaderboard profile.";
 
     setOffending(true);
     try {
@@ -219,18 +223,18 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
 
       if (nextWarningCount >= 2) {
         const expiresAt = new Date();
-        expiresAt.setFullYear(expiresAt.getFullYear() + 10);
+        expiresAt.setTime(expiresAt.getTime() + parsedHours * 60 * 60 * 1000);
 
         const { error: banError } = await supabase.from("bans").insert({
           user_id: userId,
           banned_by: viewerUserId,
-          hours: 87600,
+          hours: parsedHours,
           expires_at: expiresAt.toISOString(),
-          reason: "Banned after receiving 2 player offends from leaderboard profile.",
+          reason: banReason,
         });
 
         if (banError) throw banError;
-        toast.success("Player received 2 offends and was banned.");
+        toast.success(`Player received 2 offends and was banned for ${parsedHours}h.`);
       } else {
         toast.success(`Offend recorded (${nextWarningCount}/2).`);
       }
@@ -327,21 +331,38 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
 
 
             {viewOnly && userId && (
-              <Button
-                variant="destructive"
-                className="w-full"
-                onClick={handleOffend}
-                disabled={offending || !viewerUserId || userId === viewerUserId || !canOffend}
-              >
-                {offending ? (
-                  <div className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full" />
-                ) : (
-                  <>
-                    <ShieldAlert className="w-4 h-4 mr-2" />
-                    Offend Player
-                  </>
-                )}
-              </Button>
+              <div className="space-y-2 p-3 border rounded-lg">
+                <Label>Ban hours after 2 offends</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  value={offendBanHours}
+                  onChange={(e) => setOffendBanHours(e.target.value)}
+                  placeholder="24"
+                />
+                <Label>Ban reason after 2 offends</Label>
+                <Input
+                  value={offendReason}
+                  onChange={(e) => setOffendReason(e.target.value)}
+                  placeholder="Reason for auto-ban"
+                  maxLength={200}
+                />
+                <Button
+                  variant="destructive"
+                  className="w-full"
+                  onClick={handleOffend}
+                  disabled={offending || !viewerUserId || userId === viewerUserId || !canOffend}
+                >
+                  {offending ? (
+                    <div className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full" />
+                  ) : (
+                    <>
+                      <ShieldAlert className="w-4 h-4 mr-2" />
+                      Offend Player
+                    </>
+                  )}
+                </Button>
+              </div>
             )}
 
             {/* Bio Section */}
