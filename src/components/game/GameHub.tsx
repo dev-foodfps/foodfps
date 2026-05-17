@@ -42,6 +42,7 @@ interface GameHubProps {
   bossDisabled?: boolean;
   isClassMode?: boolean;
   unreadMessages: number;
+  unreadUpdates: number;
   isAdmin: boolean;
   isOwner: boolean;
   isTeacher: boolean;
@@ -130,6 +131,7 @@ export const GameHub = ({
   bossDisabled,
   isClassMode,
   unreadMessages,
+  unreadUpdates,
   isAdmin,
   isOwner,
   isTeacher,
@@ -274,8 +276,13 @@ export const GameHub = ({
         {/* Updates - Purple */}
         <button
           onClick={onShowUpdates}
-          className="flex items-center gap-2 px-4 py-3 rounded-xl bg-purple-600/80 hover:bg-purple-500/90 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
+          className="relative flex items-center gap-2 px-4 py-3 rounded-xl bg-purple-600/80 hover:bg-purple-500/90 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
         >
+          {unreadUpdates > 0 && (
+            <span className="absolute -top-2 -right-2 min-w-[1.25rem] h-5 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center shadow-md">
+              {unreadUpdates > 99 ? "99+" : unreadUpdates}
+            </span>
+          )}
           <Sparkles className="w-5 h-5" />
           <div className="text-left">
             <div className="text-sm font-bold">Updates</div>

@@ -171,6 +171,7 @@ const Index = () => {
   const [checkingStatus, setCheckingStatus] = useState(true);
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [unreadMessages, setUnreadMessages] = useState(0);
+  const [unreadUpdates, setUnreadUpdates] = useState(0);
   const [soloDisabled, setSoloDisabled] = useState(false);
   const [multiplayerDisabled, setMultiplayerDisabled] = useState(false);
   const [bossDisabled, setBossDisabled] = useState(false);
@@ -184,6 +185,47 @@ const Index = () => {
   const [termsChecked, setTermsChecked] = useState(false);
   const [ipBanned, setIpBanned] = useState(false);
   const [ipBanReason, setIpBanReason] = useState("");
+
+  useEffect(() => {
+    if (!user) {
+      setUnreadUpdates(0);
+      return;
+    }
+
+    let cancelled = false;
+    const storageKey = `foodfps_updates_last_read_at_${user.id}`;
+
+    const loadUnreadUpdates = async () => {
+      try {
+        const lastReadAt = localStorage.getItem(storageKey) || new Date(0).toISOString();
+        const { count, error } = await supabase
+          .from("game_updates")
+          .select("id", { count: "exact", head: true })
+          .eq("is_released", true)
+          .gt("released_at", lastReadAt);
+
+        if (error) throw error;
+        if (!cancelled) setUnreadUpdates(count ?? 0);
+      } catch (error) {
+        console.error("Error loading unread updates:", error);
+      }
+    };
+
+    loadUnreadUpdates();
+    const interval = window.setInterval(loadUnreadUpdates, 30000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [user]);
+
+  const handleShowUpdates = () => {
+    setShowUpdates(true);
+    if (!user) return;
+    localStorage.setItem(`foodfps_updates_last_read_at_${user.id}`, new Date().toISOString());
+    setUnreadUpdates(0);
+  };
 
   const gameStatus = useGameStatus(user?.id || null);
   const { party, createParty, joinParty, leaveParty, isInParty, partyMembers, partyCode, broadcastMode, startPartyGame, onLeaderStartGame, selectedMode } = useParty(user?.id || "", username);
@@ -654,13 +696,14 @@ const Index = () => {
           bossDisabled={bossDisabled}
           isClassMode={isClassMode}
           unreadMessages={unreadMessages}
+          unreadUpdates={unreadUpdates}
           isAdmin={isAdmin}
           isOwner={isOwner}
           isTeacher={isTeacher}
           isModerator={isModerator}
           isBetaTester={isBetaTester}
           onShowMessages={() => setShowMessages(true)}
-          onShowUpdates={() => setShowUpdates(true)}
+          onShowUpdates={handleShowUpdates}
           onShowSocial={() => setShowSocial(true)}
           onShowSkinsShop={() => setShowSkinsShop(true)}
           onShowLeaderboard={() => setShowLeaderboard(true)}
