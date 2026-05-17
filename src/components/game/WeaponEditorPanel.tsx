@@ -31,6 +31,16 @@ interface CustomWeapon {
   created_at: string;
 }
 
+
+const slugifyWeaponKey = (value: string): string =>
+  value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .replace(/_+/g, "_")
+    .slice(0, 48);
+
 export const WeaponEditorPanel = () => {
   const [weapons, setWeapons] = useState<CustomWeapon[]>([]);
   const [loading, setLoading] = useState(false);
@@ -131,6 +141,25 @@ export const WeaponEditorPanel = () => {
     }
   };
 
+  const resolveUniqueWeaponKey = async (baseName: string, currentWeaponId?: string): Promise<string> => {
+    const base = slugifyWeaponKey(baseName) || "custom_weapon";
+    const { data } = await supabase
+      .from("custom_weapons" as any)
+      .select("id, weapon_key")
+      .ilike("weapon_key", `${base}%`);
+
+    const usedKeys = new Set((data || [])
+      .filter((row: any) => !currentWeaponId || row.id !== currentWeaponId)
+      .map((row: any) => row.weapon_key)
+      .filter(Boolean));
+
+    if (!usedKeys.has(base)) return base;
+
+    let suffix = 2;
+    while (usedKeys.has(`${base}_${suffix}`)) suffix += 1;
+    return `${base}_${suffix}`;
+  };
+
   const saveWeapon = async () => {
     if (!name.trim()) {
       toast.error("Please enter a weapon name");
@@ -162,16 +191,17 @@ export const WeaponEditorPanel = () => {
       };
 
       if (editingWeapon) {
+        const resolvedWeaponKey = editingWeapon.weapon_key || await resolveUniqueWeaponKey(weaponData.name, editingWeapon.id);
         const { error } = await supabase
           .from("custom_weapons" as any)
-          .update(weaponData)
+          .update({ ...weaponData, weapon_key: resolvedWeaponKey })
           .eq("id", editingWeapon.id);
 
         if (error) throw error;
 
         await syncShopItem({
           id: editingWeapon.id,
-          weapon_key: editingWeapon.weapon_key,
+          weapon_key: resolvedWeaponKey,
           name: weaponData.name,
           price_coins: weaponData.price_coins,
           price_gems: weaponData.price_gems,
@@ -184,7 +214,13 @@ export const WeaponEditorPanel = () => {
       } else {
         const { data: inserted, error } = await supabase
           .from("custom_weapons" as any)
-          .insert({ ...weaponData, created_by: user.id, is_enabled: true, is_default: false })
+          .insert({
+            ...weaponData,
+            weapon_key: await resolveUniqueWeaponKey(weaponData.name),
+            created_by: user.id,
+            is_enabled: true,
+            is_default: false,
+          })
           .select("id, weapon_key")
           .maybeSingle();
 
