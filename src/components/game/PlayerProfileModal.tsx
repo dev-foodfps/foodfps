@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
-import { User, Camera, Save, Trophy, Swords, Medal } from "lucide-react";
+import { User, Camera, Save, Trophy, Swords, Medal, ShieldAlert } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -40,11 +40,16 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  const [offending, setOffending] = useState(false);
+  const [viewerUserId, setViewerUserId] = useState<string | null>(null);
+  const [canOffend, setCanOffend] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open) {
-      loadProfile();
+      void loadProfile();
+      void loadViewerUser();
     }
   }, [open, userId]);
 
@@ -153,6 +158,90 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
     }
   };
 
+
+
+  const loadViewerUser = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      setViewerUserId(null);
+      setCanOffend(false);
+      return;
+    }
+
+    setViewerUserId(user.id);
+
+    const { data: roleData, error: roleError } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", user.id)
+      .in("role", ["moderator", "admin", "owner"]);
+
+    if (roleError) {
+      console.error("Error loading offend permissions:", roleError);
+      setCanOffend(false);
+      return;
+    }
+
+    setCanOffend((roleData?.length || 0) > 0);
+  };
+
+  const handleOffend = async () => {
+    if (!userId || !viewerUserId) return;
+    if (!canOffend) {
+      toast.error("Only moderators and higher can offend players.");
+      return;
+    }
+    if (userId === viewerUserId) {
+      toast.error("You can't offend yourself.");
+      return;
+    }
+
+    setOffending(true);
+    try {
+      const { data: existingWarning } = await supabase
+        .from("chat_warnings")
+        .select("warning_count")
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      const nextWarningCount = (existingWarning?.warning_count || 0) + 1;
+
+      const { error: warningError } = await supabase
+        .from("chat_warnings")
+        .upsert({
+          user_id: userId,
+          warning_count: nextWarningCount,
+          is_chat_banned: nextWarningCount >= 2,
+          last_warning_at: new Date().toISOString(),
+        }, { onConflict: "user_id" });
+
+      if (warningError) throw warningError;
+
+      if (nextWarningCount >= 2) {
+        const expiresAt = new Date();
+        expiresAt.setFullYear(expiresAt.getFullYear() + 10);
+
+        const { error: banError } = await supabase.from("bans").insert({
+          user_id: userId,
+          banned_by: viewerUserId,
+          hours: 87600,
+          expires_at: expiresAt.toISOString(),
+          reason: "Banned after receiving 2 player offends from leaderboard profile.",
+        });
+
+        if (banError) throw banError;
+        toast.success("Player received 2 offends and was banned.");
+      } else {
+        toast.success(`Offend recorded (${nextWarningCount}/2).`);
+      }
+    } catch (error) {
+      console.error("Error submitting offend:", error);
+      toast.error("Failed to submit offend");
+    } finally {
+      setOffending(false);
+    }
+  };
+
   const getRankDisplay = () => {
     if (!profile?.ranked_rank || !profile?.ranked_tier) return null;
 
@@ -235,6 +324,25 @@ export const PlayerProfileModal = ({ open, onOpenChange, userId, viewOnly = fals
                 <p className="text-xs text-muted-foreground">Status</p>
               </Card>
             </div>
+
+
+            {viewOnly && userId && (
+              <Button
+                variant="destructive"
+                className="w-full"
+                onClick={handleOffend}
+                disabled={offending || !viewerUserId || userId === viewerUserId || !canOffend}
+              >
+                {offending ? (
+                  <div className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full" />
+                ) : (
+                  <>
+                    <ShieldAlert className="w-4 h-4 mr-2" />
+                    Offend Player
+                  </>
+                )}
+              </Button>
+            )}
 
             {/* Bio Section */}
             <div className="space-y-2">
