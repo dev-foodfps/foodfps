@@ -187,6 +187,21 @@ export const PlayerProfileModal = ({
     } = await supabase.auth.getUser();
 
     setViewerUserId(user?.id || null);
+
+    if (!user) {
+      setCanOffend(false);
+      return;
+    }
+
+    const { data: roles } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", user.id);
+
+    const allowed = (roles || []).some((r: any) =>
+      ["moderator", "admin", "owner"].includes(r.role)
+    );
+    setCanOffend(allowed);
   };
 
   const handleOffend = async () => {
@@ -197,55 +212,52 @@ export const PlayerProfileModal = ({
       return;
     }
 
+    if (!canOffend) {
+      toast.error("Only moderators and above can offend players.");
+      return;
+    }
+
     setOffending(true);
 
     try {
-      const { data: existingWarning } = await supabase
-        .from("chat_warnings")
-        .select("warning_count")
-        .eq("user_id", userId)
-        .maybeSingle();
+      const { error: offendError } = await supabase.from("offends" as any).insert({
+        offender_id: userId,
+        offended_by: viewerUserId,
+        reason: "Offend from leaderboard profile",
+      });
 
-      const nextWarningCount =
-        (existingWarning?.warning_count || 0) + 1;
+      if (offendError) throw offendError;
 
-      const { error: warningError } = await supabase
-        .from("chat_warnings")
-        .upsert(
-          {
-            user_id: userId,
-            warning_count: nextWarningCount,
-            is_chat_banned: nextWarningCount >= 2,
-            last_warning_at: new Date().toISOString(),
-          },
-          { onConflict: "user_id" }
-        );
+      const { count, error: countError } = await supabase
+        .from("offends" as any)
+        .select("id", { count: "exact", head: true })
+        .eq("offender_id", userId);
 
-      if (warningError) throw warningError;
+      if (countError) throw countError;
 
-      if (nextWarningCount >= 2) {
-        const expiresAt = new Date();
-        expiresAt.setFullYear(expiresAt.getFullYear() + 10);
+      const totalOffends = count || 0;
 
-        const { error: banError } = await supabase
-          .from("bans")
-          .insert({
-            user_id: userId,
-            banned_by: viewerUserId,
-            expires_at: expiresAt.toISOString(),
-            reason:
-              "Banned after receiving 2 player offends from leaderboard profile.",
-          });
+      if (totalOffends >= 2) {
+        const hours = 999999;
+        const expiresAt = new Date(Date.now() + hours * 3600 * 1000);
+
+        const { error: banError } = await supabase.from("bans").insert({
+          user_id: userId,
+          banned_by: viewerUserId,
+          hours,
+          expires_at: expiresAt.toISOString(),
+          reason: "Banned after receiving 2 offends.",
+        });
 
         if (banError) throw banError;
 
         toast.success("Player received 2 offends and was banned.");
       } else {
-        toast.success(`Offend recorded (${nextWarningCount}/2).`);
+        toast.success(`Offend recorded (${totalOffends}/2).`);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error submitting offend:", error);
-      toast.error("Failed to submit offend");
+      toast.error(error?.message || "Failed to submit offend");
     } finally {
       setOffending(false);
     }
