@@ -164,6 +164,8 @@ export const GameHub = ({
   onShowOwnerPanel,
   onShowTeacherPanel,
   onShowModPanel,
+  isCreator,
+  onShowCreatorPanel,
   onLogout,
   onShowParty,
   partyCode,
