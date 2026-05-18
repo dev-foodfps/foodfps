@@ -30,6 +30,7 @@ import { BattleRoyaleMode } from "@/components/game/BattleRoyaleMode";
 import { TournamentMode } from "@/components/game/TournamentMode";
 import { AdminPanel } from "@/components/game/AdminPanel";
 import { ModPanel } from "@/components/game/ModPanel";
+import { CreatorPanel } from "@/components/game/CreatorPanel";
 import { AdminCodeModal } from "@/components/game/AdminCodeModal";
 import { WebsiteDisabled } from "@/components/game/WebsiteDisabled";
 import { MessagesPanel } from "@/components/game/MessagesPanel";
