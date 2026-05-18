@@ -48,6 +48,8 @@ interface GameHubProps {
   isTeacher: boolean;
   isModerator: boolean;
   isBetaTester: boolean;
+  isCreator?: boolean;
+  onShowCreatorPanel?: () => void;
   onShowMessages: () => void;
   onShowUpdates: () => void;
   onShowSocial: () => void;
