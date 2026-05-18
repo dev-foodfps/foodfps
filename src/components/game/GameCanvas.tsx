@@ -1111,7 +1111,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         effectiveSpread = weapon.spread;
         effectiveColor = weapon.color;
         effectiveRadius = player.weapon === "sniper" ? 6 : 8;
-        effectiveCount = player.weapon === "shotgun" ? 5 : 1;
+        effectiveCount = Math.max(1, Math.floor(weapon.bulletsPerShot ?? (player.weapon === "shotgun" ? 5 : 1)));
       }
 
       const fireRate = (adminStateRef.current.godMode && !isAdminGun) ? 0 : effectiveFireRate;

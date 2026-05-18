@@ -15,10 +15,12 @@ interface CustomWeapon {
   id: string;
   weapon_key: string | null;
   name: string;
+  description: string | null;
   damage: number;
   fire_rate: number;
   ammo: number;
   spread: number;
+  bullets_per_shot: number;
   bullet_speed: number;
   color: string;
   is_melee: boolean;
@@ -49,9 +51,11 @@ export const WeaponEditorPanel = () => {
   // Form state
   const [name, setName] = useState("");
   const [damage, setDamage] = useState("50");
+  const [description, setDescription] = useState("");
   const [fireRate, setFireRate] = useState("0.2");
   const [ammoCount, setAmmoCount] = useState("30");
   const [spread, setSpread] = useState("5");
+  const [bulletsPerShot, setBulletsPerShot] = useState("1");
   const [bulletSpeed, setBulletSpeed] = useState("400");
   const [color, setColor] = useState("#FFB84D");
   const [isMelee, setIsMelee] = useState(false);
@@ -85,9 +89,11 @@ export const WeaponEditorPanel = () => {
   const resetForm = () => {
     setName("");
     setDamage("50");
+    setDescription("");
     setFireRate("0.2");
     setAmmoCount("30");
     setSpread("5");
+    setBulletsPerShot("1");
     setBulletSpeed("400");
     setColor("#FFB84D");
     setIsMelee(false);
@@ -125,7 +131,7 @@ export const WeaponEditorPanel = () => {
       item_type: "weapon",
       item_id: itemId,
       name: weapon.name,
-      description: weapon.is_default ? `Default weapon: ${weapon.name}` : `Custom weapon: ${weapon.name}`,
+      description: (weapon as any).description?.trim() || (weapon.is_default ? `Default weapon: ${weapon.name}` : `Custom weapon: ${weapon.name}`),
       price_coins: weapon.price_coins,
       price_gems: weapon.price_gems,
       price_gold: 0,
@@ -178,9 +184,11 @@ export const WeaponEditorPanel = () => {
       const weaponData = {
         name: name.trim(),
         damage: parseInt(damage) || 50,
+        description: description.trim() || null,
         fire_rate: parseFloat(fireRate) || 0.2,
         ammo: parseInt(ammoCount) || 30,
         spread: parseFloat(spread) || 5,
+        bullets_per_shot: Math.max(1, Math.min(20, parseInt(bulletsPerShot) || 1)),
         bullet_speed: parseFloat(bulletSpeed) || 400,
         color: color,
         is_melee: isMelee,
@@ -313,9 +321,11 @@ export const WeaponEditorPanel = () => {
     setEditingWeapon(weapon);
     setName(weapon.name);
     setDamage(weapon.damage.toString());
+    setDescription(weapon.description || "");
     setFireRate(weapon.fire_rate.toString());
     setAmmoCount(weapon.ammo.toString());
     setSpread(weapon.spread.toString());
+    setBulletsPerShot((weapon.bullets_per_shot || 1).toString());
     setBulletSpeed(weapon.bullet_speed.toString());
     setColor(weapon.color);
     setIsMelee(weapon.is_melee);
@@ -345,6 +355,10 @@ export const WeaponEditorPanel = () => {
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g., Thunder Blaster"
             />
+          </div>
+          <div className="col-span-2">
+            <Label>Description</Label>
+            <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Short flavor text or gameplay note" maxLength={180} />
           </div>
 
           <div>
@@ -390,6 +404,10 @@ export const WeaponEditorPanel = () => {
               min="0"
               max="90"
             />
+          </div>
+          <div>
+            <Label>Bullets per Shot</Label>
+            <Input type="number" value={bulletsPerShot} onChange={(e) => setBulletsPerShot(e.target.value)} min="1" max="20" />
           </div>
 
           <div>
