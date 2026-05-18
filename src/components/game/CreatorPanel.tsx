@@ -66,7 +66,8 @@ export const CreatorPanel = ({ open, onClose }: CreatorPanelProps) => {
         title: eventTitle || "Event",
         message: eventMessage,
         expires_at: expires.toISOString(),
-        sent_by: user.id,
+        created_by: user.id,
+        is_active: true,
       } as any);
       if (error) throw error;
       toast.success("Event broadcast posted.");
