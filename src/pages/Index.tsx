@@ -711,6 +711,8 @@ const Index = () => {
           isTeacher={isTeacher}
           isModerator={isModerator}
           isBetaTester={isBetaTester}
+          isCreator={isCreator}
+          onShowCreatorPanel={() => setShowCreatorPanel(true)}
           onShowMessages={() => setShowMessages(true)}
           onShowUpdates={handleShowUpdates}
           onShowSocial={() => setShowSocial(true)}
@@ -846,6 +848,7 @@ const Index = () => {
       <SocialFeed open={showSocial} onOpenChange={setShowSocial} />
       <TeacherPanel open={showTeacherPanel} onClose={() => setShowTeacherPanel(false)} />
       <ModPanel open={showModPanel} onClose={() => setShowModPanel(false)} />
+      <CreatorPanel open={showCreatorPanel} onClose={() => setShowCreatorPanel(false)} />
       <BetaTesterPanel open={showBetaPanel} onOpenChange={setShowBetaPanel} />
       <SkinsShop open={showSkinsShop} onOpenChange={setShowSkinsShop} currentSkin={currentSkin} onSkinSelect={(color) => { setCurrentSkin(color); localStorage.setItem("foodfps_skin", color); }} />
       <PublicLeaderboard open={showLeaderboard} onOpenChange={setShowLeaderboard} />
