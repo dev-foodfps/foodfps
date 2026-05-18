@@ -371,7 +371,7 @@ export const PlayerProfileModal = ({
               </Card>
             </div>
 
-            {viewOnly && userId && (
+            {viewOnly && userId && canOffend && (
               <Button
                 variant="destructive"
                 className="w-full"
