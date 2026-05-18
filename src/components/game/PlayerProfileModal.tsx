@@ -48,6 +48,7 @@ export const PlayerProfileModal = ({
 
   const [offending, setOffending] = useState(false);
   const [viewerUserId, setViewerUserId] = useState<string | null>(null);
+  const [canOffend, setCanOffend] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
