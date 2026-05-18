@@ -101,6 +101,7 @@ const Index = () => {
   const [isTeacher, setIsTeacher] = useState(false);
   const [isModerator, setIsModerator] = useState(false);
   const [isBetaTester, setIsBetaTester] = useState(false);
+  const [isCreator, setIsCreator] = useState(false);
 
   // Sync user role to localStorage for components that can't access props
   useEffect(() => {
@@ -429,7 +430,7 @@ const Index = () => {
       return;
     }
 
-    checkAdminRole(); checkTeacherRole(); checkModeratorRole(); checkBetaTester(); checkClassMemberStatus(); loadUserProfile(); loadUnreadMessages();
+    checkAdminRole(); checkTeacherRole(); checkModeratorRole(); checkBetaTester(); checkCreatorRole(); checkClassMemberStatus(); loadUserProfile(); loadUnreadMessages();
   }, [user, loading, navigate]);
 
 
@@ -518,6 +519,12 @@ const Index = () => {
     if (!user) return;
     const { data } = await supabase.from("beta_testers").select("id").eq("user_id", user.id).maybeSingle();
     setIsBetaTester(!!data);
+  };
+
+  const checkCreatorRole = async () => {
+    if (!user) return;
+    const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "creator" as any).maybeSingle();
+    setIsCreator(!!data);
   };
 
   const loadUserProfile = async () => {
