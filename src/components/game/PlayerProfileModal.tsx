@@ -49,6 +49,7 @@ export const PlayerProfileModal = ({
   const [offending, setOffending] = useState(false);
   const [viewerUserId, setViewerUserId] = useState<string | null>(null);
   const [canOffend, setCanOffend] = useState(false);
+  const [offendReason, setOffendReason] = useState<string>("other");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -223,7 +224,7 @@ export const PlayerProfileModal = ({
       const { error: offendError } = await supabase.from("offends" as any).insert({
         offender_id: userId,
         offended_by: viewerUserId,
-        reason: "Offend from leaderboard profile",
+        reason: `Offend (${offendReason})`,
       });
 
       if (offendError) throw offendError;
@@ -238,7 +239,12 @@ export const PlayerProfileModal = ({
       const totalOffends = count || 0;
 
       if (totalOffends >= 2) {
-        const hours = 999999;
+        // Look up the ban duration for this reason (macros=336h, alt=168h, etc.)
+        const { data: hoursData } = await (supabase.rpc as any)(
+          "get_ban_hours_for_reason",
+          { _reason: offendReason }
+        );
+        const hours = Number(hoursData) || 336;
         const expiresAt = new Date(Date.now() + hours * 3600 * 1000);
 
         const { error: banError } = await supabase.from("bans").insert({
@@ -246,14 +252,14 @@ export const PlayerProfileModal = ({
           banned_by: viewerUserId,
           hours,
           expires_at: expiresAt.toISOString(),
-          reason: "Banned after receiving 2 offends.",
+          reason: `Banned after 2 offends (${offendReason}) — ${Math.round(hours / 24)} day(s).`,
         });
 
         if (banError) throw banError;
 
-        toast.success("Player received 2 offends and was banned.");
+        toast.success(`Player banned for ${Math.round(hours / 24)} day(s) (${offendReason}).`);
       } else {
-        toast.success(`Offend recorded (${totalOffends}/2).`);
+        toast.success(`Offend recorded (${totalOffends}/2) — reason: ${offendReason}.`);
       }
     } catch (error: any) {
       console.error("Error submitting offend:", error);
@@ -372,25 +378,44 @@ export const PlayerProfileModal = ({
             </div>
 
             {viewOnly && userId && canOffend && (
-              <Button
-                variant="destructive"
-                className="w-full"
-                onClick={handleOffend}
-                disabled={
-                  offending ||
-                  !viewerUserId ||
-                  userId === viewerUserId
-                }
-              >
-                {offending ? (
-                  <div className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full" />
-                ) : (
-                  <>
-                    <ShieldAlert className="w-4 h-4 mr-2" />
-                    Offend Player
-                  </>
-                )}
-              </Button>
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <Label className="text-xs whitespace-nowrap">Reason:</Label>
+                  <select
+                    value={offendReason}
+                    onChange={(e) => setOffendReason(e.target.value)}
+                    className="flex-1 bg-background border rounded px-2 py-1 text-sm"
+                  >
+                    <option value="macros">Macros (14d)</option>
+                    <option value="alt">Alt account (7d)</option>
+                    <option value="bugs">Bug exploit, small (14d)</option>
+                    <option value="bugs_big">Bug exploit, severe (60d)</option>
+                    <option value="cheating">Cheating (14d)</option>
+                    <option value="spam">Spam (24h)</option>
+                    <option value="toxicity">Toxicity (72h)</option>
+                    <option value="other">Other (14d)</option>
+                  </select>
+                </div>
+                <Button
+                  variant="destructive"
+                  className="w-full"
+                  onClick={handleOffend}
+                  disabled={
+                    offending ||
+                    !viewerUserId ||
+                    userId === viewerUserId
+                  }
+                >
+                  {offending ? (
+                    <div className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full" />
+                  ) : (
+                    <>
+                      <ShieldAlert className="w-4 h-4 mr-2" />
+                      Offend Player
+                    </>
+                  )}
+                </Button>
+              </div>
             )}
 
             <div className="space-y-2">
