@@ -1667,6 +1667,30 @@ export type Database = {
         }
         Relationships: []
       }
+      offends: {
+        Row: {
+          created_at: string
+          id: string
+          offended_by: string
+          offender_id: string
+          reason: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          offended_by: string
+          offender_id: string
+          reason?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          offended_by?: string
+          offender_id?: string
+          reason?: string | null
+        }
+        Relationships: []
+      }
       open_world_progress: {
         Row: {
           created_at: string
