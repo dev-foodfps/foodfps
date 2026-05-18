@@ -18,11 +18,13 @@ import { supabase } from "@/integrations/supabase/client";
 
 export interface WeaponStats {
   name: string;
+  description?: string;
   fireRate: number;
   damage: number;
   ammo: number;
   maxAmmo: number;
   spread: number;
+  bulletsPerShot?: number;
   bulletSpeed: number;
   color: string;
   isMelee: boolean;
@@ -65,8 +67,10 @@ interface WeaponRow {
   fire_rate: number;
   ammo: number;
   spread: number;
+  bullets_per_shot?: number | null;
   bullet_speed: number;
   color: string;
+  description?: string | null;
   is_melee: boolean;
   is_active: boolean;
   is_enabled: boolean;
@@ -92,8 +96,10 @@ const rowToEntry = (row: WeaponRow): CachedEntry => ({
     ammo: row.ammo,
     maxAmmo: row.ammo,
     spread: row.spread,
+    bulletsPerShot: Math.max(1, Math.floor(row.bullets_per_shot ?? 1)),
     bulletSpeed: row.bullet_speed,
     color: row.color,
+    description: row.description ?? undefined,
     isMelee: row.is_melee,
     unlockScore: 0,
   },
@@ -147,7 +153,7 @@ export const initWeaponRegistry = async (): Promise<void> => {
     try {
       const { data, error } = await supabase
         .from("custom_weapons" as any)
-        .select("id,weapon_key,name,damage,fire_rate,ammo,spread,bullet_speed,color,is_melee,is_active,is_enabled,is_default");
+        .select("id,weapon_key,name,description,damage,fire_rate,ammo,spread,bullets_per_shot,bullet_speed,color,is_melee,is_active,is_enabled,is_default");
       if (error) {
         console.warn("weaponRegistry: failed to load custom_weapons, using defaults+cache", error);
         return;
@@ -167,7 +173,7 @@ export const initWeaponRegistry = async (): Promise<void> => {
           async () => {
             const { data: fresh } = await supabase
               .from("custom_weapons" as any)
-              .select("id,weapon_key,name,damage,fire_rate,ammo,spread,bullet_speed,color,is_melee,is_active,is_enabled,is_default");
+              .select("id,weapon_key,name,description,damage,fire_rate,ammo,spread,bullets_per_shot,bullet_speed,color,is_melee,is_active,is_enabled,is_default");
             if (fresh) {
               populateCache(fresh as unknown as WeaponRow[]);
               persistCache();
