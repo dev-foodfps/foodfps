@@ -27,6 +27,7 @@ import {
   Gavel,
   ScrollText,
   Award,
+  Hammer,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -48,6 +49,8 @@ interface GameHubProps {
   isTeacher: boolean;
   isModerator: boolean;
   isBetaTester: boolean;
+  isCreator?: boolean;
+  onShowCreatorPanel?: () => void;
   onShowMessages: () => void;
   onShowUpdates: () => void;
   onShowSocial: () => void;
@@ -162,6 +165,8 @@ export const GameHub = ({
   onShowOwnerPanel,
   onShowTeacherPanel,
   onShowModPanel,
+  isCreator,
+  onShowCreatorPanel,
   onLogout,
   onShowParty,
   partyCode,
@@ -491,6 +496,12 @@ export const GameHub = ({
             <>
               <div className="w-px h-6 bg-white/20 mx-1" />
               <SmallButton icon={Gavel} label="Mod" onClick={onShowModPanel} />
+            </>
+          )}
+          {(isCreator || isAdmin || isOwner) && onShowCreatorPanel && (
+            <>
+              <div className="w-px h-6 bg-white/20 mx-1" />
+              <SmallButton icon={Hammer} label="Creator" onClick={onShowCreatorPanel} />
             </>
           )}
           {isTeacher && (

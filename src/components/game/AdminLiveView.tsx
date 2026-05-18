@@ -674,10 +674,24 @@ const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) =>
   }, [load]);
 
   const sendCommand = async () => {
-    const parsed = parseCommand(commandText);
-    if (!parsed) { toast.error("Type a command"); return; }
+    const text = commandText.trim();
+    if (!text) { toast.error("Type a command"); return; }
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { toast.error("Not authenticated"); return; }
+
+    // Try the deterministic parser first; if it falls back to send_chat for
+    // anything that doesn't start with a known keyword, ask the AI to convert
+    // natural language into a proper instruction.
+    let parsed = parseCommand(text)!;
+    const knownHeads = ["say", "chat", "msg", "mode", "switch", "tournament", "join", "give", "currency", "stop", "idle"];
+    const head = text.split(/\s+/)[0]?.toLowerCase();
+    if (!knownHeads.includes(head)) {
+      try {
+        const { data, error } = await supabase.functions.invoke("bot-command-ai", { body: { text } });
+        if (!error && data && (data as any).instruction) parsed = data as any;
+      } catch (_) { /* keep fallback */ }
+    }
+
     const { error } = await (supabase.from("bot_instructions" as any) as any).insert({
       bot_user_id: selectedBot || null,
       instruction: parsed.instruction,
@@ -704,7 +718,7 @@ const BotsPanel = ({ onWatch }: { onWatch: (userId: string, username: string) =>
             {bots.map(b => <option key={b.user_id} value={b.user_id}>{b.username}</option>)}
           </select>
           <Input
-            placeholder='try: "say hi everyone", "mode arena", "tournament", "give 100 5 0", "stop"'
+            placeholder='AI: "tell everyone to head to the arena" or shorthand: "say hi", "mode arena", "give 100 5 0"'
             value={commandText}
             onChange={(e) => setCommandText(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") sendCommand(); }}

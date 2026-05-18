@@ -287,33 +287,35 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
 
       warningCountRef.current += 1;
 
-      // Insert warning record
+      // Insert warning record (kept for compatibility / admin visibility)
       await (supabase.from("anti_cheat_warnings" as any) as any).insert({
         user_id: user.id,
         reason: reason,
         warning_number: warningCountRef.current,
       });
 
-      if (warningCountRef.current >= antiCheatRef.current.warningsBeforeBan) {
-        // Ban after exhausting warnings
+      // Record an OFFEND via RPC — auto-bans at 2+ offends with a duration
+      // looked up from ban_reason_durations (e.g. macros=14d, alt=7d, cheating=14d).
+      const { data: rpcData, error: rpcError } = await (supabase.rpc as any)(
+        "record_anti_cheat_offend",
+        { _reason: reason }
+      );
+      if (rpcError) {
+        console.error("record_anti_cheat_offend failed:", rpcError);
+      }
+      const banned = (rpcData as any)?.banned === true;
+      const offends = Number((rpcData as any)?.offends ?? 0);
+      const banHours = Number((rpcData as any)?.hours ?? 0);
+
+      if (banned) {
         antiCheatBanTriggeredRef.current = true;
-        const expiresAt = new Date();
-        expiresAt.setHours(expiresAt.getHours() + antiCheatRef.current.banHours);
-
-        await supabase.from("bans").insert({
-          user_id: user.id,
-          banned_by: user.id,
-          hours: antiCheatRef.current.banHours,
-          reason: `Anti-cheat ban (after ${antiCheatRef.current.warningsBeforeBan} warnings): ${reason}`,
-          expires_at: expiresAt.toISOString(),
-        });
-
-        toast.error("Anti-cheat: You have been banned for repeated violations.");
+        const days = Math.round(banHours / 24);
+        toast.error(`Anti-cheat: 2 offends reached — banned for ${days} day${days === 1 ? "" : "s"}.`);
         setGameOver(true);
         onBackRef.current();
       } else {
-        const remaining = antiCheatRef.current.warningsBeforeBan - warningCountRef.current;
-        toast.warning(`⚠️ Anti-cheat warning ${warningCountRef.current}/${antiCheatRef.current.warningsBeforeBan}: Do not ${reason} again. ${remaining} warning(s) remaining before permanent ban.`, { duration: 8000 });
+        const remaining = Math.max(0, 2 - offends);
+        toast.warning(`⚠️ Anti-cheat offend ${offends}/2: ${reason}. ${remaining} more offend triggers an auto-ban.`, { duration: 8000 });
       }
     } catch (error) {
       console.error("Anti-cheat warning/ban failed:", error);

@@ -30,6 +30,7 @@ import { BattleRoyaleMode } from "@/components/game/BattleRoyaleMode";
 import { TournamentMode } from "@/components/game/TournamentMode";
 import { AdminPanel } from "@/components/game/AdminPanel";
 import { ModPanel } from "@/components/game/ModPanel";
+import { CreatorPanel } from "@/components/game/CreatorPanel";
 import { AdminCodeModal } from "@/components/game/AdminCodeModal";
 import { WebsiteDisabled } from "@/components/game/WebsiteDisabled";
 import { MessagesPanel } from "@/components/game/MessagesPanel";
@@ -101,6 +102,7 @@ const Index = () => {
   const [isTeacher, setIsTeacher] = useState(false);
   const [isModerator, setIsModerator] = useState(false);
   const [isBetaTester, setIsBetaTester] = useState(false);
+  const [isCreator, setIsCreator] = useState(false);
 
   // Sync user role to localStorage for components that can't access props
   useEffect(() => {
@@ -141,6 +143,7 @@ const Index = () => {
   const [showAdminCode, setShowAdminCode] = useState(false);
   const [showTeacherPanel, setShowTeacherPanel] = useState(false);
   const [showModPanel, setShowModPanel] = useState(false);
+  const [showCreatorPanel, setShowCreatorPanel] = useState(false);
   const [showAdSignup, setShowAdSignup] = useState(false);
   const [showMessages, setShowMessages] = useState(false);
   const [showUpdates, setShowUpdates] = useState(false);
@@ -429,7 +432,7 @@ const Index = () => {
       return;
     }
 
-    checkAdminRole(); checkTeacherRole(); checkModeratorRole(); checkBetaTester(); checkClassMemberStatus(); loadUserProfile(); loadUnreadMessages();
+    checkAdminRole(); checkTeacherRole(); checkModeratorRole(); checkBetaTester(); checkCreatorRole(); checkClassMemberStatus(); loadUserProfile(); loadUnreadMessages();
   }, [user, loading, navigate]);
 
 
@@ -518,6 +521,12 @@ const Index = () => {
     if (!user) return;
     const { data } = await supabase.from("beta_testers").select("id").eq("user_id", user.id).maybeSingle();
     setIsBetaTester(!!data);
+  };
+
+  const checkCreatorRole = async () => {
+    if (!user) return;
+    const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "creator" as any).maybeSingle();
+    setIsCreator(!!data);
   };
 
   const loadUserProfile = async () => {
@@ -702,6 +711,8 @@ const Index = () => {
           isTeacher={isTeacher}
           isModerator={isModerator}
           isBetaTester={isBetaTester}
+          isCreator={isCreator}
+          onShowCreatorPanel={() => setShowCreatorPanel(true)}
           onShowMessages={() => setShowMessages(true)}
           onShowUpdates={handleShowUpdates}
           onShowSocial={() => setShowSocial(true)}
@@ -837,6 +848,7 @@ const Index = () => {
       <SocialFeed open={showSocial} onOpenChange={setShowSocial} />
       <TeacherPanel open={showTeacherPanel} onClose={() => setShowTeacherPanel(false)} />
       <ModPanel open={showModPanel} onClose={() => setShowModPanel(false)} />
+      <CreatorPanel open={showCreatorPanel} onClose={() => setShowCreatorPanel(false)} />
       <BetaTesterPanel open={showBetaPanel} onOpenChange={setShowBetaPanel} />
       <SkinsShop open={showSkinsShop} onOpenChange={setShowSkinsShop} currentSkin={currentSkin} onSkinSelect={(color) => { setCurrentSkin(color); localStorage.setItem("foodfps_skin", color); }} />
       <PublicLeaderboard open={showLeaderboard} onOpenChange={setShowLeaderboard} />

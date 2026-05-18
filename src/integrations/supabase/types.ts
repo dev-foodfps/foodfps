@@ -397,6 +397,27 @@ export type Database = {
         }
         Relationships: []
       }
+      ban_reason_durations: {
+        Row: {
+          hours: number
+          label: string
+          reason_key: string
+          updated_at: string
+        }
+        Insert: {
+          hours: number
+          label: string
+          reason_key: string
+          updated_at?: string
+        }
+        Update: {
+          hours?: number
+          label?: string
+          reason_key?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       bans: {
         Row: {
           banned_at: string
@@ -2830,6 +2851,7 @@ export type Database = {
         Returns: boolean
       }
       claim_quest_reward: { Args: { _player_quest_id: string }; Returns: Json }
+      get_ban_hours_for_reason: { Args: { _reason: string }; Returns: number }
       get_ban_info: {
         Args: { _user_id: string }
         Returns: {
@@ -2882,6 +2904,7 @@ export type Database = {
       is_class_member: { Args: { _user_id: string }; Returns: boolean }
       is_owner: { Args: { _user_id: string }; Returns: boolean }
       is_user_banned: { Args: { _user_id: string }; Returns: boolean }
+      record_anti_cheat_offend: { Args: { _reason: string }; Returns: Json }
       set_quest_progress_max: {
         Args: { _objective_type: string; _value: number }
         Returns: number
@@ -2890,7 +2913,7 @@ export type Database = {
       upgrade_pet: { Args: { _pet_id: string }; Returns: number }
     }
     Enums: {
-      app_role: "admin" | "moderator" | "user" | "teacher" | "owner"
+      app_role: "admin" | "moderator" | "user" | "teacher" | "owner" | "creator"
       egg_tier: "wood" | "bronze" | "silver" | "gold" | "diamond"
       pet_rarity: "common" | "rare" | "epic" | "legendary" | "dragon"
       user_status: "active" | "offline"
@@ -3021,7 +3044,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "moderator", "user", "teacher", "owner"],
+      app_role: ["admin", "moderator", "user", "teacher", "owner", "creator"],
       egg_tier: ["wood", "bronze", "silver", "gold", "diamond"],
       pet_rarity: ["common", "rare", "epic", "legendary", "dragon"],
       user_status: ["active", "offline"],
