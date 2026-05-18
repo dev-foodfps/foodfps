@@ -142,6 +142,7 @@ const Index = () => {
   const [showAdminCode, setShowAdminCode] = useState(false);
   const [showTeacherPanel, setShowTeacherPanel] = useState(false);
   const [showModPanel, setShowModPanel] = useState(false);
+  const [showCreatorPanel, setShowCreatorPanel] = useState(false);
   const [showAdSignup, setShowAdSignup] = useState(false);
   const [showMessages, setShowMessages] = useState(false);
   const [showUpdates, setShowUpdates] = useState(false);
