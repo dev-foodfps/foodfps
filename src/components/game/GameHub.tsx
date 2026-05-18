@@ -497,6 +497,12 @@ export const GameHub = ({
               <SmallButton icon={Gavel} label="Mod" onClick={onShowModPanel} />
             </>
           )}
+          {(isCreator || isAdmin || isOwner) && onShowCreatorPanel && (
+            <>
+              <div className="w-px h-6 bg-white/20 mx-1" />
+              <SmallButton icon={Hammer} label="Creator" onClick={onShowCreatorPanel} />
+            </>
+          )}
           {isTeacher && (
             <>
               <div className="w-px h-6 bg-white/20 mx-1" />
