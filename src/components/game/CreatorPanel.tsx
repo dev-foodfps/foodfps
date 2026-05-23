@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Hammer, Crosshair, Calendar, Palette, Ticket, Gamepad2, Megaphone } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -107,7 +106,7 @@ export const CreatorPanel = ({ open, onClose }: CreatorPanelProps) => {
               </TabsTrigger>
             </TabsList>
 
-            <ScrollArea className="flex-1 mt-2 pr-2">
+            <div className="flex-1 min-h-0 overflow-y-auto mt-2 pr-2">
               <TabsContent value="weapons" className="mt-0">
                 <WeaponEditorPanel />
               </TabsContent>
@@ -191,7 +190,7 @@ export const CreatorPanel = ({ open, onClose }: CreatorPanelProps) => {
                   <RedeemCodesPanel />
                 </Card>
               </TabsContent>
-            </ScrollArea>
+            </div>
           </Tabs>
         </DialogContent>
       </Dialog>
