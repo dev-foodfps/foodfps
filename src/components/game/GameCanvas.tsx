@@ -219,6 +219,21 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
   broadcastEnemyKilledRef.current = broadcastEnemyKilled;
   const playerSkinRef = useRef(playerSkin);
   playerSkinRef.current = playerSkin;
+  const customSkinImageCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
+  const resolveCustomSkinImage = (skinValue: string) => {
+    if (!skinValue.startsWith("custom:")) return null;
+    const parts = skinValue.split(":");
+    if (parts.length < 3) return null;
+    const skinId = parts[1];
+    const imageData = parts.slice(2).join(":");
+    const cache = customSkinImageCacheRef.current;
+    const cached = cache.get(skinId);
+    if (cached) return cached;
+    const image = new Image();
+    image.src = imageData;
+    cache.set(skinId, image);
+    return image;
+  };
   const scoreRef = useRef(score);
   scoreRef.current = score;
   const killsRef = useRef(kills);
@@ -2070,10 +2085,20 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         ctx.stroke();
       }
       
-      ctx.fillStyle = playerSkinRef.current;
-      ctx.beginPath();
-      ctx.arc(0, 0, player.r, 0, Math.PI * 2);
-      ctx.fill();
+      const selfCustomSkinImage = resolveCustomSkinImage(playerSkinRef.current);
+      if (selfCustomSkinImage?.complete && selfCustomSkinImage.naturalWidth > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(0, 0, player.r, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(selfCustomSkinImage, -player.r, -player.r, player.r * 2, player.r * 2);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = playerSkinRef.current.startsWith("custom:") ? "#FFF3D6" : playerSkinRef.current;
+        ctx.beginPath();
+        ctx.arc(0, 0, player.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.fillStyle = "#2b2b2b";
       ctx.beginPath();
       ctx.arc(player.r * 0.45, -4, 3.5, 0, Math.PI * 2);
@@ -2128,10 +2153,21 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           ctx.rotate(opAngle);
           
           // Player body - distinct color for other players
-          ctx.fillStyle = "#A6FFB3";
-          ctx.beginPath();
-          ctx.arc(0, 0, player.r, 0, Math.PI * 2);
-          ctx.fill();
+          const otherSkin = otherPlayer.skin || "#A6FFB3";
+          const otherCustomSkinImage = resolveCustomSkinImage(otherSkin);
+          if (otherCustomSkinImage?.complete && otherCustomSkinImage.naturalWidth > 0) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(0, 0, player.r, 0, Math.PI * 2);
+            ctx.clip();
+            ctx.drawImage(otherCustomSkinImage, -player.r, -player.r, player.r * 2, player.r * 2);
+            ctx.restore();
+          } else {
+            ctx.fillStyle = otherSkin.startsWith("custom:") ? "#A6FFB3" : otherSkin;
+            ctx.beginPath();
+            ctx.arc(0, 0, player.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
           
           // Player eye
           ctx.fillStyle = "#2b2b2b";
