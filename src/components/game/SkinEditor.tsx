@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Paintbrush, Eraser, Save, Trash2, Zap, Eye, Gauge, Shield, Sparkles, Zap as TeleportIcon, Sword, Clock } from "lucide-react";
+import { Paintbrush, Eraser, Save, Trash2, Zap, Eye, Gauge, Shield, Sparkles, Zap as TeleportIcon, Sword, Clock, ImagePlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -36,6 +36,7 @@ export const SkinEditor = ({ onSave }: SkinEditorProps) => {
   const [priceGold, setPriceGold] = useState("0");
   const [specialPower, setSpecialPower] = useState("none");
   const [saving, setSaving] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -109,6 +110,38 @@ export const SkinEditor = ({ onSave }: SkinEditorProps) => {
     ctx.beginPath();
     ctx.arc(64, 64, 50, 0, Math.PI * 2);
     ctx.fill();
+  };
+
+  const attachImageToCanvas = (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please choose an image file");
+      return;
+    }
+
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#333";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        const size = Math.min(canvas.width, canvas.height);
+        const scale = Math.max(size / img.width, size / img.height);
+        const drawW = img.width * scale;
+        const drawH = img.height * scale;
+        const drawX = (canvas.width - drawW) / 2;
+        const drawY = (canvas.height - drawH) / 2;
+        ctx.drawImage(img, drawX, drawY, drawW, drawH);
+        toast.success("Image attached to skin editor");
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
   };
 
   const saveSkin = async () => {
@@ -199,6 +232,24 @@ export const SkinEditor = ({ onSave }: SkinEditorProps) => {
           />
           
           <div className="flex gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) attachImageToCanvas(file);
+                e.currentTarget.value = "";
+              }}
+            />
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <ImagePlus className="w-4 h-4" />
+            </Button>
             <Button
               size="sm"
               variant={tool === "brush" ? "default" : "outline"}

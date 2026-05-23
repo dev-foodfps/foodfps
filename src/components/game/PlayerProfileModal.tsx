@@ -386,6 +386,7 @@ export const PlayerProfileModal = ({
                     onChange={(e) => setOffendReason(e.target.value)}
                     className="flex-1 bg-background border rounded px-2 py-1 text-sm"
                   >
+                    <option value="bio_change">Offensive bio change (14h)</option>
                     <option value="macros">Macros (14d)</option>
                     <option value="alt">Alt account (7d)</option>
                     <option value="bugs">Bug exploit, small (14d)</option>
