@@ -25,7 +25,6 @@ import Wiki from "./pages/Wiki";
 import { BanCheck } from "./components/BanCheck";
 import { SEOHead, StructuredData } from "./components/SEOHead";
 import { toast } from "sonner";
-import { installConsoleTools } from "./utils/consoleTools";
 import { supabase } from "./integrations/supabase/client";
 import { useSessionRecording } from "./hooks/useSessionRecording";
 import { useRemoteControl } from "./hooks/useRemoteControl";
@@ -95,18 +94,12 @@ const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
 
     window.addEventListener("unhandledrejection", handleRejection);
     window.addEventListener("error", handleError);
-    
+
     return () => {
       window.removeEventListener("unhandledrejection", handleRejection);
       window.removeEventListener("error", handleError);
     };
   }, []);
-
-  useEffect(() => {
-    const cleanup = installConsoleTools();
-    return cleanup;
-  }, []);
-
 
   return <>{children}</>;
 };
