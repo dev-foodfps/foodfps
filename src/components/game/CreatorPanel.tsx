@@ -221,6 +221,7 @@ export const CreatorPanel = ({ open, onClose }: CreatorPanelProps) => {
               </TabsContent>
             </div>
           </Tabs>
+          )}
         </DialogContent>
       </Dialog>
 
