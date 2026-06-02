@@ -19,6 +19,7 @@ import { GunGameMode } from "@/components/game/GunGameMode";
 import { ProtectTheVIPMode } from "@/components/game/ProtectTheVIPMode";
 import { LastManStandingMode } from "@/components/game/LastManStandingMode";
 import { DodgeballMode } from "@/components/game/DodgeballMode";
+import { BasketballMode } from "@/components/game/BasketballMode";
 import { PayloadMode } from "@/components/game/PayloadMode";
 import { SniperEliteMode } from "@/components/game/SniperEliteMode";
 import { TagMode } from "@/components/game/TagMode";
