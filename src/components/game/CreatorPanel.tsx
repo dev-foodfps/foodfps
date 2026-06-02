@@ -25,6 +25,26 @@ interface CreatorPanelProps {
 // behavior stays consistent with the Owner / Admin panels.
 export const CreatorPanel = ({ open, onClose }: CreatorPanelProps) => {
   const [gamemodeOpen, setGamemodeOpen] = useState(false);
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+
+  // Verify the viewer holds creator/admin/owner before exposing tabs.
+  // All creators currently get access to every tab.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { if (!cancelled) setAllowed(false); return; }
+      const { data } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", user.id);
+      const roles = (data || []).map((r: any) => r.role);
+      const ok = roles.some((r: string) => r === "creator" || r === "admin" || r === "owner");
+      if (!cancelled) setAllowed(ok);
+    })();
+    return () => { cancelled = true; };
+  }, [open]);
 
   // ---- Events tab state (uses the existing broadcasts table) ----
   const [eventTitle, setEventTitle] = useState("");
