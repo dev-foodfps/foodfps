@@ -13,6 +13,7 @@ interface PlayerData {
   is_alive: boolean;
   angle?: number;
   kills?: number;
+  skin?: string;
 }
 
 interface BulletData {

@@ -19,6 +19,7 @@ import { GunGameMode } from "@/components/game/GunGameMode";
 import { ProtectTheVIPMode } from "@/components/game/ProtectTheVIPMode";
 import { LastManStandingMode } from "@/components/game/LastManStandingMode";
 import { DodgeballMode } from "@/components/game/DodgeballMode";
+import { BasketballMode } from "@/components/game/BasketballMode";
 import { PayloadMode } from "@/components/game/PayloadMode";
 import { SniperEliteMode } from "@/components/game/SniperEliteMode";
 import { TagMode } from "@/components/game/TagMode";
@@ -85,7 +86,7 @@ import { toast } from "sonner";
 import { applyRainbowToDocument, removeRainbowFromDocument } from "@/utils/rainbowEffect";
 import { withTimeout } from "@/lib/authErrors";
 
-export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | "og" | "freezetag" | "battleroyale" | "tournament" | "openworld" | null;
+export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "basketball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | "og" | "freezetag" | "battleroyale" | "tournament" | "openworld" | null;
 
 const Index = () => {
   const { user, loading } = useAuth();
@@ -351,7 +352,7 @@ const Index = () => {
     };
   }, [user, username, gameMode, autoPartyCode, isInParty, partyCode, clientIP, isIdle]);
 
-  const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay", "og", "openworld", "tournament", "battleroyale", "freezetag"]);
+  const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "basketball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay", "og", "openworld", "tournament", "battleroyale", "freezetag"]);
 
   const syncUrlForMode = (mode: GameMode) => {
     if (!mode) {
@@ -667,6 +668,8 @@ const Index = () => {
         return <LastManStandingMode username={username} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />;
       case "dodgeball":
         return <DodgeballMode username={username} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />;
+      case "basketball":
+        return <BasketballMode username={username} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />;
       case "payload":
         return <PayloadMode username={username} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />;
       case "sniper":
