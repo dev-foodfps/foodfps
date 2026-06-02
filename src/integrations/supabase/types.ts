@@ -993,10 +993,12 @@ export type Database = {
         Row: {
           ammo: number
           bullet_speed: number
+          bullets_per_shot: number | null
           color: string
           created_at: string
           created_by: string
           damage: number
+          description: string | null
           fire_rate: number
           game_mode: string | null
           id: string
@@ -1014,10 +1016,12 @@ export type Database = {
         Insert: {
           ammo?: number
           bullet_speed?: number
+          bullets_per_shot?: number | null
           color?: string
           created_at?: string
           created_by: string
           damage?: number
+          description?: string | null
           fire_rate?: number
           game_mode?: string | null
           id?: string
@@ -1035,10 +1039,12 @@ export type Database = {
         Update: {
           ammo?: number
           bullet_speed?: number
+          bullets_per_shot?: number | null
           color?: string
           created_at?: string
           created_by?: string
           damage?: number
+          description?: string | null
           fire_rate?: number
           game_mode?: string | null
           id?: string
