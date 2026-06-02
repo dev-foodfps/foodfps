@@ -352,7 +352,7 @@ const Index = () => {
     };
   }, [user, username, gameMode, autoPartyCode, isInParty, partyCode, clientIP, isIdle]);
 
-  const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay", "og", "openworld", "tournament", "battleroyale", "freezetag"]);
+  const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "basketball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay", "og", "openworld", "tournament", "battleroyale", "freezetag"]);
 
   const syncUrlForMode = (mode: GameMode) => {
     if (!mode) {
