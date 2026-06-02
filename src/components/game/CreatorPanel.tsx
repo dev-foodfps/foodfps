@@ -110,6 +110,15 @@ export const CreatorPanel = ({ open, onClose }: CreatorPanelProps) => {
             </DialogTitle>
           </DialogHeader>
 
+          {allowed === false ? (
+            <div className="p-8 text-center text-sm text-muted-foreground">
+              You need the Creator rank (or higher) to use this panel.
+            </div>
+          ) : allowed === null ? (
+            <div className="p-8 text-center text-sm text-muted-foreground">Checking permissions…</div>
+          ) : (
+
+
           <Tabs defaultValue="weapons" className="flex-1 flex flex-col overflow-hidden">
             <TabsList className="grid grid-cols-4 w-full">
               <TabsTrigger value="weapons" className="gap-1">
