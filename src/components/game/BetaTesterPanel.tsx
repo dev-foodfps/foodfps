@@ -6,13 +6,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FlaskConical, Send, Calendar, CheckCircle, Clock } from "lucide-react";
+import { FlaskConical, Send, Calendar, CheckCircle, Clock, Gamepad2, Play } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import type { GameMode } from "@/pages/Index";
 
 interface BetaTesterPanelProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onLaunchMode?: (mode: GameMode) => void;
 }
 
 interface Update {
@@ -32,7 +34,7 @@ interface BetaTask {
   created_at: string;
 }
 
-export const BetaTesterPanel = ({ open, onOpenChange }: BetaTesterPanelProps) => {
+export const BetaTesterPanel = ({ open, onOpenChange, onLaunchMode }: BetaTesterPanelProps) => {
   const [updates, setUpdates] = useState<Update[]>([]);
   const [tasks, setTasks] = useState<BetaTask[]>([]);
   const [loading, setLoading] = useState(false);
@@ -166,6 +168,7 @@ export const BetaTesterPanel = ({ open, onOpenChange }: BetaTesterPanelProps) =>
               Tasks {pendingTasks.length > 0 && `(${pendingTasks.length})`}
             </TabsTrigger>
             <TabsTrigger value="updates" className="text-xs">Beta Updates</TabsTrigger>
+            <TabsTrigger value="indev" className="text-xs">In Development Gamemodes</TabsTrigger>
           </TabsList>
 
           <TabsContent value="tasks" className="flex-1 overflow-hidden">
