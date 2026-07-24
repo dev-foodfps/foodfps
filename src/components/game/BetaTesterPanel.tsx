@@ -277,6 +277,45 @@ export const BetaTesterPanel = ({ open, onOpenChange, onLaunchMode }: BetaTester
               </ScrollArea>
             )}
           </TabsContent>
+
+          <TabsContent value="indev" className="flex-1 overflow-hidden">
+            <ScrollArea className="h-full">
+              <div className="space-y-3 pr-4">
+                <p className="text-xs text-muted-foreground">
+                  Gamemodes currently in development. Feedback welcome — file it in the Beta Updates tab.
+                </p>
+
+                <Card className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Gamepad2 className="w-5 h-5 text-orange-500" />
+                      <div>
+                        <h4 className="font-bold">Basketball</h4>
+                        <p className="text-xs text-muted-foreground">
+                          Just basketball — shoot hoops, three variants (Solo, 1v1 vs Bot, Free Throw).
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant="outline" className="text-[10px] bg-orange-500/20 text-orange-500 border-orange-500/30 shrink-0">
+                      In Dev
+                    </Badge>
+                  </div>
+                  <Button
+                    size="sm"
+                    className="w-full"
+                    disabled={!onLaunchMode}
+                    onClick={() => {
+                      if (!onLaunchMode) return;
+                      onOpenChange(false);
+                      onLaunchMode("basketball");
+                    }}
+                  >
+                    <Play className="w-4 h-4 mr-2" /> Play Basketball
+                  </Button>
+                </Card>
+              </div>
+            </ScrollArea>
+          </TabsContent>
         </Tabs>
       </DialogContent>
     </Dialog>
