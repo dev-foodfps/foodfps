@@ -1251,6 +1251,9 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
             <TabsTrigger value="macros" className="gap-1 text-xs">
               <Code className="w-3 h-3" /> Macros
             </TabsTrigger>
+            <TabsTrigger value="ai-manager" className="gap-1 text-xs">
+              <Sparkles className="w-3 h-3" /> AI Manager
+            </TabsTrigger>
           </TabsList>
 
           <ScrollArea className="flex-1 p-4">
@@ -2442,6 +2445,9 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
 
             <TabsContent value="macros" className="mt-0 space-y-4">
               <MacrosPanel />
+            </TabsContent>
+            <TabsContent value="ai-manager" className="mt-0 space-y-4">
+              <AIManagerTab />
             </TabsContent>
           </ScrollArea>
         </Tabs>
