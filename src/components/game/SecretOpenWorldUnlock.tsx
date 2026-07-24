@@ -4,11 +4,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { KeyRound } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 
-const TRIGGER = "D3F4ULT";
 const UNLOCK_CODE = "open";
-const BOTS_CODE = "spawnbots";
 
 interface SecretOpenWorldUnlockProps {
   onUnlock: () => void;
@@ -27,7 +24,7 @@ export const SecretOpenWorldUnlock = ({ onUnlock, enabled = true }: SecretOpenWo
     return () => window.removeEventListener("openworld-secret-prompt", openHandler);
   }, [enabled]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const entered = code.trim().toLowerCase();
     if (entered === UNLOCK_CODE) {
@@ -36,18 +33,6 @@ export const SecretOpenWorldUnlock = ({ onUnlock, enabled = true }: SecretOpenWo
       setOpen(false);
       toast.success("🌍 Open World unlocked");
       onUnlock();
-    } else if (entered === BOTS_CODE) {
-      setError(false);
-      setCode("");
-      toast.loading("Spawning 15 bot accounts...", { id: "spawn-bots" });
-      try {
-        const { data, error: fnErr } = await supabase.functions.invoke("setup-bots");
-        if (fnErr) throw fnErr;
-        toast.success(`Created ${data?.created ?? 15} bot accounts`, { id: "spawn-bots" });
-        setOpen(false);
-      } catch (err: any) {
-        toast.error(`Failed: ${err?.message ?? "unknown error"}`, { id: "spawn-bots" });
-      }
     } else {
       setError(true);
       toast.error("Invalid code");
@@ -78,3 +63,4 @@ export const SecretOpenWorldUnlock = ({ onUnlock, enabled = true }: SecretOpenWo
     </Dialog>
   );
 };
+

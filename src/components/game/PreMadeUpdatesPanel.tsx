@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Snowflake, Sun, Leaf, Candy, Heart, Sparkles, Check, Loader2 } from "lucide-react";
+import { Snowflake, Sun, Leaf, Candy, Heart, Sparkles, Check, Loader2, Cherry } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -17,6 +17,9 @@ interface PreMadeUpdate {
   features: string[];
   skinColors: string[];
   uiTheme: { primary: string; accent: string };
+  eventTheme?: string; // when set, deploy also writes game_settings.event_theme
+  foodPassBonuses?: Array<{ tier_number: number; reward_type: string; reward_amount: number; reward_description: string }>;
+  broadcast?: string;
 }
 
 const PRE_MADE_UPDATES: PreMadeUpdate[] = [
@@ -121,6 +124,31 @@ const PRE_MADE_UPDATES: PreMadeUpdate[] = [
     ],
     skinColors: ["#FF00FF", "#00FFFF", "#FF1493"],
     uiTheme: { primary: "300 100% 50%", accent: "180 100% 50%" }
+  },
+  {
+    id: "anime_update",
+    name: "🌸 Anime Event",
+    description: "Full anime-themed event: pink/purple UI, hue-shifted anime-styled enemies, a Shift-key sakura dash for every player, three exclusive anime skins, event food pass rewards, and a global launch broadcast.",
+    summary: "Anime-themed event with dash power, recolored enemies, exclusive skins, and food pass bonuses.",
+    icon: <Cherry className="w-6 h-6 text-pink-400" />,
+    season: "Anime",
+    features: [
+      "3 exclusive anime player skins",
+      "Hue-shifted anime-styled enemies (all modes)",
+      "Shift-to-dash power for all players",
+      "Pink & purple event UI theme",
+      "3 bonus Food Pass tiers (coins/gems/gold)",
+      "Global launch broadcast in chat",
+    ],
+    skinColors: ["#FF69B4", "#C77DFF", "#7209B7"],
+    uiTheme: { primary: "320 90% 65%", accent: "275 90% 70%" },
+    eventTheme: "anime",
+    foodPassBonuses: [
+      { tier_number: 9001, reward_type: "coins", reward_amount: 2500, reward_description: "🌸 Anime Event: 2500 coins" },
+      { tier_number: 9002, reward_type: "gems", reward_amount: 150, reward_description: "🌸 Anime Event: 150 gems" },
+      { tier_number: 9003, reward_type: "gold", reward_amount: 30, reward_description: "🌸 Anime Event: 30 gold" },
+    ],
+    broadcast: "🌸 The Anime Event has begun! Hold Shift in any match to dash. New anime skins in the shop.",
   }
 ];
 
@@ -210,8 +238,52 @@ export const PreMadeUpdatesPanel = () => {
       document.documentElement.style.setProperty("--primary", update.uiTheme.primary);
       document.documentElement.style.setProperty("--accent", update.uiTheme.accent);
 
+      // Extra deployment steps for events with runtime effects
+      let extras: string[] = [];
+
+      if (update.eventTheme) {
+        const { error: themeErr } = await supabase
+          .from("game_settings" as any)
+          .update({ event_theme: update.eventTheme })
+          .eq("id", "00000000-0000-0000-0000-000000000001");
+        if (themeErr) {
+          console.error("event_theme update error:", themeErr);
+        } else {
+          extras.push(`event theme "${update.eventTheme}" enabled`);
+        }
+      }
+
+      if (update.foodPassBonuses && update.foodPassBonuses.length > 0) {
+        let bonusesAdded = 0;
+        for (const bonus of update.foodPassBonuses) {
+          const { data: existingTier } = await (supabase.from("food_pass_tiers" as any) as any)
+            .select("id")
+            .eq("tier_number", bonus.tier_number)
+            .limit(1);
+          if (!existingTier || existingTier.length === 0) {
+            const { error: tierErr } = await (supabase.from("food_pass_tiers" as any) as any).insert(bonus);
+            if (!tierErr) bonusesAdded++;
+          }
+        }
+        if (bonusesAdded > 0) extras.push(`${bonusesAdded} food pass bonus tier${bonusesAdded === 1 ? "" : "s"} added`);
+      }
+
+      if (update.broadcast) {
+        const expires = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+        await supabase.from("broadcasts").insert({
+          title: update.name,
+          message: update.broadcast,
+          is_active: true,
+          expires_at: expires,
+          created_by: user.id,
+          show_on_first_login: false,
+        } as any);
+        extras.push("launch broadcast posted");
+      }
+
       setActivatedUpdates(prev => new Set([...prev, update.id]));
-      toast.success(`${update.name} activated! ${skinsCreated} new skins created.`);
+      const extraTxt = extras.length ? ` — ${extras.join(", ")}` : "";
+      toast.success(`${update.name} activated! ${skinsCreated} skin${skinsCreated === 1 ? "" : "s"} created${extraTxt}.`);
     } catch (error) {
       console.error("Error activating update:", error);
       toast.error("Failed to activate update");

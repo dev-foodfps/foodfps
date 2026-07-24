@@ -18,8 +18,6 @@ verify_jwt = false
 [functions.check-ip-ban]
 verify_jwt = false
 
-[functions.bot-activity]
-verify_jwt = false
 
 [functions.tournament-runner]
 verify_jwt = false

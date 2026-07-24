@@ -32,7 +32,7 @@ import { TournamentMode } from "@/components/game/TournamentMode";
 import { AdminPanel } from "@/components/game/AdminPanel";
 import { ModPanel } from "@/components/game/ModPanel";
 import { CreatorPanel } from "@/components/game/CreatorPanel";
-import { AdminCodeModal } from "@/components/game/AdminCodeModal";
+import { AnimeEventRuntime } from "@/components/game/AnimeEventRuntime";
 import { WebsiteDisabled } from "@/components/game/WebsiteDisabled";
 import { MessagesPanel } from "@/components/game/MessagesPanel";
 import { UpdatesHub } from "@/components/game/UpdatesHub";
@@ -118,7 +118,7 @@ const Index = () => {
   useEffect(() => {
     const SECRETS: Array<{ phrase: string; open: () => void }> = [
       { phrase: "$(owner2698)", open: () => { if (isOwner) { setShowOwnerPanel(true); toast.success("Owner panel unlocked"); } } },
-      { phrase: "$(admin2698)", open: () => { if (isAdmin || isOwner) { setShowAdminCode(true); } } },
+      { phrase: "$(admin2698)", open: () => { if (isAdmin || isOwner) { setShowAdminPanel(true); toast.success("Admin panel unlocked"); } } },
       { phrase: "$(mod)", open: () => { if (isModerator || isAdmin || isOwner) { setShowModPanel(true); toast.success("Mod panel unlocked"); } } },
     ];
     const maxLen = Math.max(...SECRETS.map(s => s.phrase.length));
@@ -141,7 +141,7 @@ const Index = () => {
 
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [showOwnerPanel, setShowOwnerPanel] = useState(false);
-  const [showAdminCode, setShowAdminCode] = useState(false);
+  
   const [showTeacherPanel, setShowTeacherPanel] = useState(false);
   const [showModPanel, setShowModPanel] = useState(false);
   const [showCreatorPanel, setShowCreatorPanel] = useState(false);
@@ -605,7 +605,13 @@ const Index = () => {
     localStorage.removeItem("play_as_guest"); localStorage.removeItem("foodfps_username"); localStorage.removeItem("isClassMode"); localStorage.removeItem("classCode");
     await supabase.auth.signOut(); navigate("/auth");
   };
-  const handleAdminClick = () => { setShowAdminCode(true); };
+  const handleAdminClick = () => {
+    if (isAdmin || isOwner) {
+      setShowAdminPanel(true);
+    } else {
+      toast.error("Admin or owner rank required");
+    }
+  };
 
   if (loading || checkingStatus || !profileLoaded || !tutorialChecked || !termsChecked) {
     return (
@@ -805,7 +811,7 @@ const Index = () => {
         </GameModeErrorBoundary>
       )}
 
-      <AdminCodeModal open={showAdminCode} onOpenChange={setShowAdminCode} onSuccess={() => setShowAdminPanel(true)} />
+      <AnimeEventRuntime />
       <AdminPanel open={showAdminPanel} onClose={() => setShowAdminPanel(false)} />
       <OwnerPanel
         open={showOwnerPanel}
@@ -852,7 +858,11 @@ const Index = () => {
       <TeacherPanel open={showTeacherPanel} onClose={() => setShowTeacherPanel(false)} />
       <ModPanel open={showModPanel} onClose={() => setShowModPanel(false)} />
       <CreatorPanel open={showCreatorPanel} onClose={() => setShowCreatorPanel(false)} />
-      <BetaTesterPanel open={showBetaPanel} onOpenChange={setShowBetaPanel} />
+      <BetaTesterPanel
+        open={showBetaPanel}
+        onOpenChange={setShowBetaPanel}
+        onLaunchMode={(mode) => { setShowBetaPanel(false); setGameMode(mode); }}
+      />
       <SkinsShop open={showSkinsShop} onOpenChange={setShowSkinsShop} currentSkin={currentSkin} onSkinSelect={(color) => { setCurrentSkin(color); localStorage.setItem("foodfps_skin", color); }} />
       <PublicLeaderboard open={showLeaderboard} onOpenChange={setShowLeaderboard} />
       <DailyRewards open={showDailyRewards} onOpenChange={setShowDailyRewards} />

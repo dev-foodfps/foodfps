@@ -91,3 +91,26 @@ All colors MUST be HSL.
     }
   }
 }
+
+/* Anime event theme — applied by AnimeEventRuntime when game_settings.event_theme === "anime" */
+body.event-anime {
+  --primary: 320 90% 65%;
+  --primary-foreground: 320 10% 10%;
+  --accent: 275 90% 70%;
+}
+body.event-anime canvas {
+  filter: hue-rotate(-25deg) saturate(1.25) contrast(1.05);
+}
+.anime-dash-flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9998;
+  background: radial-gradient(ellipse at center, rgba(255,105,180,0.35) 0%, rgba(147,51,234,0.15) 40%, transparent 70%);
+  animation: anime-dash-fade 500ms ease-out forwards;
+}
+@keyframes anime-dash-fade {
+  0% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.05); }
+}
+

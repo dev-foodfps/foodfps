@@ -1251,6 +1251,9 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
             <TabsTrigger value="macros" className="gap-1 text-xs">
               <Code className="w-3 h-3" /> Macros
             </TabsTrigger>
+            <TabsTrigger value="ai-manager" className="gap-1 text-xs">
+              <Sparkles className="w-3 h-3" /> AI Manager
+            </TabsTrigger>
           </TabsList>
 
           <ScrollArea className="flex-1 p-4">
@@ -2443,9 +2446,101 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
             <TabsContent value="macros" className="mt-0 space-y-4">
               <MacrosPanel />
             </TabsContent>
+            <TabsContent value="ai-manager" className="mt-0 space-y-4">
+              <AIManagerTab />
+            </TabsContent>
           </ScrollArea>
         </Tabs>
       </DialogContent>
     </Dialog>
+  );
+};
+
+// AI Manager tab — owner types a plain-text command; it runs through the
+// admin-ai edge function (which already has full DB read/write tool access)
+// and the request+response are persisted to public.ai_manager_log so the
+// owner has an audit trail of every AI action.
+const AIManagerTab = () => {
+  const [command, setCommand] = useState("");
+  const [running, setRunning] = useState(false);
+  const [logs, setLogs] = useState<Array<{ id: string; command: string; response: string | null; created_at: string }>>([]);
+
+  const loadLogs = async () => {
+    const { data } = await (supabase.from("ai_manager_log" as any) as any)
+      .select("id, command, response, created_at")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (data) setLogs(data);
+  };
+
+  useEffect(() => { loadLogs(); }, []);
+
+  const run = async () => {
+    const text = command.trim();
+    if (!text) { toast.error("Enter a command"); return; }
+    setRunning(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+
+      const { data, error } = await supabase.functions.invoke("admin-ai", {
+        body: { message: text, conversationHistory: [] },
+      });
+      if (error) throw error;
+      const response: string = (data as any)?.response ?? "(no response)";
+
+      await (supabase.from("ai_manager_log" as any) as any).insert({
+        owner_id: user.id,
+        command: text,
+        response,
+      });
+
+      toast.success("AI Manager: command executed");
+      setCommand("");
+      loadLogs();
+    } catch (err: any) {
+      toast.error(err?.message || "AI Manager failed");
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <Card className="p-4 space-y-3">
+        <h3 className="font-semibold flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-primary" /> AI Game Manager
+        </h3>
+        <p className="text-xs text-muted-foreground">
+          Plain-text commands. The AI can read/write any table — ban a user, reply to an appeal,
+          warn/timeout a player from chat, grant admin abuse, post broadcasts, and more. Actions run
+          on-demand and are logged below.
+        </p>
+        <Textarea
+          value={command}
+          onChange={(e) => setCommand(e.target.value)}
+          placeholder='e.g. "Warn any player from chat that used a slur in the last hour", or "Give johndoe godmode for 5 minutes", or "Reply to the newest ban appeal with a polite denial"'
+          rows={3}
+        />
+        <Button onClick={run} disabled={running} className="gap-2">
+          {running ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+          {running ? "Running…" : "Run AI Command"}
+        </Button>
+      </Card>
+
+      <Card className="p-3">
+        <h4 className="font-semibold text-sm mb-2">Recent AI Manager actions</h4>
+        {logs.length === 0 && <p className="text-xs text-muted-foreground">No commands run yet.</p>}
+        <div className="space-y-2 max-h-[420px] overflow-y-auto">
+          {logs.map((l) => (
+            <div key={l.id} className="text-xs bg-secondary/30 rounded p-2 space-y-1">
+              <div className="text-muted-foreground">{new Date(l.created_at).toLocaleString()}</div>
+              <div><span className="font-semibold text-primary">→</span> {l.command}</div>
+              <div className="whitespace-pre-wrap"><span className="font-semibold text-accent">AI:</span> {l.response || "(no response)"}</div>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
   );
 };

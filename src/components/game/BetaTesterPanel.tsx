@@ -6,13 +6,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FlaskConical, Send, Calendar, CheckCircle, Clock } from "lucide-react";
+import { FlaskConical, Send, Calendar, CheckCircle, Clock, Gamepad2, Play } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import type { GameMode } from "@/pages/Index";
 
 interface BetaTesterPanelProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onLaunchMode?: (mode: GameMode) => void;
 }
 
 interface Update {
@@ -32,7 +34,7 @@ interface BetaTask {
   created_at: string;
 }
 
-export const BetaTesterPanel = ({ open, onOpenChange }: BetaTesterPanelProps) => {
+export const BetaTesterPanel = ({ open, onOpenChange, onLaunchMode }: BetaTesterPanelProps) => {
   const [updates, setUpdates] = useState<Update[]>([]);
   const [tasks, setTasks] = useState<BetaTask[]>([]);
   const [loading, setLoading] = useState(false);
@@ -166,6 +168,7 @@ export const BetaTesterPanel = ({ open, onOpenChange }: BetaTesterPanelProps) =>
               Tasks {pendingTasks.length > 0 && `(${pendingTasks.length})`}
             </TabsTrigger>
             <TabsTrigger value="updates" className="text-xs">Beta Updates</TabsTrigger>
+            <TabsTrigger value="indev" className="text-xs">In Development Gamemodes</TabsTrigger>
           </TabsList>
 
           <TabsContent value="tasks" className="flex-1 overflow-hidden">
@@ -273,6 +276,45 @@ export const BetaTesterPanel = ({ open, onOpenChange }: BetaTesterPanelProps) =>
                 )}
               </ScrollArea>
             )}
+          </TabsContent>
+
+          <TabsContent value="indev" className="flex-1 overflow-hidden">
+            <ScrollArea className="h-full">
+              <div className="space-y-3 pr-4">
+                <p className="text-xs text-muted-foreground">
+                  Gamemodes currently in development. Feedback welcome — file it in the Beta Updates tab.
+                </p>
+
+                <Card className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Gamepad2 className="w-5 h-5 text-orange-500" />
+                      <div>
+                        <h4 className="font-bold">Basketball</h4>
+                        <p className="text-xs text-muted-foreground">
+                          Just basketball — shoot hoops, three variants (Solo, 1v1 vs Bot, Free Throw).
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant="outline" className="text-[10px] bg-orange-500/20 text-orange-500 border-orange-500/30 shrink-0">
+                      In Dev
+                    </Badge>
+                  </div>
+                  <Button
+                    size="sm"
+                    className="w-full"
+                    disabled={!onLaunchMode}
+                    onClick={() => {
+                      if (!onLaunchMode) return;
+                      onOpenChange(false);
+                      onLaunchMode("basketball");
+                    }}
+                  >
+                    <Play className="w-4 h-4 mr-2" /> Play Basketball
+                  </Button>
+                </Card>
+              </div>
+            </ScrollArea>
           </TabsContent>
         </Tabs>
       </DialogContent>
