@@ -256,13 +256,12 @@ export const PreMadeUpdatesPanel = () => {
       if (update.foodPassBonuses && update.foodPassBonuses.length > 0) {
         let bonusesAdded = 0;
         for (const bonus of update.foodPassBonuses) {
-          const { data: existingTier } = await supabase
-            .from("food_pass_tiers")
+          const { data: existingTier } = await (supabase.from("food_pass_tiers" as any) as any)
             .select("id")
             .eq("tier_number", bonus.tier_number)
             .limit(1);
           if (!existingTier || existingTier.length === 0) {
-            const { error: tierErr } = await supabase.from("food_pass_tiers").insert(bonus as any);
+            const { error: tierErr } = await (supabase.from("food_pass_tiers" as any) as any).insert(bonus);
             if (!tierErr) bonusesAdded++;
           }
         }
