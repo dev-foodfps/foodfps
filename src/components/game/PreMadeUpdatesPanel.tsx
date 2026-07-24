@@ -238,8 +238,53 @@ export const PreMadeUpdatesPanel = () => {
       document.documentElement.style.setProperty("--primary", update.uiTheme.primary);
       document.documentElement.style.setProperty("--accent", update.uiTheme.accent);
 
+      // Extra deployment steps for events with runtime effects
+      let extras: string[] = [];
+
+      if (update.eventTheme) {
+        const { error: themeErr } = await supabase
+          .from("game_settings" as any)
+          .update({ event_theme: update.eventTheme })
+          .eq("id", "00000000-0000-0000-0000-000000000001");
+        if (themeErr) {
+          console.error("event_theme update error:", themeErr);
+        } else {
+          extras.push(`event theme "${update.eventTheme}" enabled`);
+        }
+      }
+
+      if (update.foodPassBonuses && update.foodPassBonuses.length > 0) {
+        let bonusesAdded = 0;
+        for (const bonus of update.foodPassBonuses) {
+          const { data: existingTier } = await supabase
+            .from("food_pass_tiers")
+            .select("id")
+            .eq("tier_number", bonus.tier_number)
+            .limit(1);
+          if (!existingTier || existingTier.length === 0) {
+            const { error: tierErr } = await supabase.from("food_pass_tiers").insert(bonus as any);
+            if (!tierErr) bonusesAdded++;
+          }
+        }
+        if (bonusesAdded > 0) extras.push(`${bonusesAdded} food pass bonus tier${bonusesAdded === 1 ? "" : "s"} added`);
+      }
+
+      if (update.broadcast) {
+        const expires = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+        await supabase.from("broadcasts").insert({
+          title: update.name,
+          message: update.broadcast,
+          is_active: true,
+          expires_at: expires,
+          created_by: user.id,
+          show_on_first_login: false,
+        } as any);
+        extras.push("launch broadcast posted");
+      }
+
       setActivatedUpdates(prev => new Set([...prev, update.id]));
-      toast.success(`${update.name} activated! ${skinsCreated} new skins created.`);
+      const extraTxt = extras.length ? ` — ${extras.join(", ")}` : "";
+      toast.success(`${update.name} activated! ${skinsCreated} skin${skinsCreated === 1 ? "" : "s"} created${extraTxt}.`);
     } catch (error) {
       console.error("Error activating update:", error);
       toast.error("Failed to activate update");
