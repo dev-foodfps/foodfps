@@ -4,9 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Eye, MousePointer, X, Search, Play, Trash2, Users, AlertTriangle } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { toUserErrorMessage } from "@/lib/errorMessage";
 
 interface RecordingRow {
   id: string;
