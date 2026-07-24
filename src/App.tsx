@@ -70,6 +70,44 @@ const SessionRecorder = () => {
   return null;
 };
 
+const removeLovableBadge = () => {
+  const selectors = [
+    'a[href*="lovable.dev"]',
+    '[id*="lovable" i]',
+    '[class*="lovable" i]',
+    '[data-lovable-badge]',
+  ];
+
+  document.querySelectorAll<HTMLElement>(selectors.join(",")).forEach((element) => {
+    const searchableText = [
+      element.textContent,
+      element.getAttribute("aria-label"),
+      element.getAttribute("title"),
+      element instanceof HTMLAnchorElement ? element.href : null,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+
+    if (searchableText.includes("lovable")) {
+      element.remove();
+    }
+  });
+};
+
+const LovableBadgeRemover = () => {
+  useEffect(() => {
+    removeLovableBadge();
+
+    const observer = new MutationObserver(removeLovableBadge);
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    return () => observer.disconnect();
+  }, []);
+
+  return null;
+};
+
 const queryClient = new QueryClient();
 
 const RecoveryQuestionCheck = () => {
@@ -108,6 +146,7 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <GlobalErrorHandler>
+        <LovableBadgeRemover />
         <SessionRecorder />
         <RecoveryQuestionCheck />
         <Toaster />
