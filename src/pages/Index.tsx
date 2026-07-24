@@ -858,7 +858,11 @@ const Index = () => {
       <TeacherPanel open={showTeacherPanel} onClose={() => setShowTeacherPanel(false)} />
       <ModPanel open={showModPanel} onClose={() => setShowModPanel(false)} />
       <CreatorPanel open={showCreatorPanel} onClose={() => setShowCreatorPanel(false)} />
-      <BetaTesterPanel open={showBetaPanel} onOpenChange={setShowBetaPanel} />
+      <BetaTesterPanel
+        open={showBetaPanel}
+        onOpenChange={setShowBetaPanel}
+        onLaunchMode={(mode) => { setShowBetaPanel(false); setGameMode(mode); }}
+      />
       <SkinsShop open={showSkinsShop} onOpenChange={setShowSkinsShop} currentSkin={currentSkin} onSkinSelect={(color) => { setCurrentSkin(color); localStorage.setItem("foodfps_skin", color); }} />
       <PublicLeaderboard open={showLeaderboard} onOpenChange={setShowLeaderboard} />
       <DailyRewards open={showDailyRewards} onOpenChange={setShowDailyRewards} />
