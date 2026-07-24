@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Eye, MousePointer, X, Search, Play, Trash2, Users, AlertTriangle, Bot, Send, LogIn } from "lucide-react";
+import { Eye, MousePointer, X, Search, Play, Trash2, Users, AlertTriangle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { toUserErrorMessage } from "@/lib/errorMessage";
@@ -32,7 +32,7 @@ interface AltDetection {
 }
 
 export const AdminLiveView = () => {
-  const [activeTab, setActiveTab] = useState<"live" | "recordings" | "alts" | "bots">("recordings");
+  const [activeTab, setActiveTab] = useState<"live" | "recordings" | "alts">("recordings");
   const [recordings, setRecordings] = useState<RecordingRow[]>([]);
   const [searchUsername, setSearchUsername] = useState("");
   const [liveTargetId, setLiveTargetId] = useState<string | null>(null);
@@ -337,13 +337,6 @@ export const AdminLiveView = () => {
         >
           <AlertTriangle className="w-4 h-4 mr-1" /> Alt Detections {pendingAlts.length > 0 && `(${pendingAlts.length})`}
         </Button>
-        <Button
-          variant={activeTab === "bots" ? "default" : "outline"}
-          onClick={() => setActiveTab("bots")}
-          size="sm"
-        >
-          <Bot className="w-4 h-4 mr-1" /> Bots
-        </Button>
       </div>
 
       {activeTab === "recordings" && (
@@ -508,9 +501,6 @@ export const AdminLiveView = () => {
         </div>
       )}
 
-      {activeTab === "bots" && (
-        <BotsPanel onWatch={(uid, uname) => startLiveView(uid, uname)} />
-      )}
 
       {/* Recording player modal */}
       {playingRecording && (
