@@ -280,6 +280,30 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_manager_log: {
+        Row: {
+          command: string
+          created_at: string
+          id: string
+          owner_id: string
+          response: string | null
+        }
+        Insert: {
+          command: string
+          created_at?: string
+          id?: string
+          owner_id: string
+          response?: string | null
+        }
+        Update: {
+          command?: string
+          created_at?: string
+          id?: string
+          owner_id?: string
+          response?: string | null
+        }
+        Relationships: []
+      }
       alt_detections: {
         Row: {
           alt_user_id: string
@@ -502,102 +526,6 @@ export type Database = {
           granted_by?: string
           id?: string
           user_id?: string
-        }
-        Relationships: []
-      }
-      bot_accounts: {
-        Row: {
-          created_at: string
-          id: string
-          is_active: boolean
-          last_action_at: string | null
-          user_id: string
-          username: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          is_active?: boolean
-          last_action_at?: string | null
-          user_id: string
-          username: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          is_active?: boolean
-          last_action_at?: string | null
-          user_id?: string
-          username?: string
-        }
-        Relationships: []
-      }
-      bot_instructions: {
-        Row: {
-          bot_user_id: string | null
-          consumed_at: string | null
-          created_at: string
-          created_by: string
-          id: string
-          instruction: string
-          payload: Json | null
-          status: string
-        }
-        Insert: {
-          bot_user_id?: string | null
-          consumed_at?: string | null
-          created_at?: string
-          created_by: string
-          id?: string
-          instruction: string
-          payload?: Json | null
-          status?: string
-        }
-        Update: {
-          bot_user_id?: string | null
-          consumed_at?: string | null
-          created_at?: string
-          created_by?: string
-          id?: string
-          instruction?: string
-          payload?: Json | null
-          status?: string
-        }
-        Relationships: []
-      }
-      bot_status: {
-        Row: {
-          current_action: string | null
-          current_mode: string | null
-          id: string
-          last_message: string | null
-          party_code: string | null
-          target: string | null
-          updated_at: string
-          user_id: string
-          username: string
-        }
-        Insert: {
-          current_action?: string | null
-          current_mode?: string | null
-          id?: string
-          last_message?: string | null
-          party_code?: string | null
-          target?: string | null
-          updated_at?: string
-          user_id: string
-          username: string
-        }
-        Update: {
-          current_action?: string | null
-          current_mode?: string | null
-          id?: string
-          last_message?: string | null
-          party_code?: string | null
-          target?: string | null
-          updated_at?: string
-          user_id?: string
-          username?: string
         }
         Relationships: []
       }
@@ -1401,6 +1329,7 @@ export type Database = {
           boss_disabled: boolean
           created_at: string
           disabled_message: string | null
+          event_theme: string | null
           id: string
           leaderboard_public: boolean
           lobby_background: string | null
@@ -1419,6 +1348,7 @@ export type Database = {
           boss_disabled?: boolean
           created_at?: string
           disabled_message?: string | null
+          event_theme?: string | null
           id?: string
           leaderboard_public?: boolean
           lobby_background?: string | null
@@ -1437,6 +1367,7 @@ export type Database = {
           boss_disabled?: boolean
           created_at?: string
           disabled_message?: string | null
+          event_theme?: string | null
           id?: string
           leaderboard_public?: boolean
           lobby_background?: string | null
