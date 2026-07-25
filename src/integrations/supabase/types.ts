@@ -2841,6 +2841,17 @@ export type Database = {
       is_class_member: { Args: { _user_id: string }; Returns: boolean }
       is_owner: { Args: { _user_id: string }; Returns: boolean }
       is_user_banned: { Args: { _user_id: string }; Returns: boolean }
+      record_alt_detection: {
+        Args: {
+          _alt_user_id: string
+          _alt_username: string
+          _details?: Json
+          _method: string
+          _primary_user_id: string
+          _primary_username: string
+        }
+        Returns: boolean
+      }
       record_anti_cheat_offend: { Args: { _reason: string }; Returns: Json }
       set_quest_progress_max: {
         Args: { _objective_type: string; _value: number }
