@@ -1219,7 +1219,7 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
               <Settings className="w-3 h-3" /> Mode Settings
             </TabsTrigger>
             <TabsTrigger value="updates" className="gap-1 text-xs">
-              <Sparkles className="w-3 h-3" /> Updates
+              <Sparkles className="w-3 h-3" /> Events
             </TabsTrigger>
             <TabsTrigger value="abuse" className="gap-1 text-xs">
               <Zap className="w-3 h-3" /> Admin Abuse

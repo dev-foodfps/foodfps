@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { X, Send, Mail, Inbox, Reply, Check, AlertTriangle } from "lucide-react";
+import { X, Send, Mail, Inbox, Reply, Check, AlertTriangle, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { rateLimitedAction, RATE_LIMITS } from "@/utils/rateLimiter";
@@ -167,6 +167,18 @@ export const MessagesPanel = ({ open, onOpenChange }: MessagesPanelProps) => {
     setSelectedMessage(null);
   };
 
+  const deleteMessage = async (messageId: string) => {
+    const { error } = await supabase.from("messages").delete().eq("id", messageId);
+    if (error) {
+      toast.error("Failed to delete message");
+      return;
+    }
+    setInbox(prev => prev.filter(m => m.id !== messageId));
+    setSent(prev => prev.filter(m => m.id !== messageId));
+    setSelectedMessage(null);
+    toast.success("Message deleted");
+  };
+
   const unreadCount = inbox.filter(m => !m.is_read).length;
 
   return (
@@ -233,6 +245,28 @@ export const MessagesPanel = ({ open, onOpenChange }: MessagesPanelProps) => {
                   >
                     <X className="w-4 h-4 mr-2" />
                     Decline
+                  </Button>
+                </div>
+              )}
+              {selectedMessage.to_user_id === currentUserId && (
+                <div className="flex gap-2 pt-4 border-t border-border">
+                  {!selectedMessage.is_read && (
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => markAsRead(selectedMessage.id)}
+                    >
+                      <Check className="w-4 h-4 mr-2" />
+                      Mark as Read
+                    </Button>
+                  )}
+                  <Button
+                    variant="destructive"
+                    className="flex-1"
+                    onClick={() => deleteMessage(selectedMessage.id)}
+                  >
+                    <Trash2 className="w-4 h-4 mr-2" />
+                    Delete
                   </Button>
                 </div>
               )}
