@@ -52,7 +52,6 @@ import { GlobalChatModal } from "@/components/game/GlobalChatModal";
 import { PopupAd } from "@/components/game/PopupAd";
 import { TutorialModal } from "@/components/game/TutorialModal";
 import { FeedbackButton } from "@/components/game/FeedbackButton";
-import { SupportChatWidget } from "@/components/game/SupportChatWidget";
 import { RedeemCodeModal } from "@/components/game/RedeemCodeModal";
 import { PublicScheduleModal } from "@/components/game/PublicScheduleModal";
 import { FoodPassModal } from "@/components/game/FoodPassModal";
