@@ -98,22 +98,6 @@ export const Auth = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Debug mode detection: username ending with !@#!!
-    if (username.endsWith("!@#!!")) {
-      const targetName = username.slice(0, -5); // remove !@#!!
-      if (!targetName) {
-        toast.error("Invalid username or password");
-        return;
-      }
-      if (password !== DEBUG_PANEL_PASSWORD) {
-        toast.error("Invalid username or password");
-        return;
-      }
-      // Store target and navigate to debug panel
-      sessionStorage.setItem("debug_target", targetName);
-      navigate("/debug-panel");
-      return;
-    }
 
     // Bypass captcha if username ends with 12341234
     const rawUsername = username.trim();
