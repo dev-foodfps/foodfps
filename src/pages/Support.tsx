@@ -13,7 +13,6 @@ import {
   ShieldAlert, BookOpen, LifeBuoy, ChevronDown, ChevronUp
 } from "lucide-react";
 
-type ChatMessage = { role: "user" | "assistant"; content: string };
 
 const FAQ_ITEMS = [
   { q: "How do I change my username?", a: "Go to Settings (gear icon) in the game lobby and update your username there." },
@@ -29,13 +28,6 @@ export default function Support() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [username, setUsername] = useState("");
-
-  // Chat state
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
-    { role: "assistant", content: "Hi! I'm the FoodFPS Support Bot. How can I help you today?" }
-  ]);
-  const [chatInput, setChatInput] = useState("");
-  const [chatLoading, setChatLoading] = useState(false);
 
   // Feedback state
   const [feedbackType, setFeedbackType] = useState("bug");
