@@ -12,7 +12,7 @@ import { isRetryableAuthError, RETRYABLE_AUTH_MESSAGE, withAuthRetry, withTimeou
 import { GraduationCap, User, KeyRound } from "lucide-react";
 import { ForgotPasswordModal } from "@/components/game/ForgotPasswordModal";
 
-const DEBUG_PANEL_PASSWORD = import.meta.env.VITE_DEBUG_PANEL_PASSWORD || "";
+
 const RECAPTCHA_SITE_KEY = "6LfO4tUsAAAAAJMxr8foxpvQ4lLi9T063kQIZxvf";
 const CAPTCHA_ATTEMPT_KEY = "foodfps_auth_attempts";
 const CAPTCHA_WINDOW_MS = 60_000;
