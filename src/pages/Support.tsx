@@ -50,26 +50,6 @@ export default function Support() {
     }
   }, [user]);
 
-  const sendChat = async () => {
-    const msg = chatInput.trim();
-    if (!msg || chatLoading) return;
-    const newMessages: ChatMessage[] = [...chatMessages, { role: "user", content: msg }];
-    setChatMessages(newMessages);
-    setChatInput("");
-    setChatLoading(true);
-
-    try {
-      const { data, error } = await supabase.functions.invoke("support-agent", {
-        body: { message: msg, username: username || "Guest", history: newMessages.slice(-10) },
-      });
-      if (error) throw error;
-      setChatMessages(prev => [...prev, { role: "assistant", content: data?.reply || "Sorry, I couldn't process that. Please try again." }]);
-    } catch {
-      setChatMessages(prev => [...prev, { role: "assistant", content: "Support bot is temporarily unavailable. Please try the Feedback or Appeal tabs instead." }]);
-    } finally {
-      setChatLoading(false);
-    }
-  };
 
   const submitFeedback = async () => {
     if (!feedbackContent.trim()) { toast.error("Please enter your feedback"); return; }
