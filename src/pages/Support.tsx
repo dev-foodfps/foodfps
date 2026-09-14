@@ -6,10 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "sonner";
 import {
-  ArrowLeft, MessageCircle, Send, Bug, Lightbulb, HelpCircle,
+  ArrowLeft, Bug, HelpCircle,
   ShieldAlert, BookOpen, LifeBuoy, ChevronDown, ChevronUp
 } from "lucide-react";
 
@@ -42,7 +41,7 @@ export default function Support() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
 
   // Active tab
-  const [tab, setTab] = useState<"chat" | "feedback" | "appeal" | "faq">("chat");
+  const [tab, setTab] = useState<"feedback" | "appeal" | "faq">("feedback");
 
   useEffect(() => {
     if (user) {
