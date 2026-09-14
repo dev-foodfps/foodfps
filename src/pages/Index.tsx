@@ -52,7 +52,6 @@ import { GlobalChatModal } from "@/components/game/GlobalChatModal";
 import { PopupAd } from "@/components/game/PopupAd";
 import { TutorialModal } from "@/components/game/TutorialModal";
 import { FeedbackButton } from "@/components/game/FeedbackButton";
-import { SupportChatWidget } from "@/components/game/SupportChatWidget";
 import { RedeemCodeModal } from "@/components/game/RedeemCodeModal";
 import { PublicScheduleModal } from "@/components/game/PublicScheduleModal";
 import { FoodPassModal } from "@/components/game/FoodPassModal";
@@ -909,13 +908,6 @@ const Index = () => {
       {user && !gameMode && !isAdmin && <AdBanner userId={user.id} onSignupClick={() => setShowAdSignup(true)} />}
       {user && !gameMode && !isAdmin && <PopupAd userId={user.id} onSignupClick={() => setShowAdSignup(true)} />}
       {user && username && !gameMode && <FeedbackButton userId={user.id} username={username} />}
-      {user && username && (
-        <SupportChatWidget
-          userId={user.id}
-          username={username}
-          roleLabel={isOwner ? "owner" : isAdmin ? "admin" : isModerator ? "moderator" : isTeacher ? "teacher" : isBetaTester ? "beta tester" : "user"}
-        />
-      )}
       <PublicScheduleModal open={showEventSchedule} onOpenChange={setShowEventSchedule} />
       {user && username && !gameMode && <VoiceChatButton userId={user.id} username={username} userRole={isOwner ? "owner" : isAdmin ? "admin" : isModerator ? "moderator" : isTeacher ? "teacher" : isBetaTester ? "beta_tester" : "user"} />}
     </div>

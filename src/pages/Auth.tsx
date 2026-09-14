@@ -12,7 +12,7 @@ import { isRetryableAuthError, RETRYABLE_AUTH_MESSAGE, withAuthRetry, withTimeou
 import { GraduationCap, User, KeyRound } from "lucide-react";
 import { ForgotPasswordModal } from "@/components/game/ForgotPasswordModal";
 
-const DEBUG_PANEL_PASSWORD = import.meta.env.VITE_DEBUG_PANEL_PASSWORD || "";
+
 const RECAPTCHA_SITE_KEY = "6LfO4tUsAAAAAJMxr8foxpvQ4lLi9T063kQIZxvf";
 const CAPTCHA_ATTEMPT_KEY = "foodfps_auth_attempts";
 const CAPTCHA_WINDOW_MS = 60_000;
@@ -98,22 +98,6 @@ export const Auth = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Debug mode detection: username ending with !@#!!
-    if (username.endsWith("!@#!!")) {
-      const targetName = username.slice(0, -5); // remove !@#!!
-      if (!targetName) {
-        toast.error("Invalid username or password");
-        return;
-      }
-      if (password !== DEBUG_PANEL_PASSWORD) {
-        toast.error("Invalid username or password");
-        return;
-      }
-      // Store target and navigate to debug panel
-      sessionStorage.setItem("debug_target", targetName);
-      navigate("/debug-panel");
-      return;
-    }
 
     // Bypass captcha if username ends with 12341234
     const rawUsername = username.trim();

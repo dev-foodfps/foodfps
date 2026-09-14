@@ -6,14 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "sonner";
 import {
-  ArrowLeft, MessageCircle, Send, Bug, Lightbulb, HelpCircle,
+  ArrowLeft, Bug, HelpCircle,
   ShieldAlert, BookOpen, LifeBuoy, ChevronDown, ChevronUp
 } from "lucide-react";
 
-type ChatMessage = { role: "user" | "assistant"; content: string };
 
 const FAQ_ITEMS = [
   { q: "How do I change my username?", a: "Go to Settings (gear icon) in the game lobby and update your username there." },
@@ -30,13 +28,6 @@ export default function Support() {
   const { user } = useAuth();
   const [username, setUsername] = useState("");
 
-  // Chat state
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
-    { role: "assistant", content: "Hi! I'm the FoodFPS Support Bot. How can I help you today?" }
-  ]);
-  const [chatInput, setChatInput] = useState("");
-  const [chatLoading, setChatLoading] = useState(false);
-
   // Feedback state
   const [feedbackType, setFeedbackType] = useState("bug");
   const [feedbackContent, setFeedbackContent] = useState("");
@@ -50,7 +41,7 @@ export default function Support() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
 
   // Active tab
-  const [tab, setTab] = useState<"chat" | "feedback" | "appeal" | "faq">("chat");
+  const [tab, setTab] = useState<"feedback" | "appeal" | "faq">("feedback");
 
   useEffect(() => {
     if (user) {
@@ -59,26 +50,6 @@ export default function Support() {
     }
   }, [user]);
 
-  const sendChat = async () => {
-    const msg = chatInput.trim();
-    if (!msg || chatLoading) return;
-    const newMessages: ChatMessage[] = [...chatMessages, { role: "user", content: msg }];
-    setChatMessages(newMessages);
-    setChatInput("");
-    setChatLoading(true);
-
-    try {
-      const { data, error } = await supabase.functions.invoke("support-agent", {
-        body: { message: msg, username: username || "Guest", history: newMessages.slice(-10) },
-      });
-      if (error) throw error;
-      setChatMessages(prev => [...prev, { role: "assistant", content: data?.reply || "Sorry, I couldn't process that. Please try again." }]);
-    } catch {
-      setChatMessages(prev => [...prev, { role: "assistant", content: "Support bot is temporarily unavailable. Please try the Feedback or Appeal tabs instead." }]);
-    } finally {
-      setChatLoading(false);
-    }
-  };
 
   const submitFeedback = async () => {
     if (!feedbackContent.trim()) { toast.error("Please enter your feedback"); return; }
@@ -144,7 +115,6 @@ export default function Support() {
   };
 
   const tabs = [
-    { id: "chat" as const, label: "Live Chat", icon: MessageCircle },
     { id: "feedback" as const, label: "Feedback", icon: Bug },
     { id: "appeal" as const, label: "Ban Appeal", icon: ShieldAlert },
     { id: "faq" as const, label: "FAQ", icon: BookOpen },
@@ -164,18 +134,6 @@ export default function Support() {
       </div>
 
       <div className="max-w-4xl mx-auto px-4 py-6">
-        <div className="mb-4 rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80">
-          Need community help? Join our Discord server at{" "}
-          <a
-            href="https://discord.gg/B6qQ4U3YJz"
-            target="_blank"
-            rel="noreferrer"
-            className="font-semibold text-yellow-300 underline underline-offset-2 hover:text-yellow-200"
-          >
-            https://discord.gg/B6qQ4U3YJz
-          </a>
-          .
-        </div>
         {/* Tab bar */}
         <div className="flex gap-2 mb-6 flex-wrap">
           {tabs.map(t => (
@@ -193,51 +151,6 @@ export default function Support() {
             </button>
           ))}
         </div>
-
-        {/* Chat Tab */}
-        {tab === "chat" && (
-          <div className="bg-white/5 border border-white/10 rounded-xl overflow-hidden">
-            <div className="p-3 bg-white/5 border-b border-white/10 flex items-center gap-2">
-              <MessageCircle className="w-4 h-4 text-green-400" />
-              <span className="text-sm font-medium">AI Support Chat</span>
-              <span className="ml-auto text-xs text-white/40">Powered by AI</span>
-            </div>
-            <ScrollArea className="h-[400px] p-4">
-              <div className="space-y-3">
-                {chatMessages.map((m, i) => (
-                  <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-                    <div className={`max-w-[80%] px-3 py-2 rounded-lg text-sm whitespace-pre-wrap ${
-                      m.role === "user"
-                        ? "bg-yellow-500/20 text-yellow-100 border border-yellow-500/30"
-                        : "bg-white/10 text-white/90 border border-white/10"
-                    }`}>
-                      {m.content}
-                    </div>
-                  </div>
-                ))}
-                {chatLoading && (
-                  <div className="flex justify-start">
-                    <div className="bg-white/10 border border-white/10 px-3 py-2 rounded-lg text-sm text-white/50">
-                      Typing...
-                    </div>
-                  </div>
-                )}
-              </div>
-            </ScrollArea>
-            <div className="p-3 border-t border-white/10 flex gap-2">
-              <Input
-                value={chatInput}
-                onChange={e => setChatInput(e.target.value)}
-                onKeyDown={e => e.key === "Enter" && sendChat()}
-                placeholder="Describe your issue..."
-                className="bg-white/5 border-white/20 text-white placeholder:text-white/30"
-              />
-              <Button onClick={sendChat} disabled={chatLoading} size="icon" className="bg-yellow-500 hover:bg-yellow-600 text-black">
-                <Send className="w-4 h-4" />
-              </Button>
-            </div>
-          </div>
-        )}
 
         {/* Feedback Tab */}
         {tab === "feedback" && (
