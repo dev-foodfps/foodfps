@@ -639,6 +639,9 @@ const Index = () => {
   const soloBasedModes: GameMode[] = ["solo", "offline", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan"];
   // All non-lobby modes that can be 3D
   const all3DModes: GameMode[] = [...soloBasedModes, "boss", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "ranked", "youvsme", "school", "3d-solo", "quickplay", "og"];
+  // Modes that only have a 2D implementation — always rendered via render2DMode(),
+  // regardless of the 3D toggle (otherwise selecting them renders nothing).
+  const twoDOnlyModes: GameMode[] = ["basketball", "freezetag", "battleroyale", "tournament"];
   // Modes that use 2D GameCanvas (solo-based modes when 3D is off)
   const twoDCanvasModes: GameMode[] = [...soloBasedModes];
   const render2DMode = () => {
