@@ -799,6 +799,13 @@ const Index = () => {
         </GameModeErrorBoundary>
       )}
 
+      {/* 2D-only modes: always rendered in 2D, even when the 3D toggle is on */}
+      {gameMode && twoDOnlyModes.includes(gameMode) && (
+        <GameModeErrorBoundary modeName={gameMode} onBackToMenu={handleBackToMenu}>
+          {render2DMode()}
+        </GameModeErrorBoundary>
+      )}
+
       {/* 2D mode: render every playable mode in 2D when 3D toggle is off */}
       {gameMode && !threeDMode && all3DModes.includes(gameMode) && !(gameMode === "host" || gameMode === "join" || gameMode === "timed-host" || gameMode === "timed-join") && (
         <GameModeErrorBoundary modeName={gameMode} onBackToMenu={handleBackToMenu}>
