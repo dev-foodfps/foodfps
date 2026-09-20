@@ -397,9 +397,21 @@ export const FoodPassModal = ({ open, onOpenChange }: FoodPassModalProps) => {
               )}
             </div>
             <Progress value={progressToNext} className="h-3" />
-            <p className="text-xs text-muted-foreground mt-2">
-              Earn score by playing any game mode to unlock rewards!
-            </p>
+            <div className="flex items-center justify-between gap-3 mt-2">
+              <p className="text-xs text-muted-foreground">
+                Earn score by playing any game mode to unlock rewards!
+              </p>
+              <Button
+                size="sm"
+                onClick={claimAllRewards}
+                disabled={claimAllLoading || claimableTiers.length === 0}
+              >
+                <Gift className="w-4 h-4 mr-1" />
+                {claimAllLoading
+                  ? "Claiming..."
+                  : `Claim All${claimableTiers.length > 0 ? ` (${claimableTiers.length})` : ""}`}
+              </Button>
+            </div>
           </div>
 
           <Tabs defaultValue="pass" className="flex-1 overflow-hidden flex flex-col">
