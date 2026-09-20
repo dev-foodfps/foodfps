@@ -58,6 +58,7 @@ export const FoodPassModal = ({ open, onOpenChange }: FoodPassModalProps) => {
   const [claimedTiers, setClaimedTiers] = useState<number[]>([]);
   const [loading, setLoading] = useState(false);
   const [claiming, setClaiming] = useState<number | null>(null);
+  const [claimAllLoading, setClaimAllLoading] = useState(false);
   const [playerRank, setPlayerRank] = useState<string | null>(null);
   const [claimedRankedRewards, setClaimedRankedRewards] = useState<string[]>([]);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
