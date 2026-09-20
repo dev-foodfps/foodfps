@@ -58,6 +58,7 @@ export const FoodPassModal = ({ open, onOpenChange }: FoodPassModalProps) => {
   const [claimedTiers, setClaimedTiers] = useState<number[]>([]);
   const [loading, setLoading] = useState(false);
   const [claiming, setClaiming] = useState<number | null>(null);
+  const [claimAllLoading, setClaimAllLoading] = useState(false);
   const [playerRank, setPlayerRank] = useState<string | null>(null);
   const [claimedRankedRewards, setClaimedRankedRewards] = useState<string[]>([]);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -220,6 +221,100 @@ export const FoodPassModal = ({ open, onOpenChange }: FoodPassModalProps) => {
     }
   };
 
+  const claimableTiers = tiers.filter(
+    (t) => currentScore >= t.score_required && !claimedTiers.includes(t.tier)
+  );
+
+  const claimAllRewards = async () => {
+    if (claimAllLoading || claimableTiers.length === 0) return;
+    setClaimAllLoading(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const eligible = [...claimableTiers].sort((a, b) => a.tier - b.tier);
+
+      let coins = 0, gems = 0, gold = 0;
+      const powers: string[] = [];
+      for (const t of eligible) {
+        if (t.reward_type === "coins") coins += t.reward_value;
+        else if (t.reward_type === "gems") gems += t.reward_value;
+        else if (t.reward_type === "gold") gold += t.reward_value;
+        if (t.power_unlock && !powers.includes(t.power_unlock)) powers.push(t.power_unlock);
+      }
+
+      if (coins > 0 || gems > 0 || gold > 0) {
+        const { error: rpcError } = await supabase.rpc("add_player_currency", {
+          _user_id: user.id,
+          _coins: coins,
+          _gems: gems,
+          _gold: gold,
+        });
+        if (rpcError) {
+          console.error("RPC error:", rpcError);
+          toast.error("Failed to add currency rewards");
+          return;
+        }
+      }
+
+      for (const power of powers) {
+        const { data: existing } = await supabase
+          .from("player_inventory")
+          .select("id")
+          .eq("user_id", user.id)
+          .eq("item_id", power)
+          .maybeSingle();
+        if (!existing) {
+          await supabase.from("player_inventory").insert({
+            user_id: user.id,
+            item_type: "power",
+            item_id: power,
+            quantity: 1,
+            is_equipped: false,
+          });
+        }
+      }
+
+      const newClaimedTiers = [...claimedTiers, ...eligible.map((t) => t.tier)];
+      const highestTier = eligible[eligible.length - 1].tier;
+
+      const { error: updateError } = await supabase
+        .from("food_pass_progress")
+        .update({
+          current_tier: highestTier,
+          claimed_tiers: newClaimedTiers,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("user_id", user.id);
+
+      if (updateError) {
+        console.error("Update error:", updateError);
+        await supabase
+          .from("food_pass_progress")
+          .upsert({
+            user_id: user.id,
+            current_tier: highestTier,
+            claimed_tiers: newClaimedTiers,
+            updated_at: new Date().toISOString(),
+          }, { onConflict: "user_id" });
+      }
+
+      setClaimedTiers(newClaimedTiers);
+
+      const parts: string[] = [];
+      if (coins > 0) parts.push(`${coins} coins`);
+      if (gems > 0) parts.push(`${gems} gems`);
+      if (gold > 0) parts.push(`${gold} gold`);
+      if (powers.length > 0) parts.push(`${powers.length} power${powers.length === 1 ? "" : "s"}`);
+      toast.success(`Claimed ${eligible.length} tier${eligible.length === 1 ? "" : "s"}${parts.length ? `: ${parts.join(", ")}` : ""}!`);
+    } catch (error) {
+      console.error("Error claiming all rewards:", error);
+      toast.error("Failed to claim rewards");
+    } finally {
+      setClaimAllLoading(false);
+    }
+  };
+
   const claimRankedReward = async (rank: string) => {
     if (!playerRank || claimedRankedRewards.includes(rank)) return;
 
@@ -302,9 +397,21 @@ export const FoodPassModal = ({ open, onOpenChange }: FoodPassModalProps) => {
               )}
             </div>
             <Progress value={progressToNext} className="h-3" />
-            <p className="text-xs text-muted-foreground mt-2">
-              Earn score by playing any game mode to unlock rewards!
-            </p>
+            <div className="flex items-center justify-between gap-3 mt-2">
+              <p className="text-xs text-muted-foreground">
+                Earn score by playing any game mode to unlock rewards!
+              </p>
+              <Button
+                size="sm"
+                onClick={claimAllRewards}
+                disabled={claimAllLoading || claimableTiers.length === 0}
+              >
+                <Gift className="w-4 h-4 mr-1" />
+                {claimAllLoading
+                  ? "Claiming..."
+                  : `Claim All${claimableTiers.length > 0 ? ` (${claimableTiers.length})` : ""}`}
+              </Button>
+            </div>
           </div>
 
           <Tabs defaultValue="pass" className="flex-1 overflow-hidden flex flex-col">

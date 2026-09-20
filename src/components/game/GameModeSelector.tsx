@@ -57,7 +57,7 @@ const ALL_MODES: ModeCard[] = [
   { mode: "vip", title: "Protect VIP", description: "Guard the VIP", difficulty: "Hard", estMinutes: "6-10m", colorClass: "group-hover:bg-blue-500", icon: UserCheck },
   { mode: "lms", title: "Last Man", description: "No respawns", difficulty: "Hard", estMinutes: "4-8m", colorClass: "group-hover:bg-rose-500", icon: Zap },
   { mode: "dodgeball", title: "Dodgeball", description: "Dodge & throw", difficulty: "Easy", estMinutes: "4-6m", colorClass: "group-hover:bg-lime-500", icon: Circle },
-  // basketball moved to Beta Tester Panel → In Development Gamemodes
+  { mode: "basketball", title: "Basketball", description: "Shoot hoops", difficulty: "Easy", estMinutes: "3-6m", colorClass: "group-hover:bg-orange-500", icon: Circle },
   { mode: "blitz", title: "Blitz Rush", description: "Fast short bursts", difficulty: "Medium", estMinutes: "3-5m", colorClass: "group-hover:bg-indigo-500", icon: Gauge },
   { mode: "juggernaut", title: "Juggernaut", description: "Tank build survival", difficulty: "Hard", estMinutes: "8-12m", colorClass: "group-hover:bg-amber-500", icon: Crown },
   { mode: "stealth", title: "Stealth Ops", description: "Hard hits, low profile", difficulty: "Hard", estMinutes: "5-7m", colorClass: "group-hover:bg-violet-500", icon: Ghost },
