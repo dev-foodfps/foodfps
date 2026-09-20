@@ -774,6 +774,13 @@ const ALL_MODES = [
     color: "bg-lime-500/30 border-lime-500/50",
   },
   {
+    mode: "basketball" as GameMode,
+    title: "Basketball",
+    desc: "Shoot hoops",
+    icon: Circle,
+    color: "bg-orange-500/30 border-orange-500/50",
+  },
+  {
     mode: "payload" as GameMode,
     title: "Payload",
     desc: "Escort cargo",
