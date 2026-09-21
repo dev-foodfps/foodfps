@@ -15,40 +15,88 @@ interface BasketballModeProps {
 type Variant = "solo" | "duel" | "freethrow";
 
 interface Ball {
-  x: number; y: number; vx: number; vy: number;
+  x: number; y: number; prevX: number; prevY: number;
+  vx: number; vy: number;
   active: boolean; scored: boolean; owner: "player" | "bot";
 }
 interface Hoop { x: number; y: number; w: number; }
 
+const W = 800;
+const H = 600;
+const GRAV = 0.35;
+const SHOT_COOLDOWN_MS = 250;
+// Aim assist: aiming within this radius of a rim snaps the shot to the rim center.
+const ASSIST_RADIUS = 90;
+
+// Solve a ballistic arc from (x0,y0) to (tx,ty) under GRAV so the ball
+// arrives at the target on a descending path. One tap = one made-able shot.
+const solveArc = (x0: number, y0: number, tx: number, ty: number) => {
+  const dx = tx - x0;
+  const dy = ty - y0;
+  const dist = Math.hypot(dx, dy);
+  // Flight time in frames — longer shots get more hang time.
+  const T = Math.max(26, Math.min(75, dist / 6 + 22));
+  return {
+    vx: dx / T,
+    vy: dy / T - 0.5 * GRAV * T,
+  };
+};
+
 // Basketball mode: auto-starts in Solo so there's never a blank screen.
 // Players can switch variants at any time from the top bar.
-export const BasketballMode = ({ username, onBack, playerSkin }: BasketballModeProps) => {
+export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin }: BasketballModeProps) => {
   const [variant, setVariant] = useState<Variant>("solo");
   const [playerScore, setPlayerScore] = useState(0);
   const [botScore, setBotScore] = useState(0);
   const [timeLeft, setTimeLeft] = useState(60);
   const [gameOver, setGameOver] = useState<string | null>(null);
+  const [scorePop, setScorePop] = useState(0);
+
+  // Scores also live in refs so the canvas loop and timers never read stale values.
+  const playerScoreRef = useRef(0);
+  const botScoreRef = useRef(0);
+  const gameOverRef = useRef<string | null>(null);
+  gameOverRef.current = gameOver;
+  const variantRef = useRef<Variant>("solo");
+  variantRef.current = variant;
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef({
     playerX: 400, playerY: 500, botX: 600, botY: 500,
-    aimX: 400, aimY: 200, charging: false, charge: 0,
+    aimX: 400, aimY: 200,
+    lastShot: 0,
+    moveDir: 0, // -1 / 0 / 1 from on-screen buttons
     balls: [] as Ball[],
     hoops: [] as Hoop[],
     keys: new Set<string>(),
   });
 
-  // Reset scores/state when variant changes
-  useEffect(() => {
-    setPlayerScore(0); setBotScore(0); setGameOver(null);
-    setTimeLeft(variant === "freethrow" ? 60 : 0);
-    const W = 800;
+  const addPlayerScore = () => {
+    playerScoreRef.current += 1;
+    setPlayerScore(playerScoreRef.current);
+    setScorePop(Date.now());
+  };
+  const addBotScore = () => {
+    botScoreRef.current += 1;
+    setBotScore(botScoreRef.current);
+  };
+
+  const resetRound = (v: Variant) => {
+    playerScoreRef.current = 0;
+    botScoreRef.current = 0;
+    setPlayerScore(0);
+    setBotScore(0);
+    setGameOver(null);
+    gameOverRef.current = null;
+    setTimeLeft(v === "freethrow" ? 60 : 0);
     const s = stateRef.current;
-    s.balls = []; s.charge = 0; s.charging = false;
-    if (variant === "solo") {
+    s.balls = [];
+    s.lastShot = 0;
+    s.moveDir = 0;
+    if (v === "solo") {
       s.playerX = 400; s.playerY = 500;
       s.hoops = [{ x: 400, y: 120, w: 70 }];
-    } else if (variant === "duel") {
+    } else if (v === "duel") {
       s.playerX = 150; s.playerY = 500;
       s.botX = 650; s.botY = 500;
       s.hoops = [{ x: 100, y: 150, w: 70 }, { x: 700, y: 150, w: 70 }];
@@ -56,7 +104,12 @@ export const BasketballMode = ({ username, onBack, playerSkin }: BasketballModeP
       s.playerX = 400; s.playerY = 520;
       s.hoops = [{ x: 400, y: 140, w: 70 }];
     }
-    void W;
+  };
+
+  // Reset scores/state when variant changes
+  useEffect(() => {
+    resetRound(variant);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [variant]);
 
   // Countdown for freethrow
@@ -64,12 +117,15 @@ export const BasketballMode = ({ username, onBack, playerSkin }: BasketballModeP
     if (variant !== "freethrow" || gameOver) return;
     const t = setInterval(() => {
       setTimeLeft((v) => {
-        if (v <= 1) { setGameOver(`Time! Final score: ${playerScore}`); return 0; }
+        if (v <= 1) {
+          setGameOver(`Time! Final score: ${playerScoreRef.current}`);
+          return 0;
+        }
         return v - 1;
       });
     }, 1000);
     return () => clearInterval(t);
-  }, [variant, gameOver, playerScore]);
+  }, [variant, gameOver]);
 
   // Duel win condition
   useEffect(() => {
@@ -78,81 +134,112 @@ export const BasketballMode = ({ username, onBack, playerSkin }: BasketballModeP
     else if (botScore >= 11) setGameOver(`Bot wins ${botScore}-${playerScore}.`);
   }, [variant, playerScore, botScore, gameOver, username]);
 
-  // Main game loop
+  // Main game loop — runs once; reads mutable refs so scoring never goes stale.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const W = canvas.width, H = canvas.height;
-    const GRAV = 0.35;
     const s = stateRef.current;
     let raf = 0;
     let botCooldown = 0;
     let frame = 0;
 
     const onKey = (e: KeyboardEvent, down: boolean) => {
-      if (down) s.keys.add(e.key.toLowerCase());
-      else s.keys.delete(e.key.toLowerCase());
+      const k = e.key.toLowerCase();
+      if (down) s.keys.add(k);
+      else s.keys.delete(k);
     };
     const kd = (e: KeyboardEvent) => onKey(e, true);
     const ku = (e: KeyboardEvent) => onKey(e, false);
     window.addEventListener("keydown", kd);
     window.addEventListener("keyup", ku);
 
-    const onMove = (e: MouseEvent) => {
+    const toCanvas = (clientX: number, clientY: number) => {
       const r = canvas.getBoundingClientRect();
-      s.aimX = (e.clientX - r.left) * (W / r.width);
-      s.aimY = (e.clientY - r.top) * (H / r.height);
+      return {
+        x: (clientX - r.left) * (W / r.width),
+        y: (clientY - r.top) * (H / r.height),
+      };
     };
-    const onTouch = (e: TouchEvent) => {
-      if (!e.touches[0]) return;
-      const r = canvas.getBoundingClientRect();
-      s.aimX = (e.touches[0].clientX - r.left) * (W / r.width);
-      s.aimY = (e.touches[0].clientY - r.top) * (H / r.height);
-    };
-    const onDown = () => { s.charging = true; s.charge = 0; };
-    const onUp = () => {
-      if (!s.charging) return;
-      s.charging = false;
-      shoot("player", s.playerX, s.playerY - 30, s.aimX, s.aimY, Math.min(s.charge, 30));
-      s.charge = 0;
-    };
-    canvas.addEventListener("mousemove", onMove);
-    canvas.addEventListener("mousedown", onDown);
-    canvas.addEventListener("touchstart", (e) => { onTouch(e); onDown(); });
-    canvas.addEventListener("touchmove", onTouch);
-    canvas.addEventListener("touchend", onUp);
-    window.addEventListener("mouseup", onUp);
 
-    const shoot = (owner: "player" | "bot", x: number, y: number, tx: number, ty: number, power: number) => {
-      const dx = tx - x, dy = ty - y;
-      const dist = Math.max(50, Math.hypot(dx, dy));
-      const speed = 8 + power * 0.4;
+    const shoot = (owner: "player" | "bot", x: number, y: number, tx: number, ty: number) => {
+      const { vx, vy } = solveArc(x, y, tx, ty);
       s.balls.push({
-        x, y,
-        vx: (dx / dist) * speed,
-        vy: (dy / dist) * speed - 4,
+        x, y, prevX: x, prevY: y,
+        vx, vy,
         active: true, scored: false, owner,
       });
     };
 
+    // Player shot: tap/click anywhere. Aiming near a rim snaps onto it.
+    const playerShoot = (tx: number, ty: number) => {
+      if (gameOverRef.current) return;
+      const now = performance.now();
+      if (now - s.lastShot < SHOT_COOLDOWN_MS) return;
+      s.lastShot = now;
+
+      let targetX = tx;
+      let targetY = ty;
+      // Own rim: solo/freethrow = hoop 0, duel = the right-hand hoop (index 1)
+      const ownHoop = variantRef.current === "duel" ? s.hoops[1] : s.hoops[0];
+      if (ownHoop && Math.hypot(tx - ownHoop.x, ty - ownHoop.y) < ASSIST_RADIUS) {
+        targetX = ownHoop.x;
+        targetY = ownHoop.y - 2;
+      }
+      shoot("player", s.playerX, s.playerY - 30, targetX, targetY);
+    };
+
+    const onMove = (e: MouseEvent) => {
+      const p = toCanvas(e.clientX, e.clientY);
+      s.aimX = p.x; s.aimY = p.y;
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      const p = toCanvas(e.clientX, e.clientY);
+      s.aimX = p.x; s.aimY = p.y;
+      playerShoot(p.x, p.y);
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (!e.touches[0]) return;
+      e.preventDefault();
+      const p = toCanvas(e.touches[0].clientX, e.touches[0].clientY);
+      s.aimX = p.x; s.aimY = p.y;
+    };
+    const onTouchStart = (e: TouchEvent) => {
+      if (!e.touches[0]) return;
+      e.preventDefault();
+      const p = toCanvas(e.touches[0].clientX, e.touches[0].clientY);
+      s.aimX = p.x; s.aimY = p.y;
+      playerShoot(p.x, p.y);
+    };
+    canvas.addEventListener("mousemove", onMove);
+    canvas.addEventListener("mousedown", onMouseDown);
+    canvas.addEventListener("touchstart", onTouchStart, { passive: false });
+    canvas.addEventListener("touchmove", onTouchMove, { passive: false });
+
     const tick = () => {
       frame++;
+      const variantNow = variantRef.current;
+      const over = !!gameOverRef.current;
       const spd = 4;
-      if (s.keys.has("a") || s.keys.has("arrowleft")) s.playerX -= spd;
-      if (s.keys.has("d") || s.keys.has("arrowright")) s.playerX += spd;
-      if (variant === "duel") s.playerX = Math.max(30, Math.min(W / 2 - 30, s.playerX));
-      else if (variant === "freethrow") s.playerX = 400;
+      let dir = s.moveDir;
+      if (s.keys.has("a") || s.keys.has("arrowleft")) dir -= 1;
+      if (s.keys.has("d") || s.keys.has("arrowright")) dir += 1;
+      s.playerX += Math.sign(dir) * spd;
+      if (variantNow === "duel") s.playerX = Math.max(30, Math.min(W / 2 - 30, s.playerX));
+      else if (variantNow === "freethrow") s.playerX = 400;
       else s.playerX = Math.max(30, Math.min(W - 30, s.playerX));
-      if (s.charging) s.charge = Math.min(s.charge + 0.6, 30);
 
-      if (variant === "duel" && !gameOver) {
+      if (variantNow === "duel" && !over) {
         botCooldown--;
         if (botCooldown <= 0) {
           const hoop = s.hoops[0];
-          shoot("bot", s.botX, s.botY - 30, hoop.x + (Math.random() - 0.5) * 20, hoop.y, 18 + Math.random() * 8);
+          if (hoop) {
+            // Bot misses sometimes — offset its aim.
+            const miss = Math.random() < 0.45 ? (Math.random() - 0.5) * 60 : (Math.random() - 0.5) * 10;
+            shoot("bot", s.botX, s.botY - 30, hoop.x + miss, hoop.y - 2);
+          }
           botCooldown = 90 + Math.floor(Math.random() * 60);
         }
         s.botX += Math.sin(Date.now() / 800) * 1.2;
@@ -161,26 +248,37 @@ export const BasketballMode = ({ username, onBack, playerSkin }: BasketballModeP
 
       for (const b of s.balls) {
         if (!b.active) continue;
+        b.prevX = b.x; b.prevY = b.y;
         b.vy += GRAV;
         b.x += b.vx; b.y += b.vy;
-        for (let i = 0; i < s.hoops.length; i++) {
-          const h = s.hoops[i];
-          if (!b.scored && b.vy > 0 && Math.abs(b.x - h.x) < h.w / 2 - 8 && Math.abs(b.y - h.y) < 6) {
-            b.scored = true;
-            if (variant === "duel") {
-              if (b.owner === "player" && i === 1) setPlayerScore((v) => v + 1);
-              else if (b.owner === "bot" && i === 0) setBotScore((v) => v + 1);
-            } else {
-              if (b.owner === "player") setPlayerScore((v) => v + 1);
+
+        // Swish detection: the ball crossed the rim plane downward this frame,
+        // inside the rim width. Uses the swept segment so fast shots can't tunnel.
+        if (!b.scored && b.vy > 0 && !over) {
+          for (let i = 0; i < s.hoops.length; i++) {
+            const h = s.hoops[i];
+            if (b.prevY <= h.y && b.y >= h.y) {
+              const t = (h.y - b.prevY) / Math.max(0.0001, b.y - b.prevY);
+              const crossX = b.prevX + (b.x - b.prevX) * t;
+              if (Math.abs(crossX - h.x) < h.w / 2 - 6) {
+                b.scored = true;
+                if (variantNow === "duel") {
+                  if (b.owner === "player" && i === 1) addPlayerScore();
+                  else if (b.owner === "bot" && i === 0) addBotScore();
+                } else if (b.owner === "player") {
+                  addPlayerScore();
+                }
+                break;
+              }
             }
           }
         }
+
         if (b.y > H + 40 || b.x < -40 || b.x > W + 40) b.active = false;
       }
       s.balls = s.balls.filter((b) => b.active);
 
       // ---- Draw ----
-      // Sky-to-court vertical gradient
       const bg = ctx.createLinearGradient(0, 0, 0, H);
       bg.addColorStop(0, "#1e293b");
       bg.addColorStop(0.6, "#334155");
@@ -215,7 +313,7 @@ export const BasketballMode = ({ username, onBack, playerSkin }: BasketballModeP
       }
 
       // Center divider in duel
-      if (variant === "duel") {
+      if (variantNow === "duel") {
         ctx.setLineDash([6, 6]);
         ctx.strokeStyle = "#fbbf24";
         ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H - 50); ctx.stroke();
@@ -224,10 +322,8 @@ export const BasketballMode = ({ username, onBack, playerSkin }: BasketballModeP
 
       // Hoops
       for (const h of s.hoops) {
-        // Pole
         ctx.strokeStyle = "#64748b"; ctx.lineWidth = 5;
         ctx.beginPath(); ctx.moveTo(h.x, 0); ctx.lineTo(h.x, h.y - 20); ctx.stroke();
-        // Backboard
         const bbGrad = ctx.createLinearGradient(h.x - 45, h.y - 40, h.x + 45, h.y - 20);
         bbGrad.addColorStop(0, "#f1f5f9");
         bbGrad.addColorStop(1, "#cbd5e1");
@@ -235,16 +331,37 @@ export const BasketballMode = ({ username, onBack, playerSkin }: BasketballModeP
         ctx.fillRect(h.x - 45, h.y - 40, 90, 12);
         ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 1;
         ctx.strokeRect(h.x - 45, h.y - 40, 90, 12);
-        // Rim
         ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 6;
         ctx.beginPath(); ctx.moveTo(h.x - h.w / 2, h.y); ctx.lineTo(h.x + h.w / 2, h.y); ctx.stroke();
-        // Net
         ctx.strokeStyle = "rgba(248,250,252,0.85)"; ctx.lineWidth = 1;
         for (let i = 0; i <= 8; i++) {
           const t = i / 8;
           const px = h.x - h.w / 2 + h.w * t;
           const nx = h.x - h.w / 4 + (h.w / 2) * t;
           ctx.beginPath(); ctx.moveTo(px, h.y); ctx.lineTo(nx, h.y + 28); ctx.stroke();
+        }
+      }
+
+      // Aim-assist highlight when the cursor/finger is near the target rim
+      const ownHoop = variantNow === "duel" ? s.hoops[1] : s.hoops[0];
+      const assisted = ownHoop && Math.hypot(s.aimX - ownHoop.x, s.aimY - ownHoop.y) < ASSIST_RADIUS;
+      if (ownHoop && assisted) {
+        ctx.strokeStyle = "rgba(74,222,128,0.8)"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(ownHoop.x, ownHoop.y, 26, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      // Predicted trajectory to the current aim point
+      {
+        const tx = assisted && ownHoop ? ownHoop.x : s.aimX;
+        const ty = assisted && ownHoop ? ownHoop.y - 2 : s.aimY;
+        const sx = s.playerX, sy = s.playerY - 30;
+        const arc = solveArc(sx, sy, tx, ty);
+        ctx.fillStyle = assisted ? "rgba(74,222,128,0.6)" : "rgba(250,204,21,0.45)";
+        for (let i = 4; i <= 40; i += 4) {
+          const px = sx + arc.vx * i;
+          const py = sy + arc.vy * i + 0.5 * GRAV * i * i;
+          if (py > H) break;
+          ctx.beginPath(); ctx.arc(px, py, 2.5, 0, Math.PI * 2); ctx.fill();
         }
       }
 
@@ -260,7 +377,7 @@ export const BasketballMode = ({ username, onBack, playerSkin }: BasketballModeP
       ctx.fillText(username.slice(0, 10), s.playerX, s.playerY - 28);
 
       // Bot
-      if (variant === "duel") {
+      if (variantNow === "duel") {
         ctx.shadowColor = "#ef4444"; ctx.shadowBlur = 15;
         ctx.fillStyle = "#ef4444";
         ctx.beginPath(); ctx.arc(s.botX, s.botY, 20, 0, Math.PI * 2); ctx.fill();
@@ -268,21 +385,6 @@ export const BasketballMode = ({ username, onBack, playerSkin }: BasketballModeP
         ctx.strokeStyle = "#f8fafc"; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(s.botX, s.botY, 20, 0, Math.PI * 2); ctx.stroke();
         ctx.fillStyle = "#f8fafc"; ctx.fillText("Bot", s.botX, s.botY - 28);
-      }
-
-      // Aim + charge
-      if (s.charging) {
-        ctx.strokeStyle = "#facc15"; ctx.lineWidth = 3;
-        ctx.setLineDash([6, 6]);
-        ctx.beginPath(); ctx.moveTo(s.playerX, s.playerY - 30); ctx.lineTo(s.aimX, s.aimY); ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = "rgba(15,23,42,0.85)"; ctx.fillRect(s.playerX - 32, s.playerY + 26, 64, 8);
-        const p = s.charge / 30;
-        const chargeGrad = ctx.createLinearGradient(s.playerX - 32, 0, s.playerX + 32, 0);
-        chargeGrad.addColorStop(0, "#facc15");
-        chargeGrad.addColorStop(1, "#ef4444");
-        ctx.fillStyle = chargeGrad;
-        ctx.fillRect(s.playerX - 32, s.playerY + 26, 64 * p, 8);
       }
 
       // Balls
@@ -297,12 +399,12 @@ export const BasketballMode = ({ username, onBack, playerSkin }: BasketballModeP
         ctx.beginPath(); ctx.moveTo(b.x, b.y - 11); ctx.lineTo(b.x, b.y + 11); ctx.stroke();
       }
 
-      // Empty-state hint
-      if (s.balls.length === 0 && !s.charging) {
+      // Hint
+      if (s.balls.length === 0) {
         ctx.fillStyle = "rgba(248,250,252,0.55)";
         ctx.font = "13px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("Move: A / D  •  Hold mouse to aim & charge, release to shoot", W / 2, 30);
+        ctx.fillText("Tap or click the hoop to shoot  •  A / D or the arrows to move", W / 2, 30);
       }
 
       raf = requestAnimationFrame(tick);
@@ -314,10 +416,11 @@ export const BasketballMode = ({ username, onBack, playerSkin }: BasketballModeP
       window.removeEventListener("keydown", kd);
       window.removeEventListener("keyup", ku);
       canvas.removeEventListener("mousemove", onMove);
-      canvas.removeEventListener("mousedown", onDown);
-      window.removeEventListener("mouseup", onUp);
+      canvas.removeEventListener("mousedown", onMouseDown);
+      canvas.removeEventListener("touchstart", onTouchStart);
+      canvas.removeEventListener("touchmove", onTouchMove);
     };
-  }, [variant, username, gameOver, playerSkin]);
+  }, [username, playerSkin]);
 
   const variantBtn = (v: Variant, label: string, Icon: any) => (
     <Button
@@ -332,6 +435,15 @@ export const BasketballMode = ({ username, onBack, playerSkin }: BasketballModeP
     </Button>
   );
 
+  const holdMove = (dir: number) => ({
+    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); stateRef.current.moveDir = dir; },
+    onPointerUp: () => { stateRef.current.moveDir = 0; },
+    onPointerLeave: () => { stateRef.current.moveDir = 0; },
+    onPointerCancel: () => { stateRef.current.moveDir = 0; },
+  });
+
+  const showTouch = !!touchscreenMode || (typeof window !== "undefined" && "ontouchstart" in window);
+
   return (
     <div className="w-full max-w-4xl space-y-2">
       <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -343,22 +455,45 @@ export const BasketballMode = ({ username, onBack, playerSkin }: BasketballModeP
           {variantBtn("duel", "1v1 Bot", Bot)}
           {variantBtn("freethrow", "Free Throw", Timer)}
         </div>
-        <div className="flex items-center gap-3 text-sm font-semibold px-3 py-1.5 rounded-md bg-gradient-to-r from-orange-500/20 to-amber-500/20 border border-orange-500/40">
-          <span className="flex items-center gap-1 text-green-400"><User className="w-4 h-4" /> {playerScore}</span>
-          {variant === "duel" && (
-            <span className="flex items-center gap-1 text-red-400"><Bot className="w-4 h-4" /> {botScore}</span>
-          )}
-          {variant === "freethrow" && (
-            <span className="flex items-center gap-1 text-yellow-400"><Timer className="w-4 h-4" /> {timeLeft}s</span>
-          )}
-        </div>
       </div>
+
+      {/* Scoreboard */}
+      <div className="flex items-stretch justify-center gap-3">
+        <div
+          key={scorePop}
+          className="flex-1 max-w-[220px] rounded-lg border-2 border-green-500/50 bg-gradient-to-b from-green-500/20 to-transparent px-4 py-2 text-center animate-scale-in"
+        >
+          <div className="flex items-center justify-center gap-1 text-[11px] uppercase tracking-widest text-green-400">
+            <User className="w-3 h-3" /> {username.slice(0, 12)}
+          </div>
+          <div className="text-4xl font-black tabular-nums text-green-400 leading-none">{playerScore}</div>
+        </div>
+
+        {variant === "duel" && (
+          <div className="flex-1 max-w-[220px] rounded-lg border-2 border-red-500/50 bg-gradient-to-b from-red-500/20 to-transparent px-4 py-2 text-center">
+            <div className="flex items-center justify-center gap-1 text-[11px] uppercase tracking-widest text-red-400">
+              <Bot className="w-3 h-3" /> Bot
+            </div>
+            <div className="text-4xl font-black tabular-nums text-red-400 leading-none">{botScore}</div>
+          </div>
+        )}
+
+        {variant === "freethrow" && (
+          <div className="flex-1 max-w-[220px] rounded-lg border-2 border-yellow-500/50 bg-gradient-to-b from-yellow-500/20 to-transparent px-4 py-2 text-center">
+            <div className="flex items-center justify-center gap-1 text-[11px] uppercase tracking-widest text-yellow-400">
+              <Timer className="w-3 h-3" /> Time
+            </div>
+            <div className="text-4xl font-black tabular-nums text-yellow-400 leading-none">{timeLeft}</div>
+          </div>
+        )}
+      </div>
+
       <div className="relative rounded-lg overflow-hidden border-2 border-orange-500/40 shadow-lg shadow-orange-500/20">
         <canvas
           ref={canvasRef}
-          width={800}
-          height={600}
-          className="w-full block cursor-crosshair touch-none"
+          width={W}
+          height={H}
+          className="w-full block cursor-crosshair touch-none select-none"
           style={{ background: "#1e293b" }}
         />
         {gameOver && (
@@ -368,17 +503,28 @@ export const BasketballMode = ({ username, onBack, playerSkin }: BasketballModeP
                 {gameOver}
               </h2>
               <div className="flex gap-2 justify-center">
-                <Button onClick={() => { setGameOver(null); setPlayerScore(0); setBotScore(0); setTimeLeft(variant === "freethrow" ? 60 : 0); }}>
-                  Play Again
-                </Button>
+                <Button onClick={() => resetRound(variant)}>Play Again</Button>
                 <Button variant="outline" onClick={onBack}>Exit</Button>
               </div>
             </Card>
           </div>
         )}
       </div>
+
+      {/* Touch move controls */}
+      {showTouch && variant !== "freethrow" && (
+        <div className="flex justify-between gap-3 px-2">
+          <Button size="lg" variant="secondary" className="flex-1 h-14 text-lg touch-none select-none" {...holdMove(-1)}>
+            ◀
+          </Button>
+          <Button size="lg" variant="secondary" className="flex-1 h-14 text-lg touch-none select-none" {...holdMove(1)}>
+            ▶
+          </Button>
+        </div>
+      )}
+
       <p className="text-xs text-muted-foreground text-center">
-        🏀 <b>A / D</b> to move · <b>hold mouse</b> to charge · <b>release</b> to shoot · tap variants to switch
+        🏀 Tap / click where you want the ball to land — aim near the rim and it snaps on. <b>A / D</b> or the on-screen arrows to move.
       </p>
     </div>
   );
