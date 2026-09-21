@@ -63,6 +63,11 @@ const WEAPON_ORDER: Weapon[] = ["pistol", "shotgun", "sword", "rifle", "sniper",
 const ARENA_W = 48;
 const ARENA_H = 32;
 const SCALE = ARENA_W / 960;
+const PIERCE_DURATION = 4;
+const PIERCE_COOLDOWN = 12;
+const PIERCE_DAMAGE_MULTIPLIER = 2.5;
+const PIERCE_MAX_ENEMIES = 10;
+const PIERCE_PUSH_DISTANCE = 5;
 
 // ── Mode Theme System ──────────────────────────────────────────────────
 interface ModeTheme {
@@ -548,6 +553,7 @@ interface Enemy3D {
 interface Bullet3D {
   x: number; z: number; vx: number; vz: number; r: number;
   life: number; dmg: number; color: string;
+  piercesRemaining?: number; hitEnemyIds?: Set<string>;
 }
 interface Pickup3D {
   x: number; z: number; r: number; amt: number; ttl: number;
@@ -597,6 +603,8 @@ interface GameState {
   bobPhase: number;
   lastShotAt: number;
   lastHitAt: number;
+  pierceActiveUntil: number;
+  pierceCooldownUntil: number;
 }
 
 // ── 3D Scene ──────────────────────────────────────────────────────────
@@ -827,6 +835,7 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
       const effectiveColor = isAdminGun ? (adminProfile?.color || "#FF4444") : weapon.color;
       const effectiveRadius = isAdminGun ? ((adminProfile?.radius || 6) * SCALE) : 0.4;
       const effectiveCount = isAdminGun ? (adminProfile?.count || 1) : (p.weapon === "shotgun" ? 5 : 1);
+      const piercing = g.time < g.pierceActiveUntil;
 
       const fireRate = g.godMode && !isAdminGun ? 0 : effectiveFireRate;
       const hasInfiniteAmmo = g.godMode || g.infiniteAmmo;
@@ -843,7 +852,11 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
             z: p.z + Math.cos(p.angle) * 0.8,
             vx: Math.sin(finalAngle) * speed,
             vz: Math.cos(finalAngle) * speed,
-            r: effectiveRadius, life: 2.5, dmg: effectiveDamage, color: effectiveColor,
+            r: effectiveRadius, life: 2.5,
+            dmg: effectiveDamage * (piercing ? PIERCE_DAMAGE_MULTIPLIER : 1),
+            color: effectiveColor,
+            piercesRemaining: piercing ? PIERCE_MAX_ENEMIES : 1,
+            hitEnemyIds: piercing ? new Set<string>() : undefined,
           });
         }
         onStateChange();
@@ -857,7 +870,7 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
       if (b.life <= 0 || Math.abs(b.x) > ARENA_W || Math.abs(b.z) > ARENA_H) { g.bullets.splice(i, 1); continue; }
       for (let j = g.enemies.length - 1; j >= 0; j--) {
         const e = g.enemies[j];
-        if (Math.hypot(b.x - e.x, b.z - e.z) < e.r + b.r) {
+        if (!b.hitEnemyIds?.has(e.id) && Math.hypot(b.x - e.x, b.z - e.z) < e.r + b.r) {
           // Sniper mode: 2x damage
           const dmgMult = mode === "sniper" ? 2 : 1;
           e.hp -= b.dmg * dmgMult;
@@ -891,7 +904,9 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
             if (Math.random() < 0.35) g.pickups.push({ x: e.x, z: e.z, r: 0.5, amt: 2, ttl: 18 });
             g.enemies.splice(j, 1);
           }
-          g.bullets.splice(i, 1);
+          b.hitEnemyIds?.add(e.id);
+          b.piercesRemaining = (b.piercesRemaining ?? 1) - 1;
+          if (b.piercesRemaining <= 0) g.bullets.splice(i, 1);
           onStateChange();
           break;
         }
@@ -1879,6 +1894,7 @@ export const Game3DSoloMode = ({ mode, username, roomCode, onBack, adminAbuseEve
   const [aimbotActive, setAimbotActive] = useState(false);
   const [totalScore, setTotalScore] = useState(0);
   const [ctrlHeld, setCtrlHeld] = useState(false);
+  const [pierceStatus, setPierceStatus] = useState({ active: false, cooldownRemaining: 0 });
   const [, setForceUpdate] = useState(0);
 
   const MODE_NAMES: Record<string, string> = {
@@ -1914,7 +1930,21 @@ export const Game3DSoloMode = ({ mode, username, roomCode, onBack, adminAbuseEve
     touchMove: { x: 0, y: 0 }, touchShooting: false,
     allyBots: [],
     bobPhase: 0, lastShotAt: -10, lastHitAt: -10,
+    pierceActiveUntil: -10, pierceCooldownUntil: -10,
   });
+
+  const activatePierce = useCallback(() => {
+    const g = gsRef.current;
+    if (g.gameOver || g.time < g.pierceCooldownUntil) return;
+
+    const p = g.player;
+    g.pierceActiveUntil = g.time + PIERCE_DURATION;
+    g.pierceCooldownUntil = g.time + PIERCE_COOLDOWN;
+    p.x = Math.max(-ARENA_W / 2 + 1, Math.min(ARENA_W / 2 - 1, p.x + Math.sin(p.angle) * PIERCE_PUSH_DISTANCE));
+    p.z = Math.max(-ARENA_H / 2 + 1, Math.min(ARENA_H / 2 - 1, p.z + Math.cos(p.angle) * PIERCE_PUSH_DISTANCE));
+    setPierceStatus({ active: true, cooldownRemaining: PIERCE_COOLDOWN });
+    setForceUpdate((value) => value + 1);
+  }, []);
 
   const handleStateChange = useCallback(() => {
     const g = gsRef.current;
@@ -1940,6 +1970,8 @@ export const Game3DSoloMode = ({ mode, username, roomCode, onBack, adminAbuseEve
       setHealth(Math.max(0, Math.round(p.hp)));
       setKills(p.score / 10);
       setCurrentWeapon(p.weapon);
+      const remaining = Math.max(0, gsRef.current.pierceCooldownUntil - gsRef.current.time);
+      setPierceStatus({ active: gsRef.current.time < gsRef.current.pierceActiveUntil, cooldownRemaining: remaining });
     }, 100);
     return () => clearInterval(interval);
   }, []);
@@ -1977,6 +2009,8 @@ export const Game3DSoloMode = ({ mode, username, roomCode, onBack, adminAbuseEve
         }
       }
 
+      if (key === "e" && !e.repeat) activatePierce();
+
       if (key === "r") {
         const p = gsRef.current.player;
         const wc = WEAPONS[p.weapon];
@@ -2007,7 +2041,7 @@ export const Game3DSoloMode = ({ mode, username, roomCode, onBack, adminAbuseEve
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
     };
-  }, [unlockedWeapons, isOwner]);
+  }, [activatePierce, unlockedWeapons, isOwner]);
 
   useEffect(() => {
     loadUserProgress();
@@ -2186,6 +2220,7 @@ export const Game3DSoloMode = ({ mode, username, roomCode, onBack, adminAbuseEve
           <div><span className="text-primary font-mono">WASD</span> move</div>
           <div><span className="text-primary font-mono">Mouse</span> aim</div>
           <div><span className="text-primary font-mono">LMB</span> shoot</div>
+          <div><span className="text-cyan-300 font-mono">E</span> pierce burst</div>
           {!WEAPONS[currentWeapon].isMelee && <div><span className="text-primary font-mono">R</span> reload</div>}
           <div><span className="text-primary font-mono">1-{unlockedWeapons.length}</span> weapons</div>
           {(mode === "arena" || mode === "tag" || mode === "dodgeball") && (
@@ -2257,6 +2292,21 @@ export const Game3DSoloMode = ({ mode, username, roomCode, onBack, adminAbuseEve
             <span>Total: {totalScore}</span>
           </div>
         </div>
+      </div>
+
+      {/* Pierce ability cooldown bar, available in every 3D game mode. */}
+      <div className="fixed bottom-28 left-1/2 z-40 w-[min(360px,calc(100vw-3rem))] -translate-x-1/2 text-white" style={{ pointerEvents: "none" }}>
+        <div className="mb-1 flex justify-between text-xs font-bold tracking-wider" style={{ color: pierceStatus.active ? "#58f6ff" : "#ffffff" }}>
+          <span>E · PIERCE</span>
+          <span>{pierceStatus.active ? "ACTIVE · 2.5× DAMAGE" : pierceStatus.cooldownRemaining > 0 ? `RECHARGING · ${pierceStatus.cooldownRemaining.toFixed(1)}s` : "READY"}</span>
+        </div>
+        <div className="h-4 border border-cyan-300 bg-slate-950/85 p-0.5" style={{ boxShadow: pierceStatus.active ? "0 0 14px #58f6ff" : "0 0 6px rgba(88,246,255,.45)" }}>
+          <div className="h-full transition-[width] duration-100" style={{
+            width: `${pierceStatus.active ? 100 : Math.max(0, 100 - (pierceStatus.cooldownRemaining / PIERCE_COOLDOWN) * 100)}%`,
+            background: pierceStatus.active ? "linear-gradient(90deg, #58f6ff, #f5ff73)" : "#2589ae",
+          }} />
+        </div>
+        <div className="mt-1 text-center text-[11px] text-white/80">Pierce up to 10 enemies · forward burst</div>
       </div>
 
       {/* Hotbar */}
