@@ -10,7 +10,7 @@
  *
  * Controls:
  *   WASD move · Space jump · Click = 1 shot (click canvas to lock mouse)
- *   R = manual reload · 1/2/3 = switch weapon · Esc = release mouse
+ *   R = manual reload · E = activate Pierce · 1/2/3 = switch weapon · Esc = release mouse
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -53,6 +53,11 @@ const ENEMY_SPEED = 2.2;
 const ENEMY_DAMAGE = 10;
 const ENEMY_ATTACK_RANGE = 2.0;
 const ENEMY_ATTACK_COOLDOWN = 1.0;
+const PIERCE_DURATION = 4;
+const PIERCE_COOLDOWN = 12;
+const PIERCE_DAMAGE_MULTIPLIER = 2.5;
+const PIERCE_MAX_ENEMIES = 10;
+const PIERCE_PUSH_DISTANCE = 5;
 
 /* ============================================================
  * SHARED MUTABLE GAME STATE (refs — avoids re-render spam)
@@ -72,6 +77,8 @@ interface Bullet {
   vel: THREE.Vector3;
   life: number;
   damage: number;
+  piercesRemaining: number;
+  hitEnemyIds: Set<number>;
 }
 
 interface GameState {
@@ -86,6 +93,8 @@ interface GameState {
   nextId: number;
   lastShotTime: number;   // fire-rate enforcement (timestamp based)
   reloadingUntil: number; // hard block on firing while reloading
+  pierceActiveUntil: number;
+  pierceCooldownUntil: number;
   wave: number;
   kills: number;
   playerHp: number;
@@ -105,6 +114,8 @@ function createInitialState(): GameState {
     nextId: 1,
     lastShotTime: -Infinity,
     reloadingUntil: 0,
+    pierceActiveUntil: 0,
+    pierceCooldownUntil: 0,
     wave: 0,
     kills: 0,
     playerHp: 100,
@@ -304,9 +315,11 @@ function Bullets({
         for (let j = state.enemies.length - 1; j >= 0; j--) {
           const e = state.enemies[j];
           const center = new THREE.Vector3(e.pos.x, e.pos.y + 0.3, e.pos.z);
-          if (b.pos.distanceToSquared(center) < 1.0) {
+          if (!b.hitEnemyIds.has(e.id) && b.pos.distanceToSquared(center) < 1.0) {
             e.hp -= b.damage;
-            remove = true;
+            b.hitEnemyIds.add(e.id);
+            b.piercesRemaining -= 1;
+            remove = b.piercesRemaining <= 0;
             if (e.hp <= 0) {
               state.enemies.splice(j, 1);
               state.kills += 1;
@@ -416,6 +429,40 @@ export function Shooter1Mode({ username, onBack }: Shooter1ModeProps) {
   const [kills, setKills] = useState(0);
   const [gameOver, setGameOver] = useState(false);
   const [locked, setLocked] = useState(false);
+  const [pierceStatus, setPierceStatus] = useState({ active: false, cooldownRemaining: 0 });
+
+  // Refresh the ability HUD while its active window or cooldown is running.
+  useEffect(() => {
+    const updatePierceStatus = () => {
+      const now = performance.now() / 1000;
+      const s = stateRef.current;
+      setPierceStatus({
+        active: now < s.pierceActiveUntil,
+        cooldownRemaining: Math.max(0, s.pierceCooldownUntil - now),
+      });
+    };
+    updatePierceStatus();
+    const interval = window.setInterval(updatePierceStatus, 100);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const activatePierce = useCallback(() => {
+    const s = stateRef.current;
+    const now = performance.now() / 1000;
+    if (s.gameOver || now < s.pierceCooldownUntil) return;
+
+    s.pierceActiveUntil = now + PIERCE_DURATION;
+    s.pierceCooldownUntil = now + PIERCE_COOLDOWN;
+
+    // Burst in the direction the player is looking, without allowing wall clipping.
+    const forward = new THREE.Vector3(-Math.sin(s.yaw), 0, -Math.cos(s.yaw)).normalize();
+    s.playerPos.addScaledVector(forward, PIERCE_PUSH_DISTANCE);
+    const half = ARENA_SIZE / 2 - 1;
+    s.playerPos.x = THREE.MathUtils.clamp(s.playerPos.x, -half, half);
+    s.playerPos.z = THREE.MathUtils.clamp(s.playerPos.z, -half, half);
+
+    setPierceStatus({ active: true, cooldownRemaining: PIERCE_COOLDOWN });
+  }, []);
 
   /* ---------- FIRE — edge-triggered, timestamp cooldown ----------
    * Exactly ONE shot per click. Blocked when:
@@ -452,12 +499,15 @@ export function Shooter1Mode({ username, onBack }: Shooter1ModeProps) {
       -Math.cos(s.yaw) * Math.cos(s.pitch)
     ).normalize();
 
+    const piercing = now < s.pierceActiveUntil;
     s.bullets.push({
       id: s.nextId++,
       pos: s.playerPos.clone().addScaledVector(dir, 0.5),
       vel: dir.multiplyScalar(weapon.bulletSpeed),
       life: 3,
-      damage: weapon.damage,
+      damage: weapon.damage * (piercing ? PIERCE_DAMAGE_MULTIPLIER : 1),
+      piercesRemaining: piercing ? PIERCE_MAX_ENEMIES : 1,
+      hitEnemyIds: new Set<number>(),
     });
 
     if (newAmmo <= 0) startReload();
@@ -485,6 +535,7 @@ export function Shooter1Mode({ username, onBack }: Shooter1ModeProps) {
     const onKeyDown = (e: KeyboardEvent) => {
       state.keys[e.code] = true;
       if (e.code === "KeyR") startReload();
+      if (e.code === "KeyE" && !e.repeat) activatePierce();
       if (e.code === "Digit1") switchWeapon("rifle");
       if (e.code === "Digit2") switchWeapon("pistol");
       if (e.code === "Digit3") switchWeapon("ak47");
@@ -505,7 +556,7 @@ export function Shooter1Mode({ username, onBack }: Shooter1ModeProps) {
       window.removeEventListener("mousedown", onMouseDown);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fire, startReload]);
+  }, [activatePierce, fire, startReload]);
 
   const switchWeapon = (key: WeaponKey) => {
     const s = stateRef.current;
@@ -554,6 +605,7 @@ export function Shooter1Mode({ username, onBack }: Shooter1ModeProps) {
     setWave(1);
     setGameOver(false);
     switchWeapon("rifle");
+    setPierceStatus({ active: false, cooldownRemaining: 0 });
   };
 
   const weapon = WEAPONS[weaponKey];
@@ -596,6 +648,25 @@ export function Shooter1Mode({ username, onBack }: Shooter1ModeProps) {
         <div style={{ fontSize: 18, color: weapon.color }}>{weapon.name}</div>
         <div style={{ fontSize: 24 }}>{reloading ? "RELOADING…" : `${ammoInMag} / ${weapon.magazineSize}`}</div>
         <div style={{ opacity: 0.7, fontSize: 12 }}>1 Rifle · 2 Pistol · 3 AK-47 · R Reload</div>
+      </div>
+
+      {/* Pierce ability bar */}
+      <div style={{
+        position: "absolute", bottom: 20, left: "50%", transform: "translateX(-50%)",
+        width: "min(360px, calc(100vw - 48px))", color: "#fff", fontFamily: "monospace",
+        pointerEvents: "none", textShadow: "0 1px 3px #000",
+      }}>
+        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6, fontSize: 13, fontWeight: 700, letterSpacing: 1 }}>
+          <span style={{ color: pierceStatus.active ? "#58f6ff" : "#fff" }}>E · PIERCE</span>
+          <span>{pierceStatus.active ? "ACTIVE · 2.5× DAMAGE" : pierceStatus.cooldownRemaining > 0 ? `RECHARGING · ${pierceStatus.cooldownRemaining.toFixed(1)}s` : "READY"}</span>
+        </div>
+        <div style={{ height: 14, padding: 2, border: "1px solid #58f6ff", background: "rgba(1, 10, 22, 0.82)", boxShadow: pierceStatus.active ? "0 0 14px #58f6ff" : "0 0 6px rgba(88,246,255,.45)" }}>
+          <div style={{
+            width: `${pierceStatus.active ? 100 : Math.max(0, 100 - (pierceStatus.cooldownRemaining / PIERCE_COOLDOWN) * 100)}%`,
+            height: "100%", transition: "width 100ms linear", background: pierceStatus.active ? "linear-gradient(90deg, #58f6ff, #f5ff73)" : "#2589ae",
+          }} />
+        </div>
+        <div style={{ marginTop: 6, textAlign: "center", fontSize: 11, opacity: 0.86 }}>Pierce up to 10 enemies · forward burst</div>
       </div>
 
       {onExit && (
