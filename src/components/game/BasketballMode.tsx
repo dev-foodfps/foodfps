@@ -50,7 +50,6 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin }
   const [botScore, setBotScore] = useState(0);
   const [timeLeft, setTimeLeft] = useState(60);
   const [gameOver, setGameOver] = useState<string | null>(null);
-  const [scorePop, setScorePop] = useState(0);
 
   // Scores also live in refs so the canvas loop and timers never read stale values.
   const playerScoreRef = useRef(0);
@@ -74,7 +73,6 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin }
   const addPlayerScore = () => {
     playerScoreRef.current += 1;
     setPlayerScore(playerScoreRef.current);
-    setScorePop(Date.now());
   };
   const addBotScore = () => {
     botScoreRef.current += 1;
@@ -460,8 +458,7 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin }
       {/* Scoreboard */}
       <div className="flex items-stretch justify-center gap-3">
         <div
-          key={scorePop}
-          className="flex-1 max-w-[220px] rounded-lg border-2 border-green-500/50 bg-gradient-to-b from-green-500/20 to-transparent px-4 py-2 text-center animate-scale-in"
+          className="flex-1 max-w-[220px] rounded-lg border-2 border-green-500/50 bg-gradient-to-b from-green-500/20 to-transparent px-4 py-2 text-center"
         >
           <div className="flex items-center justify-center gap-1 text-[11px] uppercase tracking-widest text-green-400">
             <User className="w-3 h-3" /> {username.slice(0, 12)}
