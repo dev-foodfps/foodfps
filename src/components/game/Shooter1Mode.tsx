@@ -1,5 +1,5 @@
 /**
- * SoloMode.tsx — Standalone solo wave shooter (no admin, no backend)
+ * Shooter1Mode.tsx — Standalone solo wave shooter (in-development gamemode "shooter1") (no admin, no backend)
  *
  * Drop this into any React 18 + @react-three/fiber + three project.
  * Dependencies: react, three, @react-three/fiber
@@ -392,7 +392,13 @@ function Environment() {
 /* ============================================================
  * MAIN COMPONENT
  * ============================================================ */
-export function SoloMode({ onExit }: { onExit?: () => void }) {
+interface Shooter1ModeProps {
+  username?: string;
+  onBack?: () => void;
+}
+
+export function Shooter1Mode({ username, onBack }: Shooter1ModeProps) {
+  const onExit = onBack;
   const stateRef = useRef<GameState>(createInitialState());
   const state = stateRef.current;
 
@@ -582,7 +588,7 @@ export function SoloMode({ onExit }: { onExit?: () => void }) {
       {/* HUD */}
       <div style={{ position: "absolute", top: 16, left: 16, color: "#fff", fontFamily: "monospace", textShadow: "0 1px 3px #000" }}>
         <div style={{ fontSize: 20 }}>HP: {playerHp}</div>
-        <div>Wave: {wave} · Kills: {kills}</div>
+        <div>{username ? `${username} · ` : ""}Wave: {wave} · Kills: {kills}</div>
         <div>Enemies left: {state.enemies.length}</div>
       </div>
 
@@ -629,4 +635,4 @@ export function SoloMode({ onExit }: { onExit?: () => void }) {
   );
 }
 
-export default SoloMode;
+export default Shooter1Mode;
