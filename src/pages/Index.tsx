@@ -70,6 +70,7 @@ import { QuestRuntime } from "@/components/game/QuestRuntime";
 import { PartyModal } from "@/components/game/PartyModal";
 import { VoiceChatButton } from "@/components/game/VoiceChatButton";
 import { OGMode } from "@/components/game/OGMode";
+import { Shooter1Mode } from "@/components/game/Shooter1Mode";
 import { OpenWorldMode } from "@/components/game/OpenWorldMode";
 import { SecretOpenWorldUnlock } from "@/components/game/SecretOpenWorldUnlock";
 import { useParty } from "@/hooks/useParty";
@@ -85,7 +86,7 @@ import { toast } from "sonner";
 import { applyRainbowToDocument, removeRainbowFromDocument } from "@/utils/rainbowEffect";
 import { withTimeout } from "@/lib/authErrors";
 
-export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "basketball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | "og" | "freezetag" | "battleroyale" | "tournament" | "openworld" | null;
+export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "basketball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | "og" | "freezetag" | "battleroyale" | "tournament" | "openworld" | "shooter1" | null;
 
 const Index = () => {
   const { user, loading } = useAuth();
@@ -351,7 +352,7 @@ const Index = () => {
     };
   }, [user, username, gameMode, autoPartyCode, isInParty, partyCode, clientIP, isIdle]);
 
-  const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "basketball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay", "og", "openworld", "tournament", "battleroyale", "freezetag"]);
+  const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "basketball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay", "og", "openworld", "tournament", "battleroyale", "freezetag", "shooter1"]);
 
   const syncUrlForMode = (mode: GameMode) => {
     if (!mode) {
@@ -791,6 +792,13 @@ const Index = () => {
       <UsernameModal open={showUsernameModal} onUsernameSet={handleUsernameSet} />
       <TutorialModal open={showTutorial} onComplete={handleTutorialComplete} />
       <SecretOpenWorldUnlock enabled={!gameMode} onUnlock={() => setGameMode("openworld")} />
+
+      {/* Shooter1 — in-development 3D wave shooter (beta testers) */}
+      {gameMode === "shooter1" && (
+        <GameModeErrorBoundary modeName={gameMode} onBackToMenu={handleBackToMenu}>
+          <Shooter1Mode username={username} onBack={handleBackToMenu} />
+        </GameModeErrorBoundary>
+      )}
 
       {/* Open World — self-contained 3D explorer (not part of 2D/3D solo paths) */}
       {gameMode === "openworld" && (

@@ -313,6 +313,35 @@ export const BetaTesterPanel = ({ open, onOpenChange, onLaunchMode }: BetaTester
                     <Play className="w-4 h-4 mr-2" /> Play Basketball
                   </Button>
                 </Card>
+
+                <Card className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Gamepad2 className="w-5 h-5 text-cyan-500" />
+                      <div>
+                        <h4 className="font-bold">Shooter1</h4>
+                        <p className="text-xs text-muted-foreground">
+                          3D wave shooter — WASD move, Space jump, click to shoot, R reload, 1/2/3 weapons.
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant="outline" className="text-[10px] bg-cyan-500/20 text-cyan-500 border-cyan-500/30 shrink-0">
+                      In Dev
+                    </Badge>
+                  </div>
+                  <Button
+                    size="sm"
+                    className="w-full"
+                    disabled={!onLaunchMode}
+                    onClick={() => {
+                      if (!onLaunchMode) return;
+                      onOpenChange(false);
+                      onLaunchMode("shooter1");
+                    }}
+                  >
+                    <Play className="w-4 h-4 mr-2" /> Play Shooter1
+                  </Button>
+                </Card>
               </div>
             </ScrollArea>
           </TabsContent>
