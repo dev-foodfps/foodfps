@@ -1,0 +1,135 @@
+// Routes session recordings and AI manager logs to the secondary database.
+// The secondary service key never leaves the server. If the secondary database
+// is not configured, everything falls back to the main database so nothing breaks.
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+const MIGRATE_BATCH = 25;
+const MIGRATE_TIME_BUDGET_MS = 40_000;
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  try {
+    const main = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const secUrl = Deno.env.get("SECONDARY_SUPABASE_URL");
+    const secKey = Deno.env.get("SECONDARY_SUPABASE_SERVICE_KEY");
+    const secondaryConfigured = !!(secUrl && secKey);
+    const store = secondaryConfigured ? createClient(secUrl!, secKey!) : main;
+
+    const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+    if (!token) return json({ error: "Missing authorization token" }, 401);
+    const { data: userData, error: userErr } = await main.auth.getUser(token);
+    if (userErr || !userData.user) return json({ error: "Invalid session" }, 401);
+    const userId = userData.user.id;
+
+    const { data: roleRows } = await main.from("user_roles").select("role").eq("user_id", userId);
+    const roles = new Set((roleRows ?? []).map((r: { role: string }) => r.role));
+    const isOwner = roles.has("owner");
+    const isAdmin = isOwner || roles.has("admin");
+
+    const body = await req.json().catch(() => ({}));
+    const action = body?.action as string;
+
+    switch (action) {
+      case "status":
+        if (!isAdmin) return json({ error: "Forbidden" }, 403);
+        return json({ secondaryConfigured });
+
+      case "record_session": {
+        const r = body.recording ?? {};
+        if (!Array.isArray(r.recording_data)) return json({ error: "Invalid recording" }, 400);
+        const { error } = await store.from("session_recordings").insert({
+          user_id: userId, // always taken from the verified session, never from the client
+          username: String(r.username ?? "").slice(0, 100),
+          recording_data: r.recording_data,
+          page_url: r.page_url ? String(r.page_url).slice(0, 500) : null,
+          duration_seconds: Number(r.duration_seconds) || 0,
+          file_size: Number(r.file_size) || 0,
+        });
+        if (error) return json({ error: error.message }, 500);
+        return json({ ok: true });
+      }
+
+      case "delete_recording": {
+        if (!isAdmin) return json({ error: "Forbidden" }, 403);
+        const { error } = await store.from("session_recordings").delete().eq("id", String(body.id));
+        if (error) return json({ error: error.message }, 500);
+        return json({ ok: true });
+      }
+
+      case "cleanup_recordings": {
+        if (!isAdmin) return json({ error: "Forbidden" }, 403);
+        const cutoff = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString();
+        const { error } = await store.from("session_recordings").delete().lt("created_at", cutoff);
+        if (error) return json({ error: error.message }, 500);
+        return json({ ok: true });
+      }
+
+      case "ai_log_insert": {
+        if (!isOwner) return json({ error: "Forbidden" }, 403);
+        const { error } = await store.from("ai_manager_log").insert({
+          owner_id: userId,
+          command: String(body.command ?? ""),
+          response: body.response == null ? null : String(body.response),
+        });
+        if (error) return json({ error: error.message }, 500);
+        return json({ ok: true });
+      }
+
+      case "ai_log_list": {
+        if (!isOwner) return json({ error: "Forbidden" }, 403);
+        const { data, error } = await store
+          .from("ai_manager_log")
+          .select("id, command, response, created_at")
+          .order("created_at", { ascending: false })
+          .limit(50);
+        if (error) return json({ error: error.message }, 500);
+        return json({ logs: data ?? [] });
+      }
+
+      case "migrate": {
+        // Copies rows main -> secondary (upsert by id, so re-running is safe),
+        // then deletes them from main only after the copy succeeded.
+        if (!isOwner) return json({ error: "Forbidden" }, 403);
+        if (!secondaryConfigured) return json({ error: "Secondary database is not configured" }, 400);
+        const started = Date.now();
+        const moved: Record<string, number> = { session_recordings: 0, ai_manager_log: 0 };
+        for (const table of ["ai_manager_log", "session_recordings"]) {
+          while (Date.now() - started < MIGRATE_TIME_BUDGET_MS) {
+            const { data: rows, error: readErr } = await main
+              .from(table).select("*").order("created_at", { ascending: true }).limit(MIGRATE_BATCH);
+            if (readErr) return json({ error: `${table} read: ${readErr.message}`, moved }, 500);
+            if (!rows || rows.length === 0) break;
+            const { error: writeErr } = await store.from(table).upsert(rows, { onConflict: "id" });
+            if (writeErr) return json({ error: `${table} write: ${writeErr.message}`, moved }, 500);
+            const ids = rows.map((r: { id: string }) => r.id);
+            const { error: delErr } = await main.from(table).delete().in("id", ids);
+            if (delErr) return json({ error: `${table} delete: ${delErr.message}`, moved }, 500);
+            moved[table] += rows.length;
+          }
+        }
+        const counts: Record<string, number> = {};
+        for (const table of ["ai_manager_log", "session_recordings"]) {
+          const { count } = await main.from(table).select("id", { count: "exact", head: true });
+          counts[table] = count ?? 0;
+        }
+        return json({ moved, remaining: counts, done: counts.ai_manager_log === 0 && counts.session_recordings === 0 });
+      }
+
+      default:
+        return json({ error: "Unknown action" }, 400);
+    }
+  } catch (e) {
+    return json({ error: e instanceof Error ? e.message : "Unknown error" }, 500);
+  }
+});

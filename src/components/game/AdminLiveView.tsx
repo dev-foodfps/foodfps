@@ -66,14 +66,7 @@ export const AdminLiveView = () => {
 
   // Auto-delete recordings older than 5 days
   useEffect(() => {
-    const cleanup = async () => {
-      const fiveDaysAgo = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString();
-      await supabase
-        .from("session_recordings")
-        .delete()
-        .lt("created_at", fiveDaysAgo);
-    };
-    cleanup();
+    supabase.functions.invoke("secondary-store", { body: { action: "cleanup_recordings" } });
   }, []);
 
   // Replay recording with rrweb-player
@@ -244,7 +237,7 @@ export const AdminLiveView = () => {
   };
 
   const deleteRecording = async (id: string) => {
-    await supabase.from("session_recordings").delete().eq("id", id);
+    await supabase.functions.invoke("secondary-store", { body: { action: "delete_recording", id } });
     fetchRecordings();
     toast.success("Recording deleted");
   };
