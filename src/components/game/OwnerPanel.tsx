@@ -2466,11 +2466,8 @@ const AIManagerTab = () => {
   const [logs, setLogs] = useState<Array<{ id: string; command: string; response: string | null; created_at: string }>>([]);
 
   const loadLogs = async () => {
-    const { data } = await (supabase.from("ai_manager_log" as any) as any)
-      .select("id, command, response, created_at")
-      .order("created_at", { ascending: false })
-      .limit(50);
-    if (data) setLogs(data);
+    const { data } = await supabase.functions.invoke("secondary-store", { body: { action: "ai_log_list" } });
+    if ((data as any)?.logs) setLogs((data as any).logs);
   };
 
   useEffect(() => { loadLogs(); }, []);
@@ -2489,10 +2486,8 @@ const AIManagerTab = () => {
       if (error) throw error;
       const response: string = (data as any)?.response ?? "(no response)";
 
-      await (supabase.from("ai_manager_log" as any) as any).insert({
-        owner_id: user.id,
-        command: text,
-        response,
+      await supabase.functions.invoke("secondary-store", {
+        body: { action: "ai_log_insert", command: text, response },
       });
 
       toast.success("AI Manager: command executed");
