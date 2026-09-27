@@ -2466,11 +2466,8 @@ const AIManagerTab = () => {
   const [logs, setLogs] = useState<Array<{ id: string; command: string; response: string | null; created_at: string }>>([]);
 
   const loadLogs = async () => {
-    const { data } = await (supabase.from("ai_manager_log" as any) as any)
-      .select("id, command, response, created_at")
-      .order("created_at", { ascending: false })
-      .limit(50);
-    if (data) setLogs(data);
+    const { data } = await supabase.functions.invoke("secondary-store", { body: { action: "ai_log_list" } });
+    if ((data as any)?.logs) setLogs((data as any).logs);
   };
 
   useEffect(() => { loadLogs(); }, []);
@@ -2489,10 +2486,8 @@ const AIManagerTab = () => {
       if (error) throw error;
       const response: string = (data as any)?.response ?? "(no response)";
 
-      await (supabase.from("ai_manager_log" as any) as any).insert({
-        owner_id: user.id,
-        command: text,
-        response,
+      await supabase.functions.invoke("secondary-store", {
+        body: { action: "ai_log_insert", command: text, response },
       });
 
       toast.success("AI Manager: command executed");
@@ -2505,8 +2500,39 @@ const AIManagerTab = () => {
     }
   };
 
+  const [migrating, setMigrating] = useState(false);
+  const migrate = async () => {
+    setMigrating(true);
+    try {
+      let total = 0;
+      for (let i = 0; i < 200; i++) {
+        const { data, error } = await supabase.functions.invoke("secondary-store", { body: { action: "migrate" } });
+        if (error) throw error;
+        if ((data as any)?.error) throw new Error((data as any).error);
+        const m = (data as any).moved ?? {};
+        total += (m.session_recordings ?? 0) + (m.ai_manager_log ?? 0);
+        if ((data as any).done) break;
+      }
+      toast.success(`Transfer complete: ${total} rows moved to the secondary database`);
+      loadLogs();
+    } catch (err: any) {
+      toast.error(err?.message || "Transfer failed");
+    } finally {
+      setMigrating(false);
+    }
+  };
+
   return (
     <div className="space-y-3">
+      <Card className="p-4 space-y-2">
+        <h3 className="font-semibold">Secondary Database Transfer</h3>
+        <p className="text-xs text-muted-foreground">
+          Moves all session recordings and AI Manager logs to the secondary database. Safe to re-run.
+        </p>
+        <Button onClick={migrate} disabled={migrating} size="sm">
+          {migrating ? "Transferring..." : "Transfer to secondary database"}
+        </Button>
+      </Card>
       <Card className="p-4 space-y-3">
         <h3 className="font-semibold flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-primary" /> AI Game Manager

@@ -43,14 +43,19 @@ export const useSessionRecording = (userId: string | null, username: string | nu
     const jsonSize = JSON.stringify(batch).length;
 
     try {
-      await supabase.from("session_recordings").insert({
-        user_id: userId,
-        username,
-        recording_data: batch as any,
-        page_url: window.location.pathname,
-        duration_seconds: durationSeconds,
-        file_size: jsonSize,
+      const { error } = await supabase.functions.invoke("secondary-store", {
+        body: {
+          action: "record_session",
+          recording: {
+            username,
+            recording_data: batch,
+            page_url: window.location.pathname,
+            duration_seconds: durationSeconds,
+            file_size: jsonSize,
+          },
+        },
       });
+      if (error) console.error("Failed to flush session recording:", error);
     } catch (err) {
       console.error("Failed to flush session recording:", err);
     }
