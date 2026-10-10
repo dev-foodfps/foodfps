@@ -611,7 +611,7 @@ export function Shooter1Mode({ username, onBack }: Shooter1ModeProps) {
   const weapon = WEAPONS[weaponKey];
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "#000" }}>
+    <div data-shooter1-root style={{ position: "fixed", inset: 0, background: "#000", zIndex: 40 }}>
       <Canvas
         shadows
         camera={{ fov: 75, near: 0.1, far: 300 }}
@@ -680,9 +680,19 @@ export function Shooter1Mode({ username, onBack }: Shooter1ModeProps) {
 
       {/* Click-to-play overlay */}
       {!locked && !gameOver && (
-        <div style={{
+        <div
+          onClick={() => {
+            const c = document.querySelector<HTMLCanvasElement>("[data-shooter1-root] canvas");
+            if (c && !document.pointerLockElement) {
+              try {
+                const r = c.requestPointerLock() as unknown;
+                if (r && typeof (r as Promise<void>).catch === "function") (r as Promise<void>).catch(() => {});
+              } catch { /* ignore */ }
+            }
+          }}
+          style={{
           position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center",
-          background: "rgba(0,0,0,0.6)", color: "#fff", fontFamily: "monospace", fontSize: 22,
+          background: "rgba(0,0,0,0.6)", color: "#fff", fontFamily: "monospace", fontSize: 22, cursor: "pointer",
         }}>
           Click the game to lock your mouse and play
         </div>
