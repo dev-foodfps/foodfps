@@ -46,6 +46,8 @@ serve(async (req) => {
         return json({ secondaryConfigured });
 
       case "record_session": {
+        // Owners are never recorded.
+        if (isOwner) return json({ ok: true, skipped: "owner" });
         const r = body.recording ?? {};
         if (!Array.isArray(r.recording_data)) return json({ error: "Invalid recording" }, 400);
         const { error } = await store.from("session_recordings").insert({
@@ -60,6 +62,20 @@ serve(async (req) => {
         return json({ ok: true });
       }
 
+      case "list_recordings": {
+        if (!isOwner) return json({ error: "Forbidden" }, 403);
+        let q = store
+          .from("session_recordings")
+          .select("id, user_id, username, page_url, duration_seconds, file_size, created_at, recording_data")
+          .order("created_at", { ascending: false })
+          .limit(30);
+        const search = String(body.username ?? "").trim();
+        if (search) q = q.ilike("username", `%${search.replace(/[%_]/g, "")}%`);
+        const { data, error } = await q;
+        if (error) return json({ error: error.message }, 500);
+        return json({ recordings: data ?? [] });
+      }
+
       case "delete_recording": {
         if (!isAdmin) return json({ error: "Forbidden" }, 403);
         const { error } = await store.from("session_recordings").delete().eq("id", String(body.id));
@@ -69,7 +85,8 @@ serve(async (req) => {
 
       case "cleanup_recordings": {
         if (!isAdmin) return json({ error: "Forbidden" }, 403);
-        const cutoff = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString();
+        // Recordings are kept for 1 month (30 days).
+        const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
         const { error } = await store.from("session_recordings").delete().lt("created_at", cutoff);
         if (error) return json({ error: error.message }, 500);
         return json({ ok: true });
