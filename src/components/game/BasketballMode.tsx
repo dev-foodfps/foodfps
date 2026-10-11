@@ -25,8 +25,6 @@ const W = 800;
 const H = 600;
 const GRAV = 0.35;
 const SHOT_COOLDOWN_MS = 250;
-// Aim assist: aiming within this radius of a rim snaps the shot to the rim center.
-const ASSIST_RADIUS = 90;
 
 // Solve a ballistic arc from (x0,y0) to (tx,ty) under GRAV so the ball
 // arrives at the target on a descending path. One tap = one made-able shot.
@@ -93,14 +91,14 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin }
     s.moveDir = 0;
     if (v === "solo") {
       s.playerX = 400; s.playerY = 500;
-      s.hoops = [{ x: 400, y: 120, w: 70 }];
+      s.hoops = [{ x: 400, y: 120, w: 110 }];
     } else if (v === "duel") {
       s.playerX = 150; s.playerY = 500;
       s.botX = 650; s.botY = 500;
-      s.hoops = [{ x: 100, y: 150, w: 70 }, { x: 700, y: 150, w: 70 }];
+      s.hoops = [{ x: 100, y: 150, w: 110 }, { x: 700, y: 150, w: 110 }];
     } else {
       s.playerX = 400; s.playerY = 520;
-      s.hoops = [{ x: 400, y: 140, w: 70 }];
+      s.hoops = [{ x: 400, y: 140, w: 110 }];
     }
   };
 
@@ -171,22 +169,14 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin }
       });
     };
 
-    // Player shot: tap/click anywhere. Aiming near a rim snaps onto it.
+    // Player shot: use the exact tap/click target without aim snapping.
     const playerShoot = (tx: number, ty: number) => {
       if (gameOverRef.current) return;
       const now = performance.now();
       if (now - s.lastShot < SHOT_COOLDOWN_MS) return;
       s.lastShot = now;
 
-      let targetX = tx;
-      let targetY = ty;
-      // Own rim: solo/freethrow = hoop 0, duel = the right-hand hoop (index 1)
-      const ownHoop = variantRef.current === "duel" ? s.hoops[1] : s.hoops[0];
-      if (ownHoop && Math.hypot(tx - ownHoop.x, ty - ownHoop.y) < ASSIST_RADIUS) {
-        targetX = ownHoop.x;
-        targetY = ownHoop.y - 2;
-      }
-      shoot("player", s.playerX, s.playerY - 30, targetX, targetY);
+      shoot("player", s.playerX, s.playerY - 30, tx, ty);
     };
 
     const onMove = (e: MouseEvent) => {
@@ -350,21 +340,13 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin }
         }
       }
 
-      // Aim-assist highlight when the cursor/finger is near the target rim
-      const ownHoop = variantNow === "duel" ? s.hoops[1] : s.hoops[0];
-      const assisted = ownHoop && Math.hypot(s.aimX - ownHoop.x, s.aimY - ownHoop.y) < ASSIST_RADIUS;
-      if (ownHoop && assisted) {
-        ctx.strokeStyle = "rgba(74,222,128,0.8)"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(ownHoop.x, ownHoop.y, 26, 0, Math.PI * 2); ctx.stroke();
-      }
-
       // Predicted trajectory to the current aim point
       {
-        const tx = assisted && ownHoop ? ownHoop.x : s.aimX;
-        const ty = assisted && ownHoop ? ownHoop.y - 2 : s.aimY;
+        const tx = s.aimX;
+        const ty = s.aimY;
         const sx = s.playerX, sy = s.playerY - 30;
         const arc = solveArc(sx, sy, tx, ty);
-        ctx.fillStyle = assisted ? "rgba(74,222,128,0.6)" : "rgba(250,204,21,0.45)";
+        ctx.fillStyle = "rgba(250,204,21,0.45)";
         for (let i = 4; i <= 40; i += 4) {
           const px = sx + arc.vx * i;
           const py = sy + arc.vy * i + 0.5 * GRAV * i * i;
@@ -531,7 +513,7 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin }
       )}
 
       <p className="text-xs text-muted-foreground text-center">
-        🏀 Tap / click where you want the ball to land — aim near the rim and it snaps on. <b>A / D</b> or the on-screen arrows to move.
+        🏀 Tap / click where you want the ball to land. <b>A / D</b> or the on-screen arrows to move.
       </p>
     </div>
   );
