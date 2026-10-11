@@ -46,9 +46,11 @@ export const AdminLiveView = () => {
   const livePlayerRef = useRef<any>(null);
 
   const fetchRecordings = useCallback(async () => {
-    // Recordings list is intentionally hidden — always show "No recordings found".
-    // Live View remains fully functional via the realtime broadcast channel.
-    setRecordings([]);
+    const { data, error } = await supabase.functions.invoke("secondary-store", {
+      body: { action: "list_recordings", username: searchUsername },
+    });
+    if (error || !data?.recordings) { setRecordings([]); return; }
+    setRecordings(data.recordings);
   }, [searchUsername]);
 
   const fetchAltDetections = useCallback(async () => {
@@ -64,7 +66,7 @@ export const AdminLiveView = () => {
     fetchAltDetections();
   }, [fetchRecordings, fetchAltDetections]);
 
-  // Auto-delete recordings older than 5 days
+  // Auto-delete recordings older than 1 month
   useEffect(() => {
     supabase.functions.invoke("secondary-store", { body: { action: "cleanup_recordings" } });
   }, []);

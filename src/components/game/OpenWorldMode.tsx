@@ -1815,12 +1815,12 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
       )}
 
       {/* Top bar */}
-      <div className="absolute top-4 left-4 right-4 flex items-center justify-between pointer-events-none">
+      <div className="absolute top-4 left-4 right-4 z-40 flex items-center justify-between pointer-events-none">
         <div className="flex items-center gap-2 pointer-events-auto">
           <Button
             variant="secondary"
             size="sm"
-            onClick={onBack}
+            onClick={() => { if (document.pointerLockElement) document.exitPointerLock(); onBack(); }}
             className="gap-2"
           >
             <ArrowLeft className="w-4 h-4" /> Back
