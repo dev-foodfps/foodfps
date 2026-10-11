@@ -669,14 +669,6 @@ export function Shooter1Mode({ username, onBack }: Shooter1ModeProps) {
         <div style={{ marginTop: 6, textAlign: "center", fontSize: 11, opacity: 0.86 }}>Pierce up to 10 enemies · forward burst</div>
       </div>
 
-      {onExit && (
-        <button
-          onClick={onExit}
-          style={{ position: "absolute", top: 16, right: 16, padding: "8px 14px", cursor: "pointer" }}
-        >
-          Exit
-        </button>
-      )}
 
       {/* Click-to-play overlay */}
       {!locked && !gameOver && (
@@ -696,6 +688,15 @@ export function Shooter1Mode({ username, onBack }: Shooter1ModeProps) {
         }}>
           Click the game to lock your mouse and play
         </div>
+      )}
+
+      {onExit && (
+        <button
+          onClick={(e) => { e.stopPropagation(); if (document.pointerLockElement) document.exitPointerLock(); onExit(); }}
+          style={{ position: "absolute", top: 16, left: 16, zIndex: 60, padding: "8px 14px", cursor: "pointer", background: "rgba(1,10,22,0.85)", color: "#58f6ff", border: "1px solid #58f6ff", fontFamily: "monospace", fontSize: 14 }}
+        >
+          ← Back (press Esc first to free mouse)
+        </button>
       )}
 
       {/* Game over */}

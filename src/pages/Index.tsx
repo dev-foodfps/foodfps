@@ -541,6 +541,8 @@ const Index = () => {
       );
       if (data) {
         setUsername(data.username);
+        const provider = (user.app_metadata as any)?.provider;
+        if (provider && provider !== "email" && !(user.user_metadata as any)?.username_chosen) setShowUsernameModal(true);
         setTermsAccepted(data.terms_accepted || false);
         const tutorialCompletedLocal = localStorage.getItem("foodfps_tutorial_completed") === "true";
         if (!data.tutorial_completed && !tutorialCompletedLocal) setShowTutorial(true);
@@ -576,7 +578,16 @@ const Index = () => {
     toast.error("You must accept the Terms & Privacy Policy to play Food FPS.");
     await handleLogout();
   };
-  const handleUsernameSet = (name: string) => { setUsername(name); localStorage.setItem("foodfps_username", name); setShowUsernameModal(false); };
+  const handleUsernameSet = async (raw: string) => {
+    const name = raw.trim().toLowerCase();
+    if (!/^[a-z0-9_]{2,20}$/.test(name)) { toast.error("Use 2-20 letters, numbers or underscores."); return; }
+    if (!user) return;
+    const { error } = await supabase.from("profiles").update({ username: name }).eq("user_id", user.id);
+    if (error) { toast.error(error.code === "23505" ? "That username is taken." : "Couldn't save username. Try again."); return; }
+    await supabase.auth.updateUser({ data: { username: name, username_chosen: true } });
+    setUsername(name); localStorage.setItem("foodfps_username", name); setShowUsernameModal(false);
+    toast.success(`Welcome, ${name}!`);
+  };
   const handleModeSelect = (mode: GameMode, code?: string, timed?: number) => {
     if (timed && timed > 0) {
       setGameMode("arena");

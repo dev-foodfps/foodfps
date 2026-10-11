@@ -252,6 +252,16 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin }
 
         // Swish detection: the ball crossed the rim plane downward this frame,
         // inside the rim width. Uses the swept segment so fast shots can't tunnel.
+        // Ball rising up through the rim from underneath can never count.
+        if (!b.scored && b.vy < 0) {
+          for (const h of s.hoops) {
+            if (b.prevY >= h.y && b.y <= h.y) {
+              const t = (b.prevY - h.y) / Math.max(0.0001, b.prevY - b.y);
+              const crossX = b.prevX + (b.x - b.prevX) * t;
+              if (Math.abs(crossX - h.x) < h.w / 2 + 6) { b.scored = true; break; }
+            }
+          }
+        }
         if (!b.scored && b.vy > 0 && !over) {
           for (let i = 0; i < s.hoops.length; i++) {
             const h = s.hoops[i];
