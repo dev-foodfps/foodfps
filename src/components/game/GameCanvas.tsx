@@ -1261,6 +1261,12 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
 
     const handleKeyDown = (e: KeyboardEvent) => {
       lastActivityRef.current = Date.now();
+      // While the health pack panel is open, only H / Esc (close) do anything.
+      if (healPanelOpenRef.current) {
+        const k = e.key.toLowerCase();
+        if (k === "h" || k === "escape") closeHealPanelRef.current();
+        return;
+      }
       keys[e.key.toLowerCase()] = true;
 
       // F9 - Owner aimbot toggle for 2D
@@ -1296,22 +1302,9 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         }
       }
       
-      // Handle H key for health pack usage
+      // Handle H key: open the health pack panel (pauses the game)
       if (e.key.toLowerCase() === "h") {
-        try {
-          const pendingHealthPacks = JSON.parse(localStorage.getItem("pendingHealthPacks") || "[]");
-          if (pendingHealthPacks.length > 0) {
-            const pack = pendingHealthPacks.shift();
-            localStorage.setItem("pendingHealthPacks", JSON.stringify(pendingHealthPacks));
-            player.hp = Math.min(player.maxHp, player.hp + pack.healAmount);
-            setHealth(player.hp);
-            toast.success(`Used health pack! +${pack.healAmount} HP`);
-          } else {
-            toast.error("No health packs available! Buy & equip them from inventory.");
-          }
-        } catch (err) {
-          console.error("Health pack error:", err);
-        }
+        openHealPanelRef.current();
       }
       
       const keyNum = parseInt(e.key);
@@ -1382,12 +1375,13 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     let fpsTime = 0;
 
     const loop = (now: number) => {
-      const dt = Math.min(0.033, (now - last) / 1000);
+      const rawDeltaMs = now - last;
+      const dt = Math.min(0.033, rawDeltaMs / 1000);
       last = now;
       // Health pack panel open → game is paused (co-op keeps running so the host stays in sync).
       if (healPanelOpenRef.current && !coopModeRef.current) {
         lastActivityRef.current = Date.now();
-        spawnTimeRef.current += now - (spawnTimeRef.current ? now - dt * 1000 : now) ;
+        spawnTimeRef.current += rawDeltaMs; // spawn immunity doesn't tick down while paused
         gameLoopRef.current = requestAnimationFrame(loop);
         return;
       }
