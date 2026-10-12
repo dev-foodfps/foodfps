@@ -183,6 +183,91 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
   const specialPowerRef = useRef<string | null>(null);
   const teleportCooldownRef = useRef(0);
   const lastActivityRef = useRef(Date.now());
+
+  // ── Health pack panel: pauses the game (except co-op) and lets the player pick a pack they own ──
+  type HealOption = { key: string; label: string; heal: number; count: number; queued: number };
+  const HEAL_TIERS: { key: string; label: string; heal: number }[] = [
+    { key: "small_health", label: "Small Health Pack", heal: 25 },
+    { key: "medium_health", label: "Medium Health Pack", heal: 50 },
+    { key: "large_health", label: "Large Health Pack", heal: 100 },
+  ];
+  const [healPanelOpen, setHealPanelOpen] = useState(false);
+  const healPanelOpenRef = useRef(false);
+  const [healOptions, setHealOptions] = useState<HealOption[]>([]);
+  const [healPacksLoading, setHealPacksLoading] = useState(false);
+  const [healUsing, setHealUsing] = useState(false);
+  const closeHealPanel = useCallback(() => {
+    healPanelOpenRef.current = false;
+    setHealPanelOpen(false);
+    lastActivityRef.current = Date.now();
+  }, []);
+  const openHealPanel = useCallback(async () => {
+    if (healPanelOpenRef.current || !playerRef.current || playerRef.current.hp <= 0) return;
+    healPanelOpenRef.current = true;
+    const gs = gameStateRef.current;
+    Object.keys(gs.keys || {}).forEach((k) => { gs.keys[k] = false; });
+    if (gs.mouse) gs.mouse.down = false;
+    setHealPanelOpen(true);
+    setHealPacksLoading(true);
+    try {
+      const queued: { itemId: string }[] = JSON.parse(localStorage.getItem("pendingHealthPacks") || "[]");
+      const { data: { user } } = await supabase.auth.getUser();
+      const owned: Record<string, number> = {};
+      if (user) {
+        const { data } = await supabase.from("player_inventory").select("item_id, quantity")
+          .eq("user_id", user.id).eq("item_type", "health_pack");
+        (data ?? []).forEach((r) => { owned[r.item_id] = (owned[r.item_id] ?? 0) + (r.quantity ?? 0); });
+      }
+      setHealOptions(HEAL_TIERS.map((t) => {
+        const q = queued.filter((p) => p.itemId === t.key).length;
+        return { ...t, queued: q, count: (owned[t.key] ?? 0) + q };
+      }).filter((o) => o.count > 0));
+    } catch (err) {
+      console.error("Health pack load error:", err);
+      setHealOptions([]);
+    } finally {
+      setHealPacksLoading(false);
+    }
+  }, []);
+  const useHealOption = useCallback(async (o: HealOption) => {
+    const player = playerRef.current;
+    if (!player || healUsing) return;
+    setHealUsing(true);
+    try {
+      if (o.queued > 0) {
+        // Already paid for (queued from the inventory) — consume from the queue.
+        const queued: { itemId: string }[] = JSON.parse(localStorage.getItem("pendingHealthPacks") || "[]");
+        const idx = queued.findIndex((p) => p.itemId === o.key);
+        if (idx === -1) throw new Error("Pack not found");
+        queued.splice(idx, 1);
+        localStorage.setItem("pendingHealthPacks", JSON.stringify(queued));
+      } else {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) throw new Error("Not signed in");
+        const { data: row, error } = await supabase.from("player_inventory").select("id, quantity")
+          .eq("user_id", user.id).eq("item_type", "health_pack").eq("item_id", o.key)
+          .gt("quantity", 0).limit(1).maybeSingle();
+        if (error) throw error;
+        if (!row) throw new Error("You don't own this pack anymore");
+        const res = row.quantity <= 1
+          ? await supabase.from("player_inventory").delete().eq("id", row.id)
+          : await supabase.from("player_inventory").update({ quantity: row.quantity - 1 }).eq("id", row.id);
+        if (res.error) throw res.error;
+      }
+      player.hp = Math.min(player.maxHp ?? 100, player.hp + o.heal);
+      setHealth(player.hp);
+      toast.success(`Used ${o.label}! +${o.heal} HP`);
+      closeHealPanel();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to use health pack");
+    } finally {
+      setHealUsing(false);
+    }
+  }, [healUsing, closeHealPanel]);
+  const openHealPanelRef = useRef(openHealPanel);
+  openHealPanelRef.current = openHealPanel;
+  const closeHealPanelRef = useRef(closeHealPanel);
+  closeHealPanelRef.current = closeHealPanel;
   const gameStartTimeRef = useRef(Date.now());
   const antiCheatBanTriggeredRef = useRef(false);
   const antiCheatRef = useRef({ ...DEFAULT_ANTI_CHEAT });
