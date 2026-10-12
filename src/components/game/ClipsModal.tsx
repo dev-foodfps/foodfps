@@ -4,12 +4,12 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 
-type Clip = {
+export type Clip = {
   id: string; user_id: string; username: string; mode: string;
   duration_seconds: number; file_url: string | null; clip_start_seconds: number; created_at: string;
 };
 
-const ClipPlayer = ({ clip }: { clip: Clip }) => {
+export const ClipPlayer = ({ clip }: { clip: Clip }) => {
   const ref = useRef<HTMLVideoElement>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
