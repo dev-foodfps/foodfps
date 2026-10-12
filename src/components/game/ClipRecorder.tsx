@@ -17,6 +17,9 @@ const pickMime = () => {
 };
 
 const findGameCanvas = (): HTMLCanvasElement | null => {
+  // Beta Tester+ debug copy of the game (off-screen) takes priority when present.
+  const debug = document.querySelector<HTMLCanvasElement>('canvas[data-clip-source="debug"]');
+  if (debug) return debug;
   let best: HTMLCanvasElement | null = null;
   let bestArea = 0;
   document.querySelectorAll("canvas").forEach((c) => {
