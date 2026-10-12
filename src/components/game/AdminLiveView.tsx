@@ -32,6 +32,7 @@ interface AltDetection {
 export const AdminLiveView = () => {
   const [activeTab, setActiveTab] = useState<"live" | "recordings" | "alts">("recordings");
   const [recordings, setRecordings] = useState<RecordingRow[]>([]);
+  const [recordingsError, setRecordingsError] = useState<string | null>(null);
   const [searchUsername, setSearchUsername] = useState("");
   const [liveTargetId, setLiveTargetId] = useState<string | null>(null);
   const [liveTargetUsername, setLiveTargetUsername] = useState<string>("");
@@ -389,7 +390,7 @@ export const AdminLiveView = () => {
           ))}
 
           {recordings.length === 0 && (
-            <p className="text-muted-foreground text-sm">No recordings found.</p>
+            <p className="text-muted-foreground text-sm">{recordingsError ? `Error: ${recordingsError}` : "No recordings found."}</p>
           )}
         </div>
       )}
