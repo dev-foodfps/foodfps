@@ -2358,6 +2358,62 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         ctx.restore();
       }
 
+      // Debug clip copy (Beta Tester and higher): the game frame plus debug info,
+      // drawn on an off-screen canvas that only the clip recorder captures.
+      const dbgCanvas = clipCanvasRef.current;
+      if (debugClipsRef.current && dbgCanvas) {
+        const dctx = dbgCanvas.getContext("2d");
+        if (dctx) {
+          dctx.drawImage(canvas, 0, 0, dbgCanvas.width, dbgCanvas.height);
+          dctx.save();
+          dctx.font = "bold 12px monospace";
+          dctx.textAlign = "center";
+          for (const e of enemies) {
+            const vx = player.x - e.x, vy = player.y - e.y;
+            const d = Math.hypot(vx, vy) || 1;
+            // Red line: current heading for the next 0.5s
+            dctx.strokeStyle = "#ef4444";
+            dctx.lineWidth = 2;
+            dctx.setLineDash([]);
+            dctx.beginPath();
+            dctx.moveTo(e.x, e.y);
+            const step = Math.min(d, e.speed * 0.5);
+            dctx.lineTo(e.x + (vx / d) * step, e.y + (vy / d) * step);
+            dctx.stroke();
+            // Blue dashed line: predicted chase path over the next 1s
+            dctx.strokeStyle = "#3b82f6";
+            dctx.setLineDash([5, 4]);
+            dctx.beginPath();
+            let px = e.x, py = e.y;
+            dctx.moveTo(px, py);
+            for (let s = 0; s < 10; s++) {
+              const ddx = player.x - px, ddy = player.y - py;
+              const dd = Math.hypot(ddx, ddy);
+              if (dd < 1) break;
+              const mv = Math.min(dd, e.speed * 0.1);
+              px += (ddx / dd) * mv; py += (ddy / dd) * mv;
+              dctx.lineTo(px, py);
+            }
+            dctx.stroke();
+            // Exact HP above the enemy
+            dctx.setLineDash([]);
+            dctx.fillStyle = "#ffffff";
+            dctx.strokeStyle = "#000000";
+            dctx.lineWidth = 3;
+            const label = `${Math.max(0, Math.round(e.hp))}/${Math.round(e.maxHp ?? e.hp)}`;
+            dctx.strokeText(label, e.x, e.y - e.r - 8);
+            dctx.fillText(label, e.x, e.y - e.r - 8);
+          }
+          const pLabel = `HP ${Math.max(0, Math.round(player.hp))}/${player.maxHp ?? 100}`;
+          dctx.fillStyle = "#22c55e";
+          dctx.strokeStyle = "#000000";
+          dctx.lineWidth = 3;
+          dctx.strokeText(pLabel, player.x, player.y - player.r - 10);
+          dctx.fillText(pLabel, player.x, player.y - player.r - 10);
+          dctx.restore();
+        }
+      }
+
       gameLoopRef.current = requestAnimationFrame(loop);
     };
 
