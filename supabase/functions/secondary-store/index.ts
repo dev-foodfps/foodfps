@@ -14,7 +14,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
 const MIGRATE_BATCH = 25;
-const MIGRATE_TIME_BUDGET_MS = 40_000;
+const MIGRATE_TIME_BUDGET_MS = 25_000;
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -126,24 +126,56 @@ serve(async (req) => {
       }
 
       case "migrate": {
-        // Copies rows main -> secondary (upsert by id, so re-running is safe),
-        // then deletes them from main only after the copy succeeded.
+        // Copies rows main -> secondary one row at a time (upsert by id, so
+        // re-running is safe), then deletes each row from main only after its
+        // copy succeeded. Row bodies are streamed straight from the main REST
+        // API into the secondary REST API without being parsed, so even very
+        // large recordings (40MB+) never have to fit in the function's memory.
         if (!isOwner) return json({ error: "Forbidden" }, 403);
         if (!secondaryConfigured) return json({ error: "Secondary database is not configured" }, 400);
+        const mainUrl = Deno.env.get("SUPABASE_URL")!;
+        const mainKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+        const headersFor = (key: string): Record<string, string> => {
+          const h: Record<string, string> = { apikey: key };
+          if (key.startsWith("eyJ")) h.Authorization = `Bearer ${key}`;
+          return h;
+        };
         const started = Date.now();
         const moved: Record<string, number> = { session_recordings: 0, ai_manager_log: 0 };
         for (const table of ["ai_manager_log", "session_recordings"]) {
           while (Date.now() - started < MIGRATE_TIME_BUDGET_MS) {
-            const { data: rows, error: readErr } = await main
-              .from(table).select("*").order("created_at", { ascending: true }).limit(MIGRATE_BATCH);
-            if (readErr) return json({ error: `${table} read: ${readErr.message}`, moved }, 500);
-            if (!rows || rows.length === 0) break;
-            const { error: writeErr } = await store.from(table).upsert(rows, { onConflict: "id" });
-            if (writeErr) return json({ error: `${table} write: ${writeErr.message}`, moved }, 500);
-            const ids = rows.map((r: { id: string }) => r.id);
-            const { error: delErr } = await main.from(table).delete().in("id", ids);
-            if (delErr) return json({ error: `${table} delete: ${delErr.message}`, moved }, 500);
-            moved[table] += rows.length;
+            const { data: idRows, error: idErr } = await main
+              .from(table).select("id").order("created_at", { ascending: true }).limit(MIGRATE_BATCH);
+            if (idErr) return json({ error: `${table} read: ${idErr.message}`, moved }, 500);
+            if (!idRows || idRows.length === 0) break;
+            for (const { id } of idRows as { id: string }[]) {
+              if (Date.now() - started >= MIGRATE_TIME_BUDGET_MS) break;
+              const src = await fetch(
+                `${mainUrl}/rest/v1/${table}?id=eq.${encodeURIComponent(id)}&select=*`,
+                { headers: { ...headersFor(mainKey), Accept: "application/json" } },
+              );
+              if (!src.ok || !src.body) {
+                return json({ error: `${table} read: ${src.status} ${await src.text()}`, moved }, 500);
+              }
+              const dst = await fetch(`${secUrl}/rest/v1/${table}?on_conflict=id`, {
+                method: "POST",
+                headers: {
+                  ...headersFor(secKey!),
+                  "Content-Type": "application/json",
+                  Prefer: "resolution=merge-duplicates,return=minimal",
+                },
+                body: src.body,
+                // @ts-ignore - required by Deno for streaming request bodies
+                duplex: "half",
+              });
+              if (!dst.ok) {
+                return json({ error: `${table} write: ${dst.status} ${await dst.text()}`, moved }, 500);
+              }
+              await dst.body?.cancel();
+              const { error: delErr } = await main.from(table).delete().eq("id", id);
+              if (delErr) return json({ error: `${table} delete: ${delErr.message}`, moved }, 500);
+              moved[table] += 1;
+            }
           }
         }
         const counts: Record<string, number> = {};
