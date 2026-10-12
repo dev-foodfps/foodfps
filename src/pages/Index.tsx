@@ -67,6 +67,8 @@ import { EggShopModal } from "@/components/game/EggShopModal";
 import { PetInventoryModal } from "@/components/game/PetInventoryModal";
 import { PetRuntime } from "@/components/game/PetRuntime";
 import { QuestsModal } from "@/components/game/QuestsModal";
+import { ClipsModal } from "@/components/game/ClipsModal";
+import { ClipRecorder } from "@/components/game/ClipRecorder";
 import { QuestRuntime } from "@/components/game/QuestRuntime";
 import { PartyModal } from "@/components/game/PartyModal";
 import { VoiceChatButton } from "@/components/game/VoiceChatButton";
@@ -168,6 +170,7 @@ const Index = () => {
   const [showEggShop, setShowEggShop] = useState(false);
   const [showPetInventory, setShowPetInventory] = useState(false);
   const [showQuests, setShowQuests] = useState(false);
+  const [showClips, setShowClips] = useState(false);
   const [touchscreenMode, setTouchscreenMode] = useState(false);
   const [showParty, setShowParty] = useState(false);
   const [threeDMode, setThreeDMode] = useState(false);
@@ -760,6 +763,7 @@ const Index = () => {
           onShowEggShop={() => setShowEggShop(true)}
           onShowPetInventory={() => setShowPetInventory(true)}
           onShowQuests={() => setShowQuests(true)}
+          onShowClips={() => setShowClips(true)}
           onShowAdminPanel={handleAdminClick}
           onShowOwnerPanel={() => setShowOwnerPanel(true)}
           onShowTeacherPanel={() => setShowTeacherPanel(true)}
@@ -910,6 +914,8 @@ const Index = () => {
       <EggShopModal open={showEggShop} onOpenChange={setShowEggShop} />
       <PetInventoryModal open={showPetInventory} onOpenChange={setShowPetInventory} />
       <QuestsModal open={showQuests} onOpenChange={setShowQuests} />
+      <ClipsModal open={showClips} onOpenChange={setShowClips} isAdmin={isAdmin || isOwner} />
+      {gameMode && user && <ClipRecorder key={gameMode} username={username} mode={gameMode} />}
       {/* Pet overlay only renders during an active match — never on hub/lobby. */}
       {gameMode && <PetRuntime />}
       {/* Quest tracking only runs during an active match. */}

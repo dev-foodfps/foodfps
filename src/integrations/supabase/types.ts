@@ -1256,11 +1256,13 @@ export type Database = {
       }
       game_recordings: {
         Row: {
+          clip_start_seconds: number
           created_at: string
           duration_seconds: number
           file_size: number | null
           file_url: string | null
           id: string
+          is_clip: boolean
           kills: number | null
           mode: string
           score: number | null
@@ -1268,11 +1270,13 @@ export type Database = {
           username: string
         }
         Insert: {
+          clip_start_seconds?: number
           created_at?: string
           duration_seconds?: number
           file_size?: number | null
           file_url?: string | null
           id?: string
+          is_clip?: boolean
           kills?: number | null
           mode: string
           score?: number | null
@@ -1280,11 +1284,13 @@ export type Database = {
           username: string
         }
         Update: {
+          clip_start_seconds?: number
           created_at?: string
           duration_seconds?: number
           file_size?: number | null
           file_url?: string | null
           id?: string
+          is_clip?: boolean
           kills?: number | null
           mode?: string
           score?: number | null

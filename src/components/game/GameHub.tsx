@@ -28,6 +28,7 @@ import {
   ScrollText,
   Award,
   Hammer,
+  Film,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -72,6 +73,7 @@ interface GameHubProps {
   onShowEggShop?: () => void;
   onShowPetInventory?: () => void;
   onShowQuests?: () => void;
+  onShowClips?: () => void;
   onShowAdminPanel: () => void;
   onShowOwnerPanel: () => void;
   onShowTeacherPanel: () => void;
@@ -161,6 +163,7 @@ export const GameHub = ({
   onShowEggShop,
   onShowPetInventory,
   onShowQuests,
+  onShowClips,
   onShowAdminPanel,
   onShowOwnerPanel,
   onShowTeacherPanel,
@@ -470,6 +473,7 @@ export const GameHub = ({
           {onShowEggShop && <SmallButton icon={Package} label="Eggs" onClick={onShowEggShop} />}
           {onShowPetInventory && <SmallButton icon={Backpack} label="Pets" onClick={onShowPetInventory} />}
           {onShowQuests && <SmallButton icon={ScrollText} label="Quests" onClick={onShowQuests} />}
+          {onShowClips && <SmallButton icon={Film} label="Clips" onClick={onShowClips} />}
           <SmallButton icon={Award} label="Hall of Fame" onClick={() => setShowHallOfFame(true)} />
           {(isBetaTester || isModerator || isAdmin || isOwner) && (
             <SmallButton
