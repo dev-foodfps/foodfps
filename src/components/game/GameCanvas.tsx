@@ -2461,6 +2461,58 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           className="border-2 border-border rounded-lg shadow-2xl"
           style={{ cursor: ctrlHeld ? 'crosshair' : 'default' }}
         />
+        {debugClips && (
+          // Off-screen copy of the game with debug info drawn on top; only clips record it.
+          <canvas
+            ref={clipCanvasRef}
+            data-clip-source="debug"
+            width={deviceProfile.canvasWidth}
+            height={deviceProfile.canvasHeight}
+            aria-hidden="true"
+            style={{ position: "fixed", left: -100000, top: 0, pointerEvents: "none" }}
+          />
+        )}
+        {touchscreenMode && !gameOver && !healPanelOpen && (
+          <button
+            onClick={openHealPanel}
+            className="absolute top-2 left-2 z-20 rounded-lg bg-background/80 border border-border px-3 py-2 text-xs font-bold text-foreground"
+          >
+            ❤ Heal
+          </button>
+        )}
+        {healPanelOpen && (
+          <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/70 backdrop-blur-sm rounded-lg">
+            <div className="w-80 max-w-[90%] rounded-xl border border-border bg-card p-4 space-y-3 shadow-2xl">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-lg">Health Packs</h3>
+                <span className="text-xs text-muted-foreground">{coopModeRef.current ? "Game not paused (co-op)" : "Game paused"}</span>
+              </div>
+              <p className="text-sm text-muted-foreground">HP: {Math.round(health)} / {maxHealth}</p>
+              {healPacksLoading ? (
+                <p className="text-sm text-muted-foreground">Loading…</p>
+              ) : healOptions.length === 0 ? (
+                <p className="text-sm text-muted-foreground">You don't own any health packs. Buy them in the Shop.</p>
+              ) : (
+                <div className="space-y-2">
+                  {healOptions.map((o) => (
+                    <button
+                      key={o.key}
+                      disabled={healUsing}
+                      onClick={() => useHealOption(o)}
+                      className="w-full flex items-center justify-between rounded-lg border border-border bg-secondary p-3 text-left hover:bg-secondary/70 disabled:opacity-50"
+                    >
+                      <span className="font-medium">{o.label} <span className="text-primary">+{o.heal} HP</span></span>
+                      <span className="text-xs text-muted-foreground">x{o.count}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <button onClick={closeHealPanel} className="w-full rounded-lg border border-border p-2 text-sm hover:bg-secondary">
+                Close (Esc / H)
+              </button>
+            </div>
+          </div>
+        )}
         {gameOver && (
           <div className="absolute inset-0 flex items-center justify-center" style={{ pointerEvents: 'none' }}>
             <button
