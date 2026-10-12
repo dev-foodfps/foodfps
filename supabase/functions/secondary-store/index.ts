@@ -86,7 +86,10 @@ serve(async (req) => {
 
       case "delete_recording": {
         if (!isAdmin) return json({ error: "Forbidden" }, 403);
-        const { error } = await store.from("session_recordings").delete().eq("id", String(body.id));
+        let { error } = await store.from("session_recordings").delete().eq("id", String(body.id));
+        if (error && secondaryConfigured) {
+          ({ error } = await main.from("session_recordings").delete().eq("id", String(body.id)));
+        }
         if (error) return json({ error: error.message }, 500);
         return json({ ok: true });
       }
