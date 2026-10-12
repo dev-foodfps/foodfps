@@ -64,14 +64,22 @@ serve(async (req) => {
 
       case "list_recordings": {
         if (!isOwner) return json({ error: "Forbidden" }, 403);
-        let q = store
-          .from("session_recordings")
-          .select("id, user_id, username, page_url, duration_seconds, file_size, created_at, recording_data")
-          .order("created_at", { ascending: false })
-          .limit(30);
-        const search = String(body.username ?? "").trim();
-        if (search) q = q.ilike("username", `%${search.replace(/[%_]/g, "")}%`);
-        const { data, error } = await q;
+        const buildQuery = (client: typeof store) => {
+          let q = client
+            .from("session_recordings")
+            .select("id, user_id, username, page_url, duration_seconds, file_size, created_at, recording_data")
+            .order("created_at", { ascending: false })
+            .limit(30);
+          const search = String(body.username ?? "").trim();
+          if (search) q = q.ilike("username", `%${search.replace(/[%_]/g, "")}%`);
+          return q;
+        };
+        let { data, error } = await buildQuery(store);
+        // If the secondary database isn't set up yet (missing table), fall back
+        // to the main database so existing recordings still show up.
+        if (error && secondaryConfigured) {
+          ({ data, error } = await buildQuery(main));
+        }
         if (error) return json({ error: error.message }, 500);
         return json({ recordings: data ?? [] });
       }
