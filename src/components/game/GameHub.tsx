@@ -74,6 +74,7 @@ interface GameHubProps {
   onShowPetInventory?: () => void;
   onShowQuests?: () => void;
   onShowClips?: () => void;
+  onShowFriends?: () => void;
   onShowAdminPanel: () => void;
   onShowOwnerPanel: () => void;
   onShowTeacherPanel: () => void;
@@ -164,6 +165,7 @@ export const GameHub = ({
   onShowPetInventory,
   onShowQuests,
   onShowClips,
+  onShowFriends,
   onShowAdminPanel,
   onShowOwnerPanel,
   onShowTeacherPanel,
@@ -474,6 +476,7 @@ export const GameHub = ({
           {onShowPetInventory && <SmallButton icon={Backpack} label="Pets" onClick={onShowPetInventory} />}
           {onShowQuests && <SmallButton icon={ScrollText} label="Quests" onClick={onShowQuests} />}
           {onShowClips && <SmallButton icon={Film} label="Clips" onClick={onShowClips} />}
+          {onShowFriends && <SmallButton icon={UserPlus} label="Friends" onClick={onShowFriends} />}
           <SmallButton icon={Award} label="Hall of Fame" onClick={() => setShowHallOfFame(true)} />
           {(isBetaTester || isModerator || isAdmin || isOwner) && (
             <SmallButton

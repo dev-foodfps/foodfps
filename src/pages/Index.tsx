@@ -68,6 +68,7 @@ import { PetInventoryModal } from "@/components/game/PetInventoryModal";
 import { PetRuntime } from "@/components/game/PetRuntime";
 import { QuestsModal } from "@/components/game/QuestsModal";
 import { ClipsModal } from "@/components/game/ClipsModal";
+import { FriendsModal } from "@/components/game/FriendsModal";
 import { ClipRecorder } from "@/components/game/ClipRecorder";
 import { QuestRuntime } from "@/components/game/QuestRuntime";
 import { PartyModal } from "@/components/game/PartyModal";
@@ -171,6 +172,7 @@ const Index = () => {
   const [showPetInventory, setShowPetInventory] = useState(false);
   const [showQuests, setShowQuests] = useState(false);
   const [showClips, setShowClips] = useState(false);
+  const [showFriends, setShowFriends] = useState(false);
   const [touchscreenMode, setTouchscreenMode] = useState(false);
   const [showParty, setShowParty] = useState(false);
   const [threeDMode, setThreeDMode] = useState(false);
@@ -764,6 +766,7 @@ const Index = () => {
           onShowPetInventory={() => setShowPetInventory(true)}
           onShowQuests={() => setShowQuests(true)}
           onShowClips={() => setShowClips(true)}
+          onShowFriends={() => setShowFriends(true)}
           onShowAdminPanel={handleAdminClick}
           onShowOwnerPanel={() => setShowOwnerPanel(true)}
           onShowTeacherPanel={() => setShowTeacherPanel(true)}
@@ -915,6 +918,25 @@ const Index = () => {
       <PetInventoryModal open={showPetInventory} onOpenChange={setShowPetInventory} />
       <QuestsModal open={showQuests} onOpenChange={setShowQuests} />
       <ClipsModal open={showClips} onOpenChange={setShowClips} isAdmin={isAdmin || isOwner} />
+      {user && (
+        <FriendsModal
+          open={showFriends}
+          onOpenChange={setShowFriends}
+          userId={user.id}
+          username={username}
+          currentMode={gameMode}
+          currentRoomCode={roomCode || null}
+          onJoin={(mode, code) => {
+            // Same join path the owner panel uses for joining a player's room/party.
+            setShowFriends(false);
+            if (code.startsWith("auto-") || code.match(/^\d{5}$/)) {
+              joinParty(code);
+            }
+            setRoomCode(code);
+            setGameMode(mode as GameMode);
+          }}
+        />
+      )}
       {gameMode && user && <ClipRecorder key={gameMode} username={username} mode={gameMode} />}
       {/* Pet overlay only renders during an active match — never on hub/lobby. */}
       {gameMode && <PetRuntime />}
