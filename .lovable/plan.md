@@ -1,219 +1,32 @@
+# Plan: recordings transfer, friends, DMs, debug clips, health packs
 
+## 1. Recordings transfer error
+The transfer fails because the tables don't exist yet in the second database. Fix: run the setup SQL there (provided in chat), then press Transfer again. I will also make the Transfer button show the real error text instead of "non-2xx".
 
-# Cross-Project Account Sync Implementation Plan
+## 2. Friends system (new "Friends" tab in the hub)
+- Search by username, send request, accept / decline, remove friend.
+- Friends list shows online status (from existing online-players heartbeat) and current game.
+- "Join" button: joins a friend's game at any time, when that friend has "Friends can join anytime" turned on (a toggle in the Friends tab). Otherwise the friend can send an "Invite" which appears as a toast + in the Friends tab; accepting joins their room.
+- Joining works only for modes that already have rooms (multiplayer / party). For solo modes the Join button is disabled with "Solo game".
 
-## Overview
-You have two separate Lovable Cloud projects and want users who sign up on Website A to automatically have an account created on Website B (and potentially vice versa).
+## 3. Friend DMs (iMessage/Slack style)
+- Inside Friends tab: conversation list on the left, chat on the right with bubbles (mine right / primary color, theirs left / muted), timestamps, live updates.
+- Only possible between accepted friends (enforced by database rules, not just the UI).
+- "Share clip" button in the chat picks one of your clips; it shows as an inline video bubble the friend can play.
+- Existing Messages panel stays unchanged.
 
-## The Challenge
-Each Lovable Cloud project has its own isolated Supabase database with its own `auth.users` table. These are completely separate authentication systems, so a direct "shared login" is not possible out of the box.
+## 4. Debug clips (Beta Tester and higher)
+- When a Beta Tester / Moderator / Teacher / Admin / Owner clips, the clip is recorded with an overlay on the game picture: exact HP number above each enemy, player HP, red line = enemy's current heading, blue dashed line = predicted path for the next ~1s.
+- Applies to the main 2D solo game canvas first (GameCanvas). Other modes keep normal clips (stated limitation; can extend later per mode).
 
-## Recommended Solution: Webhook-Based Account Sync
+## 5. Health packs
+- Pressing H (and a touch button) pauses the game and opens a panel listing the 3 health-pack tiers with how many you own.
+- Only bought packs (from player inventory) can be used; using one heals, removes one from inventory, closes the panel and resumes.
+- Applies to solo mode (GameCanvas) first, matching where health packs exist today.
 
-The most reliable approach is to use Edge Functions as webhooks to sync accounts between projects.
-
-### How It Works
-
-```text
-┌─────────────────────────────────────────────────────────────────────┐
-│                         ACCOUNT SYNC FLOW                           │
-└─────────────────────────────────────────────────────────────────────┘
-
-  Website A                                              Website B
-  ─────────                                              ─────────
-      │                                                      │
-      │  1. User signs up                                    │
-      ▼                                                      │
- ┌─────────────┐                                             │
- │  auth.users │                                             │
- │  (created)  │                                             │
- └──────┬──────┘                                             │
-        │                                                    │
-        │  2. Database trigger fires                         │
-        ▼                                                    │
- ┌──────────────────┐                                        │
- │  sync-account    │                                        │
- │  Edge Function   │                                        │
- └────────┬─────────┘                                        │
-          │                                                  │
-          │  3. POST to Website B with user data             │
-          ▼                                                  │
-    ──────────────────────────────────────────────────►      │
-                                                             │
-                                                      ┌──────┴──────────┐
-                                                      │ receive-sync    │
-                                                      │ Edge Function   │
-                                                      └────────┬────────┘
-                                                               │
-                                                               │ 4. Create user via
-                                                               │    Admin API
-                                                               ▼
-                                                        ┌─────────────┐
-                                                        │  auth.users │
-                                                        │  (created)  │
-                                                        └─────────────┘
-```
-
-### Implementation Steps
-
-#### Step 1: Set Up Shared Secret
-Both projects need a shared secret to authenticate sync requests between them.
-
-- Generate a strong random secret (e.g., 32+ character string)
-- Add it as a secret in both Lovable Cloud projects (e.g., `SYNC_SECRET`)
-
-#### Step 2: Create "Receive Sync" Edge Function on Website B
-
-This function receives user data and creates the account:
-
-```typescript
-// supabase/functions/receive-account-sync/index.ts
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-sync-secret',
-}
-
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders })
-  }
-
-  try {
-    // Verify sync secret
-    const syncSecret = req.headers.get('x-sync-secret')
-    if (syncSecret !== Deno.env.get('SYNC_SECRET')) {
-      return new Response(JSON.stringify({ error: 'Unauthorized' }), { 
-        status: 401, 
-        headers: corsHeaders 
-      })
-    }
-
-    const { email, password, username } = await req.json()
-
-    // Use service role to create user
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-    )
-
-    // Check if user already exists
-    const { data: existingUser } = await supabase
-      .from('profiles')
-      .select('user_id')
-      .eq('username', username)
-      .single()
-
-    if (existingUser) {
-      return new Response(JSON.stringify({ message: 'User already exists' }), { 
-        headers: corsHeaders 
-      })
-    }
-
-    // Create user with Admin API
-    const { data, error } = await supabase.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-      user_metadata: { username }
-    })
-
-    if (error) throw error
-
-    return new Response(JSON.stringify({ success: true, userId: data.user.id }), { 
-      headers: corsHeaders 
-    })
-
-  } catch (error) {
-    return new Response(JSON.stringify({ error: error.message }), { 
-      status: 500, 
-      headers: corsHeaders 
-    })
-  }
-})
-```
-
-#### Step 3: Create "Send Sync" Edge Function on Website A
-
-This function is called when a new user signs up:
-
-```typescript
-// supabase/functions/sync-account/index.ts
-Deno.serve(async (req) => {
-  try {
-    const { email, password, username } = await req.json()
-
-    // Send to Website B
-    const response = await fetch('https://[WEBSITE_B_PROJECT_ID].supabase.co/functions/v1/receive-account-sync', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-sync-secret': Deno.env.get('SYNC_SECRET')!
-      },
-      body: JSON.stringify({ email, password, username })
-    })
-
-    const result = await response.json()
-    return new Response(JSON.stringify(result))
-
-  } catch (error) {
-    return new Response(JSON.stringify({ error: error.message }), { status: 500 })
-  }
-})
-```
-
-#### Step 4: Call Sync on Signup (Frontend)
-
-Modify the signup flow to call the sync function:
-
-```typescript
-// After successful signup on Website A
-const handleSignup = async () => {
-  const { data, error } = await supabase.auth.signUp({
-    email: `${username}@foodfps.local`,
-    password,
-    options: { data: { username } }
-  })
-
-  if (!error && data.user) {
-    // Sync to other website
-    await supabase.functions.invoke('sync-account', {
-      body: { email: `${username}@foodfps.local`, password, username }
-    })
-  }
-}
-```
-
-### Security Considerations
-
-1. **Password Handling**: Sending plaintext passwords between services requires HTTPS and trusted endpoints
-2. **Alternative**: Use OAuth tokens or JWT-based sync instead of passwords
-3. **Rate Limiting**: Add rate limiting to the receive-sync function
-4. **Logging**: Log all sync attempts for audit purposes
-
-### Limitations
-
-- Users need to sign up on the "primary" website first
-- Password changes need to be synced separately
-- Session tokens are NOT shared (user must log in on each site separately)
-
-## Alternative: Single Shared Backend
-
-If you want truly unified authentication:
-
-1. Make one project the "auth hub"
-2. Both websites connect to the same Lovable Cloud project
-3. This requires restructuring but provides seamless SSO
-
----
-
-## Recommendation
-
-For your use case (two separate Lovable projects), the **webhook-based sync** is the most practical approach. It allows:
-- Independent projects with their own data
-- Automatic account creation on signup
-- Future flexibility to add more sites
-
-Would you like me to implement this when you switch to default mode?
-
+## Technical details
+- New tables: `friendships` (requester_id, addressee_id, status pending/accepted, unique pair), `friend_messages` (sender_id, recipient_id, content, clip_id nullable, created_at), `friend_settings` (user_id, allow_join_anytime), `game_invites`. RLS via a security-definer `are_friends(a,b)`; grants for authenticated; realtime on messages/invites.
+- Clip sharing: friend may read a clip's signed URL only if it was shared to them (storage policy + check via `friend_messages`).
+- Debug overlay drawn into the recorded canvas only when the clip recorder flags debug mode for the role; uses existing enemy refs.
+- Health packs read/decrement `player_inventory` (item_type health pack); pause uses the existing pause ref.
+- Tests: friendship rules (non-friends cannot DM), health pack consumption requires ownership.
