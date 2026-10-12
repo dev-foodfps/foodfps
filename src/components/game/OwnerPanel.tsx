@@ -2505,9 +2505,20 @@ const AIManagerTab = () => {
     setMigrating(true);
     try {
       let total = 0;
-      for (let i = 0; i < 200; i++) {
+      for (let i = 0; i < 1000; i++) {
         const { data, error } = await supabase.functions.invoke("secondary-store", { body: { action: "migrate" } });
-        if (error) throw error;
+        if (error) {
+          // Show the real error text from the function instead of the generic status message.
+          let detail = error.message;
+          try {
+            const ctx = (error as any).context;
+            if (ctx && typeof ctx.json === "function") {
+              const b = await ctx.json();
+              detail = b?.error || b?.message || detail;
+            }
+          } catch { /* keep generic message */ }
+          throw new Error(detail);
+        }
         if ((data as any)?.error) throw new Error((data as any).error);
         const m = (data as any).moved ?? {};
         total += (m.session_recordings ?? 0) + (m.ai_manager_log ?? 0);
