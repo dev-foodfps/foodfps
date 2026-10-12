@@ -1254,6 +1254,119 @@ export type Database = {
           },
         ]
       }
+      friend_messages: {
+        Row: {
+          clip_id: string | null
+          content: string | null
+          created_at: string
+          id: string
+          recipient_id: string
+          sender_id: string
+        }
+        Insert: {
+          clip_id?: string | null
+          content?: string | null
+          created_at?: string
+          id?: string
+          recipient_id: string
+          sender_id: string
+        }
+        Update: {
+          clip_id?: string | null
+          content?: string | null
+          created_at?: string
+          id?: string
+          recipient_id?: string
+          sender_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "friend_messages_clip_id_fkey"
+            columns: ["clip_id"]
+            isOneToOne: false
+            referencedRelation: "game_recordings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      friend_settings: {
+        Row: {
+          allow_join_anytime: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          allow_join_anytime?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          allow_join_anytime?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      friendships: {
+        Row: {
+          addressee_id: string
+          created_at: string
+          id: string
+          requester_id: string
+          responded_at: string | null
+          status: string
+        }
+        Insert: {
+          addressee_id: string
+          created_at?: string
+          id?: string
+          requester_id: string
+          responded_at?: string | null
+          status?: string
+        }
+        Update: {
+          addressee_id?: string
+          created_at?: string
+          id?: string
+          requester_id?: string
+          responded_at?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
+      game_invites: {
+        Row: {
+          created_at: string
+          expires_at: string
+          from_user_id: string
+          from_username: string
+          id: string
+          mode: string
+          room_code: string | null
+          to_user_id: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at?: string
+          from_user_id: string
+          from_username: string
+          id?: string
+          mode: string
+          room_code?: string | null
+          to_user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          from_user_id?: string
+          from_username?: string
+          id?: string
+          mode?: string
+          room_code?: string | null
+          to_user_id?: string
+        }
+        Relationships: []
+      }
       game_recordings: {
         Row: {
           clip_start_seconds: number
@@ -2788,7 +2901,9 @@ export type Database = {
         }
         Returns: boolean
       }
+      are_friends: { Args: { _a: string; _b: string }; Returns: boolean }
       assign_daily_quests: { Args: never; Returns: number }
+      can_view_shared_clip: { Args: { _path: string }; Returns: boolean }
       check_rate_limit_and_ban: {
         Args: { _action_type: string; _user_id: string }
         Returns: boolean
@@ -2859,6 +2974,11 @@ export type Database = {
         Returns: boolean
       }
       record_anti_cheat_offend: { Args: { _reason: string }; Returns: Json }
+      respond_friend_request: {
+        Args: { _accept: boolean; _id: string }
+        Returns: boolean
+      }
+      send_friend_request: { Args: { _username: string }; Returns: string }
       set_quest_progress_max: {
         Args: { _objective_type: string; _value: number }
         Returns: number
