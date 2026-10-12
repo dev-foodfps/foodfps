@@ -15,6 +15,13 @@
       "when": 1791771495632,
       "tag": "0001_clips",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1791779105852,
+      "tag": "0002_friends_system",
+      "breakpoints": true
     }
   ]
 }
