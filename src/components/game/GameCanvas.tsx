@@ -1384,6 +1384,13 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     const loop = (now: number) => {
       const dt = Math.min(0.033, (now - last) / 1000);
       last = now;
+      // Health pack panel open → game is paused (co-op keeps running so the host stays in sync).
+      if (healPanelOpenRef.current && !coopModeRef.current) {
+        lastActivityRef.current = Date.now();
+        spawnTimeRef.current += now - (spawnTimeRef.current ? now - dt * 1000 : now) ;
+        gameLoopRef.current = requestAnimationFrame(loop);
+        return;
+      }
       time += dt;
 
       // Expire spawn immunity after 5 seconds (game-loop based, not setTimeout)
