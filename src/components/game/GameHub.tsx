@@ -30,9 +30,14 @@ import {
   Hammer,
   Film,
   UserPlus,
+  MoreHorizontal,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+
+type MenuItem = { key: string; icon: any; label: string; onClick: () => void; badge?: number; lockKey?: string };
+const RECENT_MENU_KEY = "foodfps_hub_recent_menu";
 import { supabase } from "@/integrations/supabase/client";
 import { useFeatureLocks } from "@/hooks/useFeatureLocks";
 import { toast } from "sonner";
@@ -205,6 +210,51 @@ export const GameHub = ({
     action();
   };
 
+  // ── "⋯" menu: every bottom-row shortcut, minus anything feature-locked for this rank ──
+  const menuItems: MenuItem[] = ([
+    { key: "messages", icon: Mail, label: "Messages", onClick: onShowMessages, badge: unreadMessages > 0 ? unreadMessages : undefined, lockKey: "messages" },
+    { key: "leaderboard", icon: Trophy, label: "Leaderboard", onClick: onShowLeaderboard, lockKey: "leaderboard" },
+    { key: "redeem", icon: Ticket, label: "Redeem", onClick: onShowRedeemCodes, lockKey: "redeem_codes" },
+    { key: "events", icon: CalendarDays, label: "Events", onClick: onShowEventSchedule, lockKey: "events" },
+    onShowGamemodeCreator && { key: "create", icon: Gamepad2, label: "Create", onClick: onShowGamemodeCreator, lockKey: "gamemode_creator" },
+    onShowMysteryBox && { key: "mystery", icon: Package, label: "Mystery", onClick: onShowMysteryBox, lockKey: "mystery_box" },
+    onShowEggShop && { key: "eggs", icon: Package, label: "Eggs", onClick: onShowEggShop },
+    onShowPetInventory && { key: "pets", icon: Backpack, label: "Pets", onClick: onShowPetInventory },
+    onShowQuests && { key: "quests", icon: ScrollText, label: "Quests", onClick: onShowQuests },
+    onShowClips && { key: "clips", icon: Film, label: "Clips", onClick: onShowClips },
+    onShowFriends && { key: "friends", icon: UserPlus, label: "Friends", onClick: onShowFriends },
+    { key: "halloffame", icon: Award, label: "Hall of Fame", onClick: () => setShowHallOfFame(true) },
+    (isBetaTester || isModerator || isAdmin || isOwner) && { key: "beta", icon: FlaskConical, label: "Beta", onClick: onShowBetaPanel, lockKey: "beta_panel" },
+    { key: "settings", icon: Settings, label: "Settings", onClick: onShowSettings },
+    isOwner && { key: "owner", icon: Crown, label: "Owner", onClick: onShowOwnerPanel },
+    (isAdmin || isOwner) && { key: "admin", icon: Shield, label: "Admin", onClick: onShowAdminPanel },
+    (isModerator || isAdmin || isOwner) && { key: "mod", icon: Gavel, label: "Mod", onClick: onShowModPanel },
+    (isCreator || isAdmin || isOwner) && onShowCreatorPanel && { key: "creator", icon: Hammer, label: "Creator", onClick: onShowCreatorPanel },
+    isTeacher && { key: "teacher", icon: GraduationCap, label: "Teacher", onClick: onShowTeacherPanel },
+    { key: "logout", icon: LogOut, label: "Logout", onClick: onLogout },
+  ].filter(Boolean) as MenuItem[]).filter((m) => !m.lockKey || !isLocked(m.lockKey, userRole));
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [recentMenu, setRecentMenu] = useState<string[]>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(RECENT_MENU_KEY) || "[]");
+      return Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, 2) : [];
+    } catch {
+      return [];
+    }
+  });
+  const openMenuItem = (m: MenuItem) => {
+    setMenuOpen(false);
+    if (m.key !== "logout") {
+      setRecentMenu((cur) => {
+        const next = [m.key, ...cur.filter((k) => k !== m.key)].slice(0, 2);
+        localStorage.setItem(RECENT_MENU_KEY, JSON.stringify(next));
+        return next;
+      });
+    }
+    m.onClick();
+  };
+
   useEffect(() => {
     loadLobbyBackground();
     loadCurrencies();
@@ -360,8 +410,8 @@ export const GameHub = ({
               { label: "Boss", mode: "boss" as GameMode, disabled: bossDisabled, lockKey: "mode_boss" },
               { label: "Ranked", mode: "ranked" as GameMode, lockKey: "mode_ranked" },
               { label: "Survival", mode: "survival" as GameMode, lockKey: "mode_survival" },
-            ].map((q) => {
-              const locked = isLocked(q.lockKey, userRole);
+            ].filter((q) => !isLocked(q.lockKey, userRole)).map((q) => {
+              const locked = false;
               return (
                 <button
                   key={q.label}
