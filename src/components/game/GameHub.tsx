@@ -30,9 +30,14 @@ import {
   Hammer,
   Film,
   UserPlus,
+  MoreHorizontal,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+
+type MenuItem = { key: string; icon: any; label: string; onClick: () => void; badge?: number; lockKey?: string };
+const RECENT_MENU_KEY = "foodfps_hub_recent_menu";
 import { supabase } from "@/integrations/supabase/client";
 import { useFeatureLocks } from "@/hooks/useFeatureLocks";
 import { toast } from "sonner";
@@ -205,6 +210,51 @@ export const GameHub = ({
     action();
   };
 
+  // ── "⋯" menu: every bottom-row shortcut, minus anything feature-locked for this rank ──
+  const menuItems: MenuItem[] = ([
+    { key: "messages", icon: Mail, label: "Messages", onClick: onShowMessages, badge: unreadMessages > 0 ? unreadMessages : undefined, lockKey: "messages" },
+    { key: "leaderboard", icon: Trophy, label: "Leaderboard", onClick: onShowLeaderboard, lockKey: "leaderboard" },
+    { key: "redeem", icon: Ticket, label: "Redeem", onClick: onShowRedeemCodes, lockKey: "redeem_codes" },
+    { key: "events", icon: CalendarDays, label: "Events", onClick: onShowEventSchedule, lockKey: "events" },
+    onShowGamemodeCreator && { key: "create", icon: Gamepad2, label: "Create", onClick: onShowGamemodeCreator, lockKey: "gamemode_creator" },
+    onShowMysteryBox && { key: "mystery", icon: Package, label: "Mystery", onClick: onShowMysteryBox, lockKey: "mystery_box" },
+    onShowEggShop && { key: "eggs", icon: Package, label: "Eggs", onClick: onShowEggShop },
+    onShowPetInventory && { key: "pets", icon: Backpack, label: "Pets", onClick: onShowPetInventory },
+    onShowQuests && { key: "quests", icon: ScrollText, label: "Quests", onClick: onShowQuests },
+    onShowClips && { key: "clips", icon: Film, label: "Clips", onClick: onShowClips },
+    onShowFriends && { key: "friends", icon: UserPlus, label: "Friends", onClick: onShowFriends },
+    { key: "halloffame", icon: Award, label: "Hall of Fame", onClick: () => setShowHallOfFame(true) },
+    (isBetaTester || isModerator || isAdmin || isOwner) && { key: "beta", icon: FlaskConical, label: "Beta", onClick: onShowBetaPanel, lockKey: "beta_panel" },
+    { key: "settings", icon: Settings, label: "Settings", onClick: onShowSettings },
+    isOwner && { key: "owner", icon: Crown, label: "Owner", onClick: onShowOwnerPanel },
+    (isAdmin || isOwner) && { key: "admin", icon: Shield, label: "Admin", onClick: onShowAdminPanel },
+    (isModerator || isAdmin || isOwner) && { key: "mod", icon: Gavel, label: "Mod", onClick: onShowModPanel },
+    (isCreator || isAdmin || isOwner) && onShowCreatorPanel && { key: "creator", icon: Hammer, label: "Creator", onClick: onShowCreatorPanel },
+    isTeacher && { key: "teacher", icon: GraduationCap, label: "Teacher", onClick: onShowTeacherPanel },
+    { key: "logout", icon: LogOut, label: "Logout", onClick: onLogout },
+  ].filter(Boolean) as MenuItem[]).filter((m) => !m.lockKey || !isLocked(m.lockKey, userRole));
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [recentMenu, setRecentMenu] = useState<string[]>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(RECENT_MENU_KEY) || "[]");
+      return Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, 2) : [];
+    } catch {
+      return [];
+    }
+  });
+  const openMenuItem = (m: MenuItem) => {
+    setMenuOpen(false);
+    if (m.key !== "logout") {
+      setRecentMenu((cur) => {
+        const next = [m.key, ...cur.filter((k) => k !== m.key)].slice(0, 2);
+        localStorage.setItem(RECENT_MENU_KEY, JSON.stringify(next));
+        return next;
+      });
+    }
+    m.onClick();
+  };
+
   useEffect(() => {
     loadLobbyBackground();
     loadCurrencies();
@@ -360,8 +410,8 @@ export const GameHub = ({
               { label: "Boss", mode: "boss" as GameMode, disabled: bossDisabled, lockKey: "mode_boss" },
               { label: "Ranked", mode: "ranked" as GameMode, lockKey: "mode_ranked" },
               { label: "Survival", mode: "survival" as GameMode, lockKey: "mode_survival" },
-            ].map((q) => {
-              const locked = isLocked(q.lockKey, userRole);
+            ].filter((q) => !isLocked(q.lockKey, userRole)).map((q) => {
+              const locked = false;
               return (
                 <button
                   key={q.label}
@@ -428,115 +478,66 @@ export const GameHub = ({
         </div>
       </div>
 
-      {/* Bottom Row */}
+      {/* Bottom Row: Food Pass, Daily Rewards | last 2 opened, ⋯ menu */}
       <div className="flex flex-col items-center gap-2 p-4">
-        {/* Quick Links row */}
-        <div className="flex items-center gap-2 flex-wrap justify-center">
-          <SmallButton
-            icon={Mail}
-            label="Messages"
-            onClick={() => guardFeature("messages", onShowMessages)}
-            badge={unreadMessages > 0 ? unreadMessages : undefined}
-            locked={isLocked("messages", userRole)}
-          />
-          <SmallButton
-            icon={Trophy}
-            label="Leaderboard"
-            onClick={() => guardFeature("leaderboard", onShowLeaderboard)}
-            locked={isLocked("leaderboard", userRole)}
-          />
-          <SmallButton
-            icon={Ticket}
-            label="Redeem"
-            onClick={() => guardFeature("redeem_codes", onShowRedeemCodes)}
-            locked={isLocked("redeem_codes", userRole)}
-          />
-          <SmallButton
-            icon={CalendarDays}
-            label="Events"
-            onClick={() => guardFeature("events", onShowEventSchedule)}
-            locked={isLocked("events", userRole)}
-          />
-          {onShowGamemodeCreator && (
-            <SmallButton
-              icon={Gamepad2}
-              label="Create"
-              onClick={() => guardFeature("gamemode_creator", onShowGamemodeCreator)}
-              locked={isLocked("gamemode_creator", userRole)}
-            />
+        <div className="flex items-center gap-3 flex-wrap justify-center">
+          {!isLocked("food_pass", userRole) && (
+            <button
+              onClick={() => guardFeature("food_pass", onShowFoodPass)}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-orange-600/80 hover:bg-orange-500/90 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
+            >
+              <Utensils className="w-4 h-4" />
+              <span className="text-sm font-bold">Food Pass</span>
+            </button>
           )}
-          {onShowMysteryBox && (
-            <SmallButton
-              icon={Package}
-              label="Mystery"
-              onClick={() => guardFeature("mystery_box", onShowMysteryBox)}
-              locked={isLocked("mystery_box", userRole)}
-            />
+          {!isLocked("daily_rewards", userRole) && (
+            <button
+              onClick={() => guardFeature("daily_rewards", onShowDailyRewards)}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-700/70 hover:bg-cyan-600/80 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
+            >
+              <Gift className="w-4 h-4" />
+              <span className="text-sm font-bold">Daily Rewards</span>
+            </button>
           )}
-          {onShowEggShop && <SmallButton icon={Package} label="Eggs" onClick={onShowEggShop} />}
-          {onShowPetInventory && <SmallButton icon={Backpack} label="Pets" onClick={onShowPetInventory} />}
-          {onShowQuests && <SmallButton icon={ScrollText} label="Quests" onClick={onShowQuests} />}
-          {onShowClips && <SmallButton icon={Film} label="Clips" onClick={onShowClips} />}
-          {onShowFriends && <SmallButton icon={UserPlus} label="Friends" onClick={onShowFriends} />}
-          <SmallButton icon={Award} label="Hall of Fame" onClick={() => setShowHallOfFame(true)} />
-          {(isBetaTester || isModerator || isAdmin || isOwner) && (
-            <SmallButton
-              icon={FlaskConical}
-              label="Beta"
-              onClick={() => guardFeature("beta_panel", onShowBetaPanel)}
-              locked={isLocked("beta_panel", userRole)}
-            />
-          )}
-          <SmallButton icon={Settings} label="Settings" onClick={onShowSettings} />
-          {isOwner && (
-            <>
-              <div className="w-px h-6 bg-white/20 mx-1" />
-              <SmallButton icon={Crown} label="Owner" onClick={onShowOwnerPanel} />
-            </>
-          )}
-          {(isAdmin || isOwner) && (
-            <>
-              <div className="w-px h-6 bg-white/20 mx-1" />
-              <SmallButton icon={Shield} label="Admin" onClick={onShowAdminPanel} />
-            </>
-          )}
-          {(isModerator || isAdmin || isOwner) && (
-            <>
-              <div className="w-px h-6 bg-white/20 mx-1" />
-              <SmallButton icon={Gavel} label="Mod" onClick={onShowModPanel} />
-            </>
-          )}
-          {(isCreator || isAdmin || isOwner) && onShowCreatorPanel && (
-            <>
-              <div className="w-px h-6 bg-white/20 mx-1" />
-              <SmallButton icon={Hammer} label="Creator" onClick={onShowCreatorPanel} />
-            </>
-          )}
-          {isTeacher && (
-            <>
-              <div className="w-px h-6 bg-white/20 mx-1" />
-              <SmallButton icon={GraduationCap} label="Teacher" onClick={onShowTeacherPanel} />
-            </>
-          )}
-          <SmallButton icon={LogOut} label="Logout" onClick={onLogout} />
-        </div>
-
-        {/* Bottom feature buttons */}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => guardFeature("food_pass", onShowFoodPass)}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-orange-600/80 hover:bg-orange-500/90 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
-          >
-            <Utensils className="w-4 h-4" />
-            <span className="text-sm font-bold">Food Pass</span>
-          </button>
-          <button
-            onClick={onShowDailyRewards}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-700/70 hover:bg-cyan-600/80 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
-          >
-            <Gift className="w-4 h-4" />
-            <span className="text-sm font-bold">Rewards</span>
-          </button>
+          <div className="w-px h-8 bg-white/30 mx-1" />
+          {recentMenu
+            .map((key) => menuItems.find((m) => m.key === key))
+            .filter((m): m is MenuItem => Boolean(m))
+            .map((m) => (
+              <SmallButton key={m.key} icon={m.icon} label={m.label} badge={m.badge} onClick={() => openMenuItem(m)} />
+            ))}
+          <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+            <PopoverTrigger asChild>
+              <button
+                aria-label="More"
+                className="flex items-center justify-center w-11 h-11 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all hover:scale-105 backdrop-blur-sm"
+              >
+                <MoreHorizontal className="w-5 h-5" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent side="top" className="w-80 p-2">
+              <div className="grid grid-cols-4 gap-1">
+                {menuItems.map((m) => {
+                  const Icon = m.icon;
+                  return (
+                    <button
+                      key={m.key}
+                      onClick={() => openMenuItem(m)}
+                      className="relative flex flex-col items-center gap-1 rounded-md p-2 text-foreground hover:bg-secondary transition-colors"
+                    >
+                      <Icon className="w-4 h-4" />
+                      <span className="text-[10px] font-medium text-center leading-tight">{m.label}</span>
+                      {m.badge ? (
+                        <span className="absolute top-0 right-0 bg-destructive text-destructive-foreground text-[10px] min-w-4 h-4 px-1 rounded-full flex items-center justify-center font-bold">
+                          {m.badge}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </PopoverContent>
+          </Popover>
         </div>
 
         <Dialog open={showHallOfFame} onOpenChange={setShowHallOfFame}>
@@ -609,21 +610,21 @@ const HubButton = ({
   className: string;
   badge?: number;
   locked?: boolean;
-}) => (
+}) => locked ? null : (
   <button
     onClick={onClick}
-    className={`relative flex items-center gap-3 px-4 py-3 rounded-xl text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm min-w-[140px] ${className} ${locked ? "opacity-50" : ""}`}
+    className={`relative flex items-center gap-3 px-4 py-3 rounded-xl text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm min-w-[140px] ${className}`}
   >
-    {locked ? <LockIcon className="w-5 h-5 flex-shrink-0" /> : <Icon className="w-5 h-5 flex-shrink-0" />}
+    <Icon className="w-5 h-5 flex-shrink-0" />
     <div className="text-left">
       <div className="text-sm font-bold">{label}</div>
-      <div className="text-[10px] opacity-80">{locked ? "Locked" : sublabel}</div>
+      <div className="text-[10px] opacity-80">{sublabel}</div>
     </div>
-    {badge && !locked && (
+    {badge ? (
       <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-bold">
         {badge}
       </span>
-    )}
+    ) : null}
   </button>
 );
 
@@ -640,18 +641,18 @@ const SmallButton = ({
   onClick: () => void;
   badge?: number;
   locked?: boolean;
-}) => (
+}) => locked ? null : (
   <button
     onClick={onClick}
-    className={`relative flex flex-col items-center gap-1 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all hover:scale-105 backdrop-blur-sm ${locked ? "opacity-50" : ""}`}
+    className="relative flex flex-col items-center gap-1 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all hover:scale-105 backdrop-blur-sm"
   >
-    {locked ? <LockIcon className="w-4 h-4" /> : <Icon className="w-4 h-4" />}
+    <Icon className="w-4 h-4" />
     <span className="text-[10px] font-medium">{label}</span>
-    {badge && !locked && (
+    {badge ? (
       <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">
         {badge}
       </span>
-    )}
+    ) : null}
   </button>
 );
 
