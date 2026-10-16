@@ -131,7 +131,7 @@ export const GameModeSelector = ({
     const text = search.trim().toLowerCase();
     const matches = ALL_MODES.filter((mode) => {
       if (mode.ownerOnly && !isOwner) return false;
-      if (isModeLocked(mode.mode)) return false;
+      if (isLocked(`mode_${mode.mode}`, userRole)) return false;
       if (!text) return true;
       return `${mode.title} ${mode.description} ${mode.difficulty}`.toLowerCase().includes(text);
     });

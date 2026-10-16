@@ -201,6 +201,29 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     setHealPanelOpen(false);
     lastActivityRef.current = Date.now();
   }, []);
+  // Owned pack counts cached in memory so the panel opens instantly; refreshed in the background.
+  const ownedPacksRef = useRef<Record<string, number> | null>(null);
+  const fetchOwnedPacks = useCallback(async (): Promise<Record<string, number>> => {
+    const { data: { session } } = await supabase.auth.getSession();
+    const owned: Record<string, number> = {};
+    if (session?.user) {
+      const { data, error } = await supabase.from("player_inventory").select("item_id, quantity")
+        .eq("user_id", session.user.id).eq("item_type", "health_pack");
+      if (error) throw error;
+      (data ?? []).forEach((r) => { owned[r.item_id] = (owned[r.item_id] ?? 0) + (r.quantity ?? 0); });
+    }
+    ownedPacksRef.current = owned;
+    return owned;
+  }, []);
+  const buildHealOptions = useCallback((owned: Record<string, number>): HealOption[] => {
+    const queued: { itemId: string }[] = JSON.parse(localStorage.getItem("pendingHealthPacks") || "[]");
+    return HEAL_TIERS.map((t) => {
+      const q = queued.filter((p) => p.itemId === t.key).length;
+      return { ...t, queued: q, count: (owned[t.key] ?? 0) + q };
+    }).filter((o) => o.count > 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => { fetchOwnedPacks().catch((err) => console.error("Health pack prefetch error:", err)); }, [fetchOwnedPacks]);
   const openHealPanel = useCallback(async () => {
     if (healPanelOpenRef.current || !playerRef.current || playerRef.current.hp <= 0) return;
     healPanelOpenRef.current = true;
@@ -208,27 +231,23 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     Object.keys(gs.keys || {}).forEach((k) => { gs.keys[k] = false; });
     if (gs.mouse) gs.mouse.down = false;
     setHealPanelOpen(true);
-    setHealPacksLoading(true);
+    const cached = ownedPacksRef.current;
+    if (cached) {
+      setHealOptions(buildHealOptions(cached));
+      setHealPacksLoading(false);
+    } else {
+      setHealPacksLoading(true);
+    }
     try {
-      const queued: { itemId: string }[] = JSON.parse(localStorage.getItem("pendingHealthPacks") || "[]");
-      const { data: { user } } = await supabase.auth.getUser();
-      const owned: Record<string, number> = {};
-      if (user) {
-        const { data } = await supabase.from("player_inventory").select("item_id, quantity")
-          .eq("user_id", user.id).eq("item_type", "health_pack");
-        (data ?? []).forEach((r) => { owned[r.item_id] = (owned[r.item_id] ?? 0) + (r.quantity ?? 0); });
-      }
-      setHealOptions(HEAL_TIERS.map((t) => {
-        const q = queued.filter((p) => p.itemId === t.key).length;
-        return { ...t, queued: q, count: (owned[t.key] ?? 0) + q };
-      }).filter((o) => o.count > 0));
+      const owned = await fetchOwnedPacks();
+      if (healPanelOpenRef.current) setHealOptions(buildHealOptions(owned));
     } catch (err) {
       console.error("Health pack load error:", err);
-      setHealOptions([]);
+      if (!cached) setHealOptions([]);
     } finally {
       setHealPacksLoading(false);
     }
-  }, []);
+  }, [fetchOwnedPacks, buildHealOptions]);
   const useHealOption = useCallback(async (o: HealOption) => {
     const player = playerRef.current;
     if (!player || healUsing) return;
@@ -242,7 +261,8 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         queued.splice(idx, 1);
         localStorage.setItem("pendingHealthPacks", JSON.stringify(queued));
       } else {
-        const { data: { user } } = await supabase.auth.getUser();
+        const { data: { session } } = await supabase.auth.getSession();
+        const user = session?.user;
         if (!user) throw new Error("Not signed in");
         const { data: row, error } = await supabase.from("player_inventory").select("id, quantity")
           .eq("user_id", user.id).eq("item_type", "health_pack").eq("item_id", o.key)
@@ -253,6 +273,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           ? await supabase.from("player_inventory").delete().eq("id", row.id)
           : await supabase.from("player_inventory").update({ quantity: row.quantity - 1 }).eq("id", row.id);
         if (res.error) throw res.error;
+        if (ownedPacksRef.current) ownedPacksRef.current[o.key] = Math.max(0, (ownedPacksRef.current[o.key] ?? 0) - 1);
       }
       player.hp = Math.min(player.maxHp ?? 100, player.hp + o.heal);
       setHealth(player.hp);
