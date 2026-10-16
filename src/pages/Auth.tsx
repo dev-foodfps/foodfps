@@ -173,18 +173,6 @@ export const Auth = () => {
         if (error) throw error;
         clearAuthAttempts();
 
-        // Sync account to Website B (shooter1.lovable.app)
-        if (data.user) {
-          try {
-            await supabase.functions.invoke("sync-account", {
-              body: { email, password, username: effectiveUsername },
-            });
-            console.log("Account synced to Website B");
-          } catch (syncError) {
-            console.error("Account sync failed (non-blocking):", syncError);
-          }
-        }
-
         toast.success("Account created! Logging you in...");
         navigate("/");
       }
