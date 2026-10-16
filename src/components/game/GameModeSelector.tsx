@@ -131,6 +131,7 @@ export const GameModeSelector = ({
     const text = search.trim().toLowerCase();
     const matches = ALL_MODES.filter((mode) => {
       if (mode.ownerOnly && !isOwner) return false;
+      if (isModeLocked(mode.mode)) return false;
       if (!text) return true;
       return `${mode.title} ${mode.description} ${mode.difficulty}`.toLowerCase().includes(text);
     });
@@ -140,7 +141,7 @@ export const GameModeSelector = ({
       if (aFav !== bFav) return bFav - aFav;
       return a.title.localeCompare(b.title);
     });
-  }, [search, favorites, isOwner]);
+  }, [search, favorites, isOwner, isLocked]);
 
   const addRecentMode = (mode: string) => { setRecentModes((current) => [mode, ...current.filter((m) => m !== mode)].slice(0, 5)); };
   const isModeDisabled = (mode: ModeCard) => (mode.disabledBy === "solo" && soloDisabled) || (mode.disabledBy === "boss" && bossDisabled);
@@ -153,7 +154,7 @@ export const GameModeSelector = ({
     onModeSelect(mode); addRecentMode(mode);
   };
   const toggleFavorite = (mode: string) => { setFavorites((current) => current.includes(mode) ? current.filter((m) => m !== mode) : [...current, mode]); };
-  const launchRandomMode = () => { const available = ALL_MODES.filter((mode) => !isModeDisabled(mode) && (!mode.ownerOnly || isOwner)); const pick = available[Math.floor(Math.random() * available.length)]; toast.success(`Random mode selected: ${pick.title}`); startMode(pick.mode); };
+  const launchRandomMode = () => { const available = ALL_MODES.filter((mode) => !isModeDisabled(mode) && (!mode.ownerOnly || isOwner) && !isModeLocked(mode.mode)); if (available.length === 0) { toast.error("No modes available."); return; } const pick = available[Math.floor(Math.random() * available.length)]; toast.success(`Random mode selected: ${pick.title}`); startMode(pick.mode); };
 
   useEffect(() => {
     const handleHotkeys = (event: KeyboardEvent) => {
@@ -207,12 +208,12 @@ export const GameModeSelector = ({
         </div>
       </Card>
 
-      <Card className="p-3 bg-card border-yellow-500/40">
+      {!isModeLocked(dailySpotlight.mode) && !(dailySpotlight.ownerOnly && !isOwner) && <Card className="p-3 bg-card border-yellow-500/40">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div><p className="text-xs text-muted-foreground">Daily spotlight</p><p className="font-semibold">{dailySpotlight.title} · {dailySpotlight.description}</p></div>
           <Button variant="outline" size="sm" onClick={() => startMode(dailySpotlight.mode)}>Play spotlight</Button>
         </div>
-      </Card>
+      </Card>}
 
       {recentModes.length > 0 && (
         <Card className="p-3 bg-card border-border">
@@ -220,7 +221,7 @@ export const GameModeSelector = ({
           <div className="flex flex-wrap gap-2">
             {recentModes.map((mode) => {
               const found = ALL_MODES.find((entry) => entry.mode === mode);
-              if (!found) return null;
+              if (!found || isModeLocked(found.mode) || (found.ownerOnly && !isOwner)) return null;
               return <Button key={mode} variant="outline" size="sm" onClick={() => startMode(found.mode)}>{found.title}</Button>;
             })}
           </div>
