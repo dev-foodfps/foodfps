@@ -428,115 +428,66 @@ export const GameHub = ({
         </div>
       </div>
 
-      {/* Bottom Row */}
+      {/* Bottom Row: Food Pass, Daily Rewards | last 2 opened, ⋯ menu */}
       <div className="flex flex-col items-center gap-2 p-4">
-        {/* Quick Links row */}
-        <div className="flex items-center gap-2 flex-wrap justify-center">
-          <SmallButton
-            icon={Mail}
-            label="Messages"
-            onClick={() => guardFeature("messages", onShowMessages)}
-            badge={unreadMessages > 0 ? unreadMessages : undefined}
-            locked={isLocked("messages", userRole)}
-          />
-          <SmallButton
-            icon={Trophy}
-            label="Leaderboard"
-            onClick={() => guardFeature("leaderboard", onShowLeaderboard)}
-            locked={isLocked("leaderboard", userRole)}
-          />
-          <SmallButton
-            icon={Ticket}
-            label="Redeem"
-            onClick={() => guardFeature("redeem_codes", onShowRedeemCodes)}
-            locked={isLocked("redeem_codes", userRole)}
-          />
-          <SmallButton
-            icon={CalendarDays}
-            label="Events"
-            onClick={() => guardFeature("events", onShowEventSchedule)}
-            locked={isLocked("events", userRole)}
-          />
-          {onShowGamemodeCreator && (
-            <SmallButton
-              icon={Gamepad2}
-              label="Create"
-              onClick={() => guardFeature("gamemode_creator", onShowGamemodeCreator)}
-              locked={isLocked("gamemode_creator", userRole)}
-            />
+        <div className="flex items-center gap-3 flex-wrap justify-center">
+          {!isLocked("food_pass", userRole) && (
+            <button
+              onClick={() => guardFeature("food_pass", onShowFoodPass)}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-orange-600/80 hover:bg-orange-500/90 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
+            >
+              <Utensils className="w-4 h-4" />
+              <span className="text-sm font-bold">Food Pass</span>
+            </button>
           )}
-          {onShowMysteryBox && (
-            <SmallButton
-              icon={Package}
-              label="Mystery"
-              onClick={() => guardFeature("mystery_box", onShowMysteryBox)}
-              locked={isLocked("mystery_box", userRole)}
-            />
+          {!isLocked("daily_rewards", userRole) && (
+            <button
+              onClick={() => guardFeature("daily_rewards", onShowDailyRewards)}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-700/70 hover:bg-cyan-600/80 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
+            >
+              <Gift className="w-4 h-4" />
+              <span className="text-sm font-bold">Daily Rewards</span>
+            </button>
           )}
-          {onShowEggShop && <SmallButton icon={Package} label="Eggs" onClick={onShowEggShop} />}
-          {onShowPetInventory && <SmallButton icon={Backpack} label="Pets" onClick={onShowPetInventory} />}
-          {onShowQuests && <SmallButton icon={ScrollText} label="Quests" onClick={onShowQuests} />}
-          {onShowClips && <SmallButton icon={Film} label="Clips" onClick={onShowClips} />}
-          {onShowFriends && <SmallButton icon={UserPlus} label="Friends" onClick={onShowFriends} />}
-          <SmallButton icon={Award} label="Hall of Fame" onClick={() => setShowHallOfFame(true)} />
-          {(isBetaTester || isModerator || isAdmin || isOwner) && (
-            <SmallButton
-              icon={FlaskConical}
-              label="Beta"
-              onClick={() => guardFeature("beta_panel", onShowBetaPanel)}
-              locked={isLocked("beta_panel", userRole)}
-            />
-          )}
-          <SmallButton icon={Settings} label="Settings" onClick={onShowSettings} />
-          {isOwner && (
-            <>
-              <div className="w-px h-6 bg-white/20 mx-1" />
-              <SmallButton icon={Crown} label="Owner" onClick={onShowOwnerPanel} />
-            </>
-          )}
-          {(isAdmin || isOwner) && (
-            <>
-              <div className="w-px h-6 bg-white/20 mx-1" />
-              <SmallButton icon={Shield} label="Admin" onClick={onShowAdminPanel} />
-            </>
-          )}
-          {(isModerator || isAdmin || isOwner) && (
-            <>
-              <div className="w-px h-6 bg-white/20 mx-1" />
-              <SmallButton icon={Gavel} label="Mod" onClick={onShowModPanel} />
-            </>
-          )}
-          {(isCreator || isAdmin || isOwner) && onShowCreatorPanel && (
-            <>
-              <div className="w-px h-6 bg-white/20 mx-1" />
-              <SmallButton icon={Hammer} label="Creator" onClick={onShowCreatorPanel} />
-            </>
-          )}
-          {isTeacher && (
-            <>
-              <div className="w-px h-6 bg-white/20 mx-1" />
-              <SmallButton icon={GraduationCap} label="Teacher" onClick={onShowTeacherPanel} />
-            </>
-          )}
-          <SmallButton icon={LogOut} label="Logout" onClick={onLogout} />
-        </div>
-
-        {/* Bottom feature buttons */}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => guardFeature("food_pass", onShowFoodPass)}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-orange-600/80 hover:bg-orange-500/90 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
-          >
-            <Utensils className="w-4 h-4" />
-            <span className="text-sm font-bold">Food Pass</span>
-          </button>
-          <button
-            onClick={onShowDailyRewards}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-700/70 hover:bg-cyan-600/80 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
-          >
-            <Gift className="w-4 h-4" />
-            <span className="text-sm font-bold">Rewards</span>
-          </button>
+          <div className="w-px h-8 bg-white/30 mx-1" />
+          {recentMenu
+            .map((key) => menuItems.find((m) => m.key === key))
+            .filter((m): m is MenuItem => Boolean(m))
+            .map((m) => (
+              <SmallButton key={m.key} icon={m.icon} label={m.label} badge={m.badge} onClick={() => openMenuItem(m)} />
+            ))}
+          <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+            <PopoverTrigger asChild>
+              <button
+                aria-label="More"
+                className="flex items-center justify-center w-11 h-11 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all hover:scale-105 backdrop-blur-sm"
+              >
+                <MoreHorizontal className="w-5 h-5" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent side="top" className="w-80 p-2">
+              <div className="grid grid-cols-4 gap-1">
+                {menuItems.map((m) => {
+                  const Icon = m.icon;
+                  return (
+                    <button
+                      key={m.key}
+                      onClick={() => openMenuItem(m)}
+                      className="relative flex flex-col items-center gap-1 rounded-md p-2 text-foreground hover:bg-secondary transition-colors"
+                    >
+                      <Icon className="w-4 h-4" />
+                      <span className="text-[10px] font-medium text-center leading-tight">{m.label}</span>
+                      {m.badge ? (
+                        <span className="absolute top-0 right-0 bg-destructive text-destructive-foreground text-[10px] min-w-4 h-4 px-1 rounded-full flex items-center justify-center font-bold">
+                          {m.badge}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </PopoverContent>
+          </Popover>
         </div>
 
         <Dialog open={showHallOfFame} onOpenChange={setShowHallOfFame}>
@@ -609,21 +560,21 @@ const HubButton = ({
   className: string;
   badge?: number;
   locked?: boolean;
-}) => (
+}) => locked ? null : (
   <button
     onClick={onClick}
-    className={`relative flex items-center gap-3 px-4 py-3 rounded-xl text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm min-w-[140px] ${className} ${locked ? "opacity-50" : ""}`}
+    className={`relative flex items-center gap-3 px-4 py-3 rounded-xl text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm min-w-[140px] ${className}`}
   >
-    {locked ? <LockIcon className="w-5 h-5 flex-shrink-0" /> : <Icon className="w-5 h-5 flex-shrink-0" />}
+    <Icon className="w-5 h-5 flex-shrink-0" />
     <div className="text-left">
       <div className="text-sm font-bold">{label}</div>
-      <div className="text-[10px] opacity-80">{locked ? "Locked" : sublabel}</div>
+      <div className="text-[10px] opacity-80">{sublabel}</div>
     </div>
-    {badge && !locked && (
+    {badge ? (
       <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-bold">
         {badge}
       </span>
-    )}
+    ) : null}
   </button>
 );
 
@@ -640,18 +591,18 @@ const SmallButton = ({
   onClick: () => void;
   badge?: number;
   locked?: boolean;
-}) => (
+}) => locked ? null : (
   <button
     onClick={onClick}
-    className={`relative flex flex-col items-center gap-1 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all hover:scale-105 backdrop-blur-sm ${locked ? "opacity-50" : ""}`}
+    className="relative flex flex-col items-center gap-1 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all hover:scale-105 backdrop-blur-sm"
   >
-    {locked ? <LockIcon className="w-4 h-4" /> : <Icon className="w-4 h-4" />}
+    <Icon className="w-4 h-4" />
     <span className="text-[10px] font-medium">{label}</span>
-    {badge && !locked && (
+    {badge ? (
       <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">
         {badge}
       </span>
-    )}
+    ) : null}
   </button>
 );
 
