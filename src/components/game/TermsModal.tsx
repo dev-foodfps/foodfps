@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { FileText } from "lucide-react";
+import termsDocument from "@/assets/terms-2026-10-16.pdf.asset.json";
 
 interface TermsModalProps {
   open: boolean;
@@ -13,11 +14,15 @@ interface TermsModalProps {
 
 export const TermsModal = ({ open, onAccept, onDeny }: TermsModalProps) => {
   const [agreed, setAgreed] = useState(false);
-  const [hasOpenedTerms, setHasOpenedTerms] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const handleOpenTerms = () => {
-    window.open("https://foodfps.com/FoodFPS_Terms_and_Privacy.pdf", "_blank", "noopener,noreferrer");
-    setHasOpenedTerms(true);
+    window.open(termsDocument.url, "_blank", "noopener,noreferrer");
+  };
+
+  const handleAccept = async () => {
+    setSaving(true);
+    try { await onAccept(); } finally { setSaving(false); }
   };
 
   return (
@@ -31,19 +36,17 @@ export const TermsModal = ({ open, onAccept, onDeny }: TermsModalProps) => {
         </DialogHeader>
 
         <p className="text-sm text-muted-foreground text-center">
-          Before playing Food FPS, you must read and agree to our Terms of Service and Privacy Policy.
+           Before playing Food FPS, you must agree to our updated Terms and Conditions and Privacy Policy.
         </p>
 
         <ScrollArea className="flex-1 max-h-[40vh] border border-border rounded-md p-4 bg-background">
           <div className="space-y-4 text-sm text-foreground leading-relaxed">
             <p>
-              Please open and review the full Terms of Service and Privacy Policy PDF before choosing whether to
-              continue.
+              Terms and Conditions & Privacy Policy — updated October 16, 2026.
             </p>
             <Button variant="secondary" className="w-full" onClick={handleOpenTerms}>
               Open Terms & Privacy PDF
             </Button>
-            <p className="text-xs text-muted-foreground">Link: https://foodfps.com/FoodFPS_Terms_and_Privacy.pdf</p>
             <div className="rounded-md border border-border bg-card/60 p-3 text-xs text-muted-foreground leading-relaxed">
               <p>
                 We partner with Microsoft Clarity and Microsoft Advertising to capture how you use and interact with our
@@ -65,26 +68,23 @@ export const TermsModal = ({ open, onAccept, onDeny }: TermsModalProps) => {
             id="terms-agree"
             checked={agreed}
             onCheckedChange={(checked) => setAgreed(checked === true)}
-            disabled={!hasOpenedTerms}
+            disabled={saving}
           />
           <label htmlFor="terms-agree" className="text-sm text-foreground cursor-pointer">
-            I reviewed the PDF and agree to the Terms of Service and Privacy Policy
+            I agree to the Terms and Conditions and Privacy Policy
           </label>
         </div>
 
         <div className="grid grid-cols-2 gap-2 mt-2">
-          <Button variant="destructive" onClick={onDeny} disabled={!hasOpenedTerms}>
+          <Button variant="destructive" onClick={onDeny} disabled={saving}>
             Deny
           </Button>
 
-          <Button variant="gaming" disabled={!agreed || !hasOpenedTerms} onClick={onAccept}>
-            Accept
+          <Button variant="gaming" disabled={!agreed || saving} onClick={handleAccept}>
+            {saving ? "Saving…" : "Accept"}
           </Button>
         </div>
 
-        {!hasOpenedTerms && (
-          <p className="text-xs text-center text-muted-foreground">Open the PDF first to enable Accept or Deny.</p>
-        )}
       </DialogContent>
     </Dialog>
   );
