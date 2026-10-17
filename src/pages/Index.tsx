@@ -89,6 +89,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { applyRainbowToDocument, removeRainbowFromDocument } from "@/utils/rainbowEffect";
 import { withTimeout } from "@/lib/authErrors";
+import { hasAcceptedCurrentTerms } from "@/lib/termsPolicy";
 
 export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "basketball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | "og" | "freezetag" | "battleroyale" | "tournament" | "openworld" | "shooter1" | null;
 
@@ -191,7 +192,7 @@ const Index = () => {
   const [equippedPower, setEquippedPower] = useState<string | null>(null);
   const [isClassMode, setIsClassMode] = useState(false);
   const [classCodeId, setClassCodeId] = useState<string | null>(null);
-  const [termsAccepted, setTermsAccepted] = useState(true);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [termsChecked, setTermsChecked] = useState(false);
   const [ipBanned, setIpBanned] = useState(false);
   const [ipBanReason, setIpBanReason] = useState("");
@@ -540,7 +541,7 @@ const Index = () => {
     if (!user) { setProfileLoaded(true); setTutorialChecked(true); setTermsChecked(true); return; }
     try {
       const { data } = await withTimeout(
-        supabase.from("profiles").select("username, tutorial_completed, terms_accepted").eq("user_id", user.id).maybeSingle(),
+        supabase.from("profiles").select("username, tutorial_completed, terms_accepted, terms_accepted_at").eq("user_id", user.id).maybeSingle(),
         6000,
         "User profile"
       );
@@ -548,7 +549,7 @@ const Index = () => {
         setUsername(data.username);
         const provider = (user.app_metadata as any)?.provider;
         if (provider && provider !== "email" && !(user.user_metadata as any)?.username_chosen) setShowUsernameModal(true);
-        setTermsAccepted(data.terms_accepted || false);
+        setTermsAccepted(hasAcceptedCurrentTerms(data.terms_accepted, data.terms_accepted_at));
         const tutorialCompletedLocal = localStorage.getItem("foodfps_tutorial_completed") === "true";
         if (!data.tutorial_completed && !tutorialCompletedLocal) setShowTutorial(true);
       } else {
@@ -575,7 +576,11 @@ const Index = () => {
 
   const handleAcceptTerms = async () => {
     if (!user) return;
-    await supabase.from("profiles").update({ terms_accepted: true, terms_accepted_at: new Date().toISOString() }).eq("user_id", user.id);
+    const { data, error } = await supabase.from("profiles").update({ terms_accepted: true, terms_accepted_at: new Date().toISOString() }).eq("user_id", user.id).select("terms_accepted, terms_accepted_at").single();
+    if (error || !data || !hasAcceptedCurrentTerms(data.terms_accepted, data.terms_accepted_at)) {
+      toast.error("Could not save your agreement. Please try again.");
+      return;
+    }
     setTermsAccepted(true);
   };
 
