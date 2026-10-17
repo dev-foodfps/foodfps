@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { hasAcceptedCurrentTerms, TERMS_EFFECTIVE_AT } from "./termsPolicy";
+import { hasAcceptedCurrentTerms, TERMS_EFFECTIVE_AT } from "./termsPolicy.ts";
 
 describe("renewed terms acceptance", () => {
   test("previous acceptance requires acceptance again", () => {
