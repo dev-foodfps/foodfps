@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import ak47Icon from "@/assets/ak47-icon.png";
+import ak47Icon from "../assets/ak47-icon.png";
 
 interface ShopProps {
   coins: number;

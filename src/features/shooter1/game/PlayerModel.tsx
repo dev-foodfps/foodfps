@@ -1,7 +1,7 @@
 import { useRef, MutableRefObject, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import type { CustomSkinColors } from "@/components/CustomSkinCreator";
+import type { CustomSkinColors } from "../types";
 
 // Skin color definitions
 const SKIN_COLORS: Record<string, { body: string; head: string; vest: string; belt: string; legs?: string; boots?: string }> = {

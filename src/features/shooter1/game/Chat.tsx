@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Send, MessageSquare, AlertTriangle, Ban } from "lucide-react";
-import { containsProfanity, filterProfanity } from "@/utils/profanity";
+import { containsProfanity, filterProfanity } from "../utils/profanity";
 
 
 interface ChatMessage {
@@ -46,7 +46,7 @@ export const Chat = ({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const warningTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // profanity helpers live in @/utils/profanity
+  // profanity helpers live in ../utils/profanity
   const filterMessage = useCallback((message: string): string => filterProfanity(message), []);
 
   const containsSwearWord = useCallback((message: string): boolean => containsProfanity(message), []);
