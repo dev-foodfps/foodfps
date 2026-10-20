@@ -1,0 +1,40 @@
+import type { GunDefinition } from "./weaponCatalog";
+
+export interface CompatibleWeaponStats {
+  name: string;
+  description?: string;
+  fireRate: number;
+  damage: number;
+  ammo: number;
+  maxAmmo: number;
+  spread: number;
+  bulletSpeed: number;
+  color: string;
+  isMelee: boolean;
+  unlockScore: number;
+}
+
+export const shooterWeaponKey = (id: string) => `shooter1:${id}`;
+
+export function toFoodWeapon(gun: GunDefinition): CompatibleWeaponStats {
+  return {
+    name: gun.name, fireRate: 1 / gun.fireRate, damage: gun.damage,
+    ammo: gun.ammoCapacity, maxAmmo: gun.ammoCapacity,
+    spread: 0, bulletSpeed: 600, color: gun.color,
+    isMelee: false, unlockScore: -1,
+  };
+}
+
+export function toShooterWeapon(key: string, stats: CompatibleWeaponStats): GunDefinition | null {
+  // Shooter1's source has no melee/projectile-special engines; do not silently turn melee into guns.
+  if (stats.isMelee || stats.fireRate <= 0 || stats.maxAmmo <= 0) return null;
+  return {
+    id: key, name: stats.name, damage: stats.damage, fireRate: 1 / stats.fireRate,
+    ammoCapacity: stats.maxAmmo, reloadTime: 3, color: stats.color,
+    rarity: key === "admin_gun" ? "owner" : "common", icon: "🔫",
+    ownerOnly: key === "admin_gun",
+  };
+}
+
+export const canManageShooter = (role: string) => role === "admin" || role === "owner";
+export const canEquipShooterWeapon = (gun: GunDefinition, role: string) => !gun.ownerOnly || role === "owner";

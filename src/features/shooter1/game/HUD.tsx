@@ -65,7 +65,7 @@ export const HUD = ({
   // Get weapon display names
   const getWeaponName = (slot: 'rifle' | 'pistol' | 'ak47') => {
     if (loadoutWeapons?.[slot]) {
-      return loadoutWeapons[slot]!.name;
+      return loadoutWeapons[slot]?.name;
     }
     // Default names
     switch (slot) {

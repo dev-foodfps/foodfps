@@ -15,6 +15,8 @@
 //      getEnabledWeaponKeys(orderArray).
 
 import { supabase } from "@/integrations/supabase/client";
+import { GUNS } from "@/features/shooter1/weaponCatalog";
+import { shooterWeaponKey, toFoodWeapon } from "@/features/shooter1/weaponCompatibility";
 
 export interface WeaponStats {
   name: string;
@@ -76,6 +78,10 @@ interface WeaponRow {
   is_enabled: boolean;
   is_default: boolean;
 }
+
+const SHOOTER_WEAPONS: Record<string, WeaponStats> = Object.fromEntries(
+  GUNS.map(gun => [shooterWeaponKey(gun.id), toFoodWeapon(gun)])
+);
 
 interface CachedEntry {
   stats: WeaponStats;
@@ -194,7 +200,7 @@ export const initWeaponRegistry = async (): Promise<void> => {
 export const getWeapon = (key: string): WeaponStats => {
   const entry = cache.get(key);
   if (entry) return entry.stats;
-  return DEFAULT_WEAPONS[key] || DEFAULT_WEAPONS.pistol;
+  return SHOOTER_WEAPONS[key] || DEFAULT_WEAPONS[key] || DEFAULT_WEAPONS.pistol;
 };
 
 /** Synchronous: returns true unless the weapon has been explicitly disabled. */
@@ -202,7 +208,7 @@ export const isWeaponEnabled = (key: string): boolean => {
   const entry = cache.get(key);
   if (entry) return entry.enabled;
   // Unknown keys default to enabled (preserves prior behavior)
-  return key in DEFAULT_WEAPONS;
+  return key in DEFAULT_WEAPONS || key in SHOOTER_WEAPONS;
 };
 
 /** Filter an ordered list of weapon keys, dropping disabled ones. */

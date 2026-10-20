@@ -74,7 +74,8 @@ import { QuestRuntime } from "@/components/game/QuestRuntime";
 import { PartyModal } from "@/components/game/PartyModal";
 import { VoiceChatButton } from "@/components/game/VoiceChatButton";
 import { OGMode } from "@/components/game/OGMode";
-import { Shooter1Mode } from "@/components/game/Shooter1Mode";
+import { Shooter1Integration } from "@/features/shooter1/Shooter1Integration";
+import { DEFAULT_SHOOTER_SETTINGS } from "@/features/shooter1/Shooter1Controls";
 import { OpenWorldMode } from "@/components/game/OpenWorldMode";
 import { SecretOpenWorldUnlock } from "@/components/game/SecretOpenWorldUnlock";
 import { useParty } from "@/hooks/useParty";
@@ -99,6 +100,7 @@ const Index = () => {
   const location = useLocation();
   const [username, setUsername] = useState<string>("");
   const [gameMode, setGameMode] = useState<GameMode>(null);
+  const [shooterSettings, setShooterSettings] = useState(DEFAULT_SHOOTER_SETTINGS);
   const [roomCode, setRoomCode] = useState<string>("");
   const [timedMinutes, setTimedMinutes] = useState<number>(0);
   const [isInGame, setIsInGame] = useState(false);
@@ -822,7 +824,7 @@ const Index = () => {
       {/* Shooter1 — in-development 3D wave shooter (beta testers) */}
       {gameMode === "shooter1" && (
         <GameModeErrorBoundary modeName={gameMode} onBackToMenu={handleBackToMenu}>
-          <Shooter1Mode username={username} onBack={handleBackToMenu} />
+          <Shooter1Integration username={username} userId={user?.id || ""} isAdmin={isAdmin} isOwner={isOwner} touchMode={touchscreenMode} onBack={handleBackToMenu} settings={shooterSettings} onSettingsChange={setShooterSettings} />
         </GameModeErrorBoundary>
       )}
 
@@ -857,7 +859,9 @@ const Index = () => {
       <AnimeEventRuntime />
       <AdminPanel open={showAdminPanel} onClose={() => setShowAdminPanel(false)} />
       <OwnerPanel
-        open={showOwnerPanel}
+        open={showOwnerPanel && isOwner}
+        shooterSettings={shooterSettings}
+        onShooterSettingsChange={setShooterSettings}
         onClose={() => setShowOwnerPanel(false)}
         onSetGameMode={(mode: GameMode) => { setShowOwnerPanel(false); setGameMode(mode); }}
         onJoinPlayer={(mode: GameMode, code: string) => {
