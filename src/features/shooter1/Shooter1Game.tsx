@@ -1850,7 +1850,5 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
       <ControlsPanel isOpen={controlsPanelOpen} onClose={() => setControlsPanelOpen(false)} />
 
     </div>
-      )}
-    </div>
   );
 };
