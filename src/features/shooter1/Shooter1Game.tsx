@@ -3,18 +3,13 @@ import { Sky } from "@react-three/drei";
 import { Suspense, useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { Scene } from "./game/Scene";
-import { AdminPanel } from "./AdminPanel";
 import { HUD } from "./game/HUD";
 import { Player } from "./game/Player";
 import { PlayerModel } from "./game/PlayerModel";
-import { MultiplayerPlayer } from "./game/MultiplayerPlayer";
 import { Movement } from "./game/Movement";
 import { Shop } from "./game/Shop";
 import { AbilityShop, Ability, ABILITIES } from "./game/AbilityShop";
 import { Chat } from "./game/Chat";
-import { JardChat } from "./game/JardChat";
-import { AdminAbuse3D } from "./game/AdminAbuse3D";
-import { AdminEventsVisual, AdminEventType } from "./game/AdminEvents";
 import { HazardZoneVisual, HazardZone } from "./game/HazardZoneVisual";
 import { PauseMenu } from "./game/PauseMenu";
 import { GunPickupManager, GunDefinition } from "./game/GunPickups";
@@ -25,18 +20,17 @@ import { ControlsPanel } from "./game/ControlsPanel";
 import { ScopeOverlay } from "./game/ScopeOverlay";
 import { HitMarker } from "./game/HitMarker";
 import { DamageNumberOverlay } from "./game/DamageNumber";
-import { SessionPlayer } from "@/hooks/useMultiplayerSession";
-import type { CustomSkinColors } from "./CustomSkinCreator";
+import type { CustomSkinColors } from "./types";
 import { Inventory } from "./game/Inventory";
-import { useInventory } from "@/hooks/useInventory";
 
 import { ThirdPersonCamera } from "./game/ThirdPersonCamera";
 import { RightClickLookControls } from "./game/RightClickLookControls";
 import * as THREE from "three";
-import { playShootSound, playReloadSound, playEmptyClickSound, startAmbientSound, stopAmbientSound } from "@/utils/sounds";
-import { Bot, AlertTriangle, Shield } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { playShootSound, playReloadSound, playEmptyClickSound, startAmbientSound, stopAmbientSound } from "./utils/sounds";
+import { AlertTriangle } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
+import { advanceQuest, getInventory, getSkinColors, getWalletCoins } from "./localStore";
 
 // Component to handle camera zoom when scoped
 const ZoomCamera = ({ isZoomed, weaponType }: { isZoomed: boolean; weaponType: string }) => {
@@ -103,156 +97,6 @@ interface GameProps {
   touchMode?: boolean;
 }
 
-const AdminAbuseMusic = ({ isActive }: { isActive: boolean }) => {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  // Use a techno/electronic track
-  const technoTrackUrl = "https://cdn.pixabay.com/download/audio/2022/03/15/audio_8cb749d484.mp3";
-
-  useEffect(() => {
-    if (!isActive) {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.currentTime = 0;
-      }
-      return;
-    }
-
-    if (!audioRef.current) {
-      audioRef.current = new Audio();
-      audioRef.current.src = technoTrackUrl;
-      audioRef.current.loop = true;
-      audioRef.current.volume = 0.5;
-    }
-
-    audioRef.current.play().catch((e) => {
-      console.warn('[admin_abuse] audio play blocked until user gesture', e);
-    });
-
-    return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.currentTime = 0;
-      }
-    };
-  }, [isActive]);
-
-  return null;
-};
-
-const BroadcastOverlay = ({
-  text,
-  expiresAt,
-}: {
-  text: string | null;
-  expiresAt: string | null;
-}) => {
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    if (!text || !expiresAt) {
-      setVisible(false);
-      return;
-    }
-
-    const exp = new Date(expiresAt).getTime();
-    const now = Date.now();
-    if (exp <= now) {
-      setVisible(false);
-      return;
-    }
-
-    setVisible(true);
-    const t = window.setTimeout(() => setVisible(false), exp - now);
-    return () => window.clearTimeout(t);
-  }, [text, expiresAt]);
-
-  if (!visible || !text) return null;
-
-  return (
-    <div
-      className="fixed top-6 left-1/2 -translate-x-1/2 pointer-events-none animate-fade-in"
-      style={{ zIndex: 99999 }}
-    >
-      <div className="max-w-[90vw] rounded-xl border bg-background/85 backdrop-blur-md shadow-lg px-8 py-5">
-        <p className="text-center text-3xl md:text-4xl font-black tracking-wide text-foreground">
-          {text}
-        </p>
-      </div>
-    </div>
-  );
-};
-
-// Component to sync player position to database for multiplayer (runs inside Canvas)
-const MultiplayerPositionSync = ({
-  controlsRef,
-  sessionId,
-  userId,
-  isShooting,
-  isMoving,
-  currentWeapon,
-  health,
-  selectedSkin
-}: {
-  controlsRef: React.RefObject<any>;
-  sessionId: string;
-  userId: string;
-  isShooting: boolean;
-  isMoving: boolean;
-  currentWeapon: string;
-  selectedSkin: string;
-  health: number;
-}) => {
-  const lastUpdateRef = useRef<number>(0);
-  const lastPosRef = useRef({ x: 0, y: 0, z: 0, ry: 0 });
-  
-  useFrame(() => {
-    if (!controlsRef.current) return;
-    
-    const camera = controlsRef.current.getObject();
-    if (!camera) return;
-    
-    const now = Date.now();
-    const pos = camera.position;
-    const rotY = camera.rotation.y;
-    
-    // Only update at 10Hz max, or on significant movement
-    const dx = Math.abs(pos.x - lastPosRef.current.x);
-    const dy = Math.abs(pos.y - lastPosRef.current.y);
-    const dz = Math.abs(pos.z - lastPosRef.current.z);
-    const dr = Math.abs(rotY - lastPosRef.current.ry);
-    
-    const significantMove = dx > 0.05 || dy > 0.05 || dz > 0.05 || dr > 0.05;
-    
-    if (now - lastUpdateRef.current < 100 && !significantMove && !isShooting) {
-      return;
-    }
-    
-    lastUpdateRef.current = now;
-    lastPosRef.current = { x: pos.x, y: pos.y, z: pos.z, ry: rotY };
-    
-    // Update position in database
-    supabase
-      .from('session_players')
-      .update({
-        position_x: pos.x,
-        position_y: pos.y,
-        position_z: pos.z,
-        rotation_y: rotY,
-        is_shooting: isShooting,
-        is_moving: isMoving,
-        current_weapon: currentWeapon,
-        health: health,
-        selected_skin: selectedSkin,
-        last_updated: new Date().toISOString(),
-      })
-      .eq('session_id', sessionId)
-      .eq('user_id', userId)
-      .then(() => {}); // Fire and forget
-  });
-  
-  return null;
-};
-
 // Component to check if player is in any hazard zone (runs inside Canvas)
 const HazardZoneChecker = ({ 
   controlsRef, 
@@ -309,7 +153,7 @@ const HazardZoneChecker = ({
 };
 
 export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = false, username = 'Player', onBackToMenu, isFullAdmin = false, playerLevel = 'player', multiplayerSession = null, multiplayerGameMode = null, userId = '', profileCoins = 0, onSaveCoins, onGunPickup, currentSkin = 'gray', loadoutWeapons, initialAmmo, touchMode = false }: GameProps) => {
-  const isSpectator = mode === 'spectator' || multiplayerGameMode === 'chat';
+  const isSpectator = mode === 'spectator';
   const isHazardMode = mode === 'hazard';
   const [locked, setLocked] = useState(false);
   const [allUnlocked, setAllUnlocked] = useState(initialUnlocked);
@@ -333,10 +177,8 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   const [flyMode, setFlyMode] = useState(false);
   const [chatFocused, setChatFocused] = useState(false);
   const [cursorMode, setCursorMode] = useState(false);
-  const [jardOpen, setJardOpen] = useState(false);
   const [pauseMenuOpen, setPauseMenuOpen] = useState(false);
   const [controlsPanelOpen, setControlsPanelOpen] = useState(false);
-  const [adminPanelOpen, setAdminPanelOpen] = useState(false); // In-game admin panel
   const [inventoryOpen, setInventoryOpen] = useState(false); // Toggle with ` or ~
   const [aimbotActive, setAimbotActive] = useState(false); // Owner aimbot - toggle with F9
   const [autopilotActive, setAutopilotActive] = useState(false); // Owner AI autopilot
@@ -347,9 +189,8 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   const [ownedAbilities, setOwnedAbilities] = useState<string[]>([]); // Owned ability IDs
   const [selectedAbilitySlot, setSelectedAbilitySlot] = useState(1); // Currently selected slot
   
-  // Use inventory hook to fetch abilities from database
-  const inventoryItems = useInventory(userId);
-  
+  const inventoryItems = { items: getInventory() };
+
   // Zoom/Scope State
   const [isZoomed, setIsZoomed] = useState(false);
   const [shootingCooldown, setShootingCooldown] = useState(0); // Cooldown in seconds (for HUD display)
@@ -395,59 +236,9 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   // Custom skin colors (local user only)
   const [customSkinColors, setCustomSkinColors] = useState<CustomSkinColors | null>(null);
 
-  // Public skin colors (DB-backed skins use UUID ids; we fetch colors by id)
-  const [publicSkinColors, setPublicSkinColors] = useState<CustomSkinColors | null>(null);
+  const publicSkinColors = null;
+  useEffect(() => { setCustomSkinColors(getSkinColors()); }, []);
 
-  useEffect(() => {
-    if (!userId) return;
-    const fetchCustomSkin = async () => {
-      const { data } = await supabase
-        .from('player_inventory')
-        .select('item_name')
-        .eq('user_id', userId)
-        .eq('item_id', 'skin_custom')
-        .maybeSingle();
-
-      if (!data?.item_name) return;
-      try {
-        setCustomSkinColors(JSON.parse(data.item_name) as CustomSkinColors);
-      } catch {
-        // ignore parse errors
-      }
-    };
-    fetchCustomSkin();
-  }, [userId]);
-
-  // If currentSkin is a UUID, treat it as a released public skin and fetch its colors.
-  // This lets third-person render your equipped public skins.
-  useEffect(() => {
-    let cancelled = false;
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(currentSkin);
-    if (!isUuid) {
-      setPublicSkinColors(null);
-      return;
-    }
-
-    supabase
-      .from('public_skins')
-      .select('colors')
-      .eq('id', currentSkin)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (cancelled) return;
-        const colors = data?.colors;
-        if (typeof colors === 'object' && colors !== null && !Array.isArray(colors)) {
-          setPublicSkinColors(colors as unknown as CustomSkinColors);
-        } else {
-          setPublicSkinColors(null);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [currentSkin]);
-  
   // Weapon Inventory State - guns collected go to menu inventory
   const [inventoryGuns, setInventoryGuns] = useState<GunDefinition[]>([]);
   const [gunCollected, setGunCollected] = useState(false);
@@ -487,72 +278,6 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   // Third-person camera refs
   const thirdPersonPlayerPosRef = useRef(new THREE.Vector3(0, 0, 0));
   const thirdPersonPlayerRotRef = useRef(0);
-
-  // Multiplayer - other players in the session
-  
-  // If we have a multiplayer session passed in, sync with it
-  const [multiplayerOtherPlayers, setMultiplayerOtherPlayers] = useState<SessionPlayer[]>([]);
-  
-  // Subscribe to session players when in multiplayer
-  useEffect(() => {
-    if (!multiplayerSession?.id) return;
-    
-    const fetchPlayers = async () => {
-      const { data } = await supabase
-        .from('session_players')
-        .select('*')
-        .eq('session_id', multiplayerSession.id);
-      
-      if (data) {
-        // Filter out self
-        const others = data.filter(p => p.user_id !== userId);
-        setMultiplayerOtherPlayers(others as SessionPlayer[]);
-      }
-    };
-    
-    fetchPlayers();
-    
-    // Poll for player updates
-    const pollInterval = setInterval(fetchPlayers, 100); // 10Hz for smooth updates
-    
-    // Subscribe to realtime updates
-    const channel = supabase
-      .channel(`game-players-${multiplayerSession.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'session_players',
-          filter: `session_id=eq.${multiplayerSession.id}`,
-        },
-        (payload) => {
-          if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
-            const player = payload.new as SessionPlayer;
-            if (player.user_id !== userId) {
-              setMultiplayerOtherPlayers(prev => {
-                const existing = prev.findIndex(p => p.id === player.id);
-                if (existing >= 0) {
-                  const updated = [...prev];
-                  updated[existing] = player;
-                  return updated;
-                }
-                return [...prev, player];
-              });
-            }
-          } else if (payload.eventType === 'DELETE') {
-            const deleted = payload.old as SessionPlayer;
-            setMultiplayerOtherPlayers(prev => prev.filter(p => p.id !== deleted.id));
-          }
-        }
-      )
-      .subscribe();
-    
-    return () => {
-      clearInterval(pollInterval);
-      supabase.removeChannel(channel);
-    };
-  }, [multiplayerSession?.id, userId]);
 
   // Server time stopwatch
   const [serverTime, setServerTime] = useState(0);
@@ -684,33 +409,9 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
           if (userId && newTime - lastSurviveUpdateRef.current >= 5) {
             lastSurviveUpdateRef.current = newTime;
             
-            // Update survive_time quests
-            supabase
-              .from('quests')
-              .select('id, objective_current, objective_target, status')
-              .eq('user_id', userId)
-              .eq('objective_type', 'survive_time')
-              .eq('status', 'active')
-              .then(({ data: quests }) => {
-                if (quests && quests.length > 0) {
-                  for (const quest of quests) {
-                    const newProgress = quest.objective_current + 5;
-                    const isComplete = newProgress >= quest.objective_target;
-                    
-                    supabase
-                      .from('quests')
-                      .update({
-                        objective_current: newProgress,
-                        status: isComplete ? 'completed' : 'active',
-                        completed_at: isComplete ? new Date().toISOString() : null
-                      })
-                      .eq('id', quest.id)
-                      .then(() => {});
-                  }
-                }
-              });
+            advanceQuest('survive_time', 5);
           }
-          
+
           return newTime;
         });
       }, 1000);
@@ -777,20 +478,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
     };
   }, [playerLevel, isFullAdmin]);
 
-  useEffect(() => {
-    if (!userId) return;
-    const fetchCoins = async () => {
-      const { data } = await supabase
-        .from('profiles')
-        .select('coins')
-        .eq('user_id', userId)
-        .maybeSingle();
-      if (data) {
-        setPermanentCoins(data.coins || 0);
-      }
-    };
-    fetchCoins();
-  }, [userId]);
+  useEffect(() => { setPermanentCoins(getWalletCoins()); }, []);
 
   // Format time as MM:SS
   const formatTime = (seconds: number) => {
@@ -854,121 +542,6 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
     return () => clearInterval(damageInterval);
   }, [isHazardMode, hazardEventActive, inHazardZone, currentHazardType]);
   
-  // Admin Events (broadcast + abuse + map events) - source of truth for everyone
-  const [adminEvents, setAdminEvents] = useState<{
-    abuseActive: boolean;
-    broadcastText: string | null;
-    broadcastExpiresAt: string | null;
-    activeMapEvents: AdminEventType[];
-    lastSyncAt: number;
-    lastSource: 'init' | 'fetch' | 'realtime';
-    channelStatus: string;
-    lastError: string | null;
-  }>({
-    abuseActive: false,
-    broadcastText: null,
-    broadcastExpiresAt: null,
-    activeMapEvents: [],
-    lastSyncAt: 0,
-    lastSource: 'init',
-    channelStatus: 'idle',
-    lastError: null,
-  });
-
-  useEffect(() => {
-    let pollInterval: number | null = null;
-
-    const applyRow = (row: any | null, source: 'fetch' | 'realtime') => {
-      console.log('[admin_events] apply', source, row);
-
-      setAdminEvents((prev) => {
-        const next = {
-          abuseActive: !!row?.abuse_active,
-          broadcastText: row?.broadcast_text ?? null,
-          broadcastExpiresAt: row?.broadcast_expires_at ?? null,
-          activeMapEvents: (row?.active_events ?? []) as AdminEventType[],
-          lastSyncAt: Date.now(),
-          lastSource: source,
-          channelStatus: prev.channelStatus,
-          lastError: null,
-        };
-
-        // Avoid useless re-renders
-        if (
-          prev.abuseActive === next.abuseActive &&
-          prev.broadcastText === next.broadcastText &&
-          prev.broadcastExpiresAt === next.broadcastExpiresAt &&
-          JSON.stringify(prev.activeMapEvents) === JSON.stringify(next.activeMapEvents)
-        ) {
-          return { ...prev, lastSyncAt: next.lastSyncAt, lastSource: next.lastSource, lastError: null };
-        }
-        return next;
-      });
-    };
-
-    const fetchState = async (reason: string) => {
-      const { data, error } = await supabase
-        .from('admin_events')
-        .select('abuse_active, broadcast_text, broadcast_expires_at, active_events')
-        .eq('id', 'singleton')
-        .maybeSingle();
-
-      if (error) {
-        console.error('[admin_events] fetch error', reason, error);
-        setAdminEvents((prev) => ({
-          ...prev,
-          lastError: `${reason}: ${error.message}`,
-        }));
-        return;
-      }
-
-      applyRow(data, 'fetch');
-    };
-
-    fetchState('init');
-
-    // Fallback polling - reduced frequency to prevent lag
-    pollInterval = window.setInterval(() => fetchState('poll'), 8000);
-
-    const onFocus = () => fetchState('focus');
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') fetchState('visible');
-    };
-
-    window.addEventListener('focus', onFocus);
-    document.addEventListener('visibilitychange', onVisibility);
-
-    const channel = supabase
-      .channel('admin-events-game')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'admin_events',
-          filter: 'id=eq.singleton',
-        },
-        (payload) => {
-          const row = (payload.new ?? null) as any;
-          applyRow(row, 'realtime');
-        }
-      )
-      .subscribe((status) => {
-        console.log('[admin_events] realtime status', status);
-        setAdminEvents((prev) => ({ ...prev, channelStatus: status }));
-      });
-
-    return () => {
-      if (pollInterval) window.clearInterval(pollInterval);
-      window.removeEventListener('focus', onFocus);
-      document.removeEventListener('visibilitychange', onVisibility);
-      supabase.removeChannel(channel);
-    };
-  }, []);
-
-  const isAdminAbuseActive = adminEvents.abuseActive;
-  const activeMapEvents = adminEvents.activeMapEvents;
-
   // Get current ammo based on weapon
   const currentAmmo = currentWeapon === 'rifle' ? rifleAmmo : currentWeapon === 'pistol' ? pistolAmmo : ak47Ammo;
   const maxAmmo = currentWeapon === 'rifle' ? 12 : currentWeapon === 'pistol' ? 20 : 50;
@@ -1208,39 +781,9 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
     }
   }, [currentWeapon]);
 
-  // Update quest progress in the database
-  const updateQuestProgress = useCallback(async (type: 'kills' | 'collect_coins' | 'damage', amount: number) => {
-    if (!userId) return;
-    
-    try {
-      // Fetch active quests of this type
-      const { data: quests } = await supabase
-        .from('quests')
-        .select('id, objective_current, objective_target, status')
-        .eq('user_id', userId)
-        .eq('objective_type', type)
-        .eq('status', 'active');
-      
-      if (!quests || quests.length === 0) return;
-      
-      // Update each matching quest
-      for (const quest of quests) {
-        const newProgress = quest.objective_current + amount;
-        const isComplete = newProgress >= quest.objective_target;
-        
-        await supabase
-          .from('quests')
-          .update({
-            objective_current: newProgress,
-            status: isComplete ? 'completed' : 'active',
-            completed_at: isComplete ? new Date().toISOString() : null
-          })
-          .eq('id', quest.id);
-      }
-    } catch (error) {
-      console.error('Failed to update quest progress:', error);
-    }
-  }, [userId]);
+  const updateQuestProgress = useCallback((type: 'kills' | 'collect_coins' | 'damage', amount: number) => {
+    advanceQuest(type, amount);
+  }, []);
 
   const handleHit = () => {
     const coinAmount = doubleCoinActive ? 20 : 10;
@@ -1339,49 +882,6 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
       });
     }
   }, [coins, ownedAbilities]);
-
-  // Handle PVP damage to other players
-  const handlePVPHit = useCallback(async (targetUserId: string, damage: number) => {
-    if (!multiplayerSession?.id) return;
-    
-    // Find the target player and reduce their health
-    const targetPlayer = multiplayerOtherPlayers.find(p => p.user_id === targetUserId);
-    if (!targetPlayer) return;
-    
-    const newHealth = Math.max(0, targetPlayer.health - damage);
-    
-    // Update in database
-    await supabase
-      .from('session_players')
-      .update({ health: newHealth })
-      .eq('session_id', multiplayerSession.id)
-      .eq('user_id', targetUserId);
-    
-    // Show hit feedback
-    setShowHitMarker(true);
-    toast({ 
-      title: `Hit ${targetPlayer.username}!`, 
-      description: `Dealt ${damage} damage` 
-    });
-    
-    if (newHealth <= 0) {
-      toast({ 
-        title: `Eliminated ${targetPlayer.username}!`, 
-        description: `+50 coins` 
-      });
-      setCoins(prev => prev + 50);
-      setCoinsEarnedThisSession(prev => prev + 50);
-    }
-  }, [multiplayerSession?.id, multiplayerOtherPlayers]);
-
-  // Convert other players to position array for bullet collision
-  const otherPlayerPositions = useMemo(() => {
-    return multiplayerOtherPlayers.map(p => ({
-      id: p.id,
-      userId: p.user_id,
-      position: new THREE.Vector3(p.position_x, p.position_y, p.position_z)
-    }));
-  }, [multiplayerOtherPlayers]);
 
   const handleToggleUnlock = () => {
     setAllUnlocked(prev => {
@@ -1806,7 +1306,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   return (
     <div className="relative w-full h-screen overflow-hidden bg-background" style={{ touchAction: touchMode ? 'none' : 'auto' }}>
 
-      {!locked && (
+      {!locked && !pauseMenuOpen && !shopOpen && (
         <div 
           className="absolute inset-0 z-10 flex items-center justify-center bg-background/95 cursor-pointer"
           onClick={() => {
@@ -1851,6 +1351,8 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
         </div>
       )}
 
+      <Button variant="outline" className="absolute top-4 left-4 z-40" data-shop-button onClick={() => { controlsRef.current?.unlock(); onBackToMenu?.(); }}>Back to Menu</Button>
+
       <Canvas camera={{ fov: 75, position: [0, 1.6, 0] }} shadows={!touchMode} dpr={touchMode ? [0.5, 1] : [1, 2]}>
         <Suspense fallback={null}>
           <Sky sunPosition={[100, 20, 100]} turbidity={touchMode ? 4 : 8} rayleigh={0.5} />
@@ -1886,7 +1388,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
             onPlayerHit={handlePlayerHit} 
             controlsRef={controlsRef}
             playerShootTrigger={playerShootTrigger}
-            spectatorMode={isSpectator || !gameStarted}
+            spectatorMode={isSpectator || !gameStarted || !locked || pauseMenuOpen || shopOpen}
             onWeaponPickup={handleWeaponPickup}
             weaponCollected={weaponCollected}
             currentWeapon={currentWeapon}
@@ -1899,9 +1401,6 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
             spawnedEnemyCount={spawnedEnemyCount}
             canvasSize={{ width: window.innerWidth, height: window.innerHeight }}
             onDamageDealt={handleDamageDealt}
-            isPVPMode={multiplayerGameMode === 'pvp'}
-            otherPlayerPositions={otherPlayerPositions}
-            onPVPHit={handlePVPHit}
             externalEnemyPositionsRef={aimbotEnemyPosRef}
             externalEnemyHealthsRef={aimbotEnemyHealthsRef}
           />
@@ -2002,12 +1501,12 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
             speedBoostActive={speedBoostActive}
             playerPositionRef={thirdPersonPlayerPosRef}
             playerRotationRef={thirdPersonPlayerRotRef}
-            movementLocked={false}
+            movementLocked={!locked || pauseMenuOpen || shopOpen}
           />
           
           <RightClickLookControls
             ref={controlsRef}
-            enabled={true}
+            enabled={!pauseMenuOpen && !shopOpen}
             onLock={() => {
               setLocked(true);
               setGameStarted(true);
@@ -2021,37 +1520,12 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
             freeLookMode={freeLookMode}
           />
           
-          {/* 3D Admin Abuse Lasers */}
-          <AdminAbuse3D isActive={isAdminAbuseActive} />
-          
-          {/* Admin Map Events */}
-          <AdminEventsVisual activeEvents={activeMapEvents} />
-          
           {/* Single Gun Pickup on the ground */}
           <GunPickupManager 
             onPickup={handleGunPickup}
             collected={gunCollected}
           />
           
-          {/* Multiplayer - Render other players */}
-          {multiplayerSession && multiplayerOtherPlayers.map(player => (
-            <MultiplayerPlayer key={player.id} player={player} />
-          ))}
-          
-          {/* Multiplayer - Sync own position */}
-          {multiplayerSession && (
-            <MultiplayerPositionSync
-              controlsRef={controlsRef}
-              sessionId={multiplayerSession.id}
-              userId={userId}
-              isShooting={shooting}
-              isMoving={moveForward.current || moveBackward.current || moveLeft.current || moveRight.current}
-              currentWeapon={currentWeapon}
-              health={playerHealth}
-              selectedSkin={currentSkin}
-            />
-          )}
-
           {/* Hazard Zones - show in hazard mode OR during hazard event */}
           {(isHazardMode || hazardEventActive) && hazardZones.map(zone => (
             <HazardZoneVisual key={zone.id} zone={zone} />
@@ -2347,29 +1821,9 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
         />
       )}
 
-      {/* JARD AI Button */}
-      {locked && (
-        <button
-          data-shop-button
-          onClick={() => setJardOpen(!jardOpen)}
-          className={`fixed bottom-4 right-4 z-20 px-4 py-3 rounded-lg backdrop-blur-sm flex items-center gap-2 transition-colors ${
-            isFullAdmin 
-              ? 'bg-red-500/80 hover:bg-red-500 text-white border border-red-400' 
-              : 'bg-primary/80 hover:bg-primary text-primary-foreground'
-          }`}
-        >
-          <Bot className="w-5 h-5" />
-          <span className="font-bold">{isFullAdmin ? 'ADMIN_JARD' : 'JARD'}</span>
-        </button>
-      )}
-
-      {/* JARD Chat Modal */}
-      <JardChat isOpen={jardOpen} onClose={() => setJardOpen(false)} isFullAdmin={isFullAdmin} />
-      
       {/* Pause Menu */}
       {pauseMenuOpen && (
         <PauseMenu
-          userId={userId}
           coins={permanentCoins}
           onResume={() => {
             setPauseMenuOpen(false);
@@ -2392,42 +1846,10 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
         />
       )}
       
-      {/* Admin Abuse Music */}
-      <AdminAbuseMusic isActive={isAdminAbuseActive} />
-
-      {/* Broadcast Display */}
-      <BroadcastOverlay text={adminEvents.broadcastText} expiresAt={adminEvents.broadcastExpiresAt} />
-      
       {/* Controls Panel */}
       <ControlsPanel isOpen={controlsPanelOpen} onClose={() => setControlsPanelOpen(false)} />
 
-      {/* In-game Admin Panel button - Owner only */}
-      {(playerLevel === 'owner' || isFullAdmin) && !adminPanelOpen && (
-        <button
-          onClick={() => {
-            setAdminPanelOpen(true);
-            if (controlsRef.current) controlsRef.current.unlock();
-          }}
-          className="fixed top-4 left-4 z-30 px-3 py-2 rounded-lg bg-amber-600/90 hover:bg-amber-500 text-white text-sm font-bold flex items-center gap-2 border border-amber-400 transition-colors"
-        >
-          <Shield className="w-4 h-4" />
-          Admin
-        </button>
-      )}
-
-      {/* In-game Admin Panel Overlay */}
-      {adminPanelOpen && (
-        <div className="fixed inset-0 z-50">
-          <AdminPanel
-            onClose={() => {
-              setAdminPanelOpen(false);
-              if (controlsRef.current && !pauseMenuOpen) controlsRef.current.lock();
-            }}
-            isOwner={playerLevel === 'owner' || isFullAdmin}
-            isAdmin={playerLevel === 'admin' || playerLevel === 'admin_level_1'}
-            userId={userId}
-          />
-        </div>
+    </div>
       )}
     </div>
   );
