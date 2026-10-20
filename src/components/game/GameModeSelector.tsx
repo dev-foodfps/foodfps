@@ -36,6 +36,7 @@ interface ModeCard {
 }
 
 const ALL_MODES: ModeCard[] = [
+  { mode: "shooter1", title: "Shooter1", description: "Solo 3D, Hazard, Spectator", difficulty: "Medium", estMinutes: "5-20m", colorClass: "group-hover:bg-primary", icon: Crosshair },
   { mode: "solo", title: "Solo", description: "Endless waves", difficulty: "Easy", estMinutes: "8-20m", colorClass: "group-hover:bg-primary", icon: User, disabledBy: "solo" },
   { mode: "boss", title: "Boss", description: "Fight bosses", difficulty: "Hard", estMinutes: "10-15m", colorClass: "group-hover:bg-destructive", icon: Skull, disabledBy: "boss" },
   { mode: "ranked", title: "Ranked", description: "7 waves, ranks", difficulty: "Hard", estMinutes: "6-10m", colorClass: "group-hover:bg-primary", icon: Swords },

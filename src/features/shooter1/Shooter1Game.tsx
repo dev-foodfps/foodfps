@@ -74,6 +74,7 @@ const ZoomCamera = ({ isZoomed, weaponType }: { isZoomed: boolean; weaponType: s
 };
 
 interface GameProps {
+  managementSettings?: { unlockWeapons: boolean; fly: boolean; extraEnemies: number };
   mode: 'solo' | 'spectator' | 'hazard';
   isAdmin?: boolean;
   allUnlocked?: boolean;
@@ -152,7 +153,7 @@ const HazardZoneChecker = ({
   return null;
 };
 
-export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = false, username = 'Player', onBackToMenu, isFullAdmin = false, playerLevel = 'player', multiplayerSession = null, multiplayerGameMode = null, userId = '', profileCoins = 0, onSaveCoins, onGunPickup, currentSkin = 'gray', loadoutWeapons, initialAmmo, touchMode = false }: GameProps) => {
+export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = false, username = 'Player', onBackToMenu, isFullAdmin = false, playerLevel = 'player', multiplayerSession = null, multiplayerGameMode = null, userId = '', profileCoins = 0, onSaveCoins, onGunPickup, currentSkin = 'gray', loadoutWeapons, initialAmmo, touchMode = false, managementSettings }: GameProps) => {
   const isSpectator = mode === 'spectator';
   const isHazardMode = mode === 'hazard';
   const [locked, setLocked] = useState(false);
@@ -168,10 +169,10 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   const [dashCooldown, setDashCooldown] = useState(0);
   const [playerHealth, setPlayerHealth] = useState(100);
   const [playerShootTrigger, setPlayerShootTrigger] = useState(0);
-  const [weaponCollected, setWeaponCollected] = useState(initialUnlocked);
+  const [weaponCollected, setWeaponCollected] = useState(initialUnlocked || Boolean(loadoutWeapons?.pistol));
   const [currentWeapon, setCurrentWeapon] = useState<'rifle' | 'pistol' | 'ak47'>('rifle');
   const [shopOpen, setShopOpen] = useState(false);
-  const [hasAK47, setHasAK47] = useState(initialUnlocked);
+  const [hasAK47, setHasAK47] = useState(initialUnlocked || Boolean(loadoutWeapons?.ak47));
   const [minionCount, setMinionCount] = useState(0);
   const [gameStarted, setGameStarted] = useState(false);
   const [flyMode, setFlyMode] = useState(false);
@@ -271,6 +272,15 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   // Enemy spawn state (for /spawn command)
   const [spawnedEnemyCount, setSpawnedEnemyCount] = useState(0);
   
+  useEffect(() => {
+    if (!isAdmin || !managementSettings) return;
+    setFlyMode(managementSettings.fly);
+    setSpawnedEnemyCount(managementSettings.extraEnemies);
+    setAllUnlocked(managementSettings.unlockWeapons);
+    setWeaponCollected(managementSettings.unlockWeapons || Boolean(loadoutWeapons?.pistol));
+    setHasAK47(managementSettings.unlockWeapons || Boolean(loadoutWeapons?.ak47));
+  }, [isAdmin, managementSettings, loadoutWeapons]);
+
   // Aimbot refs for enemy tracking
   const aimbotEnemyPosRef = useRef<[number, number, number][]>([]);
   const aimbotEnemyHealthsRef = useRef<number[]>([]);
@@ -544,7 +554,8 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   
   // Get current ammo based on weapon
   const currentAmmo = currentWeapon === 'rifle' ? rifleAmmo : currentWeapon === 'pistol' ? pistolAmmo : ak47Ammo;
-  const maxAmmo = currentWeapon === 'rifle' ? 12 : currentWeapon === 'pistol' ? 20 : 50;
+  const magazineFor = (slot: "rifle" | "pistol" | "ak47") => loadoutWeapons?.[slot]?.ammoCapacity ?? (slot === "rifle" ? 12 : slot === "pistol" ? 20 : 50);
+  const maxAmmo = loadoutWeapons?.[currentWeapon]?.ammoCapacity ?? (currentWeapon === 'rifle' ? 12 : currentWeapon === 'pistol' ? 20 : 50);
   const controlsRef = useRef<any>(null);
   const cursorModeRef = useRef(false); // Track cursor mode to prevent full unlock
   
@@ -693,9 +704,9 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
             } else {
               setIsReloading(false);
               setReloadProgress(0);
-              if (currentWeapon === 'rifle') setRifleAmmo(12);
-              else if (currentWeapon === 'pistol') setPistolAmmo(20);
-              else setAk47Ammo(50);
+              if (currentWeapon === 'rifle') setRifleAmmo(magazineFor('rifle'));
+              else if (currentWeapon === 'pistol') setPistolAmmo(magazineFor('pistol'));
+              else setAk47Ammo(magazineFor('ak47'));
             }
           };
           reloadTimeoutRef.current = setTimeout(updateReloadProgress, 50);
@@ -749,11 +760,11 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
         setIsReloading(false);
         setReloadProgress(0);
         if (currentWeapon === 'rifle') {
-          setRifleAmmo(12);
+          setRifleAmmo(magazineFor('rifle'));
         } else if (currentWeapon === 'pistol') {
-          setPistolAmmo(20);
+          setPistolAmmo(magazineFor('pistol'));
         } else {
-          setAk47Ammo(50);
+          setAk47Ammo(magazineFor('ak47'));
         }
       }
     };
@@ -841,7 +852,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   const handleWeaponPickup = () => {
     if (!weaponCollected) {
       setWeaponCollected(true);
-      setPistolAmmo(20);
+      setPistolAmmo(magazineFor('pistol'));
     }
   };
 
@@ -867,7 +878,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
     if (coins >= 500 && !hasAK47) {
       setCoins(prev => prev - 500);
       setHasAK47(true);
-      setAk47Ammo(50);
+      setAk47Ammo(magazineFor('ak47'));
     }
   };
 
@@ -890,8 +901,8 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
         // Enable all unlocks
         setWeaponCollected(true);
         setHasAK47(true);
-        setPistolAmmo(20);
-        setAk47Ammo(50);
+        setPistolAmmo(magazineFor('pistol'));
+        setAk47Ammo(magazineFor('ak47'));
         setCoins(9999);
       } else {
         // Disable unlocks - reset to normal state
@@ -942,7 +953,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
       const now = performance.now();
       const timeSinceLastShot = now - lastShotTimeRef.current;
       // Use the weapon-specific fire rate instead of hardcoded value
-      const fireRateMs = (WEAPON_FIRE_RATES[currentWeapon] || 1.0) * 1000;
+      const fireRateMs = getFireRateSeconds() * 1000;
       if (timeSinceLastShot < fireRateMs) {
         return; // Still in cooldown - block click
       }
@@ -951,7 +962,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
       leftMousePressedRef.current = true;
       handleShootRef.current();
     }
-  }, [isReloading, currentWeapon]); // Include isReloading and currentWeapon in deps
+  }, [isReloading, currentWeapon, getFireRateSeconds]); // Include isReloading and currentWeapon in deps
 
   const handleMouseUp = useCallback((e: MouseEvent | React.MouseEvent) => {
     // Release left click so the next click can fire.
@@ -981,9 +992,9 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
       setTimeout(() => {
         setPlayerHealth(100);
         setDashCooldown(0);
-        setRifleAmmo(12);
-        if (weaponCollected) setPistolAmmo(20);
-        if (hasAK47) setAk47Ammo(50);
+        setRifleAmmo(magazineFor('rifle'));
+        if (weaponCollected) setPistolAmmo(magazineFor('pistol'));
+        if (hasAK47) setAk47Ammo(magazineFor('ak47'));
         setCurrentWeapon('rifle');
         setScore(0);
         // Keep coins on death
