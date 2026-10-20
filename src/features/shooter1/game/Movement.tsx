@@ -70,7 +70,7 @@ export const Movement = ({
   const colliders = useMemo(() => getEnvironmentColliders(), []);
   
   useFrame((state, delta) => {
-    if (!controlsRef.current) return;
+    if (!controlsRef.current || movementLocked) return;
     
     // NOTE: movementLocked is no longer used to freeze movement
     // Free look mode only locks cursor, not movement
