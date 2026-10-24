@@ -3066,6 +3066,10 @@ export type Database = {
         Args: { _objective_type: string; _value: number }
         Returns: number
       }
+      shooter1_can_use_gun: {
+        Args: { _gun_id: string; _user_id: string }
+        Returns: boolean
+      }
       try_claim_dragon: { Args: never; Returns: boolean }
       upgrade_pet: { Args: { _pet_id: string }; Returns: number }
     }
