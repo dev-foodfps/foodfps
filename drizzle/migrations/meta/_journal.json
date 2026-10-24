@@ -85,6 +85,13 @@
       "when": 1792874768341,
       "tag": "0011_ban_backfire_on_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1792874793424,
+      "tag": "0012_ban_backfire_silent_block",
+      "breakpoints": true
     }
   ]
 }
