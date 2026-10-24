@@ -24,6 +24,7 @@ import { AbuseSchedulePanel } from "./AbuseSchedulePanel";
 import { AntiCheatEditor } from "./AntiCheatEditor";
 import { AdminLiveView } from "./AdminLiveView";
 import { MacrosPanel } from "./MacrosPanel";
+import { LiveEventsPanel } from "./LiveEventsPanel";
 import { Shooter1StaffPanel } from "@/features/shooter1/Shooter1StaffPanel";
 import { DEFAULT_SHOOTER_SETTINGS, type ShooterSettings } from "@/features/shooter1/Shooter1Controls";
 
@@ -1186,6 +1187,7 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
           <TabsList className="mx-4 mt-2 flex-wrap h-auto gap-1">
+            <TabsTrigger value="liveevents" className="gap-1 text-xs"><Sparkles className="w-3 h-3" />Live Events</TabsTrigger>
             <TabsTrigger value="shooter1" className="gap-1 text-xs"><Crosshair className="w-3 h-3" />Shooter1</TabsTrigger>
             <TabsTrigger value="ads" className="gap-1 text-xs">
               <Megaphone className="w-3 h-3" /> Ads
@@ -1262,6 +1264,7 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
           </TabsList>
 
           <ScrollArea className="flex-1 p-4">
+            <TabsContent value="liveevents" className="mt-0"><LiveEventsPanel userId={userId} /></TabsContent>
             <TabsContent value="shooter1" className="mt-0"><Shooter1StaffPanel role="owner" userId={userId} username="" settings={shooterSettings} onSettingsChange={next => onShooterSettingsChange?.(next)} onLaunch={() => { onSetGameMode?.("shooter1"); onClose(); }} /></TabsContent>
             {/* Ads Tab */}
             <TabsContent value="ads" className="mt-0 space-y-4">
