@@ -1568,6 +1568,30 @@ export type Database = {
         }
         Relationships: []
       }
+      infinite_currency_backup: {
+        Row: {
+          coins: number
+          created_at: string
+          gems: number
+          gold: number
+          user_id: string
+        }
+        Insert: {
+          coins: number
+          created_at?: string
+          gems: number
+          gold: number
+          user_id: string
+        }
+        Update: {
+          coins?: number
+          created_at?: string
+          gems?: number
+          gold?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       ip_bans: {
         Row: {
           banned_at: string
@@ -3068,6 +3092,7 @@ export type Database = {
         Args: { _amount?: number; _objective_type: string }
         Returns: number
       }
+      infinite_currency_active: { Args: never; Returns: boolean }
       is_class_member: { Args: { _user_id: string }; Returns: boolean }
       is_owner: { Args: { _user_id: string }; Returns: boolean }
       is_shooter1_banned: { Args: { _user_id: string }; Returns: boolean }
@@ -3097,6 +3122,7 @@ export type Database = {
         Args: { _gun_id: string; _user_id: string }
         Returns: boolean
       }
+      sync_infinite_currency: { Args: never; Returns: boolean }
       try_claim_dragon: { Args: never; Returns: boolean }
       upgrade_pet: { Args: { _pet_id: string }; Returns: number }
     }
