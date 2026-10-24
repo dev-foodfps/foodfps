@@ -2560,7 +2560,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         const prev = debugPrevPosRef.current;
         const frameSpeed = prev && dt > 0 ? Math.hypot(player.x - prev.x, player.y - prev.y) / dt : 0;
         debugPrevPosRef.current = { x: player.x, y: player.y };
-        debugFpsRef.current = debugFpsRef.current * 0.9 + (dt > 0 ? 1 / dt : 0) * 0.1;
+        debugFpsRef.current = debugFpsRef.current * 0.9 + (rawDeltaMs > 0 ? 1000 / rawDeltaMs : 0) * 0.1;
         ctx.save();
         ctx.font = "bold 11px monospace";
         ctx.textAlign = "center";
@@ -2612,7 +2612,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         if (df.playerHealth) label(`HP ${Math.max(0, Math.round(player.hp))}/${player.maxHp ?? 100}`, player.x, player.y - player.r - 22, "#22c55e");
         // Text readout in the top-left of the screen
         const lines: string[] = [];
-        if (df.fps) lines.push(`FPS ${Math.round(debugFpsRef.current)} · ${(dt * 1000).toFixed(1)} ms`);
+        if (df.fps) lines.push(`FPS ${Math.round(debugFpsRef.current)} · ${rawDeltaMs.toFixed(1)} ms`);
         if (df.coords) lines.push(`X ${player.x.toFixed(1)}  Y ${player.y.toFixed(1)}  aim ${((player.angle * 180) / Math.PI).toFixed(0)}°`);
         if (df.speed) lines.push(`Speed ${Math.round(frameSpeed)} px/s (base ${Math.round(player.speed)})`);
         if (df.gunStats) {
