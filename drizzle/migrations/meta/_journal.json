@@ -36,6 +36,13 @@
       "when": 1792865599439,
       "tag": "0004_shooter1_can_use_gun",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792867514926,
+      "tag": "0005_shooter1_can_use_gun_anniversary",
+      "breakpoints": true
     }
   ]
 }

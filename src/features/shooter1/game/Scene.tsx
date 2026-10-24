@@ -297,7 +297,11 @@ export const Scene = ({
   }, [enemyHealths, allEnemyPositions]);
 
   // Shooting: cursor-raycast when not pointer-locked; camera direction when pointer-locked
+  const lastShootTriggerRef = useRef(playerShootTrigger);
   useEffect(() => {
+    // Fire exactly once per trigger change; other prop changes (cursor, canvas size) must not spawn bullets.
+    if (playerShootTrigger === lastShootTriggerRef.current) return;
+    lastShootTriggerRef.current = playerShootTrigger;
     if (playerShootTrigger <= 0 || !controlsRef.current) return;
 
     const camera = controlsRef.current.getObject();

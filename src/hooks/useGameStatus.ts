@@ -1,3 +1,4 @@
+import { anniversaryAbuseEvents } from "@/lib/anniversaryEvent";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -104,7 +105,7 @@ export const useGameStatus = (userId: string | null) => {
         isBanned,
         banInfo,
         activeBroadcast,
-        adminAbuseEvents: abuseEvents || [],
+        adminAbuseEvents: [...(abuseEvents || []), ...anniversaryAbuseEvents()],
       });
     } catch (error) {
       console.error("Error checking game status:", error);

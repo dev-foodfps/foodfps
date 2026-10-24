@@ -98,6 +98,7 @@ interface GameProps {
   initialAmmo?: { rifle: number; pistol: number; ak47: number };
   touchMode?: boolean;
   pvp?: PvpBridge;
+  godMode?: boolean;
 }
 
 export interface PvpBridge {
@@ -172,7 +173,7 @@ const HazardZoneChecker = ({
   return null;
 };
 
-export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = false, username = 'Player', onBackToMenu, isFullAdmin = false, playerLevel = 'player', multiplayerSession = null, multiplayerGameMode = null, userId = '', profileCoins = 0, onSaveCoins, onGunPickup, currentSkin = 'gray', loadoutWeapons, initialAmmo, touchMode = false, managementSettings, managementOpen = false, pvp }: GameProps) => {
+export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = false, username = 'Player', onBackToMenu, isFullAdmin = false, playerLevel = 'player', multiplayerSession = null, multiplayerGameMode = null, userId = '', profileCoins = 0, onSaveCoins, onGunPickup, currentSkin = 'gray', loadoutWeapons, initialAmmo, touchMode = false, managementSettings, managementOpen = false, pvp, godMode = false }: GameProps) => {
   const isSpectator = mode === 'spectator';
   const isHazardMode = mode === 'hazard';
   const [locked, setLocked] = useState(false);
@@ -548,7 +549,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
           instantDamage = 20;
           break;
       }
-      setPlayerHealth(prev => Math.max(0, prev - instantDamage));
+      setPlayerHealth(prev => godMode ? prev : Math.max(0, prev - instantDamage));
     }
 
     // Acid: 5 damage every 0.5 seconds
@@ -573,7 +574,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
     }
 
     const damageInterval = setInterval(() => {
-      setPlayerHealth(prev => Math.max(0, prev - damage));
+      setPlayerHealth(prev => godMode ? prev : Math.max(0, prev - damage));
     }, interval);
 
     return () => clearInterval(damageInterval);
@@ -842,7 +843,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
       const remaining = damage - absorbed;
       setShieldHealth(prev => prev - absorbed);
       if (remaining > 0) {
-        setPlayerHealth(prev => Math.max(0, prev - remaining));
+        setPlayerHealth(prev => godMode ? prev : Math.max(0, prev - remaining));
       }
       if (shieldHealth - absorbed <= 0) {
         toast({ title: "Shield Broken!", description: "Your shield has been destroyed" });
@@ -850,7 +851,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
       return;
     }
     
-    setPlayerHealth(prev => Math.max(0, prev - 10));
+    setPlayerHealth(prev => godMode ? prev : Math.max(0, prev - 10));
   };
 
   // Handle damage dealt to enemies - show hit marker and damage popup

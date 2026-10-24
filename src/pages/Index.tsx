@@ -1,3 +1,4 @@
+import { ANNIVERSARY_BANNER, isAnniversaryActive } from "@/lib/anniversaryEvent";
 import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -946,6 +947,7 @@ const Index = () => {
           }}
         />
       )}
+      {!gameMode && isAnniversaryActive() && <div role="status" className="pointer-events-none fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-primary px-6 py-2 text-center text-lg font-black text-primary-foreground shadow-lg">🎉 {ANNIVERSARY_BANNER} 🎂</div>}
       {gameMode && user && <ClipRecorder key={gameMode} username={username} mode={gameMode} />}
       {/* Pet overlay only renders during an active match — never on hub/lobby. */}
       {gameMode && <PetRuntime />}
