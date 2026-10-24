@@ -96,6 +96,9 @@ export const PlayerProfileModal = ({
       if (data) {
         setProfile(data);
         setBio(data.bio || "");
+        setEditScore(String(data.total_score ?? 0));
+        setEditRank(data.ranked_rank || "unranked");
+        setEditTier(data.ranked_tier || 1);
       }
     } catch (error) {
       console.error("Error loading profile:", error);
@@ -277,6 +280,47 @@ export const PlayerProfileModal = ({
       toast.error(error?.message || "Failed to submit offend");
     } finally {
       setOffending(false);
+    }
+  };
+
+  const handleSaveStats = async () => {
+    if (!userId || !canOffend) return;
+
+    const score = parseInt(editScore, 10);
+    if (isNaN(score) || score < 0) {
+      toast.error("Score must be 0 or greater.");
+      return;
+    }
+
+    setSavingStats(true);
+
+    try {
+      const { error } = await (supabase.rpc as any)("admin_set_player_stats", {
+        _target_user_id: userId,
+        _total_score: score,
+        _ranked_rank: editRank === "unranked" ? null : editRank,
+        _ranked_tier: editRank === "unranked" ? null : editTier,
+      });
+
+      if (error) throw error;
+
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              total_score: score,
+              ranked_rank: editRank === "unranked" ? null : editRank,
+              ranked_tier: editRank === "unranked" ? null : editTier,
+            }
+          : null
+      );
+
+      toast.success("Score and rank updated!");
+    } catch (error: any) {
+      console.error("Error saving stats:", error);
+      toast.error(error?.message || "Failed to update stats");
+    } finally {
+      setSavingStats(false);
     }
   };
 
