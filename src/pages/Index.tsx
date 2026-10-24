@@ -692,7 +692,8 @@ const Index = () => {
   const render2DMode = () => {
     if (!gameMode) return null;
 
-    const withPierce = (game: React.ReactNode) => <>{game}<PierceAbilityOverlay /></>;
+    // E Pierce is a Solo-only ability.
+    const withPierce = (game: React.ReactNode) => <>{game}{gameMode === "solo" && <PierceAbilityOverlay />}</>;
 
     switch (gameMode) {
       case "boss":
