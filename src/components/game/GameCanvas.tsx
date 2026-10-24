@@ -17,6 +17,12 @@ import { emitQuestEvent } from "@/utils/questEvents";
 import { useAdminGunUnlock } from "@/hooks/useAdminGunUnlock";
 import { getWeapon, isWeaponEnabled, canEquipWeapon } from "@/utils/weaponRegistry";
 import { applyScoreEvent } from "@/lib/scoreEvent";
+import { isAnniversaryActive } from "@/lib/anniversaryEvent";
+
+// Anniversary "crazy mode": wacky enemy sizes, sugar-rush speed, confetti kills.
+// Active only during the anniversary window; nothing flashes or fills the screen.
+const ANNIVERSARY_CRAZY = isAnniversaryActive();
+const CONFETTI_COLORS = ["#FFD700", "#FF6B6B", "#4ECDC4", "#A78BFA", "#F472B6", "#34D399"];
 
 interface GameCanvasProps {
   mode: Exclude<GameMode, null | "boss">;
@@ -1138,7 +1144,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     const getEnemySpeed = () => {
       const dbg = debugOverridesRef.current;
       const baseSpeed = mode === "zombie" ? rand(20, 50) : mode === "survival" ? rand(40 + waveNumber * 3, 80 + waveNumber * 5) : mode === "infection" ? rand(50, 90) : rand(40, 80);
-      const speed = baseSpeed * (soloVariant?.enemySpeedMult ?? 1);
+      const speed = baseSpeed * (soloVariant?.enemySpeedMult ?? 1) * (ANNIVERSARY_CRAZY ? 1.25 : 1);
       return dbg.active ? speed * dbg.enemySpeed : speed;
     };
 
@@ -1161,7 +1167,11 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       const enemyId = `enemy_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
       const canShoot = mode !== "zombie";
       const hp = getEnemyHp();
-      enemies.push({ id: enemyId, x, y, r: soloVariant?.enemyRadius ?? (mode === "zombie" ? 18 : 16), speed: getEnemySpeed(), hp, maxHp: hp, color: getEnemyColor(), stun: 0, lastHit: 0, lastShot: canShoot ? -1 : 99999 });
+      // Anniversary: enemies spawn in random sizes — tiny ones are fast and weak, giants are slow and tanky.
+      const scale = ANNIVERSARY_CRAZY ? rand(0.5, 2.2) : 1;
+      const baseR = soloVariant?.enemyRadius ?? (mode === "zombie" ? 18 : 16);
+      const scaledHp = Math.round(hp * scale);
+      enemies.push({ id: enemyId, x, y, r: baseR * scale, speed: getEnemySpeed() / scale, hp: scaledHp, maxHp: scaledHp, color: getEnemyColor(), stun: 0, lastHit: 0, lastShot: canShoot ? -1 : 99999 });
     };
 
     const spawnPickup = () => {
@@ -1171,6 +1181,14 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     const spawnParticles = (x: number, y: number, color: string, count = 10) => {
       for (let i = 0; i < count; i++) {
         particles.push({ x, y, vx: rand(-120, 120), vy: rand(-120, 120), life: rand(0.3, 0.9), color });
+      }
+    };
+
+    // Kill burst: during the anniversary, kills pop into a bigger multicolor confetti burst.
+    const killBurst = (x: number, y: number, color: string, count: number) => {
+      if (!ANNIVERSARY_CRAZY) { spawnParticles(x, y, color, count); return; }
+      for (let i = 0; i < count * 2; i++) {
+        spawnParticles(x, y, CONFETTI_COLORS[i % CONFETTI_COLORS.length], 1);
       }
     };
 
@@ -1211,7 +1229,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
               e.stun = 0.6;
               spawnParticles(e.x, e.y, weapon.color, 12);
               if (e.hp <= 0) {
-                spawnParticles(e.x, e.y, "#FF6B6B", 20);
+                killBurst(e.x, e.y, "#FF6B6B", 20);
                 setScore(prev => {
                   const dbgScoreMult = debugOverridesRef.current.active ? debugOverridesRef.current.scoreMultiplier : 1;
                   const newScore = prev + Math.round(10 * (soloVariant?.scoreMult ?? 1) * dbgScoreMult);
@@ -1460,7 +1478,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           player.maxHp = dbg.playerHealth;
           if (player.hp > dbg.playerHealth) { player.hp = dbg.playerHealth; setHealth(dbg.playerHealth); }
         }
-        player.speed = 180 * (soloVariant?.playerSpeedMult ?? 1) * dbg.playerSpeed;
+        player.speed = 180 * (soloVariant?.playerSpeedMult ?? 1) * dbg.playerSpeed * (ANNIVERSARY_CRAZY ? 1.35 : 1);
       }
 
       // Update debug state for UI
@@ -1643,7 +1661,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
             e.stun = 0.6;
             spawnParticles(b.x, b.y, "#FFF3D6", 8);
             if (e.hp <= 0) {
-              spawnParticles(e.x, e.y, "#FF6B6B", 16);
+              killBurst(e.x, e.y, "#FF6B6B", 16);
               // Track flamethrower kills
               if (player.weapon === "flamethrower") flamethrowerKillsRef.current++;
               setScore(prev => {
@@ -1685,7 +1703,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
                     e.stun = 0.6;
                     spawnParticles(bx, by, "#FFF3D6", 8);
                     if (e.hp <= 0) {
-                      spawnParticles(e.x, e.y, "#FF6B6B", 16);
+                      killBurst(e.x, e.y, "#FF6B6B", 16);
                       if (Math.random() < 0.35) pickups.push({ x: e.x, y: e.y, r: 10, amt: 2, ttl: 18 });
                       if (e.id) {
                         broadcastEnemyKilledRef.current(e.id, playerId);
@@ -1925,7 +1943,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
             e.hp -= dmg;
             e.lastHit = performance.now() / 1000;
             if (e.hp <= 0) {
-              spawnParticles(e.x, e.y, e.color || "#FF6B6B", 12);
+              killBurst(e.x, e.y, e.color || "#FF6B6B", 12);
               const idx = enemies.indexOf(e);
               if (idx >= 0) enemies.splice(idx, 1);
               if (pp) pp.score = (pp.score || 0) + 1;
@@ -1950,7 +1968,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
                 e.y += (dy / d) * force;
                 e.hp -= dmg;
                 if (e.hp <= 0) {
-                  spawnParticles(e.x, e.y, e.color || "#FF6B6B", 12);
+                  killBurst(e.x, e.y, e.color || "#FF6B6B", 12);
                   enemies.splice(i, 1);
                   if (pp) pp.score = (pp.score || 0) + 1;
                 }
@@ -1963,7 +1981,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
               if (Math.hypot(e.x - cx, e.y - cy) < radius) {
                 e.hp -= dmg;
                 if (e.hp <= 0) {
-                  spawnParticles(e.x, e.y, e.color || "#FF6B6B", 14);
+                  killBurst(e.x, e.y, e.color || "#FF6B6B", 14);
                   enemies.splice(i, 1);
                   if (pp) pp.score = (pp.score || 0) + 1;
                 }
