@@ -7,10 +7,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { getShooterRealtime } from "./realtimeClient";
 import { applyMove, applyShot, newPlayer, respawn, type NetPlayer } from "./authority";
 
-export const MAX_ROOM_PLAYERS = 8;
+import { rosterFromPresence, type Meta } from "./roster";
+export { MAX_ROOM_PLAYERS } from "./roster";
 const TICK_MS = 100;
 
-type Meta = { id: string; username: string; pub: string; joinedAt: number };
 type Signed = { from: string; n: number; body: string; sig: string };
 export type RoomStatus = "connecting" | "ready" | "full" | "duplicate" | "error";
 export interface PublicPlayer { id: string; username: string; x: number; y: number; z: number; hp: number; alive: boolean; kills: number; deaths: number }
@@ -22,20 +22,6 @@ const SIG = { name: "ECDSA", hash: "SHA-256" } as const;
 
 export const isValidRoomCode = (code: string) => /^\d{5}$/.test(code);
 export const newRoomCode = () => String(10000 + Math.floor(Math.random() * 90000));
-
-/** Picks the room roster from presence: ids with conflicting keys are dropped, first MAX_ROOM_PLAYERS joiners win. */
-export function rosterFromPresence(state: Record<string, Meta[]>): { roster: Meta[]; duplicates: Set<string> } {
-  const duplicates = new Set<string>();
-  const list: Meta[] = [];
-  for (const [id, metas] of Object.entries(state)) {
-    const valid = metas.filter(m => m && m.id === id && typeof m.pub === "string");
-    if (valid.length === 0) continue;
-    if (new Set(valid.map(m => m.pub)).size > 1) { duplicates.add(id); continue; }
-    list.push(valid[0]);
-  }
-  list.sort((a, b) => a.joinedAt - b.joinedAt || a.id.localeCompare(b.id));
-  return { roster: list.slice(0, MAX_ROOM_PLAYERS), duplicates };
-}
 
 export function useShooterRoom(code: string | null, me: { id: string; username: string }) {
   const [status, setStatus] = useState<RoomStatus>("connecting");
