@@ -1,5 +1,6 @@
 import { useRef, useState, useCallback, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { createVoiceChanger, type VoiceChanger } from "@/lib/voiceChanger";
 
 interface VoiceUser {
   userId: string;
@@ -35,6 +36,7 @@ export const useVoiceChat = (userId: string, username: string) => {
   const [isMuted, setIsMuted] = useState(false);
 
   const localStreamRef = useRef<MediaStream | null>(null);
+  const changerRef = useRef<VoiceChanger | null>(null);
   const peerConnectionsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -49,6 +51,8 @@ export const useVoiceChat = (userId: string, username: string) => {
     // Stop local stream
     localStreamRef.current?.getTracks().forEach(t => t.stop());
     localStreamRef.current = null;
+    changerRef.current?.close();
+    changerRef.current = null;
 
     // Close all peer connections
     peerConnectionsRef.current.forEach(pc => pc.close());
@@ -149,8 +153,11 @@ export const useVoiceChat = (userId: string, username: string) => {
   const joinChannel = useCallback(async (channelId: string) => {
     try {
       // Get microphone
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      localStreamRef.current = stream;
+      const raw = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Route the mic through the voice changer so peers hear the chosen pitch
+      const changer = await createVoiceChanger(raw);
+      changerRef.current = changer;
+      localStreamRef.current = changer.stream;
 
       // Subscribe to signaling channel
       const channel = supabase.channel(`voice-${channelId}`, {
