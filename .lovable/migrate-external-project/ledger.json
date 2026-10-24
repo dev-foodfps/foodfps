@@ -1,0 +1,13 @@
+{
+  "source": "shooter1-source.zip",
+  "scope": "Game modes and compatible weapons only; retain FoodFPS identity and existing Cloud database",
+  "capabilities": [
+    {"capability":"game modes","source":"uploaded source archive","outcome":"integrate","status":"pending","next_action":"Inspect each mode and dependency closure"},
+    {"capability":"weapons","source":"both game weapon registries","outcome":"integrate","status":"pending","next_action":"Adapt weapon stats and availability without changing existing solo defaults"},
+    {"capability":"admin and owner controls","source":"Shooter1 gameplay controls","outcome":"adapt","status":"pending","next_action":"Use FoodFPS server-validated roles"},
+    {"capability":"schema, records and auth identities","source":"Shooter1 database","outcome":"excluded by user","status":"accepted","next_action":"Do not import databases, users, passwords or unrelated website content"},
+    {"capability":"external providers, callbacks, endpoints, schedules and secrets","source":"Shooter1 website infrastructure","outcome":"excluded by user","status":"accepted","next_action":"Retain existing FoodFPS infrastructure only"},
+    {"capability":"assets","source":"Shooter1 gameplay assets","outcome":"integrate only required media","status":"pending","next_action":"Externalize any required uploaded media"},
+    {"capability":"verification and cutover","source":"combined FoodFPS preview","outcome":"verify","status":"pending","next_action":"Test modes, weapon adapters and role boundaries"}
+  ]
+}

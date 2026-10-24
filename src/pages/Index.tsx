@@ -67,11 +67,15 @@ import { EggShopModal } from "@/components/game/EggShopModal";
 import { PetInventoryModal } from "@/components/game/PetInventoryModal";
 import { PetRuntime } from "@/components/game/PetRuntime";
 import { QuestsModal } from "@/components/game/QuestsModal";
+import { ClipsModal } from "@/components/game/ClipsModal";
+import { FriendsModal } from "@/components/game/FriendsModal";
+import { ClipRecorder } from "@/components/game/ClipRecorder";
 import { QuestRuntime } from "@/components/game/QuestRuntime";
 import { PartyModal } from "@/components/game/PartyModal";
 import { VoiceChatButton } from "@/components/game/VoiceChatButton";
 import { OGMode } from "@/components/game/OGMode";
-import { Shooter1Mode } from "@/components/game/Shooter1Mode";
+import { Shooter1Integration } from "@/features/shooter1/Shooter1Integration";
+import { DEFAULT_SHOOTER_SETTINGS } from "@/features/shooter1/Shooter1Controls";
 import { OpenWorldMode } from "@/components/game/OpenWorldMode";
 import { SecretOpenWorldUnlock } from "@/components/game/SecretOpenWorldUnlock";
 import { useParty } from "@/hooks/useParty";
@@ -86,6 +90,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { applyRainbowToDocument, removeRainbowFromDocument } from "@/utils/rainbowEffect";
 import { withTimeout } from "@/lib/authErrors";
+import { hasAcceptedCurrentTerms } from "@/lib/termsPolicy";
 
 export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "basketball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | "og" | "freezetag" | "battleroyale" | "tournament" | "openworld" | "shooter1" | null;
 
@@ -95,6 +100,7 @@ const Index = () => {
   const location = useLocation();
   const [username, setUsername] = useState<string>("");
   const [gameMode, setGameMode] = useState<GameMode>(null);
+  const [shooterSettings, setShooterSettings] = useState(DEFAULT_SHOOTER_SETTINGS);
   const [roomCode, setRoomCode] = useState<string>("");
   const [timedMinutes, setTimedMinutes] = useState<number>(0);
   const [isInGame, setIsInGame] = useState(false);
@@ -168,6 +174,8 @@ const Index = () => {
   const [showEggShop, setShowEggShop] = useState(false);
   const [showPetInventory, setShowPetInventory] = useState(false);
   const [showQuests, setShowQuests] = useState(false);
+  const [showClips, setShowClips] = useState(false);
+  const [showFriends, setShowFriends] = useState(false);
   const [touchscreenMode, setTouchscreenMode] = useState(false);
   const [showParty, setShowParty] = useState(false);
   const [threeDMode, setThreeDMode] = useState(false);
@@ -186,7 +194,7 @@ const Index = () => {
   const [equippedPower, setEquippedPower] = useState<string | null>(null);
   const [isClassMode, setIsClassMode] = useState(false);
   const [classCodeId, setClassCodeId] = useState<string | null>(null);
-  const [termsAccepted, setTermsAccepted] = useState(true);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [termsChecked, setTermsChecked] = useState(false);
   const [ipBanned, setIpBanned] = useState(false);
   const [ipBanReason, setIpBanReason] = useState("");
@@ -535,13 +543,15 @@ const Index = () => {
     if (!user) { setProfileLoaded(true); setTutorialChecked(true); setTermsChecked(true); return; }
     try {
       const { data } = await withTimeout(
-        supabase.from("profiles").select("username, tutorial_completed, terms_accepted").eq("user_id", user.id).maybeSingle(),
+        supabase.from("profiles").select("username, tutorial_completed, terms_accepted, terms_accepted_at").eq("user_id", user.id).maybeSingle(),
         6000,
         "User profile"
       );
       if (data) {
         setUsername(data.username);
-        setTermsAccepted(data.terms_accepted || false);
+        const provider = (user.app_metadata as any)?.provider;
+        if (provider && provider !== "email" && !(user.user_metadata as any)?.username_chosen) setShowUsernameModal(true);
+        setTermsAccepted(hasAcceptedCurrentTerms(data.terms_accepted, data.terms_accepted_at));
         const tutorialCompletedLocal = localStorage.getItem("foodfps_tutorial_completed") === "true";
         if (!data.tutorial_completed && !tutorialCompletedLocal) setShowTutorial(true);
       } else {
@@ -568,7 +578,11 @@ const Index = () => {
 
   const handleAcceptTerms = async () => {
     if (!user) return;
-    await supabase.from("profiles").update({ terms_accepted: true, terms_accepted_at: new Date().toISOString() }).eq("user_id", user.id);
+    const { data, error } = await supabase.from("profiles").update({ terms_accepted: true, terms_accepted_at: new Date().toISOString() }).eq("user_id", user.id).select("terms_accepted, terms_accepted_at").single();
+    if (error || !data || !hasAcceptedCurrentTerms(data.terms_accepted, data.terms_accepted_at)) {
+      toast.error("Could not save your agreement. Please try again.");
+      return;
+    }
     setTermsAccepted(true);
   };
 
@@ -576,7 +590,16 @@ const Index = () => {
     toast.error("You must accept the Terms & Privacy Policy to play Food FPS.");
     await handleLogout();
   };
-  const handleUsernameSet = (name: string) => { setUsername(name); localStorage.setItem("foodfps_username", name); setShowUsernameModal(false); };
+  const handleUsernameSet = async (raw: string) => {
+    const name = raw.trim().toLowerCase();
+    if (!/^[a-z0-9_]{2,20}$/.test(name)) { toast.error("Use 2-20 letters, numbers or underscores."); return; }
+    if (!user) return;
+    const { error } = await supabase.from("profiles").update({ username: name }).eq("user_id", user.id);
+    if (error) { toast.error(error.code === "23505" ? "That username is taken." : "Couldn't save username. Try again."); return; }
+    await supabase.auth.updateUser({ data: { username: name, username_chosen: true } });
+    setUsername(name); localStorage.setItem("foodfps_username", name); setShowUsernameModal(false);
+    toast.success(`Welcome, ${name}!`);
+  };
   const handleModeSelect = (mode: GameMode, code?: string, timed?: number) => {
     if (timed && timed > 0) {
       setGameMode("arena");
@@ -681,7 +704,7 @@ const Index = () => {
       case "dodgeball":
         return withPierce(<DodgeballMode username={username} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />);
       case "basketball":
-        return withPierce(<BasketballMode username={username} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />);
+        return <BasketballMode username={username} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />;
       case "payload":
         return withPierce(<PayloadMode username={username} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />);
       case "sniper":
@@ -749,6 +772,8 @@ const Index = () => {
           onShowEggShop={() => setShowEggShop(true)}
           onShowPetInventory={() => setShowPetInventory(true)}
           onShowQuests={() => setShowQuests(true)}
+          onShowClips={() => setShowClips(true)}
+          onShowFriends={() => setShowFriends(true)}
           onShowAdminPanel={handleAdminClick}
           onShowOwnerPanel={() => setShowOwnerPanel(true)}
           onShowTeacherPanel={() => setShowTeacherPanel(true)}
@@ -799,7 +824,7 @@ const Index = () => {
       {/* Shooter1 — in-development 3D wave shooter (beta testers) */}
       {gameMode === "shooter1" && (
         <GameModeErrorBoundary modeName={gameMode} onBackToMenu={handleBackToMenu}>
-          <Shooter1Mode username={username} onBack={handleBackToMenu} />
+          <Shooter1Integration username={username} userId={user?.id || ""} isAdmin={isAdmin} isOwner={isOwner} touchMode={touchscreenMode} onBack={handleBackToMenu} settings={shooterSettings} onSettingsChange={setShooterSettings} />
         </GameModeErrorBoundary>
       )}
 
@@ -834,7 +859,9 @@ const Index = () => {
       <AnimeEventRuntime />
       <AdminPanel open={showAdminPanel} onClose={() => setShowAdminPanel(false)} />
       <OwnerPanel
-        open={showOwnerPanel}
+        open={showOwnerPanel && isOwner}
+        shooterSettings={shooterSettings}
+        onShooterSettingsChange={setShooterSettings}
         onClose={() => setShowOwnerPanel(false)}
         onSetGameMode={(mode: GameMode) => { setShowOwnerPanel(false); setGameMode(mode); }}
         onJoinPlayer={(mode: GameMode, code: string) => {
@@ -899,6 +926,27 @@ const Index = () => {
       <EggShopModal open={showEggShop} onOpenChange={setShowEggShop} />
       <PetInventoryModal open={showPetInventory} onOpenChange={setShowPetInventory} />
       <QuestsModal open={showQuests} onOpenChange={setShowQuests} />
+      <ClipsModal open={showClips} onOpenChange={setShowClips} isAdmin={isAdmin || isOwner} />
+      {user && (
+        <FriendsModal
+          open={showFriends}
+          onOpenChange={setShowFriends}
+          userId={user.id}
+          username={username}
+          currentMode={gameMode}
+          currentRoomCode={roomCode || null}
+          onJoin={(mode, code) => {
+            // Same join path the owner panel uses for joining a player's room/party.
+            setShowFriends(false);
+            if (code.startsWith("auto-") || code.match(/^\d{5}$/)) {
+              joinParty(code);
+            }
+            setRoomCode(code);
+            setGameMode(mode as GameMode);
+          }}
+        />
+      )}
+      {gameMode && user && <ClipRecorder key={gameMode} username={username} mode={gameMode} />}
       {/* Pet overlay only renders during an active match — never on hub/lobby. */}
       {gameMode && <PetRuntime />}
       {/* Quest tracking only runs during an active match. */}

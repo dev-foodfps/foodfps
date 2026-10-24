@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 
 interface UsernameModalProps {
   open: boolean;
-  onUsernameSet: (username: string) => void;
+  onUsernameSet: (username: string) => void | Promise<void>;
 }
 
 export const UsernameModal = ({ open, onUsernameSet }: UsernameModalProps) => {

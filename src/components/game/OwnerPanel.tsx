@@ -24,8 +24,11 @@ import { AbuseSchedulePanel } from "./AbuseSchedulePanel";
 import { AntiCheatEditor } from "./AntiCheatEditor";
 import { AdminLiveView } from "./AdminLiveView";
 import { MacrosPanel } from "./MacrosPanel";
+import { Shooter1Controls, DEFAULT_SHOOTER_SETTINGS, type ShooterSettings } from "@/features/shooter1/Shooter1Controls";
 
 interface OwnerPanelProps {
+  shooterSettings?: ShooterSettings;
+  onShooterSettingsChange?: (settings: ShooterSettings) => void;
   open: boolean;
   onClose: () => void;
   onSetGameMode?: (mode: GameMode) => void;
@@ -115,7 +118,7 @@ interface GameSettings {
   beta_preview_url: string | null;
 }
 
-export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackToMenu, onOpenGlobalChat, onOpenSocial, onOpenMessages, onOpenInventory, onOpenProfile, onOpenSkinsShop, onOpenItemShop, onOpenFoodPass, onOpenLeaderboard, onReopenOwnerPanel, currentGameMode }: OwnerPanelProps) => {
+export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShooterSettingsChange, open, onClose, onSetGameMode, onJoinPlayer, onBackToMenu, onOpenGlobalChat, onOpenSocial, onOpenMessages, onOpenInventory, onOpenProfile, onOpenSkinsShop, onOpenItemShop, onOpenFoodPass, onOpenLeaderboard, onReopenOwnerPanel, currentGameMode }: OwnerPanelProps) => {
   const [activePlayers, setActivePlayers] = useState<any[]>([]);
   const [pendingGamemodes, setPendingGamemodes] = useState<any[]>([]);
 
@@ -1182,6 +1185,7 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
           <TabsList className="mx-4 mt-2 flex-wrap h-auto gap-1">
+            <TabsTrigger value="shooter1" className="gap-1 text-xs"><Crosshair className="w-3 h-3" />Shooter1</TabsTrigger>
             <TabsTrigger value="ads" className="gap-1 text-xs">
               <Megaphone className="w-3 h-3" /> Ads
             </TabsTrigger>
@@ -1257,6 +1261,7 @@ export const OwnerPanel = ({ open, onClose, onSetGameMode, onJoinPlayer, onBackT
           </TabsList>
 
           <ScrollArea className="flex-1 p-4">
+            <TabsContent value="shooter1" className="mt-0"><Shooter1Controls role="owner" settings={shooterSettings} onChange={next => onShooterSettingsChange?.(next)} onLaunch={() => { onSetGameMode?.("shooter1"); onClose(); }} /></TabsContent>
             {/* Ads Tab */}
             <TabsContent value="ads" className="mt-0 space-y-4">
               <Card className="p-4 space-y-4">
@@ -2505,9 +2510,20 @@ const AIManagerTab = () => {
     setMigrating(true);
     try {
       let total = 0;
-      for (let i = 0; i < 200; i++) {
+      for (let i = 0; i < 1000; i++) {
         const { data, error } = await supabase.functions.invoke("secondary-store", { body: { action: "migrate" } });
-        if (error) throw error;
+        if (error) {
+          // Show the real error text from the function instead of the generic status message.
+          let detail = error.message;
+          try {
+            const ctx = (error as any).context;
+            if (ctx && typeof ctx.json === "function") {
+              const b = await ctx.json();
+              detail = b?.error || b?.message || detail;
+            }
+          } catch { /* keep generic message */ }
+          throw new Error(detail);
+        }
         if ((data as any)?.error) throw new Error((data as any).error);
         const m = (data as any).moved ?? {};
         total += (m.session_recordings ?? 0) + (m.ai_manager_log ?? 0);

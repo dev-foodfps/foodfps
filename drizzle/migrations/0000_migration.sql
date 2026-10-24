@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS idx_social_posts_feed ON public.social_posts (is_approved, is_pending, created_at DESC);

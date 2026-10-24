@@ -183,6 +183,132 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
   const specialPowerRef = useRef<string | null>(null);
   const teleportCooldownRef = useRef(0);
   const lastActivityRef = useRef(Date.now());
+
+  // ── Health pack panel: pauses the game (except co-op) and lets the player pick a pack they own ──
+  type HealOption = { key: string; label: string; heal: number; count: number; queued: number };
+  const HEAL_TIERS: { key: string; label: string; heal: number }[] = [
+    { key: "small_health", label: "Small Health Pack", heal: 25 },
+    { key: "medium_health", label: "Medium Health Pack", heal: 50 },
+    { key: "large_health", label: "Large Health Pack", heal: 100 },
+  ];
+  const [healPanelOpen, setHealPanelOpen] = useState(false);
+  const healPanelOpenRef = useRef(false);
+  const [healOptions, setHealOptions] = useState<HealOption[]>([]);
+  const [healPacksLoading, setHealPacksLoading] = useState(false);
+  const [healUsing, setHealUsing] = useState(false);
+  const closeHealPanel = useCallback(() => {
+    healPanelOpenRef.current = false;
+    setHealPanelOpen(false);
+    lastActivityRef.current = Date.now();
+  }, []);
+  // Owned pack counts cached in memory so the panel opens instantly; refreshed in the background.
+  const ownedPacksRef = useRef<Record<string, number> | null>(null);
+  const fetchOwnedPacks = useCallback(async (): Promise<Record<string, number>> => {
+    const { data: { session } } = await supabase.auth.getSession();
+    const owned: Record<string, number> = {};
+    if (session?.user) {
+      const { data, error } = await supabase.from("player_inventory").select("item_id, quantity")
+        .eq("user_id", session.user.id).eq("item_type", "health_pack");
+      if (error) throw error;
+      (data ?? []).forEach((r) => { owned[r.item_id] = (owned[r.item_id] ?? 0) + (r.quantity ?? 0); });
+    }
+    ownedPacksRef.current = owned;
+    return owned;
+  }, []);
+  const buildHealOptions = useCallback((owned: Record<string, number>): HealOption[] => {
+    const queued: { itemId: string }[] = JSON.parse(localStorage.getItem("pendingHealthPacks") || "[]");
+    return HEAL_TIERS.map((t) => {
+      const q = queued.filter((p) => p.itemId === t.key).length;
+      return { ...t, queued: q, count: (owned[t.key] ?? 0) + q };
+    }).filter((o) => o.count > 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => { fetchOwnedPacks().catch((err) => console.error("Health pack prefetch error:", err)); }, [fetchOwnedPacks]);
+  const openHealPanel = useCallback(async () => {
+    if (healPanelOpenRef.current || !playerRef.current || playerRef.current.hp <= 0) return;
+    healPanelOpenRef.current = true;
+    const gs = gameStateRef.current;
+    Object.keys(gs.keys || {}).forEach((k) => { gs.keys[k] = false; });
+    if (gs.mouse) gs.mouse.down = false;
+    setHealPanelOpen(true);
+    const cached = ownedPacksRef.current;
+    if (cached) {
+      setHealOptions(buildHealOptions(cached));
+      setHealPacksLoading(false);
+    } else {
+      setHealPacksLoading(true);
+    }
+    try {
+      const owned = await fetchOwnedPacks();
+      if (healPanelOpenRef.current) setHealOptions(buildHealOptions(owned));
+    } catch (err) {
+      console.error("Health pack load error:", err);
+      if (!cached) setHealOptions([]);
+    } finally {
+      setHealPacksLoading(false);
+    }
+  }, [fetchOwnedPacks, buildHealOptions]);
+  const useHealOption = useCallback(async (o: HealOption) => {
+    const player = playerRef.current;
+    if (!player || healUsing) return;
+    setHealUsing(true);
+    try {
+      if (o.queued > 0) {
+        // Already paid for (queued from the inventory) — consume from the queue.
+        const queued: { itemId: string }[] = JSON.parse(localStorage.getItem("pendingHealthPacks") || "[]");
+        const idx = queued.findIndex((p) => p.itemId === o.key);
+        if (idx === -1) throw new Error("Pack not found");
+        queued.splice(idx, 1);
+        localStorage.setItem("pendingHealthPacks", JSON.stringify(queued));
+      } else {
+        const { data: { session } } = await supabase.auth.getSession();
+        const user = session?.user;
+        if (!user) throw new Error("Not signed in");
+        const { data: row, error } = await supabase.from("player_inventory").select("id, quantity")
+          .eq("user_id", user.id).eq("item_type", "health_pack").eq("item_id", o.key)
+          .gt("quantity", 0).limit(1).maybeSingle();
+        if (error) throw error;
+        if (!row) throw new Error("You don't own this pack anymore");
+        const res = row.quantity <= 1
+          ? await supabase.from("player_inventory").delete().eq("id", row.id)
+          : await supabase.from("player_inventory").update({ quantity: row.quantity - 1 }).eq("id", row.id);
+        if (res.error) throw res.error;
+        if (ownedPacksRef.current) ownedPacksRef.current[o.key] = Math.max(0, (ownedPacksRef.current[o.key] ?? 0) - 1);
+      }
+      player.hp = Math.min(player.maxHp ?? 100, player.hp + o.heal);
+      setHealth(player.hp);
+      toast.success(`Used ${o.label}! +${o.heal} HP`);
+      closeHealPanel();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to use health pack");
+    } finally {
+      setHealUsing(false);
+    }
+  }, [healUsing, closeHealPanel]);
+  const openHealPanelRef = useRef(openHealPanel);
+  openHealPanelRef.current = openHealPanel;
+  const closeHealPanelRef = useRef(closeHealPanel);
+  closeHealPanelRef.current = closeHealPanel;
+
+  // Debug clips: Beta Testers, Moderators, Teachers, Admins and Owners get debug info in their clips.
+  const [debugClips, setDebugClips] = useState(false);
+  const debugClipsRef = useRef(false);
+  const clipCanvasRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const [{ data: roles }, { data: beta }] = await Promise.all([
+        supabase.from("user_roles").select("role").eq("user_id", user.id)
+          .in("role", ["moderator", "teacher", "admin", "owner"]),
+        supabase.from("beta_testers").select("id").eq("user_id", user.id).maybeSingle(),
+      ]);
+      const allowed = (roles?.length ?? 0) > 0 || !!beta;
+      if (!cancelled) { debugClipsRef.current = allowed; setDebugClips(allowed); }
+    })();
+    return () => { cancelled = true; };
+  }, []);
   const gameStartTimeRef = useRef(Date.now());
   const antiCheatBanTriggeredRef = useRef(false);
   const antiCheatRef = useRef({ ...DEFAULT_ANTI_CHEAT });
@@ -1176,6 +1302,12 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
 
     const handleKeyDown = (e: KeyboardEvent) => {
       lastActivityRef.current = Date.now();
+      // While the health pack panel is open, only H / Esc (close) do anything.
+      if (healPanelOpenRef.current) {
+        const k = e.key.toLowerCase();
+        if (k === "h" || k === "escape") closeHealPanelRef.current();
+        return;
+      }
       keys[e.key.toLowerCase()] = true;
 
       // F9 - Owner aimbot toggle for 2D
@@ -1211,22 +1343,9 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         }
       }
       
-      // Handle H key for health pack usage
+      // Handle H key: open the health pack panel (pauses the game)
       if (e.key.toLowerCase() === "h") {
-        try {
-          const pendingHealthPacks = JSON.parse(localStorage.getItem("pendingHealthPacks") || "[]");
-          if (pendingHealthPacks.length > 0) {
-            const pack = pendingHealthPacks.shift();
-            localStorage.setItem("pendingHealthPacks", JSON.stringify(pendingHealthPacks));
-            player.hp = Math.min(player.maxHp, player.hp + pack.healAmount);
-            setHealth(player.hp);
-            toast.success(`Used health pack! +${pack.healAmount} HP`);
-          } else {
-            toast.error("No health packs available! Buy & equip them from inventory.");
-          }
-        } catch (err) {
-          console.error("Health pack error:", err);
-        }
+        openHealPanelRef.current();
       }
       
       const keyNum = parseInt(e.key);
@@ -1297,8 +1416,16 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     let fpsTime = 0;
 
     const loop = (now: number) => {
-      const dt = Math.min(0.033, (now - last) / 1000);
+      const rawDeltaMs = now - last;
+      const dt = Math.min(0.033, rawDeltaMs / 1000);
       last = now;
+      // Health pack panel open → game is paused (co-op keeps running so the host stays in sync).
+      if (healPanelOpenRef.current && !coopModeRef.current) {
+        lastActivityRef.current = Date.now();
+        spawnTimeRef.current += rawDeltaMs; // spawn immunity doesn't tick down while paused
+        gameLoopRef.current = requestAnimationFrame(loop);
+        return;
+      }
       time += dt;
 
       // Expire spawn immunity after 5 seconds (game-loop based, not setTimeout)
@@ -2272,6 +2399,62 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         ctx.restore();
       }
 
+      // Debug clip copy (Beta Tester and higher): the game frame plus debug info,
+      // drawn on an off-screen canvas that only the clip recorder captures.
+      const dbgCanvas = clipCanvasRef.current;
+      if (debugClipsRef.current && dbgCanvas) {
+        const dctx = dbgCanvas.getContext("2d");
+        if (dctx) {
+          dctx.drawImage(canvas, 0, 0, dbgCanvas.width, dbgCanvas.height);
+          dctx.save();
+          dctx.font = "bold 12px monospace";
+          dctx.textAlign = "center";
+          for (const e of enemies) {
+            const vx = player.x - e.x, vy = player.y - e.y;
+            const d = Math.hypot(vx, vy) || 1;
+            // Red line: current heading for the next 0.5s
+            dctx.strokeStyle = "#ef4444";
+            dctx.lineWidth = 2;
+            dctx.setLineDash([]);
+            dctx.beginPath();
+            dctx.moveTo(e.x, e.y);
+            const step = Math.min(d, e.speed * 0.5);
+            dctx.lineTo(e.x + (vx / d) * step, e.y + (vy / d) * step);
+            dctx.stroke();
+            // Blue dashed line: predicted chase path over the next 1s
+            dctx.strokeStyle = "#3b82f6";
+            dctx.setLineDash([5, 4]);
+            dctx.beginPath();
+            let px = e.x, py = e.y;
+            dctx.moveTo(px, py);
+            for (let s = 0; s < 10; s++) {
+              const ddx = player.x - px, ddy = player.y - py;
+              const dd = Math.hypot(ddx, ddy);
+              if (dd < 1) break;
+              const mv = Math.min(dd, e.speed * 0.1);
+              px += (ddx / dd) * mv; py += (ddy / dd) * mv;
+              dctx.lineTo(px, py);
+            }
+            dctx.stroke();
+            // Exact HP above the enemy
+            dctx.setLineDash([]);
+            dctx.fillStyle = "#ffffff";
+            dctx.strokeStyle = "#000000";
+            dctx.lineWidth = 3;
+            const label = `${Math.max(0, Math.round(e.hp))}/${Math.round(e.maxHp ?? e.hp)}`;
+            dctx.strokeText(label, e.x, e.y - e.r - 8);
+            dctx.fillText(label, e.x, e.y - e.r - 8);
+          }
+          const pLabel = `HP ${Math.max(0, Math.round(player.hp))}/${player.maxHp ?? 100}`;
+          dctx.fillStyle = "#22c55e";
+          dctx.strokeStyle = "#000000";
+          dctx.lineWidth = 3;
+          dctx.strokeText(pLabel, player.x, player.y - player.r - 10);
+          dctx.fillText(pLabel, player.x, player.y - player.r - 10);
+          dctx.restore();
+        }
+      }
+
       gameLoopRef.current = requestAnimationFrame(loop);
     };
 
@@ -2461,6 +2644,58 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           className="border-2 border-border rounded-lg shadow-2xl"
           style={{ cursor: ctrlHeld ? 'crosshair' : 'default' }}
         />
+        {debugClips && (
+          // Off-screen copy of the game with debug info drawn on top; only clips record it.
+          <canvas
+            ref={clipCanvasRef}
+            data-clip-source="debug"
+            width={deviceProfile.canvasWidth}
+            height={deviceProfile.canvasHeight}
+            aria-hidden="true"
+            style={{ position: "fixed", left: -100000, top: 0, pointerEvents: "none" }}
+          />
+        )}
+        {touchscreenMode && !gameOver && !healPanelOpen && (
+          <button
+            onClick={() => openHealPanel()}
+            className="absolute top-2 left-2 z-20 rounded-lg bg-background/80 border border-border px-3 py-2 text-xs font-bold text-foreground"
+          >
+            ❤ Heal
+          </button>
+        )}
+        {healPanelOpen && (
+          <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/70 backdrop-blur-sm rounded-lg">
+            <div className="w-80 max-w-[90%] rounded-xl border border-border bg-card p-4 space-y-3 shadow-2xl">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-lg">Health Packs</h3>
+                <span className="text-xs text-muted-foreground">{coopModeRef.current ? "Game not paused (co-op)" : "Game paused"}</span>
+              </div>
+              <p className="text-sm text-muted-foreground">HP: {Math.round(health)} / {maxHealth}</p>
+              {healPacksLoading ? (
+                <p className="text-sm text-muted-foreground">Loading…</p>
+              ) : healOptions.length === 0 ? (
+                <p className="text-sm text-muted-foreground">You don't own any health packs. Buy them in the Shop.</p>
+              ) : (
+                <div className="space-y-2">
+                  {healOptions.map((o) => (
+                    <button
+                      key={o.key}
+                      disabled={healUsing}
+                      onClick={() => useHealOption(o)}
+                      className="w-full flex items-center justify-between rounded-lg border border-border bg-secondary p-3 text-left hover:bg-secondary/70 disabled:opacity-50"
+                    >
+                      <span className="font-medium">{o.label} <span className="text-primary">+{o.heal} HP</span></span>
+                      <span className="text-xs text-muted-foreground">x{o.count}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <button onClick={closeHealPanel} className="w-full rounded-lg border border-border p-2 text-sm hover:bg-secondary">
+                Close (Esc / H)
+              </button>
+            </div>
+          </div>
+        )}
         {gameOver && (
           <div className="absolute inset-0 flex items-center justify-center" style={{ pointerEvents: 'none' }}>
             <button

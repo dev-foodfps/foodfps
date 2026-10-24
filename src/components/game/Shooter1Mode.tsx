@@ -611,7 +611,7 @@ export function Shooter1Mode({ username, onBack }: Shooter1ModeProps) {
   const weapon = WEAPONS[weaponKey];
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "#000" }}>
+    <div data-shooter1-root style={{ position: "fixed", inset: 0, background: "#000", zIndex: 40 }}>
       <Canvas
         shadows
         camera={{ fov: 75, near: 0.1, far: 300 }}
@@ -669,23 +669,34 @@ export function Shooter1Mode({ username, onBack }: Shooter1ModeProps) {
         <div style={{ marginTop: 6, textAlign: "center", fontSize: 11, opacity: 0.86 }}>Pierce up to 10 enemies · forward burst</div>
       </div>
 
-      {onExit && (
-        <button
-          onClick={onExit}
-          style={{ position: "absolute", top: 16, right: 16, padding: "8px 14px", cursor: "pointer" }}
-        >
-          Exit
-        </button>
-      )}
 
       {/* Click-to-play overlay */}
       {!locked && !gameOver && (
-        <div style={{
+        <div
+          onClick={() => {
+            const c = document.querySelector<HTMLCanvasElement>("[data-shooter1-root] canvas");
+            if (c && !document.pointerLockElement) {
+              try {
+                const r = c.requestPointerLock() as unknown;
+                if (r && typeof (r as Promise<void>).catch === "function") (r as Promise<void>).catch(() => {});
+              } catch { /* ignore */ }
+            }
+          }}
+          style={{
           position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center",
-          background: "rgba(0,0,0,0.6)", color: "#fff", fontFamily: "monospace", fontSize: 22,
+          background: "rgba(0,0,0,0.6)", color: "#fff", fontFamily: "monospace", fontSize: 22, cursor: "pointer",
         }}>
           Click the game to lock your mouse and play
         </div>
+      )}
+
+      {onExit && (
+        <button
+          onClick={(e) => { e.stopPropagation(); if (document.pointerLockElement) document.exitPointerLock(); onExit(); }}
+          style={{ position: "absolute", top: 16, left: 16, zIndex: 60, padding: "8px 14px", cursor: "pointer", background: "rgba(1,10,22,0.85)", color: "#58f6ff", border: "1px solid #58f6ff", fontFamily: "monospace", fontSize: 14 }}
+        >
+          ← Back (press Esc first to free mouse)
+        </button>
       )}
 
       {/* Game over */}

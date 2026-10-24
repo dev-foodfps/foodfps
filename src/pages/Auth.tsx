@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { lovable } from "@/integrations/lovable/index";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -154,7 +155,7 @@ export const Auth = () => {
         navigate("/");
       } else {
         const email = `${effectiveUsername}@foodfps.game`;
-        const { data, error } = await withAuthRetry(async () => {
+        const { error } = await withAuthRetry(async () => {
           const result = await withTimeout(
             supabase.auth.signUp({
               email,
@@ -291,6 +292,25 @@ export const Auth = () => {
     }
   };
 
+  const handleOAuth = async (provider: "google" | "apple" | "microsoft") => {
+    setLoading(true);
+    try {
+      const result = await lovable.auth.signInWithOAuth(provider, {
+        redirect_uri: window.location.origin,
+      });
+      if (result.error) {
+        toast.error(isRetryableAuthError(result.error) ? RETRYABLE_AUTH_MESSAGE : "Sign-in failed. Please try again.");
+        return;
+      }
+      if (result.redirected) return;
+      navigate("/");
+    } catch (error) {
+      toast.error(isRetryableAuthError(error) ? RETRYABLE_AUTH_MESSAGE : "Sign-in failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <Card className="w-full max-w-md p-8 bg-card border-border">
@@ -343,6 +363,24 @@ export const Auth = () => {
                 {loading ? "Please wait..." : isLogin ? "Login" : "Sign Up"}
               </Button>
             </form>
+
+            <div className="mt-4 space-y-2">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <div className="h-px flex-1 bg-border" />or continue with<div className="h-px flex-1 bg-border" />
+              </div>
+              {(["google", "apple", "microsoft"] as const).map((p) => (
+                <Button
+                  key={p}
+                  type="button"
+                  variant="outline"
+                  className="w-full capitalize"
+                  disabled={loading}
+                  onClick={() => handleOAuth(p)}
+                >
+                  Continue with {p === "google" ? "Google" : p === "apple" ? "Apple" : "Microsoft"}
+                </Button>
+              ))}
+            </div>
 
             <div className="mt-4 text-center space-y-2">
               <button
