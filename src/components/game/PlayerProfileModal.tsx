@@ -7,7 +7,13 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
-import { User, Camera, Save, Trophy, Swords, Medal, ShieldAlert } from "lucide-react";
+import { User, Camera, Save, Trophy, Swords, Medal, ShieldAlert, Pencil } from "lucide-react";
+
+const RANK_OPTIONS = [
+  "rookie", "iron", "bronze", "silver", "gold", "platinum", "diamond",
+  "master", "grandmaster", "champion", "pro", "legend", "mythic",
+  "immortal", "titan", "apex", "transcendent",
+];
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -51,6 +57,11 @@ export const PlayerProfileModal = ({
   const [canOffend, setCanOffend] = useState(false);
   const [offendReason, setOffendReason] = useState<string>("other");
 
+  const [editScore, setEditScore] = useState<string>("0");
+  const [editRank, setEditRank] = useState<string>("unranked");
+  const [editTier, setEditTier] = useState<number>(1);
+  const [savingStats, setSavingStats] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -85,6 +96,9 @@ export const PlayerProfileModal = ({
       if (data) {
         setProfile(data);
         setBio(data.bio || "");
+        setEditScore(String(data.total_score ?? 0));
+        setEditRank(data.ranked_rank || "unranked");
+        setEditTier(data.ranked_tier || 1);
       }
     } catch (error) {
       console.error("Error loading profile:", error);
@@ -269,6 +283,47 @@ export const PlayerProfileModal = ({
     }
   };
 
+  const handleSaveStats = async () => {
+    if (!userId || !canOffend) return;
+
+    const score = parseInt(editScore, 10);
+    if (isNaN(score) || score < 0) {
+      toast.error("Score must be 0 or greater.");
+      return;
+    }
+
+    setSavingStats(true);
+
+    try {
+      const { error } = await (supabase.rpc as any)("admin_set_player_stats", {
+        _target_user_id: userId,
+        _total_score: score,
+        _ranked_rank: editRank === "unranked" ? null : editRank,
+        _ranked_tier: editRank === "unranked" ? null : editTier,
+      });
+
+      if (error) throw error;
+
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              total_score: score,
+              ranked_rank: editRank === "unranked" ? null : editRank,
+              ranked_tier: editRank === "unranked" ? null : editTier,
+            }
+          : null
+      );
+
+      toast.success("Score and rank updated!");
+    } catch (error: any) {
+      console.error("Error saving stats:", error);
+      toast.error(error?.message || "Failed to update stats");
+    } finally {
+      setSavingStats(false);
+    }
+  };
+
   const getRankDisplay = () => {
     if (!profile?.ranked_rank || !profile?.ranked_tier) return null;
 
@@ -416,6 +471,65 @@ export const PlayerProfileModal = ({
                     </>
                   )}
                 </Button>
+
+                <div className="border-t pt-3 mt-2 space-y-2">
+                  <Label className="text-xs font-semibold flex items-center gap-1">
+                    <Pencil className="w-3 h-3" /> Edit Score & Rank
+                  </Label>
+                  <div className="flex items-center gap-2">
+                    <Label className="text-xs whitespace-nowrap">Score:</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={editScore}
+                      onChange={(e) => setEditScore(e.target.value)}
+                      className="h-8 text-sm"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Label className="text-xs whitespace-nowrap">Rank:</Label>
+                    <select
+                      value={editRank}
+                      onChange={(e) => setEditRank(e.target.value)}
+                      className="flex-1 bg-background border rounded px-2 py-1 text-sm"
+                    >
+                      <option value="unranked">Unranked</option>
+                      {RANK_OPTIONS.map((r) => (
+                        <option key={r} value={r}>
+                          {r.charAt(0).toUpperCase() + r.slice(1)}
+                        </option>
+                      ))}
+                    </select>
+                    {editRank !== "unranked" && (
+                      <select
+                        value={editTier}
+                        onChange={(e) => setEditTier(parseInt(e.target.value, 10))}
+                        className="bg-background border rounded px-2 py-1 text-sm"
+                      >
+                        {Array.from({ length: 10 }, (_, i) => i + 1).map((t) => (
+                          <option key={t} value={t}>
+                            Tier {t}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                  <Button
+                    variant="secondary"
+                    className="w-full"
+                    onClick={handleSaveStats}
+                    disabled={savingStats || !viewerUserId || userId === viewerUserId}
+                  >
+                    {savingStats ? (
+                      <div className="animate-spin w-4 h-4 border-2 border-primary border-t-transparent rounded-full" />
+                    ) : (
+                      <>
+                        <Save className="w-4 h-4 mr-2" />
+                        Save Score & Rank
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
             )}
 

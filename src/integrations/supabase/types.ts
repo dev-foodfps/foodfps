@@ -3057,6 +3057,15 @@ export type Database = {
         }
         Returns: boolean
       }
+      admin_set_player_stats: {
+        Args: {
+          _ranked_rank: string
+          _ranked_tier: number
+          _target_user_id: string
+          _total_score: number
+        }
+        Returns: boolean
+      }
       are_friends: { Args: { _a: string; _b: string }; Returns: boolean }
       assign_daily_quests: { Args: never; Returns: number }
       buy_daily_reward_boost: { Args: { _kind: string }; Returns: boolean }
