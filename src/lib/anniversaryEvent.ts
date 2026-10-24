@@ -3,8 +3,10 @@
 export const ANNIVERSARY_START = Date.parse("2026-10-24T00:00:00-07:00");
 export const ANNIVERSARY_END = Date.parse("2026-11-06T00:00:00-08:00"); // exclusive
 export const ANNIVERSARY_BANNER = "Happy 1 Year FoodFPS Anniversary!";
-/** Effects shared with the existing admin-abuse system: godmode, every weapon unlocked, rainbow chaos. */
-export const ANNIVERSARY_EVENT_TYPES = ["godmode", "all_weapons", "ultimate"] as const;
+/** Effects shared with the existing admin-abuse system: godmode and every weapon unlocked.
+ * "ultimate" (the rainbow screen effect) is deliberately NOT included — it stays an
+ * admin/owner-triggered abuse only, never automatic from the anniversary event. */
+export const ANNIVERSARY_EVENT_TYPES = ["godmode", "all_weapons"] as const;
 
 export const isAnniversaryActive = (now: number = Date.now()) => now >= ANNIVERSARY_START && now < ANNIVERSARY_END;
 
