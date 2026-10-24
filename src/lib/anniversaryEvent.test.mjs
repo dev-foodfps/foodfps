@@ -38,3 +38,12 @@ test("super weapons: 3x damage, 2x fire speed, 2x gun magazine, melee ammo uncha
   assert.deepEqual(applyWeaponBuff(pistol), { damage: 120, fireRate: 0.09, ammo: 20, maxAmmo: 20, spread: 5, isMelee: false });
   assert.equal(applyWeaponBuff({ damage: 80, fireRate: 0.4, ammo: 999, maxAmmo: 999, spread: 0, isMelee: true }).ammo, 999);
 });
+test("new events: triple score adds score_3x; solo effects switch on", async () => {
+  setLiveEventRows(["triple_score","infinite_ammo","health_regen","slow_enemies","extra_pickups"].map(id => row(id, true, null, null)));
+  assert.deepEqual(liveAbuseEvents().map(e => e.event_type), ["score_3x"]);
+  const fx = liveEffects();
+  assert.ok(fx.infiniteAmmo && fx.healthRegen && fx.slowEnemies && fx.extraPickups && fx.tripleScore);
+  const { getScoreMultiplier } = await import("./scoreEvent.ts");
+  const far = new Date(Date.now() + 3600e3).toISOString();
+  assert.equal(getScoreMultiplier([{ event_type: "score_3x", expires_at: far }, { event_type: "score_2x", expires_at: far }]), 6);
+});

@@ -836,6 +836,7 @@ const Index = () => {
               {event.event_type === "ultimate" && "🌈 Ultimate Rainbow Mode!"}
               {event.event_type === "score_100x" && "⚡ 100x Score Active!"}
               {event.event_type === "score_2x" && "✖️ Double Score Active!"}
+              {event.event_type === "score_3x" && "🥉 Triple Score Active!"}
             </div>
           ))}
         </div>

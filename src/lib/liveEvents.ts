@@ -21,6 +21,11 @@ export const LIVE_EVENTS: LiveEventDef[] = [
   { id: "infinite_currency", name: "Infinite Currency", emoji: "💰",
     description: "Everyone gets 1,000,000 coins, gems and gold and spending is free. Old balances come back when it ends (items bought are kept)." },
   { id: "weapon_buff", name: "Super Weapons", emoji: "💥", description: "Every weapon does 3x damage, fires 2x faster, has 2x magazine and half spread." },
+  { id: "triple_score", name: "Triple Score", emoji: "🥉", description: "Saved scores are tripled in every FoodFPS mode (stacks with other score events)." },
+  { id: "infinite_ammo", name: "Infinite Ammo", emoji: "♾️", description: "Solo mode: guns never run out of ammo." },
+  { id: "health_regen", name: "Health Regen", emoji: "❤️‍🩹", description: "Solo mode: players heal 2 HP every second." },
+  { id: "slow_enemies", name: "Slow-Mo Enemies", emoji: "🐢", description: "Solo mode: enemies move at 60% speed." },
+  { id: "extra_pickups", name: "Ammo Rain", emoji: "📦", description: "Solo mode: matches start with 6 ammo pickups instead of 2." },
   { id: "godmode_party", name: "Godmode Party", emoji: "🛡️", description: "Everyone gets godmode." },
   { id: "all_weapons_weekend", name: "All Weapons Weekend", emoji: "🔫", description: "Every FoodFPS weapon unlocked for everyone." },
 ];
@@ -55,6 +60,11 @@ export function liveEffects(now: number = Date.now()) {
     giantEnemies: on("giant_enemies"),
     tinyEnemies: on("tiny_enemies"),
     doubleScore: on("double_score"),
+    tripleScore: on("triple_score"),
+    infiniteAmmo: on("infinite_ammo"),
+    healthRegen: on("health_regen"),
+    slowEnemies: on("slow_enemies"),
+    extraPickups: on("extra_pickups"),
     shooterCoinMult: anniversary || on("coin_frenzy") ? 5 : 1,
     banners: LIVE_EVENTS.filter(e => e.banner && on(e.id)).map(e => ({ id: e.id, text: e.banner!, emoji: e.emoji })),
   };
@@ -77,6 +87,7 @@ export function liveAbuseEvents(now: number = Date.now()) {
   if (fx.godmode) add("godmode");
   if (fx.allWeapons) add("all_weapons");
   if (fx.doubleScore) add("score_2x");
+  if (fx.tripleScore) add("score_3x");
   return out;
 }
 

@@ -1145,7 +1145,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     const getEnemySpeed = () => {
       const dbg = debugOverridesRef.current;
       const baseSpeed = mode === "zombie" ? rand(20, 50) : mode === "survival" ? rand(40 + waveNumber * 3, 80 + waveNumber * 5) : mode === "infection" ? rand(50, 90) : rand(40, 80);
-      const speed = baseSpeed * (soloVariant?.enemySpeedMult ?? 1) * (LIVE_FX.sugarRush ? 1.25 : 1);
+      const speed = baseSpeed * (soloVariant?.enemySpeedMult ?? 1) * (LIVE_FX.sugarRush ? 1.25 : 1) * (LIVE_FX.slowEnemies ? 0.6 : 1);
       return dbg.active ? speed * dbg.enemySpeed : speed;
     };
 
@@ -1283,7 +1283,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       }
 
       const fireRate = (adminStateRef.current.godMode && !isAdminGun) ? 0 : effectiveFireRate;
-      const hasInfiniteAmmo = adminStateRef.current.godMode || adminStateRef.current.infiniteAmmo || isAdminGun;
+      const hasInfiniteAmmo = adminStateRef.current.godMode || adminStateRef.current.infiniteAmmo || isAdminGun || LIVE_FX.infiniteAmmo;
       if (mouse.down && t - player.lastShot >= fireRate && (hasInfiniteAmmo || player.ammo > 0)) {
         player.lastShot = t;
         if (!hasInfiniteAmmo) {
@@ -1523,6 +1523,13 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         if (flamethrowerKillsRef.current > antiCheatRef.current.maxFlamethrowerKills) {
           warnOrBan(`using flamethrower to kill ${flamethrowerKillsRef.current} enemies`);
         }
+      }
+
+      // Health Regen live event: +2 HP per second while alive.
+      if (LIVE_FX.healthRegen && player.hp > 0 && player.hp < player.maxHp) {
+        const before = Math.floor(player.hp);
+        player.hp = Math.min(player.maxHp, player.hp + 2 * dt);
+        if (Math.floor(player.hp) !== before) setHealth(Math.floor(player.hp));
       }
 
       // Check if game over
@@ -2492,7 +2499,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       for (let i = 0; i < 3; i++) spawnEnemy();
     }
     if (!hasExistingEnemies) {
-      for (let i = 0; i < 2; i++) spawnPickup();
+      for (let i = 0; i < (LIVE_FX.extraPickups ? 6 : 2); i++) spawnPickup();
     }
 
     gameLoopRef.current = requestAnimationFrame(loop);
