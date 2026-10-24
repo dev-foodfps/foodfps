@@ -12,6 +12,7 @@ import { toUserErrorMessage } from "@/lib/errorMessage";
 import { isRetryableAuthError, RETRYABLE_AUTH_MESSAGE, withAuthRetry, withTimeout } from "@/lib/authErrors";
 import { GraduationCap, User, KeyRound } from "lucide-react";
 import { ForgotPasswordModal } from "@/components/game/ForgotPasswordModal";
+import { AuthEventBanner } from "@/components/AuthEventBanner";
 
 
 const RECAPTCHA_SITE_KEY = "6LfO4tUsAAAAAJMxr8foxpvQ4lLi9T063kQIZxvf";
@@ -312,7 +313,8 @@ export const Auth = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+    <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-6 p-4">
+      <AuthEventBanner />
       <Card className="w-full max-w-md p-8 bg-card border-border">
         <div className="text-center space-y-2 mb-6">
           <h1 className="text-4xl font-bold bg-gradient-primary bg-clip-text text-transparent">Food FPS</h1>
