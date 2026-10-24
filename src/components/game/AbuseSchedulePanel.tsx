@@ -30,6 +30,7 @@ const EVENT_TYPES = [
   { value: "godmode_all", label: "Godmode for All" },
   { value: "all_weapons", label: "All Weapons Unlocked" },
   { value: "double_coins", label: "Double Coins" },
+  { value: "score_100x", label: "100x Score" },
   { value: "chaos_mode", label: "Chaos Mode" },
 ];
 

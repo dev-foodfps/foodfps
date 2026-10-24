@@ -1971,6 +1971,43 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
                 </div>
               </Card>
 
+              {/* 100x Score */}
+              <Card className="p-4 space-y-4 border-purple-500/30 bg-purple-500/10">
+                <h3 className="font-semibold flex items-center gap-2 text-purple-400">
+                  <Zap className="w-5 h-5" />
+                  100x Score Event
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  All players earn 100x score from every match!
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  <Button
+                    onClick={() => activateAbuse("score_100x", 30)}
+                    size="sm"
+                    variant="outline"
+                    className="border-purple-500 text-purple-400"
+                  >
+                    30 min
+                  </Button>
+                  <Button
+                    onClick={() => activateAbuse("score_100x", 60)}
+                    size="sm"
+                    variant="outline"
+                    className="border-purple-500 text-purple-400"
+                  >
+                    1 hour
+                  </Button>
+                  <Button
+                    onClick={() => activateAbuse("score_100x", 120)}
+                    size="sm"
+                    variant="outline"
+                    className="border-purple-500 text-purple-400"
+                  >
+                    2 hours
+                  </Button>
+                </div>
+              </Card>
+
               {/* Scheduled Events */}
               <Card className="p-4 space-y-4">
                 <h3 className="font-semibold">Schedule Events</h3>

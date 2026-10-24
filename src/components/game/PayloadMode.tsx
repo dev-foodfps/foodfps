@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { usePartySync } from "@/hooks/usePartySync";
 import { getAdminGunProfile } from "@/utils/adminGun";
 import { useAdminGunUnlock } from "@/hooks/useAdminGunUnlock";
+import { applyScoreEvent } from "@/lib/scoreEvent";
 
 interface PayloadModeProps {
   username: string;
@@ -116,7 +117,7 @@ export const PayloadMode = ({ username, onBack, adminAbuseEvents = [], touchscre
       if (!user || newScore <= 0) return;
       const { data: currentProfile } = await supabase.from("profiles").select("total_score").eq("user_id", user.id).single();
       const currentTotal = currentProfile?.total_score || 0;
-      await supabase.from("profiles").update({ total_score: currentTotal + newScore }).eq("user_id", user.id);
+      await supabase.from("profiles").update({ total_score: currentTotal + applyScoreEvent(newScore, adminAbuseEvents) }).eq("user_id", user.id);
     } catch (error) { console.error("Error saving progress:", error); }
   };
 
