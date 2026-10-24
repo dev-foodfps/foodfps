@@ -1,5 +1,8 @@
-import { useState, useEffect, useCallback, useRef } from "react";
-import { Mic, MicOff, PhoneOff, Volume2, VolumeX, Flag, ChevronUp, ChevronDown, Plus, Globe, Lock, Trash2, Users } from "lucide-react";
+import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from "react";
+import { Mic, MicOff, PhoneOff, Volume2, VolumeX, Flag, ChevronUp, ChevronDown, Plus, Globe, Lock, Trash2, Users, Megaphone, Send } from "lucide-react";
+import { VOICE_PRESETS, VOICE_PITCH_MIN, VOICE_PITCH_MAX, getVoicePitch, setVoicePitch } from "@/lib/voiceChanger";
+import * as toAllVoice from "@/lib/toAllVoice";
+import { containsProfanity } from "./GlobalChat";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { VoiceTermsModal } from "./VoiceTermsModal";
@@ -37,6 +40,51 @@ export const VoiceChatButton = ({ userId, username, userRole = "user" }: VoiceCh
   const [featureLocked, setFeatureLocked] = useState(false);
 
   const voice = useVoiceChat(userId, username);
+  const toAll = useSyncExternalStore(toAllVoice.subscribeToAll, toAllVoice.getToAllSnapshot);
+  const [pitch, setPitch] = useState(getVoicePitch());
+  const [targetMode, setTargetMode] = useState<"all" | "specific">("all");
+  const [targetInput, setTargetInput] = useState("");
+  const [ttsText, setTtsText] = useState("");
+
+  // Stop broadcasting to everyone when this control goes away (e.g. entering a match)
+  useEffect(() => () => toAllVoice.stopSpeaking(), []);
+
+  const changePitch = (r: number) => { setVoicePitch(r); setPitch(getVoicePitch()); };
+
+  const currentTargets = (): toAllVoice.Targets =>
+    targetMode === "all" ? null : toAllVoice.normalizeTargets(targetInput);
+
+  const joinToAll = async () => {
+    if (targetMode === "specific" && !toAllVoice.normalizeTargets(targetInput)) {
+      toast.error("Enter at least one username, or choose Everyone");
+      return;
+    }
+    if (voice.isConnected) voice.leaveChannel();
+    try {
+      await toAllVoice.startSpeaking(currentTargets());
+      toast.success("📢 Talking in To All");
+    } catch (err: any) {
+      toast.error(err?.name === "NotAllowedError" ? "Microphone access denied." : (err?.message || "Failed to join To All"));
+    }
+  };
+
+  const applyTargets = () => {
+    const t = currentTargets();
+    if (targetMode === "specific" && !t) { toast.error("Enter at least one username"); return; }
+    toAllVoice.setTargets(t);
+    toast.success(t ? `Now talking to: ${t.join(", ")}` : "Now talking to everyone");
+  };
+
+  const sendTts = () => {
+    const text = ttsText.trim();
+    if (!text) return;
+    if (containsProfanity(text)) { toast.error("Message blocked for inappropriate language"); return; }
+    if (targetMode === "specific" && !toAllVoice.normalizeTargets(targetInput)) { toast.error("Enter at least one username"); return; }
+    const res = toAllVoice.sendTts(text, currentTargets());
+    if (res === "rate") toast.error("Slow down — max 5 messages every 10 seconds");
+    else if (res === "offline") toast.error("To All is still connecting, try again");
+    else if (res === "ok") { setTtsText(""); toast.success("🔊 Spoken"); }
+  };
 
   const ROLE_HIERARCHY: Record<string, number> = { user: 0, beta_tester: 1, moderator: 2, teacher: 3, admin: 4, owner: 5 };
 
@@ -76,6 +124,11 @@ export const VoiceChatButton = ({ userId, username, userRole = "user" }: VoiceCh
     if (voiceTermsAccepted === null) return;
     if (!voiceTermsAccepted) {
       setShowVoiceTerms(true);
+      return;
+    }
+
+    if (toAll.speaking) {
+      toAllVoice.toggleToAllMic();
       return;
     }
 
@@ -202,6 +255,7 @@ export const VoiceChatButton = ({ userId, username, userRole = "user" }: VoiceCh
   };
 
   const switchToChannel = async (channelId: string) => {
+    toAllVoice.stopSpeaking();
     if (voice.isConnected) voice.leaveChannel();
     try {
       await voice.joinChannel(channelId);
@@ -252,23 +306,23 @@ export const VoiceChatButton = ({ userId, username, userRole = "user" }: VoiceCh
       <button
         onClick={handleMicClick}
         className={`fixed bottom-20 left-4 z-40 w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-all hover:scale-110 backdrop-blur-sm ${
-          voice.isConnected
-            ? voice.isMicOn
+          (voice.isConnected || toAll.speaking)
+            ? (toAll.speaking ? toAll.micOn : voice.isMicOn)
               ? "bg-green-500/90 hover:bg-green-400"
               : "bg-red-500/90 hover:bg-red-400"
             : "bg-primary/80 hover:bg-primary"
         } text-primary-foreground`}
-        title={voice.isConnected ? (voice.isMicOn ? "Mute mic" : "Unmute mic") : "Open voice chat"}
+        title={(voice.isConnected || toAll.speaking) ? ((toAll.speaking ? toAll.micOn : voice.isMicOn) ? "Mute mic" : "Unmute mic") : "Open voice chat"}
       >
-        {voice.isConnected ? (
-          voice.isMicOn ? <Mic className="w-5 h-5" /> : <MicOff className="w-5 h-5" />
+        {(voice.isConnected || toAll.speaking) ? (
+          (toAll.speaking ? toAll.micOn : voice.isMicOn) ? <Mic className="w-5 h-5" /> : <MicOff className="w-5 h-5" />
         ) : (
           <Mic className="w-5 h-5" />
         )}
       </button>
 
       {/* Expand panel button when connected */}
-      {voice.isConnected && (
+      {(voice.isConnected || toAll.speaking) && (
         <button
           onClick={togglePanel}
           className="fixed bottom-20 left-[4.5rem] z-40 w-8 h-8 rounded-full bg-secondary/80 hover:bg-secondary text-foreground flex items-center justify-center shadow backdrop-blur-sm transition-all hover:scale-105"
@@ -279,7 +333,7 @@ export const VoiceChatButton = ({ userId, username, userRole = "user" }: VoiceCh
       )}
 
       {/* Non-connected: show expand for channels */}
-      {!voice.isConnected && voiceTermsAccepted && (
+      {!voice.isConnected && !toAll.speaking && voiceTermsAccepted && (
         <button
           onClick={togglePanel}
           className="fixed bottom-20 left-[4.5rem] z-40 w-8 h-8 rounded-full bg-secondary/80 hover:bg-secondary text-foreground flex items-center justify-center shadow backdrop-blur-sm transition-all hover:scale-105"
@@ -291,7 +345,63 @@ export const VoiceChatButton = ({ userId, username, userRole = "user" }: VoiceCh
 
       {/* Expanded voice panel */}
       {showPanel && voiceTermsAccepted && (
-        <div className="fixed bottom-36 left-4 z-40 w-72 bg-card/95 backdrop-blur-md border border-border rounded-xl shadow-2xl overflow-hidden">
+        <div className="fixed bottom-36 left-4 z-40 w-72 max-h-[70vh] overflow-y-auto bg-card/95 backdrop-blur-md border border-border rounded-xl shadow-2xl">
+          {/* Voice changer */}
+          <div className="p-3 border-b border-border space-y-2">
+            <span className="text-xs text-muted-foreground font-medium">🎭 Voice Changer</span>
+            <div className="flex gap-1">
+              {VOICE_PRESETS.map(p => (
+                <Button key={p.id} size="sm" variant={Math.abs(pitch - p.ratio) < 0.001 ? "default" : "secondary"} className="h-6 text-[10px] flex-1 px-1" onClick={() => changePitch(p.ratio)}>
+                  {p.label}
+                </Button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] text-muted-foreground">Deep</span>
+              <input type="range" aria-label="Voice pitch" min={VOICE_PITCH_MIN} max={VOICE_PITCH_MAX} step={0.05} value={pitch} onChange={e => changePitch(Number(e.target.value))} className="flex-1 accent-primary" />
+              <span className="text-[10px] text-muted-foreground">Squeaky</span>
+            </div>
+            <div className="text-[10px] text-muted-foreground text-center">Pitch ×{pitch.toFixed(2)}</div>
+          </div>
+
+          {/* To All channel */}
+          {toAll.speaking && (
+            <div className="p-3 border-b border-border space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-muted-foreground font-medium">📢 To All · {toAll.listenerCount} online</span>
+                <Button size="sm" variant="destructive" className="h-6 text-[10px]" onClick={() => toAllVoice.stopSpeaking()}>
+                  <PhoneOff className="w-3 h-3 mr-1" /> Leave
+                </Button>
+              </div>
+              <div className="text-[10px] text-foreground">
+                Talking to: {toAll.targets ? toAll.targets.join(", ") : "everyone on the website"}
+              </div>
+            </div>
+          )}
+          {toAll.speakers.length > 0 && (
+            <div className="px-3 py-2 border-b border-border text-[10px] text-muted-foreground">
+              🔊 Hearing in To All: {toAll.speakers.join(", ")}
+            </div>
+          )}
+          <div className="p-3 border-b border-border space-y-2">
+            <span className="text-xs text-muted-foreground font-medium">📢 To All — send to</span>
+            <div className="flex gap-1">
+              <Button size="sm" variant={targetMode === "all" ? "default" : "secondary"} className="h-6 text-[10px] flex-1" onClick={() => setTargetMode("all")}>Everyone</Button>
+              <Button size="sm" variant={targetMode === "specific" ? "default" : "secondary"} className="h-6 text-[10px] flex-1" onClick={() => setTargetMode("specific")}>Specific people</Button>
+            </div>
+            {targetMode === "specific" && (
+              <Input placeholder="Usernames, comma separated" value={targetInput} onChange={e => setTargetInput(e.target.value)} className="h-7 text-[10px]" maxLength={300} />
+            )}
+            {toAll.speaking && (
+              <Button size="sm" variant="secondary" className="w-full h-6 text-[10px]" onClick={applyTargets}>Apply</Button>
+            )}
+            <div className="flex gap-1">
+              <Input placeholder="Text to speech..." value={ttsText} onChange={e => setTtsText(e.target.value)} onKeyDown={e => { if (e.key === "Enter") sendTts(); }} maxLength={toAllVoice.TTS_MAX_LENGTH} className="h-7 text-[10px]" />
+              <Button size="sm" className="h-7 w-7 p-0" onClick={sendTts} disabled={!ttsText.trim()} title="Speak to To All">
+                <Send className="w-3 h-3" />
+              </Button>
+            </div>
+          </div>
           {/* Connected info */}
           {voice.isConnected && (
             <div className="p-3 border-b border-border">
@@ -378,6 +488,21 @@ export const VoiceChatButton = ({ userId, username, userRole = "user" }: VoiceCh
 
             <ScrollArea className="max-h-[30vh]">
               <div className="space-y-1">
+                {/* To All: default channel heard by everyone on the website */}
+                <button
+                  onClick={joinToAll}
+                  disabled={toAll.speaking}
+                  className={`w-full flex items-center justify-between p-2 rounded-lg text-left transition-colors ${
+                    toAll.speaking ? "bg-primary/20 border border-primary/40" : "bg-secondary/30 hover:bg-secondary/50"
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <Megaphone className="w-3 h-3 text-amber-400" />
+                    <span className="text-xs font-medium text-foreground">To All</span>
+                  </div>
+                  {toAll.speaking && <span className="text-[9px] text-green-400">Active</span>}
+                </button>
+
                 {/* Public lobby always shown */}
                 <button
                   onClick={() => switchToChannel(PUBLIC_CHANNEL_ID)}
