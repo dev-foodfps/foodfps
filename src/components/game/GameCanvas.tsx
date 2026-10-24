@@ -146,6 +146,7 @@ const getDeviceProfile = () => {
 
 export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents = [], touchscreenMode = false, playerSkin = "#FFF3D6", partyCode = null }: GameCanvasProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const liveFxRef = useRef(liveEffects());
   const [chatOpen, setChatOpen] = useState(false);
   const [onlinePlayersOpen, setOnlinePlayersOpen] = useState(false);
   const [banModalOpen, setBanModalOpen] = useState(false);
