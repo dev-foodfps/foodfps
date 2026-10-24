@@ -15,7 +15,7 @@
 - [x] Shooter1 touchscreen (tested touch start, look, shoot) and clips (clip saved from Shooter1).
 - [x] 1-year anniversary event Oct 24 – Nov 5 2026: godmode + all weapons + crazy stuff in FoodFPS and Shooter1, with "Happy 1 year FoodFPS anniversary" banner.
 - [x] Live Events panel: infinite currency option
-- [ ] Live Events: On/Off button instead of switch
-- [ ] Temporary weapon buff (live event)
-- [ ] Fix crash joining non-solo modes with a custom weapon
-- [ ] Huge anniversary banner + active events list on sign up / sign in screen
+- [x] Live Events: On/Off button instead of switch
+- [x] Temporary weapon buff (live event)
+- [x] Fix crash joining non-solo modes with a custom weapon
+- [x] Huge anniversary banner + active events list on sign up / sign in screen
