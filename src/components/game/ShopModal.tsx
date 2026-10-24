@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Store, Zap, Heart, Coins, Gem, Star, Check, Swords } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { isWeaponEnabled } from "@/utils/weaponRegistry";
+import { isWeaponEnabled, canEquipWeapon } from "@/utils/weaponRegistry";
 
 interface ShopModalProps {
   open: boolean;
@@ -38,6 +38,7 @@ export const ShopModal = ({ open, onOpenChange }: ShopModalProps) => {
   const [currencies, setCurrencies] = useState<Currencies>({ coins: 0, gems: 0, gold: 0 });
   const [loading, setLoading] = useState(false);
   const [purchasing, setPurchasing] = useState<string | null>(null);
+  const [weaponRole, setWeaponRole] = useState("user");
 
   useEffect(() => {
     if (open) {
@@ -50,6 +51,9 @@ export const ShopModal = ({ open, onOpenChange }: ShopModalProps) => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
+
+      const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
+      setWeaponRole(roles?.some(row => row.role === "owner") ? "owner" : "user");
 
       // Load shop items
       const { data: shopItems } = await supabase
@@ -87,6 +91,7 @@ export const ShopModal = ({ open, onOpenChange }: ShopModalProps) => {
   };
 
   const purchaseItem = async (item: ShopItem) => {
+    if (item.item_type === "weapon" && (!isWeaponEnabled(item.item_id) || !canEquipWeapon(item.item_id, weaponRole))) return;
     // Allow buying multiple health packs, but not duplicate weapons/powers
     if (ownedItems.has(item.item_id) && item.item_type !== "health_pack") {
       toast.error("You already own this item!");
@@ -163,7 +168,7 @@ export const ShopModal = ({ open, onOpenChange }: ShopModalProps) => {
   };
 
   // Filter out weapons that admins have disabled in the registry.
-  const weapons = items.filter(item => item.item_type === "weapon" && isWeaponEnabled(item.item_id));
+  const weapons = items.filter(item => item.item_type === "weapon" && isWeaponEnabled(item.item_id) && canEquipWeapon(item.item_id, weaponRole));
   const powers = items.filter(item => item.item_type === "power");
   const healthPacks = items.filter(item => item.item_type === "health_pack");
 

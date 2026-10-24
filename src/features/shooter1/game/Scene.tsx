@@ -34,7 +34,7 @@ interface BulletData {
   position: [number, number, number];
   direction: [number, number, number];
   isEnemy: boolean;
-    damage?: number;
+  damage?: number;
 }
 
 const STRAFE_RANGE = 3;

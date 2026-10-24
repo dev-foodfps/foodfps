@@ -13,6 +13,7 @@ export interface CompatibleWeaponStats {
   isMelee: boolean;
   unlockScore: number;
   reloadTime?: number;
+  ownerOnly?: boolean;
 }
 
 export const shooterWeaponKey = (id: string) => `shooter1:${id}`;
@@ -24,6 +25,7 @@ export function toFoodWeapon(gun: GunDefinition): CompatibleWeaponStats {
     spread: 0, bulletSpeed: 600, color: gun.color,
     isMelee: false, unlockScore: -1,
     reloadTime: gun.reloadTime,
+    ownerOnly: gun.ownerOnly,
   };
 }
 
@@ -34,9 +36,10 @@ export function toShooterWeapon(key: string, stats: CompatibleWeaponStats): GunD
     id: key, name: stats.name, damage: stats.damage, fireRate: 1 / stats.fireRate,
     ammoCapacity: stats.maxAmmo, reloadTime: stats.reloadTime ?? 3, color: stats.color,
     rarity: key === "admin_gun" ? "owner" : "common", icon: "🔫",
-    ownerOnly: key === "admin_gun",
+    ownerOnly: stats.ownerOnly,
   };
 }
 
 export const canManageShooter = (role: string) => role === "admin" || role === "owner";
-export const canEquipShooterWeapon = (gun: GunDefinition, role: string) => !gun.ownerOnly || role === "owner";
+export const canEquipShooterWeapon = (gun: GunDefinition, role: string) =>
+  gun.id === "admin_gun" ? canManageShooter(role) : !gun.ownerOnly || role === "owner";

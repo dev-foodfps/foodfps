@@ -15,7 +15,7 @@ import { usePartySync } from "@/hooks/usePartySync";
 import { getAdminGunProfile } from "@/utils/adminGun";
 import { emitQuestEvent } from "@/utils/questEvents";
 import { useAdminGunUnlock } from "@/hooks/useAdminGunUnlock";
-import { getWeapon, isWeaponEnabled } from "@/utils/weaponRegistry";
+import { getWeapon, isWeaponEnabled, canEquipWeapon } from "@/utils/weaponRegistry";
 
 interface GameCanvasProps {
   mode: Exclude<GameMode, null | "boss">;
@@ -690,6 +690,9 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
 
       setTotalScore(profile?.total_score || 0);
 
+      const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
+      const weaponRole = roles?.some(row => row.role === "owner") ? "owner" : "user";
+
       // Load equipped loadout from database
       const { data: loadout } = await supabase
         .from("equipped_loadout")
@@ -708,7 +711,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         ].filter(Boolean) as Weapon[];
 
         // Filter out disabled weapons; if everything is disabled, fall back to pistol.
-        const enabledEquipped = equippedWeapons.filter(w => isWeaponEnabled(w));
+        const enabledEquipped = equippedWeapons.filter(w => isWeaponEnabled(w) && canEquipWeapon(w, weaponRole));
         setUnlockedWeapons(enabledEquipped.length > 0 ? enabledEquipped : ["pistol"]);
         console.log("Loaded equipped weapons:", enabledEquipped);
       } else {
@@ -716,7 +719,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         const savedWeapons = localStorage.getItem("equippedWeapons");
         if (savedWeapons) {
           try {
-            const parsed = JSON.parse(savedWeapons) as Weapon[];
+            const parsed = (JSON.parse(savedWeapons) as Weapon[]).filter(w => isWeaponEnabled(w) && canEquipWeapon(w, weaponRole));
             setUnlockedWeapons(parsed.length > 0 ? parsed : ["pistol"]);
           } catch {
             setUnlockedWeapons(["pistol"]);

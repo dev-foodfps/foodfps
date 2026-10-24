@@ -34,6 +34,15 @@ test("owner-exclusive Shooter1 guns stay owner-exclusive", () => {
   assert.equal(canEquipShooterWeapon(exclusive, "admin"), false);
   assert.equal(canEquipShooterWeapon(exclusive, "owner"), true);
   assert.equal(canEquipShooterWeapon(gun, "user"), true);
+  const restored = toShooterWeapon("shooter1:exclusive", toFoodWeapon(exclusive));
+  assert.equal(restored.ownerOnly, true);
+  assert.equal(canEquipShooterWeapon(restored, "admin"), false);
+});
+test("FoodFPS admin gun retains admin and owner access in Shooter1", () => {
+  const converted = toShooterWeapon("admin_gun", toFoodWeapon(gun));
+  assert.equal(canEquipShooterWeapon(converted, "user"), false);
+  assert.equal(canEquipShooterWeapon(converted, "admin"), true);
+  assert.equal(canEquipShooterWeapon(converted, "owner"), true);
 });
 test("unsupported melee weapons are not silently converted into guns", () => {
   assert.equal(toShooterWeapon("sword", { ...toFoodWeapon(gun), isMelee: true }), null);

@@ -32,6 +32,7 @@ export interface WeaponStats {
   isMelee: boolean;
   unlockScore: number;
   reloadTime?: number;
+  ownerOnly?: boolean;
 }
 
 // Canonical defaults — copied verbatim from the existing game modes so behavior
@@ -200,7 +201,7 @@ export const initWeaponRegistry = async (): Promise<void> => {
 /** Synchronous: returns merged stats for a weapon key (default or custom id). */
 export const getWeapon = (key: string): WeaponStats => {
   const entry = cache.get(key);
-  if (entry) return entry.stats;
+  if (entry) return { ...SHOOTER_WEAPONS[key], ...entry.stats, ownerOnly: SHOOTER_WEAPONS[key]?.ownerOnly };
   return SHOOTER_WEAPONS[key] || DEFAULT_WEAPONS[key] || DEFAULT_WEAPONS.pistol;
 };
 
@@ -211,6 +212,10 @@ export const isWeaponEnabled = (key: string): boolean => {
   // Unknown keys default to enabled (preserves prior behavior)
   return key in DEFAULT_WEAPONS || key in SHOOTER_WEAPONS;
 };
+
+/** Rank comes from the protected FoodFPS role lookup, never browser storage. */
+export const canEquipWeapon = (key: string, role: string): boolean =>
+  !SHOOTER_WEAPONS[key]?.ownerOnly || role === "owner";
 
 /** Filter an ordered list of weapon keys, dropping disabled ones. */
 export const getEnabledWeaponKeys = (order: string[]): string[] =>
