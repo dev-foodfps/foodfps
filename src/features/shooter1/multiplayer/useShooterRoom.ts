@@ -77,7 +77,6 @@ export function useShooterRoom(code: string | null, me: { id: string; username: 
 
   // Host-side handlers
   const hostShot = useCallback(async (shooterId: string, data: any, now: number) => {
-    console.log("[PVPDBG] hostShot", shooterId, JSON.stringify(data));
     if (!data || typeof data.targetId !== "string" || typeof data.gunId !== "string") return;
     if (!(await canUseGun(shooterId, data.gunId))) return;
     if (hostRef.current !== me.id) return;
@@ -162,7 +161,6 @@ export function useShooterRoom(code: string | null, me: { id: string; username: 
         const now = Date.now();
         if (hostRef.current !== me.id) return;
         const d = await verify("shot", payload as Signed);
-        console.log("[PVPDBG] shot verified", !!d);
         if (d) hostShot((payload as Signed).from, d, now);
       });
       ch.on("broadcast", { event: "respawn" }, async ({ payload }) => {
@@ -209,7 +207,6 @@ export function useShooterRoom(code: string | null, me: { id: string; username: 
     else sign("move", { x, y, z });
   }, [me.id, sign, hostMove]);
   const sendShot = useCallback((targetId: string, gunId: string) => {
-    console.log("[PVPDBG] sendShot", targetId, gunId, hostRef.current);
     if (hostRef.current === me.id) hostShot(me.id, { targetId, gunId }, Date.now());
     else sign("shot", { targetId, gunId });
   }, [me.id, sign, hostShot]);
