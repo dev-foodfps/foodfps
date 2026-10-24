@@ -33,11 +33,6 @@ const PAGE_SEO: Record<string, { title: string; description: string; keywords?: 
       "Create your free Food FPS account or login to save your progress, compete on leaderboards, and unlock exclusive rewards.",
     keywords: "food fps login, create account, sign up, game account",
   },
-  "/hacks": {
-    title: "Game Features & Tips | Food FPS",
-    description: "Learn about Food FPS game features, tips, tricks, and strategies to dominate the battlefield.",
-    keywords: "food fps tips, game strategies, fps tricks, gameplay guide",
-  },
   "/owner": {
     title: "Owner Access | Food FPS",
     description: "Owner access portal for Food FPS game administration.",
