@@ -64,6 +64,13 @@
       "when": 1792873948840,
       "tag": "0008_staff_talk_ranks_daily_boost",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1792874683965,
+      "tag": "0009_protect_admin_account",
+      "breakpoints": true
     }
   ]
 }
