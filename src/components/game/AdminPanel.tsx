@@ -39,6 +39,7 @@ import {
   Calendar,
   LifeBuoy,
 } from "lucide-react";
+import { StaffTalk } from "./StaffTalk";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { RedeemCodesPanel } from "./RedeemCodesPanel";
@@ -901,7 +902,10 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
               <FlaskConical className="w-3 h-3" />
               Beta Tasks
             </TabsTrigger>
+            <TabsTrigger value="stafftalk" className="gap-1 text-xs">Staff Talk</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="stafftalk" className="flex-1 p-4 overflow-auto"><StaffTalk /></TabsContent>
 
           {/* Analytics Dashboard */}
           <TabsContent value="analytics" className="flex-1 p-4 overflow-auto">

@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { X, Ban, Users, FlaskConical, Search, Mic, Flag, Check, Eye } from "lucide-react";
+import { StaffTalk } from "./StaffTalk";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -202,7 +203,10 @@ export const ModPanel = ({ open, onClose }: ModPanelProps) => {
                   </span>
                 )}
               </TabsTrigger>
+              <TabsTrigger value="stafftalk">Staff Talk</TabsTrigger>
             </TabsList>
+
+            <TabsContent value="stafftalk" className="flex-1 overflow-hidden px-4 pb-4"><StaffTalk /></TabsContent>
 
             <TabsContent value="users" className="flex-1 overflow-hidden px-4 pb-4">
               <div className="flex gap-2 mb-3">
