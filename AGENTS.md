@@ -8,4 +8,5 @@
 - Shooter1 multiplayer uses the Shooter1 project only for realtime broadcast/presence; accounts, purchases, bans and scores stay in FoodFPS, and the host applies all damage via multiplayer/authority.ts so clients cannot set health.
 - Shooter1 gun purchases go through the buy_shooter1_gun server function; the client price table in pricing.ts must mirror it.- Shooter1 PvP messages are signed with per-session ECDSA keys announced in presence; the earliest joiner hosts and checks gun use/bans via FoodFPS RPCs, so clients cannot impersonate others or set health.
 
-- Special events (incl. anniversary and infinite currency) are rows in the live_events table, defined in src/lib/liveEvents.ts; shooter1_can_use_gun and the infinite-currency trigger read the same rows, so keep event ids in sync.
+- Special events (incl. anniversary and infinite currency) are rows in the live_events table, defined in src/lib/liveEvents.ts; shooter1_can_use_gun and the infinite-currency trigger read the same rows, so keep event ids in sync.- Debug Panel overlays read src/lib/debugFlags.ts every frame; rank-to-access rules live in debugAccess() so game loops never query the database for debug state.
+- Player rank tags come from the get_display_ranks server function via useDisplayRanks, because players cannot read other players' roles directly.
