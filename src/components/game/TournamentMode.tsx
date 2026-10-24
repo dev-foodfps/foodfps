@@ -1,3 +1,4 @@
+import { withRegistryFallback } from "@/utils/weaponRegistry";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, MessageSquare, Shield, Trophy } from "lucide-react";
@@ -22,14 +23,14 @@ interface TournamentModeProps {
 
 type Weapon = "pistol"|"shotgun"|"rifle"|"sniper"|"smg"|"rpg";
 interface WC { name:string; fireRate:number; damage:number; ammo:number; maxAmmo:number; spread:number; bulletSpeed:number; color:string; }
-const WEAPONS: Record<Weapon, WC> = {
+const WEAPONS: Record<Weapon, WC> = withRegistryFallback({
   pistol:{name:"Pistol",fireRate:0.18,damage:40,ammo:10,maxAmmo:10,spread:10,bulletSpeed:420,color:"#FFB84D"},
   shotgun:{name:"Shotgun",fireRate:0.5,damage:25,ammo:6,maxAmmo:6,spread:40,bulletSpeed:380,color:"#FF6B6B"},
   rifle:{name:"Rifle",fireRate:0.12,damage:35,ammo:30,maxAmmo:30,spread:5,bulletSpeed:600,color:"#8B7355"},
   sniper:{name:"Sniper",fireRate:1.0,damage:120,ammo:5,maxAmmo:5,spread:0,bulletSpeed:800,color:"#A6FFB3"},
   smg:{name:"SMG",fireRate:0.08,damage:25,ammo:40,maxAmmo:40,spread:15,bulletSpeed:480,color:"#FFD700"},
   rpg:{name:"RPG",fireRate:2.5,damage:200,ammo:3,maxAmmo:3,spread:0,bulletSpeed:300,color:"#FF00FF"},
-};
+});
 const WEAPON_KEYS: Weapon[] = ["pistol","shotgun","rifle","sniper","smg","rpg"];
 
 const MAP_W = 2400;
