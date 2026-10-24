@@ -1,4 +1,5 @@
 import { ANNIVERSARY_BANNER, isAnniversaryActive } from "@/lib/anniversaryEvent";
+import { getScoreMultiplier } from "@/lib/scoreEvent";
 import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -825,7 +826,7 @@ const Index = () => {
       {/* Shooter1 — in-development 3D wave shooter (beta testers) */}
       {gameMode === "shooter1" && (
         <GameModeErrorBoundary modeName={gameMode} onBackToMenu={handleBackToMenu}>
-          <Shooter1Integration username={username} userId={user?.id || ""} isAdmin={isAdmin} isOwner={isOwner} touchMode={touchscreenMode} onBack={handleBackToMenu} settings={shooterSettings} onSettingsChange={setShooterSettings} />
+          <Shooter1Integration username={username} userId={user?.id || ""} isAdmin={isAdmin} isOwner={isOwner} touchMode={touchscreenMode} onBack={handleBackToMenu} settings={shooterSettings} onSettingsChange={setShooterSettings} adminAbuseEvents={gameStatus.adminAbuseEvents} />
         </GameModeErrorBoundary>
       )}
 
@@ -948,6 +949,7 @@ const Index = () => {
         />
       )}
       {!gameMode && isAnniversaryActive() && <div role="status" className="pointer-events-none fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-primary px-6 py-2 text-center text-lg font-black text-primary-foreground shadow-lg">🎉 {ANNIVERSARY_BANNER} 🎂</div>}
+      {gameMode && getScoreMultiplier(gameStatus.adminAbuseEvents) > 1 && <div role="status" className="pointer-events-none fixed bottom-3 right-3 z-[70] rounded-lg border border-purple-500 bg-purple-600/90 px-3 py-1.5 text-sm font-black text-white shadow-lg">⚡ 100x SCORE</div>}
       {gameMode && user && <ClipRecorder key={gameMode} username={username} mode={gameMode} />}
       {/* Pet overlay only renders during an active match — never on hub/lobby. */}
       {gameMode && <PetRuntime />}
