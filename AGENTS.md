@@ -10,3 +10,5 @@
 
 - Special events (incl. anniversary and infinite currency) are rows in the live_events table, defined in src/lib/liveEvents.ts; shooter1_can_use_gun and the infinite-currency trigger read the same rows, so keep event ids in sync.- Debug Panel overlays read src/lib/debugFlags.ts every frame; rank-to-access rules live in debugAccess() so game loops never query the database for debug state.
 - Player rank tags come from the get_display_ranks server function via useDisplayRanks, because players cannot read other players' roles directly.
+- The "To All" voice channel (src/lib/toAllVoice.ts) uses one realtime channel per browser tab that every signed-in visitor joins from App; speakers open send-only WebRTC links to targeted listeners, so audio and TTS never pass through the database.
+- All outgoing mic audio goes through createVoiceChanger in src/lib/voiceChanger.ts so the pitch setting applies to every voice channel.
