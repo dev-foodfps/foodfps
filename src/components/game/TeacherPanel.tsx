@@ -1,3 +1,4 @@
+import { StaffTalk } from "./StaffTalk";
 import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -165,6 +166,10 @@ export const TeacherPanel = ({ open, onClose }: TeacherPanelProps) => {
                 disabled={loading}
               />
             </div>
+          </Card>
+          <Card className="p-2">
+            <Label className="font-medium px-2">Staff Talk</Label>
+            <StaffTalk />
           </Card>
         </div>
       </DialogContent>
