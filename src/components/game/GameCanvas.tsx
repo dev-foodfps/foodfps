@@ -1,3 +1,4 @@
+import { anyDebugFlag, getDebugFlags } from "@/lib/debugFlags";
 import { withRegistryFallback } from "@/utils/weaponRegistry";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
@@ -190,6 +191,11 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
   const gameLoopRef = useRef<number | null>(null);
   const specialPowerRef = useRef<string | null>(null);
   const teleportCooldownRef = useRef(0);
+  const debugPrevPosRef = useRef<{ x: number; y: number } | null>(null);
+  const debugFpsRef = useRef(60);
+  // E Pierce (solo only): bullets fired before this time pierce enemies.
+  const pierceUntilRef = useRef(0);
+  const pierceConfigRef = useRef({ damageMultiplier: 2.5, maxEnemies: 10, pushDistance: 5 });
   const lastActivityRef = useRef(Date.now());
 
   // ── Health pack panel: pauses the game (except co-op) and lets the player pick a pack they own ──
@@ -503,6 +509,22 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     }
   }, []);
 
+  // E Pierce activation (the overlay is only mounted in Solo mode)
+  useEffect(() => {
+    if (mode !== "solo") return;
+    const onPierce = (ev: Event) => {
+      const d = (ev as CustomEvent).detail || {};
+      pierceConfigRef.current = {
+        damageMultiplier: Number(d.damageMultiplier) || 2.5,
+        maxEnemies: Number(d.maxEnemies) || 10,
+        pushDistance: Number(d.pushDistance) || 5,
+      };
+      pierceUntilRef.current = performance.now() + (Number(d.durationMs) || 4000);
+    };
+    window.addEventListener("foodfps:pierce", onPierce);
+    return () => window.removeEventListener("foodfps:pierce", onPierce);
+  }, [mode]);
+
   // Check command permissions & owner status
   useEffect(() => {
     checkPermissions();
@@ -815,9 +837,10 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       const H = gameStateRef.current.H;
       playerRef.current.x = W / 2;
       playerRef.current.y = H / 2;
-      playerRef.current.hp = 100;
-      playerRef.current.maxHp = 100;
-      setHealth(100);
+      const reviveHp = specialPowerRef.current === "shield" ? 125 : 100;
+      playerRef.current.hp = reviveHp;
+      playerRef.current.maxHp = reviveHp;
+      setHealth(reviveHp);
       setGameOver(false);
       gameSavedRef.current = false;
       spawnTimeRef.current = performance.now();
@@ -1109,6 +1132,11 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       cloaked: prevPlayer ? prevPlayer.cloaked : false,
     };
 
+    if (!prevPlayer && specialPowerRef.current === "shield") {
+      player.hp = 125;
+      player.maxHp = 125;
+      setHealth(125);
+    }
     playerRef.current = player;
 
     // Preserve enemies and game state across re-initializations
@@ -1301,17 +1329,24 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           const finalAngle = ang + rand(-spread, spread);
           const speed = effectiveSpeed * (soloVariant?.bulletSpeedMult ?? 1);
           const damageMultiplier = specialPowerRef.current === "double_damage" ? 2 : 1;
-          const newBullet = {
+          const piercing = mode === "solo" && performance.now() < pierceUntilRef.current;
+          const pierceDmgMult = piercing ? pierceConfigRef.current.damageMultiplier : 1;
+          const newBullet: any = {
             x: player.x + Math.cos(ang) * player.r * 1.6,
             y: player.y + Math.sin(ang) * player.r * 1.6,
             vx: Math.cos(finalAngle) * speed,
             vy: Math.sin(finalAngle) * speed,
             r: effectiveRadius,
             life: 2.5,
-            dmg: effectiveDamage * damageMultiplier,
-            color: effectiveColor,
+            dmg: effectiveDamage * damageMultiplier * pierceDmgMult,
+            color: piercing ? "#58f6ff" : effectiveColor,
             createdAt: t,
           };
+          if (piercing) {
+            newBullet.pierceLeft = pierceConfigRef.current.maxEnemies;
+            newBullet.pushDistance = pierceConfigRef.current.pushDistance;
+            newBullet.hitSet = new Set<any>();
+          }
           bullets.push(newBullet);
           
           if (mode === "host" || mode === "join") {
@@ -1668,8 +1703,15 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           const e = enemies[j];
           const dx = b.x - e.x, dy = b.y - e.y;
           if (dx * dx + dy * dy <= (b.r + e.r) * (b.r + e.r)) {
+            if (b.hitSet && b.hitSet.has(e)) continue;
             shotsHitRef.current++;
             e.hp -= b.dmg;
+            if (b.hitSet) {
+              b.hitSet.add(e);
+              const bl = Math.hypot(b.vx, b.vy) || 1;
+              e.x += (b.vx / bl) * b.pushDistance;
+              e.y += (b.vy / bl) * b.pushDistance;
+            }
             e.stun = 0.6;
             spawnParticles(b.x, b.y, "#FFF3D6", 8);
             if (e.hp <= 0) {
@@ -1689,6 +1731,10 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
                 broadcastEnemyKilledRef.current(e.id, username);
               }
               enemies.splice(j, 1);
+            }
+            if (b.hitSet) {
+              b.pierceLeft -= 1;
+              if (b.pierceLeft > 0) continue;
             }
             bullets.splice(i, 1);
             break;
@@ -1769,12 +1815,17 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         let enemySpeedMult = 1;
         if (specialPowerRef.current === "slow_motion_aura" && d < 200) {
           enemySpeedMult = 0.4;
+        } else if (specialPowerRef.current === "slow_motion" && d < 200) {
+          enemySpeedMult = 0.5;
         }
+        // Invisibility power / cloak: enemies only notice the player up close
+        const playerHidden = !!player.cloaked || specialPowerRef.current === "invisibility";
+        const playerNoticed = !playerHidden || d < 120;
         
         // Freeze enemies during ALL HAIL OWNER
         if (ownerHailActiveRef.current) {
           // Enemies don't move during hail
-        } else if (d > 0 && dbgHostile) {
+        } else if (d > 0 && dbgHostile && playerNoticed) {
           e.x += (vx / d) * e.speed * enemySpeedMult * dt;
           e.y += (vy / d) * e.speed * enemySpeedMult * dt;
         }
@@ -1787,7 +1838,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           }
         }
 
-        if (d < 350 && time - e.lastShot >= 3.5 && dbgHostile && !ownerHailActiveRef.current) {
+        if (d < 350 && playerNoticed && time - e.lastShot >= 3.5 && dbgHostile && !ownerHailActiveRef.current) {
           e.lastShot = time;
           const ang = Math.atan2(player.y - e.y, player.x - e.x);
           const enemyBulletSpeed = soloVariant?.enemyBulletSlow ? 140 : 200;
@@ -2229,6 +2280,16 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       ctx.save();
       ctx.translate(player.x, player.y);
       ctx.rotate(player.angle);
+      if (player.cloaked || specialPowerRef.current === "invisibility") ctx.globalAlpha = 0.5;
+      if (specialPowerRef.current === "rainbow") {
+        ctx.save();
+        ctx.strokeStyle = `hsl(${Math.floor(time * 120) % 360}, 90%, 60%)`;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, player.r + 3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
       
       // Admin gun golden aura
       if (player.weapon === "admin_gun") {
@@ -2491,6 +2552,81 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           dctx.fillText(pLabel, player.x, player.y - player.r - 10);
           dctx.restore();
         }
+      }
+
+      // Debug Panel overlays (only drawn when a toggle is on; reads flags every frame)
+      if (anyDebugFlag()) {
+        const df = getDebugFlags();
+        const prev = debugPrevPosRef.current;
+        const frameSpeed = prev && dt > 0 ? Math.hypot(player.x - prev.x, player.y - prev.y) / dt : 0;
+        debugPrevPosRef.current = { x: player.x, y: player.y };
+        debugFpsRef.current = debugFpsRef.current * 0.9 + (rawDeltaMs > 0 ? 1000 / rawDeltaMs : 0) * 0.1;
+        ctx.save();
+        ctx.font = "bold 11px monospace";
+        ctx.textAlign = "center";
+        ctx.lineWidth = 3;
+        const label = (text: string, x: number, y: number, color = "#ffffff") => {
+          ctx.strokeStyle = "#000000"; ctx.strokeText(text, x, y); ctx.fillStyle = color; ctx.fillText(text, x, y);
+        };
+        for (const e of enemies) {
+          const vx = player.x - e.x, vy = player.y - e.y;
+          const d = Math.hypot(vx, vy) || 1;
+          if (df.enemyPaths) {
+            ctx.setLineDash([]); ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(e.x, e.y);
+            const step = Math.min(d, e.speed * 0.5);
+            ctx.lineTo(e.x + (vx / d) * step, e.y + (vy / d) * step); ctx.stroke();
+            ctx.strokeStyle = "#3b82f6"; ctx.setLineDash([5, 4]);
+            ctx.beginPath(); let px = e.x, py = e.y; ctx.moveTo(px, py);
+            for (let k = 0; k < 10; k++) {
+              const ddx = player.x - px, ddy = player.y - py; const dd = Math.hypot(ddx, ddy);
+              if (dd < 1) break;
+              const mv = Math.min(dd, e.speed * 0.1); px += (ddx / dd) * mv; py += (ddy / dd) * mv; ctx.lineTo(px, py);
+            }
+            ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 3;
+          }
+          if (df.hitboxes) { ctx.strokeStyle = "#facc15"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 3; }
+          if (df.enemyHealth) label(`${Math.max(0, Math.round(e.hp))}/${Math.round(e.maxHp ?? e.hp)}`, e.x, e.y - e.r - 16);
+          if (df.enemyInfo) label(`spd ${Math.round(e.speed)} · ${Math.round(d)}px`, e.x, e.y + e.r + 14, "#fca5a5");
+        }
+        if (df.hitboxes) {
+          ctx.strokeStyle = "#22c55e"; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2); ctx.stroke();
+          for (const b of bullets) { ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke(); }
+          ctx.strokeStyle = "#f97316";
+          for (const b of enemyBullets) { ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke(); }
+          ctx.lineWidth = 3;
+        }
+        if (df.bulletPaths) {
+          ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+          for (const b of bullets) { ctx.strokeStyle = "#60a5fa"; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x + b.vx * 0.5, b.y + b.vy * 0.5); ctx.stroke(); }
+          for (const b of enemyBullets) { ctx.strokeStyle = "#f87171"; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x + b.vx * 0.5, b.y + b.vy * 0.5); ctx.stroke(); }
+          ctx.setLineDash([]); ctx.lineWidth = 3;
+        }
+        if (df.aimLine) {
+          ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(player.x, player.y); ctx.lineTo(player.x + Math.cos(player.angle) * 600, player.y + Math.sin(player.angle) * 600); ctx.stroke();
+          ctx.lineWidth = 3;
+        }
+        if (df.pickupTimers) for (const pk of pickups) label(`${pk.ttl.toFixed(1)}s`, pk.x, pk.y - pk.r - 6, "#86efac");
+        if (df.playerHealth) label(`HP ${Math.max(0, Math.round(player.hp))}/${player.maxHp ?? 100}`, player.x, player.y - player.r - 22, "#22c55e");
+        // Text readout in the top-left of the screen
+        const lines: string[] = [];
+        if (df.fps) lines.push(`FPS ${Math.round(debugFpsRef.current)} · ${rawDeltaMs.toFixed(1)} ms`);
+        if (df.coords) lines.push(`X ${player.x.toFixed(1)}  Y ${player.y.toFixed(1)}  aim ${((player.angle * 180) / Math.PI).toFixed(0)}°`);
+        if (df.speed) lines.push(`Speed ${Math.round(frameSpeed)} px/s (base ${Math.round(player.speed)})`);
+        if (df.gunStats) {
+          const w = weaponOf(player.weapon);
+          lines.push(`Gun ${w.name}: dmg ${w.damage} · ${w.fireRate}s/shot · ammo ${player.ammo}/${player.maxAmmo} · spread ${w.spread} · bullet ${w.bulletSpeed}`);
+        }
+        if (df.entityCounts) lines.push(`Enemies ${enemies.length} · bullets ${bullets.length} · enemy bullets ${enemyBullets.length} · pickups ${pickups.length}`);
+        if (lines.length) {
+          ctx.textAlign = "left"; ctx.font = "bold 12px monospace";
+          lines.forEach((ln, idx) => label(ln, 12, 110 + idx * 16, "#a5f3fc"));
+        }
+        ctx.restore();
+      } else {
+        debugPrevPosRef.current = null;
       }
 
       gameLoopRef.current = requestAnimationFrame(loop);

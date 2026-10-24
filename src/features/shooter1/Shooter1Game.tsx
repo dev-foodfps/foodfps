@@ -1889,6 +1889,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
           onToggleUnlock={handleToggleUnlock}
           onToggleFly={handleToggleFly}
           username={username}
+          userId={userId}
           onFocusChange={setChatFocused}
           onSpawnEnemies={(count) => setSpawnedEnemyCount(count)}
         />

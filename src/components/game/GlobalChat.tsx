@@ -4,6 +4,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Send, MessageCircle, AlertTriangle, Shield } from "lucide-react";
+import { useDisplayRanks } from "@/hooks/useDisplayRanks";
+import { RankBadge } from "@/components/RankBadge";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { rateLimitedAction, RATE_LIMITS } from "@/utils/rateLimiter";
@@ -152,6 +154,7 @@ const ADMIN_COMMANDS = [
 
 export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const rankOf = useDisplayRanks(messages.map(m => m.user_id));
   const [input, setInput] = useState("");
   const [isChatBanned, setIsChatBanned] = useState(false);
   const [warningCount, setWarningCount] = useState(0);
@@ -1073,7 +1076,7 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
         <div className="space-y-2">
           {messages.map((msg) => (
             <div key={msg.id} className="text-sm">
-              <span className="font-medium text-primary">{msg.username}: </span>
+              <span className="font-medium text-primary">{msg.username}<RankBadge rank={rankOf(msg.user_id)} />: </span>
               <span className="text-foreground">{msg.message}</span>
             </div>
           ))}

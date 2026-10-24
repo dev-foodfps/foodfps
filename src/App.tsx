@@ -9,8 +9,6 @@ import { Auth } from "./pages/Auth";
 import About from "./pages/About";
 import Rules from "./pages/Rules";
 import NotFound from "./pages/NotFound";
-import OwnerPage from "./pages/OwnerPage";
-import Hacks from "./pages/Hacks";
 import AdminPasswordReset from "./pages/AdminPasswordReset";
 import CustomGamemodePage from "./pages/CustomGamemodePage";
 import EncoderEdu from "./pages/EncoderEdu";
@@ -157,8 +155,6 @@ const App = () => (
                   <Route path="/auth" element={<Auth />} />
                   <Route path="/about" element={<About />} />
                   <Route path="/rules" element={<Rules />} />
-                  <Route path="/ownerpage" element={<OwnerPage />} />
-                  <Route path="/hacks" element={<Hacks />} />
                   <Route path="/adminpasswordreset" element={<AdminPasswordReset />} />
                   <Route path="/custom/:slug" element={<CustomGamemodePage />} />
                   <Route path="/encoder.edu" element={<EncoderEdu />} />

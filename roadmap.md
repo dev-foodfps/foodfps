@@ -22,12 +22,12 @@
 - [x] Session recordings: store in main database and show in Owner Panel
 - [x] Auto-clicker detection + ban
 - [x] More live events (tested)
-- [ ] Impersonation tab in Owner Panel
-- [ ] Remove /hacks and /ownerpage
-- [ ] Move Service Panel into Owner Panel tab
-- [ ] Standalone Debug Panel (password for beta/admin, owner no password) with debug toggles
-- [ ] E Pierce: only in solo, and working
-- [ ] Fix skin powers / abilities (e.g. invisibility)
-- [ ] Staff Talk tab in beta+ panels
-- [ ] Rank tag next to names in global chat, staff chat, social, game modes
-- [ ] Daily rewards: upgrade with currency, skip rewards
+- [x] Impersonation tab in Owner Panel
+- [x] Remove /hacks and /ownerpage
+- [x] Move Service Panel into Owner Panel tab
+- [x] Standalone Debug Panel (password for beta/admin, owner no password) with debug toggles
+- [x] E Pierce: only in solo, and working
+- [x] Fix skin powers / abilities (e.g. invisibility)
+- [x] Staff Talk tab in beta+ panels
+- [x] Rank tag next to names in global chat, staff chat, social, game modes
+- [x] Daily rewards: upgrade with currency, skip rewards

@@ -1,3 +1,4 @@
+import { useDisplayRanks, RANK_LABELS } from "@/hooks/useDisplayRanks";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ interface ChatProps {
   username: string;
   onFocusChange?: (focused: boolean) => void;
   onSpawnEnemies?: (count: number) => void; // New: callback to spawn enemies
+  userId?: string;
 }
 
 export const Chat = ({ 
@@ -31,8 +33,12 @@ export const Chat = ({
   onToggleFly,
   username,
   onFocusChange,
-  onSpawnEnemies
+  onSpawnEnemies,
+  userId
 }: ChatProps) => {
+  const rankOf = useDisplayRanks([userId]);
+  const rank = rankOf(userId);
+  const nameTag = rank && RANK_LABELS[rank] ? `${username} [${RANK_LABELS[rank]}]` : username;
   const [messages, setMessages] = useState<ChatMessage[]>([
     { id: '1', text: 'Welcome to the game! Press C to chat.', isSystem: true, timestamp: new Date() }
   ]);
@@ -83,7 +89,7 @@ export const Chat = ({
     const handleExternalMessage = (e: CustomEvent<string>) => {
       const msg: ChatMessage = {
         id: Date.now().toString(),
-        text: `${username}: ${e.detail}`,
+        text: `${nameTag}: ${e.detail}`,
         timestamp: new Date()
       };
       setMessages(prev => [...prev, msg]);
@@ -91,7 +97,7 @@ export const Chat = ({
     };
     window.addEventListener('autopilot-chat' as any, handleExternalMessage as any);
     return () => window.removeEventListener('autopilot-chat' as any, handleExternalMessage as any);
-  }, [username, isOpen]);
+  }, [nameTag, isOpen]);
 
   const addSystemMessage = (text: string) => {
     const systemMessage: ChatMessage = {
@@ -138,7 +144,7 @@ export const Chat = ({
 
     const newMessage: ChatMessage = {
       id: Date.now().toString(),
-      text: `${username}: ${gotWarning ? finalMessage : inputValue}`,
+      text: `${nameTag}: ${gotWarning ? finalMessage : inputValue}`,
       timestamp: new Date()
     };
 
