@@ -471,6 +471,65 @@ export const PlayerProfileModal = ({
                     </>
                   )}
                 </Button>
+
+                <div className="border-t pt-3 mt-2 space-y-2">
+                  <Label className="text-xs font-semibold flex items-center gap-1">
+                    <Pencil className="w-3 h-3" /> Edit Score & Rank
+                  </Label>
+                  <div className="flex items-center gap-2">
+                    <Label className="text-xs whitespace-nowrap">Score:</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={editScore}
+                      onChange={(e) => setEditScore(e.target.value)}
+                      className="h-8 text-sm"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Label className="text-xs whitespace-nowrap">Rank:</Label>
+                    <select
+                      value={editRank}
+                      onChange={(e) => setEditRank(e.target.value)}
+                      className="flex-1 bg-background border rounded px-2 py-1 text-sm"
+                    >
+                      <option value="unranked">Unranked</option>
+                      {RANK_OPTIONS.map((r) => (
+                        <option key={r} value={r}>
+                          {r.charAt(0).toUpperCase() + r.slice(1)}
+                        </option>
+                      ))}
+                    </select>
+                    {editRank !== "unranked" && (
+                      <select
+                        value={editTier}
+                        onChange={(e) => setEditTier(parseInt(e.target.value, 10))}
+                        className="bg-background border rounded px-2 py-1 text-sm"
+                      >
+                        {Array.from({ length: 10 }, (_, i) => i + 1).map((t) => (
+                          <option key={t} value={t}>
+                            Tier {t}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                  <Button
+                    variant="secondary"
+                    className="w-full"
+                    onClick={handleSaveStats}
+                    disabled={savingStats || !viewerUserId || userId === viewerUserId}
+                  >
+                    {savingStats ? (
+                      <div className="animate-spin w-4 h-4 border-2 border-primary border-t-transparent rounded-full" />
+                    ) : (
+                      <>
+                        <Save className="w-4 h-4 mr-2" />
+                        Save Score & Rank
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
             )}
 
