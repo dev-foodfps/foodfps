@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Sky } from "@react-three/drei";
+import { Sky, Html } from "@react-three/drei";
 import { Suspense, useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { Scene } from "./game/Scene";
@@ -97,7 +97,25 @@ interface GameProps {
   };
   initialAmmo?: { rifle: number; pistol: number; ak47: number };
   touchMode?: boolean;
+  pvp?: PvpBridge;
 }
+
+export interface PvpBridge {
+  me: { hp: number; alive: boolean } | null;
+  others: { id: string; username: string; x: number; y: number; z: number; hp: number; alive: boolean }[];
+  sendMove: (x: number, y: number, z: number) => void;
+  sendShot: (targetId: string, gunId: string) => void;
+  requestRespawn: () => void;
+}
+
+// Remote PvP player (positions come only from the host's state).
+const RemotePlayer = ({ p }: { p: PvpBridge["others"][number] }) => (
+  <group position={[p.x, p.y - 1.6, p.z]}>
+    <mesh position={[0, 0.9, 0]}><boxGeometry args={[0.6, 1.2, 0.4]} /><meshStandardMaterial color="#2563eb" /></mesh>
+    <mesh position={[0, 1.75, 0]}><boxGeometry args={[0.45, 0.45, 0.45]} /><meshStandardMaterial color="#3b82f6" /></mesh>
+    <Html position={[0, 2.4, 0]} center distanceFactor={10}><div style={{ whiteSpace: "nowrap", color: "white", background: "rgba(0,0,0,0.6)", padding: "2px 6px", borderRadius: 4, fontSize: 12 }}>{p.username} · {Math.ceil(p.hp)} HP</div></Html>
+  </group>
+);
 
 // Component to check if player is in any hazard zone (runs inside Canvas)
 const HazardZoneChecker = ({ 
@@ -154,7 +172,7 @@ const HazardZoneChecker = ({
   return null;
 };
 
-export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = false, username = 'Player', onBackToMenu, isFullAdmin = false, playerLevel = 'player', multiplayerSession = null, multiplayerGameMode = null, userId = '', profileCoins = 0, onSaveCoins, onGunPickup, currentSkin = 'gray', loadoutWeapons, initialAmmo, touchMode = false, managementSettings, managementOpen = false }: GameProps) => {
+export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = false, username = 'Player', onBackToMenu, isFullAdmin = false, playerLevel = 'player', multiplayerSession = null, multiplayerGameMode = null, userId = '', profileCoins = 0, onSaveCoins, onGunPickup, currentSkin = 'gray', loadoutWeapons, initialAmmo, touchMode = false, managementSettings, managementOpen = false, pvp }: GameProps) => {
   const isSpectator = mode === 'spectator';
   const isHazardMode = mode === 'hazard';
   const [locked, setLocked] = useState(false);
@@ -995,11 +1013,36 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
 
   // Mouse movement for looking around is handled by RightClickLookControls
 
+  // PvP: health always mirrors the host's authoritative state.
+  const pvpMe = pvp?.me;
+  useEffect(() => { if (pvpMe) setPlayerHealth(pvpMe.hp); }, [pvpMe]);
+  const pvpDead = Boolean(pvp && pvpMe && !pvpMe.alive);
+  const requestRespawnRef = useRef(pvp?.requestRespawn);
+  requestRespawnRef.current = pvp?.requestRespawn;
+  useEffect(() => {
+    if (!pvpDead) return;
+    let interval: ReturnType<typeof setInterval> | null = null;
+    const start = setTimeout(() => { requestRespawnRef.current?.(); interval = setInterval(() => requestRespawnRef.current?.(), 1000); }, 2100);
+    return () => { clearTimeout(start); if (interval) clearInterval(interval); };
+  }, [pvpDead]);
+  const sendMoveRef = useRef(pvp?.sendMove);
+  sendMoveRef.current = pvp?.sendMove;
+  const isPvp = Boolean(pvp);
+  useEffect(() => {
+    if (!isPvp) return;
+    const id = setInterval(() => {
+      const pos = controlsRef.current?.getObject?.()?.position;
+      if (pos) sendMoveRef.current?.(pos.x, pos.y, pos.z);
+    }, 100);
+    return () => clearInterval(id);
+  }, [isPvp]);
+  const pvpTargets = useMemo(() => (pvp?.others || []).filter(o => o.alive).map(o => ({ id: o.id, userId: o.id, position: new THREE.Vector3(o.x, o.y - 1.6, o.z) })), [pvp?.others]);
+
   // Respawn when health reaches 0
   useEffect(() => {
     if (playerHealth <= 0) {
       setTimeout(() => {
-        setPlayerHealth(100);
+        if (!isPvp) setPlayerHealth(100);
         setDashCooldown(0);
         setRifleAmmo(magazineFor('rifle'));
         if (weaponCollected) setPistolAmmo(magazineFor('pistol'));
@@ -1424,7 +1467,11 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
             onDamageDealt={handleDamageDealt}
             externalEnemyPositionsRef={aimbotEnemyPosRef}
             externalEnemyHealthsRef={aimbotEnemyHealthsRef}
+            isPVPMode={isPvp}
+            otherPlayerPositions={pvpTargets}
+            onPVPHit={pvp ? (targetId) => pvp.sendShot(targetId, loadoutWeapons?.[currentWeapon]?.id ?? `default_${currentWeapon}`) : undefined}
           />
+          {pvp?.others.filter(o => o.alive).map(o => <RemotePlayer key={o.id} p={o} />)}
           
           {/* AI Aimbot - Owner only */}
           {aimbotActive && !autopilotActive && (
