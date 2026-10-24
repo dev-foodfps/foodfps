@@ -41,6 +41,7 @@ const RECENT_MENU_KEY = "foodfps_hub_recent_menu";
 import { supabase } from "@/integrations/supabase/client";
 import { useFeatureLocks } from "@/hooks/useFeatureLocks";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import type { GameMode } from "@/pages/Index";
 
 interface GameHubProps {
@@ -474,6 +475,15 @@ export const GameHub = ({
               badge={partyMemberCount && partyMemberCount > 1 ? partyMemberCount : undefined}
               locked={isLocked("party", userRole)}
             />
+          )}
+          {!isLocked("mode_shooter1", userRole) && (
+            <Button
+              onClick={() => guardFeature("mode_shooter1", () => onModeSelect("shooter1"))}
+              className="h-auto min-w-[140px] justify-start gap-3 rounded-xl px-4 py-3 shadow-lg"
+            >
+              <Crosshair className="h-5 w-5 shrink-0" />
+              <span className="text-sm font-bold">Shooter1</span>
+            </Button>
           )}
         </div>
       </div>
