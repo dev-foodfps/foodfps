@@ -85,7 +85,7 @@ export function Shooter1Integration({ username, userId, isAdmin, isOwner, touchM
   // PvP uses only the unmodified Shooter1 catalog so the host and the shooter agree on stats; owner-only guns are excluded.
   const pvpLoadout = useMemo(() => Object.fromEntries((["rifle", "pistol", "ak47"] as const).map(slot => {
     const g = loadout[slot];
-    return [slot, g ? resolvePvpGun(g.id) : null];
+    return [slot, g ? resolvePvpGun(g.id.startsWith("shooter1:") ? g.id.slice(9) : g.id) : null];
   })) as Record<Slot, GunDefinition | null>, [loadout]);
   const pvpBridge = useMemo(() => mode === "pvp" && room.status === "ready" ? {
     me: room.players.find(p => p.id === userId) ?? null,
