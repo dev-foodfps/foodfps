@@ -26,6 +26,7 @@ const EVENT_LABELS: Record<string, { label: string; color: string; emoji: string
   godmode_all: { label: "Godmode for All", color: "from-yellow-500 to-orange-500", emoji: "🛡️" },
   all_weapons: { label: "All Weapons Unlocked", color: "from-red-500 to-pink-500", emoji: "🔫" },
   double_coins: { label: "Double Coins", color: "from-green-500 to-emerald-500", emoji: "💰" },
+  score_100x: { label: "100x Score", color: "from-purple-500 to-fuchsia-500", emoji: "⚡" },
   chaos_mode: { label: "Chaos Mode", color: "from-purple-500 to-indigo-500", emoji: "💥" },
 };
 

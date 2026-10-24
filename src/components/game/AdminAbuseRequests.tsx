@@ -16,6 +16,7 @@ const EVENT_LABELS: Record<string, string> = {
   godmode_all: "🛡️ Godmode All",
   all_weapons: "🔫 All Weapons",
   double_coins: "💰 Double Coins",
+  score_100x: "⚡ 100x Score",
   chaos_mode: "💥 Chaos Mode",
   birthday_mode: "🎂 Birthday Mode",
 };
