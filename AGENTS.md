@@ -6,4 +6,4 @@
 - Capture projectile damage at emission so changing loadout slots cannot change a shot already in flight.
 - Do not expose Shooter1 multiplayer until its synchronization and damage authority are implemented and tested; local modes must not query legacy multiplayer tables.
 - Shooter1 multiplayer uses the Shooter1 project only for realtime broadcast/presence; accounts, purchases, bans and scores stay in FoodFPS, and the host applies all damage via multiplayer/authority.ts so clients cannot set health.
-- Shooter1 gun purchases go through the buy_shooter1_gun server function; the client price table in pricing.ts must mirror it.
+- Shooter1 gun purchases go through the buy_shooter1_gun server function; the client price table in pricing.ts must mirror it.- Shooter1 PvP messages are signed with per-session ECDSA keys announced in presence; the earliest joiner hosts and checks gun use/bans via FoodFPS RPCs, so clients cannot impersonate others or set health.
