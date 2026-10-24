@@ -190,6 +190,9 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
   const gameLoopRef = useRef<number | null>(null);
   const specialPowerRef = useRef<string | null>(null);
   const teleportCooldownRef = useRef(0);
+  // E Pierce (solo only): bullets fired before this time pierce enemies.
+  const pierceUntilRef = useRef(0);
+  const pierceConfigRef = useRef({ damageMultiplier: 2.5, maxEnemies: 10, pushDistance: 5 });
   const lastActivityRef = useRef(Date.now());
 
   // ── Health pack panel: pauses the game (except co-op) and lets the player pick a pack they own ──
@@ -503,6 +506,22 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     }
   }, []);
 
+  // E Pierce activation (the overlay is only mounted in Solo mode)
+  useEffect(() => {
+    if (mode !== "solo") return;
+    const onPierce = (ev: Event) => {
+      const d = (ev as CustomEvent).detail || {};
+      pierceConfigRef.current = {
+        damageMultiplier: Number(d.damageMultiplier) || 2.5,
+        maxEnemies: Number(d.maxEnemies) || 10,
+        pushDistance: Number(d.pushDistance) || 5,
+      };
+      pierceUntilRef.current = performance.now() + (Number(d.durationMs) || 4000);
+    };
+    window.addEventListener("foodfps:pierce", onPierce);
+    return () => window.removeEventListener("foodfps:pierce", onPierce);
+  }, [mode]);
+
   // Check command permissions & owner status
   useEffect(() => {
     checkPermissions();
@@ -815,9 +834,10 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       const H = gameStateRef.current.H;
       playerRef.current.x = W / 2;
       playerRef.current.y = H / 2;
-      playerRef.current.hp = 100;
-      playerRef.current.maxHp = 100;
-      setHealth(100);
+      const reviveHp = specialPowerRef.current === "shield" ? 125 : 100;
+      playerRef.current.hp = reviveHp;
+      playerRef.current.maxHp = reviveHp;
+      setHealth(reviveHp);
       setGameOver(false);
       gameSavedRef.current = false;
       spawnTimeRef.current = performance.now();
@@ -1109,6 +1129,11 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       cloaked: prevPlayer ? prevPlayer.cloaked : false,
     };
 
+    if (!prevPlayer && specialPowerRef.current === "shield") {
+      player.hp = 125;
+      player.maxHp = 125;
+      setHealth(125);
+    }
     playerRef.current = player;
 
     // Preserve enemies and game state across re-initializations
@@ -1301,17 +1326,24 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           const finalAngle = ang + rand(-spread, spread);
           const speed = effectiveSpeed * (soloVariant?.bulletSpeedMult ?? 1);
           const damageMultiplier = specialPowerRef.current === "double_damage" ? 2 : 1;
-          const newBullet = {
+          const piercing = mode === "solo" && performance.now() < pierceUntilRef.current;
+          const pierceDmgMult = piercing ? pierceConfigRef.current.damageMultiplier : 1;
+          const newBullet: any = {
             x: player.x + Math.cos(ang) * player.r * 1.6,
             y: player.y + Math.sin(ang) * player.r * 1.6,
             vx: Math.cos(finalAngle) * speed,
             vy: Math.sin(finalAngle) * speed,
             r: effectiveRadius,
             life: 2.5,
-            dmg: effectiveDamage * damageMultiplier,
-            color: effectiveColor,
+            dmg: effectiveDamage * damageMultiplier * pierceDmgMult,
+            color: piercing ? "#58f6ff" : effectiveColor,
             createdAt: t,
           };
+          if (piercing) {
+            newBullet.pierceLeft = pierceConfigRef.current.maxEnemies;
+            newBullet.pushDistance = pierceConfigRef.current.pushDistance;
+            newBullet.hitSet = new Set<any>();
+          }
           bullets.push(newBullet);
           
           if (mode === "host" || mode === "join") {
@@ -1668,8 +1700,15 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           const e = enemies[j];
           const dx = b.x - e.x, dy = b.y - e.y;
           if (dx * dx + dy * dy <= (b.r + e.r) * (b.r + e.r)) {
+            if (b.hitSet && b.hitSet.has(e)) continue;
             shotsHitRef.current++;
             e.hp -= b.dmg;
+            if (b.hitSet) {
+              b.hitSet.add(e);
+              const bl = Math.hypot(b.vx, b.vy) || 1;
+              e.x += (b.vx / bl) * b.pushDistance;
+              e.y += (b.vy / bl) * b.pushDistance;
+            }
             e.stun = 0.6;
             spawnParticles(b.x, b.y, "#FFF3D6", 8);
             if (e.hp <= 0) {
@@ -1689,6 +1728,10 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
                 broadcastEnemyKilledRef.current(e.id, username);
               }
               enemies.splice(j, 1);
+            }
+            if (b.hitSet) {
+              b.pierceLeft -= 1;
+              if (b.pierceLeft > 0) continue;
             }
             bullets.splice(i, 1);
             break;
@@ -1769,12 +1812,17 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         let enemySpeedMult = 1;
         if (specialPowerRef.current === "slow_motion_aura" && d < 200) {
           enemySpeedMult = 0.4;
+        } else if (specialPowerRef.current === "slow_motion" && d < 200) {
+          enemySpeedMult = 0.5;
         }
+        // Invisibility power / cloak: enemies only notice the player up close
+        const playerHidden = !!player.cloaked || specialPowerRef.current === "invisibility";
+        const playerNoticed = !playerHidden || d < 120;
         
         // Freeze enemies during ALL HAIL OWNER
         if (ownerHailActiveRef.current) {
           // Enemies don't move during hail
-        } else if (d > 0 && dbgHostile) {
+        } else if (d > 0 && dbgHostile && playerNoticed) {
           e.x += (vx / d) * e.speed * enemySpeedMult * dt;
           e.y += (vy / d) * e.speed * enemySpeedMult * dt;
         }
@@ -1787,7 +1835,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           }
         }
 
-        if (d < 350 && time - e.lastShot >= 3.5 && dbgHostile && !ownerHailActiveRef.current) {
+        if (d < 350 && playerNoticed && time - e.lastShot >= 3.5 && dbgHostile && !ownerHailActiveRef.current) {
           e.lastShot = time;
           const ang = Math.atan2(player.y - e.y, player.x - e.x);
           const enemyBulletSpeed = soloVariant?.enemyBulletSlow ? 140 : 200;
@@ -2229,6 +2277,16 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       ctx.save();
       ctx.translate(player.x, player.y);
       ctx.rotate(player.angle);
+      if (player.cloaked || specialPowerRef.current === "invisibility") ctx.globalAlpha = 0.5;
+      if (specialPowerRef.current === "rainbow") {
+        ctx.save();
+        ctx.strokeStyle = `hsl(${Math.floor(time * 120) % 360}, 90%, 60%)`;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, player.r + 3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
       
       // Admin gun golden aura
       if (player.weapon === "admin_gun") {
