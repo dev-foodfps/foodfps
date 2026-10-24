@@ -7,3 +7,7 @@
 - [x] Test acceptance, weapon adapters and role helpers with automated regressions.
 - [x] Verify signed-in Solo 3D startup, Escape pause/resume, admin controls, unlocked pistol ammunition (20/20), and return to menu with no runtime errors. Shared-loadout and other-mode playthroughs are not yet fully verified.
 - [ ] Expose Shooter1 multiplayer only after synchronization and authoritative damage are implemented and tested. Blocked by the integration rule prohibiting exposure of incomplete multiplayer.
+- [x] Shooter1 Shop (rarity-based FoodFPS prices) and Inventory; guns must be bought to equip.
+- [x] Shooter1 Admin/Owner panel with separate Shooter1 bans and admin abuse.
+- [x] Host-authority multiplayer rules (tested).
+- [ ] Shooter1 multiplayer rooms and in-game sync. Blocked: needs Shooter1 project's web address and publishable key.

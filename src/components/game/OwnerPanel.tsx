@@ -24,7 +24,8 @@ import { AbuseSchedulePanel } from "./AbuseSchedulePanel";
 import { AntiCheatEditor } from "./AntiCheatEditor";
 import { AdminLiveView } from "./AdminLiveView";
 import { MacrosPanel } from "./MacrosPanel";
-import { Shooter1Controls, DEFAULT_SHOOTER_SETTINGS, type ShooterSettings } from "@/features/shooter1/Shooter1Controls";
+import { Shooter1StaffPanel } from "@/features/shooter1/Shooter1StaffPanel";
+import { DEFAULT_SHOOTER_SETTINGS, type ShooterSettings } from "@/features/shooter1/Shooter1Controls";
 
 interface OwnerPanelProps {
   shooterSettings?: ShooterSettings;
@@ -1261,7 +1262,7 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
           </TabsList>
 
           <ScrollArea className="flex-1 p-4">
-            <TabsContent value="shooter1" className="mt-0"><Shooter1Controls role="owner" settings={shooterSettings} onChange={next => onShooterSettingsChange?.(next)} onLaunch={() => { onSetGameMode?.("shooter1"); onClose(); }} /></TabsContent>
+            <TabsContent value="shooter1" className="mt-0"><Shooter1StaffPanel role="owner" userId={userId} username="" settings={shooterSettings} onSettingsChange={next => onShooterSettingsChange?.(next)} onLaunch={() => { onSetGameMode?.("shooter1"); onClose(); }} /></TabsContent>
             {/* Ads Tab */}
             <TabsContent value="ads" className="mt-0 space-y-4">
               <Card className="p-4 space-y-4">

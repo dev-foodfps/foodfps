@@ -5,3 +5,5 @@
 - Resolve imported loadouts through the shared weapon registry while retaining catalog permission and reload metadata; this keeps owner edits effective without losing restrictions.
 - Capture projectile damage at emission so changing loadout slots cannot change a shot already in flight.
 - Do not expose Shooter1 multiplayer until its synchronization and damage authority are implemented and tested; local modes must not query legacy multiplayer tables.
+- Shooter1 multiplayer uses the Shooter1 project only for realtime broadcast/presence; accounts, purchases, bans and scores stay in FoodFPS, and the host applies all damage via multiplayer/authority.ts so clients cannot set health.
+- Shooter1 gun purchases go through the buy_shooter1_gun server function; the client price table in pricing.ts must mirror it.

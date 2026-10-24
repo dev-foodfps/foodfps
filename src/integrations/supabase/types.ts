@@ -2579,6 +2579,87 @@ export type Database = {
         }
         Relationships: []
       }
+      shooter1_abuse_events: {
+        Row: {
+          ended_at: string | null
+          id: string
+          kind: string
+          started_at: string
+          started_by: string
+          started_by_name: string
+        }
+        Insert: {
+          ended_at?: string | null
+          id?: string
+          kind?: string
+          started_at?: string
+          started_by: string
+          started_by_name: string
+        }
+        Update: {
+          ended_at?: string | null
+          id?: string
+          kind?: string
+          started_at?: string
+          started_by?: string
+          started_by_name?: string
+        }
+        Relationships: []
+      }
+      shooter1_bans: {
+        Row: {
+          banned_by: string
+          created_at: string
+          expires_at: string | null
+          id: string
+          lifted_at: string | null
+          reason: string
+          user_id: string
+          username: string
+        }
+        Insert: {
+          banned_by: string
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          lifted_at?: string | null
+          reason: string
+          user_id: string
+          username: string
+        }
+        Update: {
+          banned_by?: string
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          lifted_at?: string | null
+          reason?: string
+          user_id?: string
+          username?: string
+        }
+        Relationships: []
+      }
+      shooter1_owned_guns: {
+        Row: {
+          gun_id: string
+          id: string
+          purchased_at: string
+          user_id: string
+        }
+        Insert: {
+          gun_id: string
+          id?: string
+          purchased_at?: string
+          user_id: string
+        }
+        Update: {
+          gun_id?: string
+          id?: string
+          purchased_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       shop_items: {
         Row: {
           created_at: string
@@ -2903,6 +2984,7 @@ export type Database = {
       }
       are_friends: { Args: { _a: string; _b: string }; Returns: boolean }
       assign_daily_quests: { Args: never; Returns: number }
+      buy_shooter1_gun: { Args: { _gun_id: string }; Returns: Json }
       can_view_shared_clip: { Args: { _path: string }; Returns: boolean }
       check_rate_limit_and_ban: {
         Args: { _action_type: string; _user_id: string }
@@ -2961,6 +3043,7 @@ export type Database = {
       }
       is_class_member: { Args: { _user_id: string }; Returns: boolean }
       is_owner: { Args: { _user_id: string }; Returns: boolean }
+      is_shooter1_banned: { Args: { _user_id: string }; Returns: boolean }
       is_user_banned: { Args: { _user_id: string }; Returns: boolean }
       record_alt_detection: {
         Args: {
