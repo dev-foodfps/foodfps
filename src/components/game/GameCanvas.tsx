@@ -17,6 +17,12 @@ import { emitQuestEvent } from "@/utils/questEvents";
 import { useAdminGunUnlock } from "@/hooks/useAdminGunUnlock";
 import { getWeapon, isWeaponEnabled, canEquipWeapon } from "@/utils/weaponRegistry";
 import { applyScoreEvent } from "@/lib/scoreEvent";
+import { isAnniversaryActive } from "@/lib/anniversaryEvent";
+
+// Anniversary "crazy mode": wacky enemy sizes, sugar-rush speed, confetti kills.
+// Active only during the anniversary window; nothing flashes or fills the screen.
+const ANNIVERSARY_CRAZY = isAnniversaryActive();
+const CONFETTI_COLORS = ["#FFD700", "#FF6B6B", "#4ECDC4", "#A78BFA", "#F472B6", "#34D399"];
 
 interface GameCanvasProps {
   mode: Exclude<GameMode, null | "boss">;
@@ -1138,7 +1144,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     const getEnemySpeed = () => {
       const dbg = debugOverridesRef.current;
       const baseSpeed = mode === "zombie" ? rand(20, 50) : mode === "survival" ? rand(40 + waveNumber * 3, 80 + waveNumber * 5) : mode === "infection" ? rand(50, 90) : rand(40, 80);
-      const speed = baseSpeed * (soloVariant?.enemySpeedMult ?? 1);
+      const speed = baseSpeed * (soloVariant?.enemySpeedMult ?? 1) * (ANNIVERSARY_CRAZY ? 1.25 : 1);
       return dbg.active ? speed * dbg.enemySpeed : speed;
     };
 
