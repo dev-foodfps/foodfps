@@ -45,7 +45,11 @@ export function Shooter1StaffPanel({ role, userId, username, settings, onSetting
   const toggleAbuse = async () => {
     const { error } = active
       ? await supabase.from("shooter1_abuse_events").update({ ended_at: new Date().toISOString() }).eq("id", active.id)
-      : await supabase.from("shooter1_abuse_events").insert({ started_by: userId, started_by_name: username });
+      : await (async () => {
+          let name = username;
+          if (!name) { const { data } = await supabase.from("profiles").select("username").eq("user_id", userId).maybeSingle(); name = data?.username || "Owner"; }
+          return supabase.from("shooter1_abuse_events").insert({ started_by: userId, started_by_name: name });
+        })();
     if (error) toast.error("Could not change admin abuse"); load();
   };
   const isActiveBan = (b: Ban) => !b.lifted_at && (!b.expires_at || new Date(b.expires_at) > new Date());

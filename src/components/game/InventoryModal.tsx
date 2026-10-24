@@ -9,7 +9,6 @@ import { Backpack, Zap, Heart, Swords, Check, Package, X, Plus } from "lucide-re
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { isWeaponEnabled, canEquipWeapon, getWeapon } from "@/utils/weaponRegistry";
-import { getCollectedGuns } from "@/features/shooter1/localStore";
 
 interface InventoryModalProps {
   open: boolean;
@@ -320,7 +319,7 @@ export const InventoryModal = ({ open, onOpenChange, onEquipPower, onEquipWeapon
   const healthPacks = inventory.filter(item => item.item_type === "health_pack");
 
   // Get available weapons (owned + pistol). Disabled weapons are filtered out.
-  const availableWeapons = [...new Set(["pistol", ...weapons.filter(w => w.quantity > 0).map(w => w.item_id), ...getCollectedGuns().map(id => `shooter1:${id}`)])]
+  const availableWeapons = [...new Set(["pistol", ...weapons.filter(w => w.quantity > 0).map(w => w.item_id)])]
     .filter(w => isWeaponEnabled(w) && canEquipWeapon(w, weaponRole));
 
   const getSlotWeapon = (slotIndex: number): string | null => {
