@@ -62,6 +62,7 @@ import { PlayerProfileModal } from "@/components/game/PlayerProfileModal";
 import { InventoryModal } from "@/components/game/InventoryModal";
 import { ShopModal } from "@/components/game/ShopModal";
 import { ImpersonationBanner } from "@/components/game/ImpersonationBanner";
+import { DebugPanel } from "@/components/game/DebugPanel";
 import { GamemodeCreator } from "@/components/game/GamemodeCreator";
 import { MysteryBoxModal } from "@/components/game/MysteryBoxModal";
 import { EggShopModal } from "@/components/game/EggShopModal";
@@ -754,6 +755,7 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <ImpersonationBanner />
+      {user && <DebugPanel role={isOwner ? "owner" : isAdmin ? "admin" : isTeacher ? "teacher" : isModerator ? "moderator" : isBetaTester ? "beta_tester" : "user"} />}
 
       {/* Hub UI replaces sidebar + mode selector when not in game */}
       {user && !gameMode && !isClassMode && username && !showUsernameModal && (

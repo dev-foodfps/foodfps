@@ -34,7 +34,7 @@ export const DebugPanel = ({ role }: { role: string }) => {
     return (
       <button
         onClick={() => { if (document.pointerLockElement) document.exitPointerLock(); setOpen(true); }}
-        className="fixed bottom-4 left-4 z-[70] rounded-lg border border-border bg-card/90 p-2 text-foreground shadow"
+        className="fixed top-1/2 left-2 -translate-y-1/2 z-[70] rounded-lg border border-border bg-card/90 p-2 text-foreground shadow"
         title="Debug Panel"
         aria-label="Open Debug Panel"
       >
@@ -44,7 +44,7 @@ export const DebugPanel = ({ role }: { role: string }) => {
   }
 
   return (
-    <div className="fixed bottom-4 left-4 z-[70] w-80 max-h-[75vh] overflow-y-auto rounded-lg border border-border bg-card/95 p-3 text-card-foreground shadow-2xl">
+    <div className="fixed top-1/2 left-2 -translate-y-1/2 z-[70] w-80 max-h-[75vh] overflow-y-auto rounded-lg border border-border bg-card/95 p-3 text-card-foreground shadow-2xl">
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-2 font-bold"><Bug className="h-4 w-4" />Debug Panel</div>
         <button onClick={() => setOpen(false)} aria-label="Close Debug Panel" className="rounded p-1 hover:bg-secondary"><X className="h-4 w-4" /></button>
