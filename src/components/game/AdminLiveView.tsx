@@ -59,6 +59,15 @@ export const AdminLiveView = () => {
     setRecordings(data.recordings);
   }, [searchUsername]);
 
+  // List rows have no event data; load it for the one recording being played.
+  const openRecording = useCallback(async (rec: RecordingRow) => {
+    const { data, error } = await supabase.functions.invoke("secondary-store", {
+      body: { action: "get_recording", id: rec.id, source: (rec as any).source },
+    });
+    if (error || !Array.isArray(data?.recording_data)) { toast.error(data?.error ?? "Could not load recording"); return; }
+    setPlayingRecording({ ...rec, recording_data: data.recording_data });
+  }, []);
+
   const fetchAltDetections = useCallback(async () => {
     const { data } = await (supabase.from("alt_detections" as any) as any)
       .select("*")
@@ -357,15 +366,14 @@ export const AdminLiveView = () => {
               <h4 className="font-bold text-sm mb-2">{username} ({recs.length} recordings)</h4>
               <div className="space-y-1 max-h-40 overflow-y-auto">
                 {recs.map((rec) => {
-                  const events = Array.isArray(rec.recording_data) ? rec.recording_data : [];
                   return (
                     <div key={rec.id} className="flex items-center justify-between text-xs bg-secondary/30 rounded px-2 py-1">
                       <span>{new Date(rec.created_at).toLocaleString()}</span>
                       <span>{rec.page_url || "/"}</span>
                       <span>{formatDuration(rec.duration_seconds)}</span>
-                      <span>{formatSize(rec.file_size)} ({events.length} events)</span>
+                      <span>{formatSize(rec.file_size)}</span>
                       <div className="flex gap-1">
-                        <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => setPlayingRecording(rec)} title="Play recording">
+                        <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => openRecording(rec)} title="Play recording">
                           <Play className="w-3 h-3" />
                         </Button>
                         <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => startLiveView(rec.user_id, username)} title="Watch live">

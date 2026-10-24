@@ -18,7 +18,7 @@ import { emitQuestEvent } from "@/utils/questEvents";
 import { useAdminGunUnlock } from "@/hooks/useAdminGunUnlock";
 import { getWeapon, isWeaponEnabled, canEquipWeapon } from "@/utils/weaponRegistry";
 import { applyScoreEvent } from "@/lib/scoreEvent";
-import { liveEffects, enemyScale } from "@/lib/liveEvents";
+import { liveEffects, enemyScale, subscribeLiveEvents } from "@/lib/liveEvents";
 
 // Live events (anniversary chaos, sugar rush, wacky sizes, confetti...) are read once per match
 // from the Owner Panel "Live Events" settings; nothing flashes or fills the screen.
@@ -146,6 +146,7 @@ const getDeviceProfile = () => {
 
 export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents = [], touchscreenMode = false, playerSkin = "#FFF3D6", partyCode = null }: GameCanvasProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const liveFxRef = useRef(liveEffects());
   const [chatOpen, setChatOpen] = useState(false);
   const [onlinePlayersOpen, setOnlinePlayersOpen] = useState(false);
   const [banModalOpen, setBanModalOpen] = useState(false);
@@ -1061,8 +1062,11 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     }
   };
 
+  useEffect(() => subscribeLiveEvents(() => { liveFxRef.current = liveEffects(); }), []);
+
   useEffect(() => {
-    const LIVE_FX = liveEffects();
+    // Read live events through the ref so toggles (and the first load) apply mid-match.
+    const LIVE_FX_REF = liveFxRef;
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -1145,7 +1149,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     const getEnemySpeed = () => {
       const dbg = debugOverridesRef.current;
       const baseSpeed = mode === "zombie" ? rand(20, 50) : mode === "survival" ? rand(40 + waveNumber * 3, 80 + waveNumber * 5) : mode === "infection" ? rand(50, 90) : rand(40, 80);
-      const speed = baseSpeed * (soloVariant?.enemySpeedMult ?? 1) * (LIVE_FX.sugarRush ? 1.25 : 1);
+      const speed = baseSpeed * (soloVariant?.enemySpeedMult ?? 1) * (LIVE_FX_REF.current.sugarRush ? 1.25 : 1) * (LIVE_FX_REF.current.slowEnemies ? 0.6 : 1);
       return dbg.active ? speed * dbg.enemySpeed : speed;
     };
 
@@ -1169,7 +1173,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       const canShoot = mode !== "zombie";
       const hp = getEnemyHp();
       // Anniversary: enemies spawn in random sizes — tiny ones are fast and weak, giants are slow and tanky.
-      const scale = enemyScale(LIVE_FX);
+      const scale = enemyScale(LIVE_FX_REF.current);
       const baseR = soloVariant?.enemyRadius ?? (mode === "zombie" ? 18 : 16);
       const scaledHp = Math.round(hp * scale);
       enemies.push({ id: enemyId, x, y, r: baseR * scale, speed: getEnemySpeed() / scale, hp: scaledHp, maxHp: scaledHp, color: getEnemyColor(), stun: 0, lastHit: 0, lastShot: canShoot ? -1 : 99999 });
@@ -1187,7 +1191,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
 
     // Kill burst: during the anniversary, kills pop into a bigger multicolor confetti burst.
     const killBurst = (x: number, y: number, color: string, count: number) => {
-      if (!LIVE_FX.confetti) { spawnParticles(x, y, color, count); return; }
+      if (!LIVE_FX_REF.current.confetti) { spawnParticles(x, y, color, count); return; }
       for (let i = 0; i < count * 2; i++) {
         spawnParticles(x, y, CONFETTI_COLORS[i % CONFETTI_COLORS.length], 1);
       }
@@ -1283,7 +1287,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       }
 
       const fireRate = (adminStateRef.current.godMode && !isAdminGun) ? 0 : effectiveFireRate;
-      const hasInfiniteAmmo = adminStateRef.current.godMode || adminStateRef.current.infiniteAmmo || isAdminGun;
+      const hasInfiniteAmmo = adminStateRef.current.godMode || adminStateRef.current.infiniteAmmo || isAdminGun || LIVE_FX_REF.current.infiniteAmmo;
       if (mouse.down && t - player.lastShot >= fireRate && (hasInfiniteAmmo || player.ammo > 0)) {
         player.lastShot = t;
         if (!hasInfiniteAmmo) {
@@ -1479,7 +1483,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           player.maxHp = dbg.playerHealth;
           if (player.hp > dbg.playerHealth) { player.hp = dbg.playerHealth; setHealth(dbg.playerHealth); }
         }
-        player.speed = 180 * (soloVariant?.playerSpeedMult ?? 1) * dbg.playerSpeed * (LIVE_FX.sugarRush ? 1.35 : 1);
+        player.speed = 180 * (soloVariant?.playerSpeedMult ?? 1) * dbg.playerSpeed * (LIVE_FX_REF.current.sugarRush ? 1.35 : 1);
       }
 
       // Update debug state for UI
@@ -1523,6 +1527,13 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         if (flamethrowerKillsRef.current > antiCheatRef.current.maxFlamethrowerKills) {
           warnOrBan(`using flamethrower to kill ${flamethrowerKillsRef.current} enemies`);
         }
+      }
+
+      // Health Regen live event: +2 HP per second while alive.
+      if (LIVE_FX_REF.current.healthRegen && player.hp > 0 && player.hp < player.maxHp) {
+        const before = Math.floor(player.hp);
+        player.hp = Math.min(player.maxHp, player.hp + 2 * dt);
+        if (Math.floor(player.hp) !== before) setHealth(Math.floor(player.hp));
       }
 
       // Check if game over
@@ -2492,7 +2503,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       for (let i = 0; i < 3; i++) spawnEnemy();
     }
     if (!hasExistingEnemies) {
-      for (let i = 0; i < 2; i++) spawnPickup();
+      for (let i = 0; i < (LIVE_FX_REF.current.extraPickups ? 6 : 2); i++) spawnPickup();
     }
 
     gameLoopRef.current = requestAnimationFrame(loop);

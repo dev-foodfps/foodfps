@@ -1,4 +1,5 @@
 import { liveEffects } from "@/lib/liveEvents";
+import { AutoClickerDetector } from "@/lib/autoClicker";
 import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -447,6 +448,26 @@ const Index = () => {
   }, [user, loading, navigate]);
 
 
+  // Anti-cheat: auto-clicker detection during matches. Each detection is an anti-cheat
+  // offend (macros), so the server's offend rules decide the ban (owners are exempt server-side).
+  useEffect(() => {
+    if (!gameMode || !user) return;
+    const detector = new AutoClickerDetector();
+    const onDown = (e: PointerEvent) => {
+      if (!e.isTrusted || e.button !== 0) return;
+      const verdict = detector.click(e.timeStamp);
+      if (!verdict) return;
+      supabase.rpc("record_anti_cheat_offend", { _reason: `macros: auto clicker (${verdict})` }).then(({ data }) => {
+        const res = data as { banned?: boolean; skipped?: boolean } | null;
+        if (!res || res.skipped) return;
+        if (res.banned) toast.error("Banned for using an auto clicker.");
+        else toast.warning("Auto clicker detected. One more detection will get you banned.");
+      });
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    return () => window.removeEventListener("pointerdown", onDown, true);
+  }, [gameMode, user]);
+
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const modeParam = params.get("mode") as GameMode;
@@ -815,6 +836,7 @@ const Index = () => {
               {event.event_type === "ultimate" && "🌈 Ultimate Rainbow Mode!"}
               {event.event_type === "score_100x" && "⚡ 100x Score Active!"}
               {event.event_type === "score_2x" && "✖️ Double Score Active!"}
+              {event.event_type === "score_3x" && "🥉 Triple Score Active!"}
             </div>
           ))}
         </div>

@@ -16,7 +16,7 @@ export const getScoreMultiplier = (
   if (!events) return 1;
   const live = (t: string) => events.some((e) => e.event_type === t && new Date(e.expires_at).getTime() > now);
   // "score_2x" comes from the Double Score live event; multipliers stack.
-  return (live(SCORE_100X_EVENT) ? SCORE_100X_MULTIPLIER : 1) * (live("score_2x") ? 2 : 1);
+  return (live(SCORE_100X_EVENT) ? SCORE_100X_MULTIPLIER : 1) * (live("score_2x") ? 2 : 1) * (live("score_3x") ? 3 : 1);
 };
 
 /** Score to persist for a finished match, with the event multiplier applied. */

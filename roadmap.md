@@ -19,3 +19,6 @@
 - [x] Temporary weapon buff (live event)
 - [x] Fix crash joining non-solo modes with a custom weapon
 - [x] Huge anniversary banner + active events list on sign up / sign in screen
+- [x] Session recordings: store in main database and show in Owner Panel
+- [x] Auto-clicker detection + ban
+- [x] More live events (tested)
