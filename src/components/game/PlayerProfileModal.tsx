@@ -7,7 +7,13 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
-import { User, Camera, Save, Trophy, Swords, Medal, ShieldAlert } from "lucide-react";
+import { User, Camera, Save, Trophy, Swords, Medal, ShieldAlert, Pencil } from "lucide-react";
+
+const RANK_OPTIONS = [
+  "rookie", "iron", "bronze", "silver", "gold", "platinum", "diamond",
+  "master", "grandmaster", "champion", "pro", "legend", "mythic",
+  "immortal", "titan", "apex", "transcendent",
+];
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -50,6 +56,11 @@ export const PlayerProfileModal = ({
   const [viewerUserId, setViewerUserId] = useState<string | null>(null);
   const [canOffend, setCanOffend] = useState(false);
   const [offendReason, setOffendReason] = useState<string>("other");
+
+  const [editScore, setEditScore] = useState<string>("0");
+  const [editRank, setEditRank] = useState<string>("unranked");
+  const [editTier, setEditTier] = useState<number>(1);
+  const [savingStats, setSavingStats] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
