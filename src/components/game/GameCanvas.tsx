@@ -739,6 +739,8 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       const { data: { user } } = await supabase.auth.getUser();
       if (!user || newScore <= 0) return;
 
+      // Anti-cheat checks run on the raw earned score; the 100x event
+      // multiplier is applied afterwards so legit boosted scores don't trip it.
       if (newScore > antiCheatRef.current.maxSessionScore) {
         await warnOrBan(`session score too high (${newScore})`);
         return;
@@ -750,6 +752,8 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         return;
       }
 
+      const boostedScore = applyScoreEvent(newScore, adminAbuseEvents);
+
       // Fetch current score from database to avoid stale state issues
       const { data: currentProfile } = await supabase
         .from("profiles")
@@ -758,7 +762,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         .single();
 
       const currentTotal = currentProfile?.total_score || 0;
-      const newTotal = currentTotal + newScore;
+      const newTotal = currentTotal + boostedScore;
       
       const { error } = await supabase
         .from("profiles")
