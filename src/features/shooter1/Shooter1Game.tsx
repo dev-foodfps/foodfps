@@ -1028,6 +1028,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   const sendMoveRef = useRef(pvp?.sendMove);
   sendMoveRef.current = pvp?.sendMove;
   const isPvp = Boolean(pvp);
+  useEffect(() => { const t = setInterval(() => { const c = controlsRef.current?.getObject?.(); if (c) console.log("[PVPDBG] cam", c.rotation.x.toFixed(2), c.position.y.toFixed(2)); }, 1000); return () => clearInterval(t); }, []);
   useEffect(() => {
     if (!isPvp) return;
     const id = setInterval(() => {
