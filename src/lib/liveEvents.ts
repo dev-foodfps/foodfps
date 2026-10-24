@@ -20,6 +20,7 @@ export const LIVE_EVENTS: LiveEventDef[] = [
   { id: "coin_frenzy", name: "Coin Frenzy", emoji: "🪙", description: "Shooter1 kills give 5x coins." },
   { id: "infinite_currency", name: "Infinite Currency", emoji: "💰",
     description: "Everyone gets 1,000,000 coins, gems and gold and spending is free. Old balances come back when it ends (items bought are kept)." },
+  { id: "weapon_buff", name: "Super Weapons", emoji: "💥", description: "Every weapon does 3x damage, fires 2x faster, has 2x magazine and half spread." },
   { id: "godmode_party", name: "Godmode Party", emoji: "🛡️", description: "Everyone gets godmode." },
   { id: "all_weapons_weekend", name: "All Weapons Weekend", emoji: "🔫", description: "Every FoodFPS weapon unlocked for everyone." },
 ];

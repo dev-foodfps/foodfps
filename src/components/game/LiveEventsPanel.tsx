@@ -1,7 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
-import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -61,7 +60,7 @@ export function LiveEventsPanel({ userId }: { userId: string }) {
                 </div>
                 <p className="text-xs text-muted-foreground">{e.description}</p>
               </div>
-              <Switch aria-label={`Toggle ${e.name}`} checked={!!row?.enabled} disabled={saving === e.id} onCheckedChange={v => save(e.id, v)} />
+              <Button size="sm" className="min-w-20 font-bold" variant={row?.enabled ? "default" : "outline"} aria-pressed={!!row?.enabled} disabled={saving === e.id} onClick={() => save(e.id, !row?.enabled)}>{row?.enabled ? "ON" : "OFF"}</Button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end">
               <div><Label className="text-xs">Start</Label><Input type="datetime-local" value={d.start} onChange={ev => setDrafts(p => ({ ...p, [e.id]: { ...d, start: ev.target.value } }))} /></div>
