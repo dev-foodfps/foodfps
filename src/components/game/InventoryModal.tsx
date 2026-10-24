@@ -80,6 +80,13 @@ export const InventoryModal = ({ open, onOpenChange, onEquipPower, onEquipWeapon
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
   const [equippedHealthPacks, setEquippedHealthPacks] = useState<string[]>([]);
   const [weaponRole, setWeaponRole] = useState("user");
+  const [shooterOwned, setShooterOwned] = useState<string[]>([]);
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (!user) return;
+      supabase.from("shooter1_owned_guns").select("gun_id").eq("user_id", user.id).then(({ data }) => setShooterOwned((data || []).map(r => `shooter1:${r.gun_id}`)));
+    });
+  }, []);
 
   useEffect(() => {
     if (open) {
@@ -319,7 +326,7 @@ export const InventoryModal = ({ open, onOpenChange, onEquipPower, onEquipWeapon
   const healthPacks = inventory.filter(item => item.item_type === "health_pack");
 
   // Get available weapons (owned + pistol). Disabled weapons are filtered out.
-  const availableWeapons = [...new Set(["pistol", ...weapons.filter(w => w.quantity > 0).map(w => w.item_id)])]
+  const availableWeapons = [...new Set(["pistol", ...weapons.filter(w => w.quantity > 0).map(w => w.item_id), ...shooterOwned])]
     .filter(w => isWeaponEnabled(w) && canEquipWeapon(w, weaponRole));
 
   const getSlotWeapon = (slotIndex: number): string | null => {
