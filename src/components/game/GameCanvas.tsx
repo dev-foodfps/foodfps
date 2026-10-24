@@ -1061,6 +1061,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
   };
 
   useEffect(() => {
+    const LIVE_FX = liveEffects();
     const canvas = canvasRef.current;
     if (!canvas) return;
 
