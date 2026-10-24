@@ -1,5 +1,4 @@
 import { ANNIVERSARY_BANNER, isAnniversaryActive } from "@/lib/anniversaryEvent";
-import { getScoreMultiplier } from "@/lib/scoreEvent";
 import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -808,12 +807,13 @@ const Index = () => {
       {!websiteEnabled && isAdmin && <div className="fixed top-4 left-1/2 transform -translate-x-1/2 bg-destructive text-destructive-foreground px-4 py-2 rounded-lg text-sm z-50">⚠️ Website disabled for users</div>}
       {gameStatus.activeBroadcast && <div className="fixed top-16 left-1/2 transform -translate-x-1/2 bg-primary text-primary-foreground px-6 py-3 rounded-lg shadow-lg z-50 max-w-lg text-center animate-pulse"><span className="font-semibold">📢 {gameStatus.activeBroadcast.message}</span></div>}
       {gameStatus.adminAbuseEvents.length > 0 && (
-        <div className="fixed bottom-4 right-4 flex flex-col gap-2 z-50">
+        <div className="fixed bottom-4 right-4 flex flex-col gap-2 z-50 pointer-events-none">
           {gameStatus.adminAbuseEvents.map(event => (
             <div key={event.id} className="bg-amber-500/90 text-black px-4 py-2 rounded-lg text-sm font-medium animate-pulse">
               {event.event_type === "godmode" && "🛡️ Godmode Active!"}
               {event.event_type === "all_weapons" && "🔫 All Weapons Active!"}
               {event.event_type === "ultimate" && "🌈 Ultimate Rainbow Mode!"}
+              {event.event_type === "score_100x" && "⚡ 100x Score Active!"}
             </div>
           ))}
         </div>
@@ -949,7 +949,6 @@ const Index = () => {
         />
       )}
       {!gameMode && isAnniversaryActive() && <div role="status" className="pointer-events-none fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-primary px-6 py-2 text-center text-lg font-black text-primary-foreground shadow-lg">🎉 {ANNIVERSARY_BANNER} 🎂</div>}
-      {gameMode && getScoreMultiplier(gameStatus.adminAbuseEvents) > 1 && <div role="status" className="pointer-events-none fixed bottom-3 right-3 z-[70] rounded-lg border border-purple-500 bg-purple-600/90 px-3 py-1.5 text-sm font-black text-white shadow-lg">⚡ 100x SCORE</div>}
       {gameMode && user && <ClipRecorder key={gameMode} username={username} mode={gameMode} />}
       {/* Pet overlay only renders during an active match — never on hub/lobby. */}
       {gameMode && <PetRuntime />}
