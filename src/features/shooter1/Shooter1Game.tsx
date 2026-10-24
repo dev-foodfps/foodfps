@@ -98,6 +98,7 @@ interface GameProps {
   initialAmmo?: { rifle: number; pistol: number; ak47: number };
   touchMode?: boolean;
   pvp?: PvpBridge;
+  scoreMultiplier?: number;
   godMode?: boolean;
 }
 
@@ -173,7 +174,7 @@ const HazardZoneChecker = ({
   return null;
 };
 
-export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = false, username = 'Player', onBackToMenu, isFullAdmin = false, playerLevel = 'player', multiplayerSession = null, multiplayerGameMode = null, userId = '', profileCoins = 0, onSaveCoins, onGunPickup, currentSkin = 'gray', loadoutWeapons, initialAmmo, touchMode = false, managementSettings, managementOpen = false, pvp, godMode = false }: GameProps) => {
+export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = false, username = 'Player', onBackToMenu, isFullAdmin = false, playerLevel = 'player', multiplayerSession = null, multiplayerGameMode = null, userId = '', profileCoins = 0, onSaveCoins, onGunPickup, currentSkin = 'gray', loadoutWeapons, initialAmmo, touchMode = false, managementSettings, managementOpen = false, pvp, godMode = false, scoreMultiplier = 1 }: GameProps) => {
   const isSpectator = mode === 'spectator';
   const isHazardMode = mode === 'hazard';
   const [locked, setLocked] = useState(false);
@@ -826,7 +827,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
 
   const handleHit = () => {
     const coinAmount = doubleCoinActive ? 20 : 10;
-    setScore(prev => prev + 10);
+    setScore(prev => prev + 10 * scoreMultiplier);
     setCoins(prev => prev + coinAmount);
     setCoinsEarnedThisSession(prev => prev + coinAmount);
     
