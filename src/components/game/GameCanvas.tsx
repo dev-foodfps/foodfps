@@ -16,6 +16,7 @@ import { getAdminGunProfile } from "@/utils/adminGun";
 import { emitQuestEvent } from "@/utils/questEvents";
 import { useAdminGunUnlock } from "@/hooks/useAdminGunUnlock";
 import { getWeapon, isWeaponEnabled, canEquipWeapon } from "@/utils/weaponRegistry";
+import { applyScoreEvent } from "@/lib/scoreEvent";
 
 interface GameCanvasProps {
   mode: Exclude<GameMode, null | "boss">;
