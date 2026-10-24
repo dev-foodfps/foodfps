@@ -74,6 +74,7 @@ const ZoomCamera = ({ isZoomed, weaponType }: { isZoomed: boolean; weaponType: s
 };
 
 interface GameProps {
+  managementOpen?: boolean;
   managementSettings?: { unlockWeapons: boolean; fly: boolean; extraEnemies: number };
   mode: 'solo' | 'spectator' | 'hazard';
   isAdmin?: boolean;
@@ -153,7 +154,7 @@ const HazardZoneChecker = ({
   return null;
 };
 
-export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = false, username = 'Player', onBackToMenu, isFullAdmin = false, playerLevel = 'player', multiplayerSession = null, multiplayerGameMode = null, userId = '', profileCoins = 0, onSaveCoins, onGunPickup, currentSkin = 'gray', loadoutWeapons, initialAmmo, touchMode = false, managementSettings }: GameProps) => {
+export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = false, username = 'Player', onBackToMenu, isFullAdmin = false, playerLevel = 'player', multiplayerSession = null, multiplayerGameMode = null, userId = '', profileCoins = 0, onSaveCoins, onGunPickup, currentSkin = 'gray', loadoutWeapons, initialAmmo, touchMode = false, managementSettings, managementOpen = false }: GameProps) => {
   const isSpectator = mode === 'spectator';
   const isHazardMode = mode === 'hazard';
   const [locked, setLocked] = useState(false);
@@ -271,14 +272,21 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   
   // Enemy spawn state (for /spawn command)
   const [spawnedEnemyCount, setSpawnedEnemyCount] = useState(0);
+  const previousWeaponUnlock = useRef(initialUnlocked);
   
   useEffect(() => {
     if (!isAdmin || !managementSettings) return;
     setFlyMode(managementSettings.fly);
     setSpawnedEnemyCount(managementSettings.extraEnemies);
     setAllUnlocked(managementSettings.unlockWeapons);
-    setWeaponCollected(managementSettings.unlockWeapons || Boolean(loadoutWeapons?.pistol));
-    setHasAK47(managementSettings.unlockWeapons || Boolean(loadoutWeapons?.ak47));
+    if (previousWeaponUnlock.current !== managementSettings.unlockWeapons) {
+      previousWeaponUnlock.current = managementSettings.unlockWeapons;
+      setWeaponCollected(managementSettings.unlockWeapons || Boolean(loadoutWeapons?.pistol));
+      setHasAK47(managementSettings.unlockWeapons || Boolean(loadoutWeapons?.ak47));
+      setPistolAmmo(loadoutWeapons?.pistol?.ammoCapacity ?? (managementSettings.unlockWeapons ? 20 : 0));
+      setAk47Ammo(loadoutWeapons?.ak47?.ammoCapacity ?? (managementSettings.unlockWeapons ? 50 : 0));
+      if (!managementSettings.unlockWeapons) setCurrentWeapon('rifle');
+    }
   }, [isAdmin, managementSettings, loadoutWeapons]);
 
   // Aimbot refs for enemy tracking
@@ -498,6 +506,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   };
 
   useEffect(() => {
+    if (!locked || pauseMenuOpen || shopOpen || managementOpen) return;
     const shouldApplyDamage = (isHazardMode || hazardEventActive) && inHazardZone && currentHazardType;
     if (!shouldApplyDamage) {
       lastHazardEntryRef.current = 0;
@@ -550,7 +559,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
     }, interval);
 
     return () => clearInterval(damageInterval);
-  }, [isHazardMode, hazardEventActive, inHazardZone, currentHazardType]);
+  }, [isHazardMode, hazardEventActive, inHazardZone, currentHazardType, locked, pauseMenuOpen, shopOpen, managementOpen]);
   
   // Get current ammo based on weapon
   const currentAmmo = currentWeapon === 'rifle' ? rifleAmmo : currentWeapon === 'pistol' ? pistolAmmo : ak47Ammo;
@@ -594,10 +603,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   const getReloadTime = useCallback((): number => {
     const equippedGun = loadoutWeapons?.[currentWeapon];
     if (equippedGun) {
-      // Sniper weapons take 5 seconds
-      const isSniper = equippedGun.name.toLowerCase().includes('sniper') || equippedGun.fireRate < 1;
-      if (isSniper) return 5;
-      return equippedGun.reloadTime || 3;
+      return equippedGun.reloadTime;
     }
     // Default reload times
     switch (currentWeapon) {
@@ -634,7 +640,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
     }
     
     // Gate 2: Must be in game, not spectating, shop closed, game started
-    if (!locked || isSpectator || shopOpen || !gameStarted) return;
+    if (!locked || isSpectator || shopOpen || pauseMenuOpen || managementOpen || playerHealth <= 0 || !gameStarted) return;
     
     // Gate 3: Must have ammo
     if (currentAmmo <= 0) {
@@ -730,6 +736,9 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
     locked,
     isSpectator,
     shopOpen,
+    pauseMenuOpen,
+    managementOpen,
+    playerHealth,
     gameStarted,
     isReloading,
     currentAmmo,
@@ -1011,7 +1020,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
       const activeElement = document.activeElement;
       const isTyping = activeElement?.tagName === 'INPUT' || activeElement?.tagName === 'TEXTAREA';
       
-      if (!locked || chatFocused || isTyping) return;
+      if (managementOpen || (!locked && !(pauseMenuOpen && e.key === 'Escape')) || chatFocused || isTyping) return;
       
       switch (e.key.toLowerCase()) {
         case 'w':
@@ -1204,7 +1213,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
       window.removeEventListener('mousemove', handleMouseMoveForCrosshair);
       window.removeEventListener('contextmenu', preventContextMenu);
     };
-  }, [locked, weaponCollected, hasAK47, shopOpen, currentAmmo, maxAmmo, currentWeapon, gameStarted, isSpectator, flyMode, chatFocused, shadowStepCooldown, isShadowStepping]);
+  }, [locked, weaponCollected, hasAK47, shopOpen, pauseMenuOpen, managementOpen, currentAmmo, maxAmmo, currentWeapon, gameStarted, isSpectator, flyMode, chatFocused, shadowStepCooldown, isShadowStepping]);
 
   // Dash cooldown management
   useEffect(() => {
@@ -1399,7 +1408,8 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
             onPlayerHit={handlePlayerHit} 
             controlsRef={controlsRef}
             playerShootTrigger={playerShootTrigger}
-            spectatorMode={isSpectator || !gameStarted || !locked || pauseMenuOpen || shopOpen}
+            spectatorMode={isSpectator || !gameStarted || !locked || pauseMenuOpen || shopOpen || managementOpen}
+            paused={!locked || pauseMenuOpen || shopOpen || managementOpen}
             onWeaponPickup={handleWeaponPickup}
             weaponCollected={weaponCollected}
             currentWeapon={currentWeapon}
@@ -1512,12 +1522,12 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
             speedBoostActive={speedBoostActive}
             playerPositionRef={thirdPersonPlayerPosRef}
             playerRotationRef={thirdPersonPlayerRotRef}
-            movementLocked={!locked || pauseMenuOpen || shopOpen}
+            movementLocked={!locked || pauseMenuOpen || shopOpen || managementOpen}
           />
           
           <RightClickLookControls
             ref={controlsRef}
-            enabled={!pauseMenuOpen && !shopOpen}
+            enabled={!pauseMenuOpen && !shopOpen && !managementOpen}
             onLock={() => {
               setLocked(true);
               setGameStarted(true);

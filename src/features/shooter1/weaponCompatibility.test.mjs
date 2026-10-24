@@ -22,6 +22,7 @@ test("weapon conversion preserves damage, magazine and timing in both directions
   const restored = toShooterWeapon("shooter1:minigun", food);
   assert.equal(restored.fireRate, 35);
   assert.equal(restored.ammoCapacity, 150);
+  assert.equal(restored.reloadTime, 5);
 });
 test("only FoodFPS admins and owners manage Shooter1", () => {
   for (const role of ["user", "beta_tester", "moderator", "teacher", "creator", "admin_level_1"]) assert.equal(canManageShooter(role), false);
@@ -33,6 +34,15 @@ test("owner-exclusive Shooter1 guns stay owner-exclusive", () => {
   assert.equal(canEquipShooterWeapon(exclusive, "admin"), false);
   assert.equal(canEquipShooterWeapon(exclusive, "owner"), true);
   assert.equal(canEquipShooterWeapon(gun, "user"), true);
+  const restored = toShooterWeapon("shooter1:exclusive", toFoodWeapon(exclusive));
+  assert.equal(restored.ownerOnly, true);
+  assert.equal(canEquipShooterWeapon(restored, "admin"), false);
+});
+test("FoodFPS admin gun retains admin and owner access in Shooter1", () => {
+  const converted = toShooterWeapon("admin_gun", toFoodWeapon(gun));
+  assert.equal(canEquipShooterWeapon(converted, "user"), false);
+  assert.equal(canEquipShooterWeapon(converted, "admin"), true);
+  assert.equal(canEquipShooterWeapon(converted, "owner"), true);
 });
 test("unsupported melee weapons are not silently converted into guns", () => {
   assert.equal(toShooterWeapon("sword", { ...toFoodWeapon(gun), isMelee: true }), null);

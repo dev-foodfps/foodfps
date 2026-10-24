@@ -8,7 +8,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Backpack, Zap, Heart, Swords, Check, Package, X, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { isWeaponEnabled } from "@/utils/weaponRegistry";
+import { isWeaponEnabled, canEquipWeapon, getWeapon } from "@/utils/weaponRegistry";
+import { getCollectedGuns } from "@/features/shooter1/localStore";
 
 interface InventoryModalProps {
   open: boolean;
@@ -79,6 +80,7 @@ export const InventoryModal = ({ open, onOpenChange, onEquipPower, onEquipWeapon
   });
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
   const [equippedHealthPacks, setEquippedHealthPacks] = useState<string[]>([]);
+  const [weaponRole, setWeaponRole] = useState("user");
 
   useEffect(() => {
     if (open) {
@@ -93,6 +95,9 @@ export const InventoryModal = ({ open, onOpenChange, onEquipPower, onEquipWeapon
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
+
+      const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
+      setWeaponRole(roles?.some(row => row.role === "owner") ? "owner" : "user");
 
       const { data } = await supabase
         .from("player_inventory")
@@ -196,6 +201,7 @@ export const InventoryModal = ({ open, onOpenChange, onEquipPower, onEquipWeapon
   };
 
   const equipWeaponToSlot = async (weaponId: string, slotIndex: number) => {
+    if (!isWeaponEnabled(weaponId) || !canEquipWeapon(weaponId, weaponRole)) return;
     const slotKey = `slot_${slotIndex + 1}` as keyof LoadoutSlots;
     
     // Check if weapon is already equipped in another slot
@@ -314,8 +320,8 @@ export const InventoryModal = ({ open, onOpenChange, onEquipPower, onEquipWeapon
   const healthPacks = inventory.filter(item => item.item_type === "health_pack");
 
   // Get available weapons (owned + pistol). Disabled weapons are filtered out.
-  const availableWeapons = ["pistol", ...weapons.map(w => w.item_id)]
-    .filter(w => isWeaponEnabled(w));
+  const availableWeapons = [...new Set(["pistol", ...weapons.filter(w => w.quantity > 0).map(w => w.item_id), ...getCollectedGuns().map(id => `shooter1:${id}`)])]
+    .filter(w => isWeaponEnabled(w) && canEquipWeapon(w, weaponRole));
 
   const getSlotWeapon = (slotIndex: number): string | null => {
     const slotKey = `slot_${slotIndex + 1}` as keyof LoadoutSlots;
@@ -381,7 +387,7 @@ export const InventoryModal = ({ open, onOpenChange, onEquipPower, onEquipWeapon
                         </div>
                         <div className="text-xs font-medium">{name}</div>
                         <div className="text-xs text-muted-foreground capitalize truncate w-full">
-                          {weapon || "Empty"}
+                          {weapon ? getWeapon(weapon).name : "Empty"}
                         </div>
                         {weapon && index > 0 && (
                           <Button
@@ -418,7 +424,7 @@ export const InventoryModal = ({ open, onOpenChange, onEquipPower, onEquipWeapon
                         <div className="flex items-center gap-2">
                           <Swords className="w-4 h-4 text-orange-500" />
                           <div>
-                            <p className="text-sm font-medium capitalize">{weaponId}</p>
+                            <p className="text-sm font-medium capitalize">{getWeapon(weaponId).name}</p>
                             <p className="text-xs text-muted-foreground truncate">
                               {WEAPON_DESCRIPTIONS[weaponId]?.split(" - ")[0] || "Weapon"}
                             </p>

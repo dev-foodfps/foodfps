@@ -6,11 +6,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Label } from "@/components/ui/label";
 import { ArrowLeft, Crosshair, Eye, Shield, TriangleAlert } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { getWeapon, isWeaponEnabled } from "@/utils/weaponRegistry";
+import { getWeapon, isWeaponEnabled, subscribeWeaponRegistry } from "@/utils/weaponRegistry";
 import { GUNS, type GunDefinition } from "./weaponCatalog";
 import { getCollectedGuns, addCollectedGun } from "./localStore";
 import { canEquipShooterWeapon, canManageShooter, toShooterWeapon } from "./weaponCompatibility";
-import { Shooter1Controls, DEFAULT_SHOOTER_SETTINGS, type ShooterSettings } from "./Shooter1Controls";
+import { Shooter1Controls, type ShooterSettings } from "./Shooter1Controls";
 
 const ImportedGame = lazy(() => import("./Shooter1Game").then(module => ({ default: module.Game })));
 type Mode = "solo" | "hazard" | "spectator";
@@ -27,6 +27,8 @@ export function Shooter1Integration({ username, userId, isAdmin, isOwner, touchM
   const [selected, setSelected] = useState<Record<Slot, string>>({ rifle: "default", pistol: "default", ak47: "default" });
   const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [registryVersion, setRegistryVersion] = useState(0);
+  useEffect(() => subscribeWeaponRegistry(() => setRegistryVersion(v => v + 1)), []);
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
@@ -36,7 +38,8 @@ export function Shooter1Integration({ username, userId, isAdmin, isOwner, touchM
       const keys = ["pistol", ...(data || []).map(row => row.item_id)];
       setOwnedFoodGuns([...new Set(keys)].filter(isWeaponEnabled).flatMap(key => {
         const original = key.startsWith("shooter1:") ? GUNS.find(g => g.id === key.slice(9)) : undefined;
-        const converted = original ? { ...original, id: key } : toShooterWeapon(key, getWeapon(key));
+        const effective = toShooterWeapon(key, getWeapon(key));
+        const converted = effective && original ? { ...original, ...effective, rarity: original.rarity, icon: original.icon, ownerOnly: original.ownerOnly } : effective;
         return converted && canEquipShooterWeapon(converted, role) ? [converted] : [];
       }));
       setLoadError(Boolean(error));
@@ -44,17 +47,20 @@ export function Shooter1Integration({ username, userId, isAdmin, isOwner, touchM
     };
     load().catch(() => { if (!cancelled) { setLoadError(true); setLoading(false); } });
     return () => { cancelled = true; };
-  }, [userId, role]);
+  }, [userId, role, registryVersion]);
   const available = useMemo(() => {
     const collected = getCollectedGuns();
-    const shooter = GUNS.filter(g => (collected.includes(g.id) || (canManageShooter(role) && settings.unlockWeapons)) && canEquipShooterWeapon(g, role));
-    return [...shooter, ...ownedFoodGuns];
-  }, [ownedFoodGuns, role, settings.unlockWeapons]);
+    const shooter = GUNS.filter(g => (collected.includes(g.id) || (canManageShooter(role) && settings.unlockWeapons)) && isWeaponEnabled(`shooter1:${g.id}`) && canEquipShooterWeapon(g, role)).flatMap(g => {
+      const effective = toShooterWeapon(`shooter1:${g.id}`, getWeapon(`shooter1:${g.id}`));
+      return effective ? [{ ...g, ...effective, rarity: g.rarity, icon: g.icon, ownerOnly: g.ownerOnly }] : [];
+    });
+    return [...new Map([...shooter, ...ownedFoodGuns].map(g => [g.id, g])).values()];
+  }, [ownedFoodGuns, role, settings.unlockWeapons, registryVersion]);
   const loadout = useMemo(() => Object.fromEntries((["rifle", "pistol", "ak47"] as const).map(slot => [slot, available.find(g => g.id === selected[slot]) || null])) as Record<Slot, GunDefinition | null>, [available, selected]);
 
   if (mode) return <div className="fixed inset-0 z-40 bg-background">
     <Suspense fallback={<div className="flex h-full items-center justify-center text-foreground">Loading Shooter1…</div>}>
-      <ImportedGame mode={mode} username={username} userId={userId} isAdmin={canManageShooter(role)} playerLevel={role} isFullAdmin={isOwner} allUnlocked={canManageShooter(role) && settings.unlockWeapons} managementSettings={canManageShooter(role) ? settings : undefined} touchMode={touchMode} loadoutWeapons={loadout} initialAmmo={{ rifle: loadout.rifle?.ammoCapacity ?? 12, pistol: loadout.pistol?.ammoCapacity ?? 0, ak47: loadout.ak47?.ammoCapacity ?? 0 }} onGunPickup={gun => addCollectedGun(gun.id)} onBackToMenu={onBack} />
+      <ImportedGame managementOpen={managerOpen} mode={mode} username={username} userId={userId} isAdmin={canManageShooter(role)} playerLevel={role} isFullAdmin={isOwner} allUnlocked={canManageShooter(role) && settings.unlockWeapons} managementSettings={canManageShooter(role) ? settings : undefined} touchMode={touchMode} loadoutWeapons={loadout} initialAmmo={{ rifle: loadout.rifle?.ammoCapacity ?? 12, pistol: loadout.pistol?.ammoCapacity ?? (canManageShooter(role) && settings.unlockWeapons ? 20 : 0), ak47: loadout.ak47?.ammoCapacity ?? (canManageShooter(role) && settings.unlockWeapons ? 50 : 0) }} onGunPickup={gun => addCollectedGun(gun.id.replace(/^shooter1:/, ""))} onBackToMenu={onBack} />
     </Suspense>
     {canManageShooter(role) && <Button variant="outline" className="fixed bottom-4 right-4 z-50 gap-2" data-shop-button onClick={() => { if (document.pointerLockElement) document.exitPointerLock(); setManagerOpen(true); }}><Shield className="h-4 w-4" />Shooter1 controls</Button>}
     <Dialog open={managerOpen} onOpenChange={setManagerOpen}><DialogContent><DialogHeader><DialogTitle>Shooter1</DialogTitle></DialogHeader><Shooter1Controls role={role} settings={settings} onChange={onSettingsChange} /></DialogContent></Dialog>
