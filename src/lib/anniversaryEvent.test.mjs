@@ -10,8 +10,9 @@ test("event runs through the end of Nov 5 2026", () => {
   assert.equal(isAnniversaryActive(Date.parse("2026-11-05T23:59:59-08:00")), true);
   assert.equal(isAnniversaryActive(Date.parse("2026-11-06T00:00:00-08:00")), false);
 });
-test("active event gives godmode and all weapons", () => {
+test("active event gives godmode and all weapons but never the rainbow", () => {
   const types = anniversaryAbuseEvents(Date.parse("2026-10-30T12:00:00Z")).map(e => e.event_type);
   assert.ok(types.includes("godmode")); assert.ok(types.includes("all_weapons"));
+  assert.ok(!types.includes("ultimate"));
   assert.deepEqual(anniversaryAbuseEvents(Date.parse("2026-12-01T00:00:00Z")), []);
 });
