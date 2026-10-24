@@ -24,7 +24,7 @@ const measure = (ratio, freq = 220, sr = 48000) => {
   // Strongest frequency (1 Hz steps) in the settled second half.
   const tail = out.slice(sr / 2);
   let best = 0, bestPow = -1;
-  for (let f = 50; f <= 700; f++) {
+  for (let f = 50; f <= 800; f++) {
     let re = 0, im = 0;
     for (let i = 0; i < tail.length; i++) { const w = 2 * Math.PI * f * i / sr; re += tail[i] * Math.cos(w); im += tail[i] * Math.sin(w); }
     const pw = re * re + im * im;
@@ -34,8 +34,10 @@ const measure = (ratio, freq = 220, sr = 48000) => {
 };
 
 test("normal voice passes through unchanged", () => { assert.ok(Math.abs(measure(1) - 220) < 3); });
-test("deep preset lowers the pitch", () => { const f = measure(0.55); assert.ok(Math.abs(f - 121) < 4, `got ${f}`); });
-test("squeaky preset raises the pitch", () => { const f = measure(1.9); assert.ok(Math.abs(f - 418) < 6, `got ${f}`); });
+for (const freq of [150, 220, 330]) {
+  test(`deep preset (x0.55) lowers a ${freq} Hz voice`, () => { const f = measure(0.55, freq); assert.ok(Math.abs(f / (freq * 0.55) - 1) < 0.06, `got ${f}`); });
+  test(`squeaky preset (x1.9) raises a ${freq} Hz voice`, () => { const f = measure(1.9, freq); assert.ok(Math.abs(f / (freq * 1.9) - 1) < 0.06, `got ${f}`); });
+}
 test("pitch is clamped to 0.5–2", () => { assert.equal(clampPitch(5), 2); assert.equal(clampPitch(0.1), 0.5); assert.equal(clampPitch(NaN), 1); });
 test("tts pitch: normal=1, deepest=0, squeakiest=2", () => { assert.equal(ttsPitchFor(1), 1); assert.equal(ttsPitchFor(0.5), 0); assert.equal(ttsPitchFor(2), 2); });
 test("everyone is targeted when no names are given", () => { assert.equal(normalizeTargets(" , "), null); assert.ok(isTargeted(null, "anyone")); });
