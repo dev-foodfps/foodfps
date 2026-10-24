@@ -1229,7 +1229,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
               e.stun = 0.6;
               spawnParticles(e.x, e.y, weapon.color, 12);
               if (e.hp <= 0) {
-                spawnParticles(e.x, e.y, "#FF6B6B", 20);
+                killBurst(e.x, e.y, "#FF6B6B", 20);
                 setScore(prev => {
                   const dbgScoreMult = debugOverridesRef.current.active ? debugOverridesRef.current.scoreMultiplier : 1;
                   const newScore = prev + Math.round(10 * (soloVariant?.scoreMult ?? 1) * dbgScoreMult);
@@ -1478,7 +1478,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           player.maxHp = dbg.playerHealth;
           if (player.hp > dbg.playerHealth) { player.hp = dbg.playerHealth; setHealth(dbg.playerHealth); }
         }
-        player.speed = 180 * (soloVariant?.playerSpeedMult ?? 1) * dbg.playerSpeed;
+        player.speed = 180 * (soloVariant?.playerSpeedMult ?? 1) * dbg.playerSpeed * (ANNIVERSARY_CRAZY ? 1.35 : 1);
       }
 
       // Update debug state for UI
@@ -1661,7 +1661,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
             e.stun = 0.6;
             spawnParticles(b.x, b.y, "#FFF3D6", 8);
             if (e.hp <= 0) {
-              spawnParticles(e.x, e.y, "#FF6B6B", 16);
+              killBurst(e.x, e.y, "#FF6B6B", 16);
               // Track flamethrower kills
               if (player.weapon === "flamethrower") flamethrowerKillsRef.current++;
               setScore(prev => {
@@ -1703,7 +1703,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
                     e.stun = 0.6;
                     spawnParticles(bx, by, "#FFF3D6", 8);
                     if (e.hp <= 0) {
-                      spawnParticles(e.x, e.y, "#FF6B6B", 16);
+                      killBurst(e.x, e.y, "#FF6B6B", 16);
                       if (Math.random() < 0.35) pickups.push({ x: e.x, y: e.y, r: 10, amt: 2, ttl: 18 });
                       if (e.id) {
                         broadcastEnemyKilledRef.current(e.id, playerId);
@@ -1943,7 +1943,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
             e.hp -= dmg;
             e.lastHit = performance.now() / 1000;
             if (e.hp <= 0) {
-              spawnParticles(e.x, e.y, e.color || "#FF6B6B", 12);
+              killBurst(e.x, e.y, e.color || "#FF6B6B", 12);
               const idx = enemies.indexOf(e);
               if (idx >= 0) enemies.splice(idx, 1);
               if (pp) pp.score = (pp.score || 0) + 1;
@@ -1968,7 +1968,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
                 e.y += (dy / d) * force;
                 e.hp -= dmg;
                 if (e.hp <= 0) {
-                  spawnParticles(e.x, e.y, e.color || "#FF6B6B", 12);
+                  killBurst(e.x, e.y, e.color || "#FF6B6B", 12);
                   enemies.splice(i, 1);
                   if (pp) pp.score = (pp.score || 0) + 1;
                 }
@@ -1981,7 +1981,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
               if (Math.hypot(e.x - cx, e.y - cy) < radius) {
                 e.hp -= dmg;
                 if (e.hp <= 0) {
-                  spawnParticles(e.x, e.y, e.color || "#FF6B6B", 14);
+                  killBurst(e.x, e.y, e.color || "#FF6B6B", 14);
                   enemies.splice(i, 1);
                   if (pp) pp.score = (pp.score || 0) + 1;
                 }
