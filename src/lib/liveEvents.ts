@@ -18,6 +18,8 @@ export const LIVE_EVENTS: LiveEventDef[] = [
   { id: "tiny_enemies", name: "Tiny Enemies", emoji: "🐜", description: "All enemies are half size, faster and weaker." },
   { id: "double_score", name: "Double Score", emoji: "✖️", description: "Saved scores are doubled in every FoodFPS mode." },
   { id: "coin_frenzy", name: "Coin Frenzy", emoji: "🪙", description: "Shooter1 kills give 5x coins." },
+  { id: "infinite_currency", name: "Infinite Currency", emoji: "💰",
+    description: "Everyone gets 1,000,000 coins, gems and gold and spending is free. Old balances come back when it ends (items bought are kept)." },
   { id: "godmode_party", name: "Godmode Party", emoji: "🛡️", description: "Everyone gets godmode." },
   { id: "all_weapons_weekend", name: "All Weapons Weekend", emoji: "🔫", description: "Every FoodFPS weapon unlocked for everyone." },
 ];
