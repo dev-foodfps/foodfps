@@ -1,5 +1,4 @@
 import { ANNIVERSARY_BANNER, isAnniversaryActive } from "@/lib/anniversaryEvent";
-import { getScoreMultiplier } from "@/lib/scoreEvent";
 import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { useLocation, useNavigate } from "react-router-dom";
