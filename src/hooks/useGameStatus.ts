@@ -1,4 +1,4 @@
-import { anniversaryAbuseEvents } from "@/lib/anniversaryEvent";
+import { liveAbuseEvents, setLiveEventRows } from "@/lib/liveEvents";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -136,7 +136,11 @@ export const useGameStatus = (userId: string | null) => {
         .channel("settings-realtime")
         .on("postgres_changes", { event: "*", schema: "public", table: "game_settings" }, () => checkStatus())
         .subscribe();
-      channels = [broadcastChannel, abuseChannel, banChannel, settingsChannel];
+      const liveChannel = supabase
+        .channel("live-events-realtime")
+        .on("postgres_changes", { event: "*", schema: "public", table: "live_events" }, () => checkStatus())
+        .subscribe();
+      channels = [broadcastChannel, abuseChannel, banChannel, settingsChannel, liveChannel];
     };
 
     const stop = () => {
