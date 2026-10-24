@@ -10,4 +10,4 @@
 - [x] Shooter1 Shop (rarity-based FoodFPS prices) and Inventory; guns must be bought to equip.
 - [x] Shooter1 Admin/Owner panel with separate Shooter1 bans and admin abuse.
 - [x] Host-authority multiplayer rules (tested).
-- [ ] Shooter1 multiplayer rooms and in-game sync. Blocked: needs Shooter1 project's web address and publishable key.
+- [ ] Shooter1 multiplayer rooms and in-game sync. Connection details saved and live link tested; rooms and in-game sync still to build.
