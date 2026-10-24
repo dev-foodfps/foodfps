@@ -29,6 +29,13 @@
       "when": 1792864877615,
       "tag": "0003_shooter1_shop_bans_abuse",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1792865599439,
+      "tag": "0004_shooter1_can_use_gun",
+      "breakpoints": true
     }
   ]
 }
