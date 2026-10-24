@@ -1,4 +1,4 @@
-import { ANNIVERSARY_BANNER, isAnniversaryActive } from "@/lib/anniversaryEvent";
+import { liveEffects } from "@/lib/liveEvents";
 import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -814,6 +814,7 @@ const Index = () => {
               {event.event_type === "all_weapons" && "🔫 All Weapons Active!"}
               {event.event_type === "ultimate" && "🌈 Ultimate Rainbow Mode!"}
               {event.event_type === "score_100x" && "⚡ 100x Score Active!"}
+              {event.event_type === "score_2x" && "✖️ Double Score Active!"}
             </div>
           ))}
         </div>
@@ -948,7 +949,7 @@ const Index = () => {
           }}
         />
       )}
-      {!gameMode && isAnniversaryActive() && <div role="status" className="pointer-events-none fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-primary px-6 py-2 text-center text-lg font-black text-primary-foreground shadow-lg">🎉 {ANNIVERSARY_BANNER} 🎂</div>}
+      {!gameMode && liveEffects().banners.length > 0 && <div className="pointer-events-none fixed top-20 left-1/2 z-50 flex -translate-x-1/2 flex-col items-center gap-2">{liveEffects().banners.map(b => <div key={b.id} role="status" className="rounded-full bg-primary px-6 py-2 text-center text-lg font-black text-primary-foreground shadow-lg">🎉 {b.text} {b.emoji}</div>)}</div>}
       {gameMode && user && <ClipRecorder key={gameMode} username={username} mode={gameMode} />}
       {/* Pet overlay only renders during an active match — never on hub/lobby. */}
       {gameMode && <PetRuntime />}

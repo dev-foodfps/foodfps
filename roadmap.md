@@ -14,3 +14,4 @@
 - [x] Live 2-player Shooter1 PvP match test (shoot, die, respawn, kills/health).
 - [x] Shooter1 touchscreen (tested touch start, look, shoot) and clips (clip saved from Shooter1).
 - [x] 1-year anniversary event Oct 24 – Nov 5 2026: godmode + all weapons + crazy stuff in FoodFPS and Shooter1, with "Happy 1 year FoodFPS anniversary" banner.
+- [ ] Live Events panel: infinite currency option

@@ -1630,6 +1630,33 @@ export type Database = {
           },
         ]
       }
+      live_events: {
+        Row: {
+          enabled: boolean
+          ends_at: string | null
+          id: string
+          starts_at: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          enabled?: boolean
+          ends_at?: string | null
+          id: string
+          starts_at?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          ends_at?: string | null
+          id?: string
+          starts_at?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       login_streaks: {
         Row: {
           created_at: string

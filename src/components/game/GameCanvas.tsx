@@ -17,11 +17,10 @@ import { emitQuestEvent } from "@/utils/questEvents";
 import { useAdminGunUnlock } from "@/hooks/useAdminGunUnlock";
 import { getWeapon, isWeaponEnabled, canEquipWeapon } from "@/utils/weaponRegistry";
 import { applyScoreEvent } from "@/lib/scoreEvent";
-import { isAnniversaryActive } from "@/lib/anniversaryEvent";
+import { liveEffects, enemyScale } from "@/lib/liveEvents";
 
-// Anniversary "crazy mode": wacky enemy sizes, sugar-rush speed, confetti kills.
-// Active only during the anniversary window; nothing flashes or fills the screen.
-const ANNIVERSARY_CRAZY = isAnniversaryActive();
+// Live events (anniversary chaos, sugar rush, wacky sizes, confetti...) are read once per match
+// from the Owner Panel "Live Events" settings; nothing flashes or fills the screen.
 const CONFETTI_COLORS = ["#FFD700", "#FF6B6B", "#4ECDC4", "#A78BFA", "#F472B6", "#34D399"];
 
 interface GameCanvasProps {
@@ -1062,6 +1061,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
   };
 
   useEffect(() => {
+    const LIVE_FX = liveEffects();
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -1144,7 +1144,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     const getEnemySpeed = () => {
       const dbg = debugOverridesRef.current;
       const baseSpeed = mode === "zombie" ? rand(20, 50) : mode === "survival" ? rand(40 + waveNumber * 3, 80 + waveNumber * 5) : mode === "infection" ? rand(50, 90) : rand(40, 80);
-      const speed = baseSpeed * (soloVariant?.enemySpeedMult ?? 1) * (ANNIVERSARY_CRAZY ? 1.25 : 1);
+      const speed = baseSpeed * (soloVariant?.enemySpeedMult ?? 1) * (LIVE_FX.sugarRush ? 1.25 : 1);
       return dbg.active ? speed * dbg.enemySpeed : speed;
     };
 
@@ -1168,7 +1168,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       const canShoot = mode !== "zombie";
       const hp = getEnemyHp();
       // Anniversary: enemies spawn in random sizes — tiny ones are fast and weak, giants are slow and tanky.
-      const scale = ANNIVERSARY_CRAZY ? rand(0.5, 2.2) : 1;
+      const scale = enemyScale(LIVE_FX);
       const baseR = soloVariant?.enemyRadius ?? (mode === "zombie" ? 18 : 16);
       const scaledHp = Math.round(hp * scale);
       enemies.push({ id: enemyId, x, y, r: baseR * scale, speed: getEnemySpeed() / scale, hp: scaledHp, maxHp: scaledHp, color: getEnemyColor(), stun: 0, lastHit: 0, lastShot: canShoot ? -1 : 99999 });
@@ -1186,7 +1186,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
 
     // Kill burst: during the anniversary, kills pop into a bigger multicolor confetti burst.
     const killBurst = (x: number, y: number, color: string, count: number) => {
-      if (!ANNIVERSARY_CRAZY) { spawnParticles(x, y, color, count); return; }
+      if (!LIVE_FX.confetti) { spawnParticles(x, y, color, count); return; }
       for (let i = 0; i < count * 2; i++) {
         spawnParticles(x, y, CONFETTI_COLORS[i % CONFETTI_COLORS.length], 1);
       }
@@ -1478,7 +1478,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           player.maxHp = dbg.playerHealth;
           if (player.hp > dbg.playerHealth) { player.hp = dbg.playerHealth; setHealth(dbg.playerHealth); }
         }
-        player.speed = 180 * (soloVariant?.playerSpeedMult ?? 1) * dbg.playerSpeed * (ANNIVERSARY_CRAZY ? 1.35 : 1);
+        player.speed = 180 * (soloVariant?.playerSpeedMult ?? 1) * dbg.playerSpeed * (LIVE_FX.sugarRush ? 1.35 : 1);
       }
 
       // Update debug state for UI

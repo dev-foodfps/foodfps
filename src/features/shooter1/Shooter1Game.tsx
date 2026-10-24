@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { isAnniversaryActive } from "@/lib/anniversaryEvent";
+import { liveEffects } from "@/lib/liveEvents";
 import { Sky, Html } from "@react-three/drei";
 import { Suspense, useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -827,8 +827,8 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   }, []);
 
   const handleHit = () => {
-    // Anniversary coin frenzy: 5x coins per kill during the event window.
-    const coinAmount = (doubleCoinActive ? 20 : 10) * (isAnniversaryActive() ? 5 : 1);
+    // Coin frenzy (anniversary or Coin Frenzy live event): 5x coins per kill.
+    const coinAmount = (doubleCoinActive ? 20 : 10) * liveEffects().shooterCoinMult;
     setScore(prev => prev + 10 * scoreMultiplier);
     setCoins(prev => prev + coinAmount);
     setCoinsEarnedThisSession(prev => prev + coinAmount);

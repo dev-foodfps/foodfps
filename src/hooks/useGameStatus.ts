@@ -1,4 +1,4 @@
-import { anniversaryAbuseEvents } from "@/lib/anniversaryEvent";
+import { liveAbuseEvents, setLiveEventRows } from "@/lib/liveEvents";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -94,18 +94,18 @@ export const useGameStatus = (userId: string | null) => {
       }
 
       // Check admin abuse events - filter expired ones
-      const { data: abuseEvents } = await supabase
-        .from("admin_abuse_events")
-        .select("*")
-        .eq("is_active", true)
-        .gt("expires_at", now);
+      const [{ data: abuseEvents }, { data: liveRows }] = await Promise.all([
+        supabase.from("admin_abuse_events").select("*").eq("is_active", true).gt("expires_at", now),
+        supabase.from("live_events").select("id,enabled,starts_at,ends_at"),
+      ]);
+      if (liveRows) setLiveEventRows(liveRows);
 
       setStatus({
         websiteEnabled: settings?.website_enabled ?? true,
         isBanned,
         banInfo,
         activeBroadcast,
-        adminAbuseEvents: [...(abuseEvents || []), ...anniversaryAbuseEvents()],
+        adminAbuseEvents: [...(abuseEvents || []), ...liveAbuseEvents()],
       });
     } catch (error) {
       console.error("Error checking game status:", error);
@@ -136,7 +136,11 @@ export const useGameStatus = (userId: string | null) => {
         .channel("settings-realtime")
         .on("postgres_changes", { event: "*", schema: "public", table: "game_settings" }, () => checkStatus())
         .subscribe();
-      channels = [broadcastChannel, abuseChannel, banChannel, settingsChannel];
+      const liveChannel = supabase
+        .channel("live-events-realtime")
+        .on("postgres_changes", { event: "*", schema: "public", table: "live_events" }, () => checkStatus())
+        .subscribe();
+      channels = [broadcastChannel, abuseChannel, banChannel, settingsChannel, liveChannel];
     };
 
     const stop = () => {
