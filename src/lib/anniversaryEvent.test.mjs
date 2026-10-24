@@ -29,3 +29,12 @@ test("double score adds score_2x; giant enemies are 1.8x", () => {
   assert.deepEqual(liveAbuseEvents().map(e => e.event_type), ["score_2x"]);
   assert.equal(enemyScale(liveEffects()), 1.8);
 });
+test("super weapons: 3x damage, 2x fire speed, 2x gun magazine, melee ammo unchanged", async () => {
+  const { applyWeaponBuff } = await import("./liveEvents.ts");
+  const pistol = { damage: 40, fireRate: 0.18, ammo: 10, maxAmmo: 10, spread: 10, isMelee: false };
+  setLiveEventRows([]);
+  assert.deepEqual(applyWeaponBuff(pistol), pistol);
+  setLiveEventRows([row("weapon_buff", true, null, null)]);
+  assert.deepEqual(applyWeaponBuff(pistol), { damage: 120, fireRate: 0.09, ammo: 20, maxAmmo: 20, spread: 5, isMelee: false });
+  assert.equal(applyWeaponBuff({ damage: 80, fireRate: 0.4, ammo: 999, maxAmmo: 999, spread: 0, isMelee: true }).ammo, 999);
+});

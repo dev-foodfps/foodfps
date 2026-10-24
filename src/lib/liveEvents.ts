@@ -79,3 +79,12 @@ export function liveAbuseEvents(now: number = Date.now()) {
   if (fx.doubleScore) add("score_2x");
   return out;
 }
+
+/** "Super Weapons" live event: 3x damage, 2x fire speed, 2x magazine, half spread. Melee ammo is untouched. */
+export const WEAPON_BUFF_EVENT = "weapon_buff";
+export function applyWeaponBuff<T extends { damage: number; fireRate: number; ammo: number; maxAmmo?: number; spread: number; isMelee: boolean }>(s: T, now: number = Date.now()): T {
+  if (!isLiveEventActive(WEAPON_BUFF_EVENT, now)) return s;
+  const mag = (n: number | undefined) => (n === undefined || s.isMelee ? n : n * 2);
+  return { ...s, damage: s.damage * 3, fireRate: s.fireRate / 2, ammo: mag(s.ammo)!, maxAmmo: mag(s.maxAmmo), spread: s.spread / 2 };
+}
+
