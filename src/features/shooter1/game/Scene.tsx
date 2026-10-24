@@ -25,7 +25,8 @@ interface SceneProps {
   spawnedEnemyCount?: number;
   isPVPMode?: boolean;
   otherPlayerPositions?: { id: string; position: THREE.Vector3; userId: string }[];
-  onPVPHit?: (targetUserId: string, damage: number) => void;
+  onPVPHit?: (targetUserId: string, damage: number, gunId?: string) => void;
+  pvpGunId?: string;
   externalEnemyPositionsRef?: React.MutableRefObject<[number, number, number][]>;
   externalEnemyHealthsRef?: React.MutableRefObject<number[]>;
 }
@@ -36,6 +37,7 @@ interface BulletData {
   direction: [number, number, number];
   isEnemy: boolean;
   damage?: number;
+  gunId?: string;
 }
 
 const STRAFE_RANGE = 3;
@@ -194,6 +196,7 @@ export const Scene = ({
   onPVPHit,
   externalEnemyPositionsRef,
   externalEnemyHealthsRef,
+  pvpGunId,
 }: SceneProps) => {
   const [bullets, setBullets] = useState<BulletData[]>([]);
   const bulletIdCounter = useRef(0);
@@ -323,6 +326,7 @@ export const Scene = ({
         direction: [direction.x, direction.y, direction.z],
         isEnemy: false,
         damage: weaponDamage,
+        gunId: pvpGunId,
       },
     ]);
   }, [playerShootTrigger, controlsRef, mousePosition, canvasSize]);
@@ -342,11 +346,11 @@ export const Scene = ({
   const removeBullet = (id: number) => setBullets((prev) => prev.filter((b) => b.id !== id));
 
   // PVP: Handle bullet hitting another player
-  const handleBulletHitPlayer = (targetUserId: string) => {
+  const handleBulletHitPlayer = (targetUserId: string, gunId?: string) => {
     if (onPVPHit) {
       // PVP damage values: Rifle=1, Pistol=2, AK47=5 (as requested)
       const pvpDamage = currentWeapon === 'rifle' ? 1 : currentWeapon === 'pistol' ? 2 : 5;
-      onPVPHit(targetUserId, pvpDamage);
+      onPVPHit(targetUserId, pvpDamage, gunId);
     }
   };
 
@@ -445,7 +449,7 @@ export const Scene = ({
           enemyPositions={!bullet.isEnemy && !isPVPMode ? enemyPositionsSnapshot : undefined}
           // PVP: Pass other player positions and hit callback
           otherPlayerPositions={!bullet.isEnemy && isPVPMode ? otherPlayerPositions : undefined}
-          onPVPPlayerHit={!bullet.isEnemy && isPVPMode ? handleBulletHitPlayer : undefined}
+          onPVPPlayerHit={!bullet.isEnemy && isPVPMode ? targetId => handleBulletHitPlayer(targetId, bullet.gunId) : undefined}
         />
       ))}
     </>

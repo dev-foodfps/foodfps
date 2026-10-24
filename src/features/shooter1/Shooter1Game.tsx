@@ -1469,7 +1469,8 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
             externalEnemyHealthsRef={aimbotEnemyHealthsRef}
             isPVPMode={isPvp}
             otherPlayerPositions={pvpTargets}
-            onPVPHit={pvp ? (targetId) => pvp.sendShot(targetId, loadoutWeapons?.[currentWeapon]?.id ?? `default_${currentWeapon}`) : undefined}
+            pvpGunId={loadoutWeapons?.[currentWeapon]?.id ?? `default_${currentWeapon}`}
+            onPVPHit={pvp ? (targetId, _damage, gunId) => { if (gunId) pvp.sendShot(targetId, gunId); } : undefined}
           />
           {pvp?.others.filter(o => o.alive).map(o => <RemotePlayer key={o.id} p={o} />)}
           
