@@ -88,7 +88,7 @@ const normalizeForProfanity = (text: string): string => {
   return out;
 };
 
-const containsProfanity = (text: string): boolean => {
+export const containsProfanity = (text: string): boolean => {
   const normalized = normalizeForProfanity(text);
   if (!normalized) return false;
   // Also build a no-collapse normalized variant (keeps doubles) so legitimate

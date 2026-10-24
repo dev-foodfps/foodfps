@@ -25,6 +25,7 @@ import { useAuth } from "./hooks/useAuth";
 import { RecoveryQuestionModal } from "./components/game/RecoveryQuestionModal";
 import { useAltDetection } from "./hooks/useAltDetection";
 import { initWeaponRegistry } from "./utils/weaponRegistry";
+import { startListening as startToAllListening, stopListening as stopToAllListening } from "./lib/toAllVoice";
 
 // Warm the weapon registry at module load so game modes see overrides on mount.
 void initWeaponRegistry();
@@ -60,6 +61,12 @@ const SessionRecorder = () => {
   useSessionRecording(user?.id || null, username);
   useRemoteControl(user?.id || null);
   useAltDetection(user?.id || null, username);
+  // Every signed-in visitor listens to the "To All" voice channel.
+  useEffect(() => {
+    if (!user?.id || !username) return;
+    startToAllListening(user.id, username);
+    return () => stopToAllListening();
+  }, [user?.id, username]);
   return null;
 };
 
