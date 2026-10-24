@@ -1167,7 +1167,11 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       const enemyId = `enemy_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
       const canShoot = mode !== "zombie";
       const hp = getEnemyHp();
-      enemies.push({ id: enemyId, x, y, r: soloVariant?.enemyRadius ?? (mode === "zombie" ? 18 : 16), speed: getEnemySpeed(), hp, maxHp: hp, color: getEnemyColor(), stun: 0, lastHit: 0, lastShot: canShoot ? -1 : 99999 });
+      // Anniversary: enemies spawn in random sizes — tiny ones are fast and weak, giants are slow and tanky.
+      const scale = ANNIVERSARY_CRAZY ? rand(0.5, 2.2) : 1;
+      const baseR = soloVariant?.enemyRadius ?? (mode === "zombie" ? 18 : 16);
+      const scaledHp = Math.round(hp * scale);
+      enemies.push({ id: enemyId, x, y, r: baseR * scale, speed: getEnemySpeed() / scale, hp: scaledHp, maxHp: scaledHp, color: getEnemyColor(), stun: 0, lastHit: 0, lastShot: canShoot ? -1 : 99999 });
     };
 
     const spawnPickup = () => {
@@ -1177,6 +1181,14 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     const spawnParticles = (x: number, y: number, color: string, count = 10) => {
       for (let i = 0; i < count; i++) {
         particles.push({ x, y, vx: rand(-120, 120), vy: rand(-120, 120), life: rand(0.3, 0.9), color });
+      }
+    };
+
+    // Kill burst: during the anniversary, kills pop into a bigger multicolor confetti burst.
+    const killBurst = (x: number, y: number, color: string, count: number) => {
+      if (!ANNIVERSARY_CRAZY) { spawnParticles(x, y, color, count); return; }
+      for (let i = 0; i < count * 2; i++) {
+        spawnParticles(x, y, CONFETTI_COLORS[i % CONFETTI_COLORS.length], 1);
       }
     };
 
