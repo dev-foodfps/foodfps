@@ -98,6 +98,7 @@ interface GameProps {
   initialAmmo?: { rifle: number; pistol: number; ak47: number };
   touchMode?: boolean;
   pvp?: PvpBridge;
+  scoreMultiplier?: number;
   godMode?: boolean;
 }
 

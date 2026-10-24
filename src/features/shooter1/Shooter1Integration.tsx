@@ -22,10 +22,12 @@ const ImportedGame = lazy(() => import("./Shooter1Game").then(module => ({ defau
 type Mode = "solo" | "hazard" | "spectator" | "pvp";
 type Slot = "rifle" | "pistol" | "ak47";
 
-export function Shooter1Integration({ username, userId, isAdmin, isOwner, touchMode, onBack, settings, onSettingsChange }: {
+export function Shooter1Integration({ username, userId, isAdmin, isOwner, touchMode, onBack, settings, onSettingsChange, adminAbuseEvents = [] }: {
   username: string; userId: string; isAdmin: boolean; isOwner: boolean; touchMode: boolean; onBack: () => void;
   settings: ShooterSettings; onSettingsChange: (settings: ShooterSettings) => void;
+  adminAbuseEvents?: { event_type: string; expires_at: string }[];
 }) {
+  const scoreMultiplier = getScoreMultiplier(adminAbuseEvents);
   const role = isOwner ? "owner" : isAdmin ? "admin" : "user";
   const [mode, setMode] = useState<Mode | null>(null);
   const anniversary = isAnniversaryActive();
