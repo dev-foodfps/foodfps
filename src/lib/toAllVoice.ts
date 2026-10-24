@@ -3,7 +3,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { createVoiceChanger, getVoicePitch, ttsPitchFor, type VoiceChanger } from "@/lib/voiceChanger";
 
-export const TO_ALL_CHANNEL_ID = "to-all";
 import { allowTts, isTargeted, TTS_MAX_LENGTH, type Targets } from "@/lib/toAllRules";
 export { allowTts, isTargeted, normalizeTargets, TTS_MAX_LENGTH, type Targets } from "@/lib/toAllRules";
 
