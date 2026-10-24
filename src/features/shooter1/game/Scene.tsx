@@ -8,6 +8,7 @@ import { DestructibleStructure } from "./DestructibleStructure";
 import { PVPArena } from "./PVPArena";
 
 interface SceneProps {
+  paused?: boolean;
   onHit: () => void;
   shooting: boolean;
   onPlayerHit: () => void;
@@ -174,6 +175,7 @@ const Target = ({
 // Note: ENEMY_POSITIONS constant moved inside component as BASE_ENEMY_POSITIONS
 
 export const Scene = ({
+  paused = false,
   onHit,
   onPlayerHit,
   controlsRef,
@@ -431,6 +433,7 @@ export const Scene = ({
       {/* Bullets work in all modes */}
       {bullets.map((bullet) => (
         <Bullet
+          paused={paused}
           key={bullet.id}
           position={bullet.position}
           direction={bullet.direction}

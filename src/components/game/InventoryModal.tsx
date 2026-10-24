@@ -424,7 +424,7 @@ export const InventoryModal = ({ open, onOpenChange, onEquipPower, onEquipWeapon
                         <div className="flex items-center gap-2">
                           <Swords className="w-4 h-4 text-orange-500" />
                           <div>
-                            <p className="text-sm font-medium capitalize">{weaponId}</p>
+                            <p className="text-sm font-medium capitalize">{getWeapon(weaponId).name}</p>
                             <p className="text-xs text-muted-foreground truncate">
                               {WEAPON_DESCRIPTIONS[weaponId]?.split(" - ")[0] || "Weapon"}
                             </p>

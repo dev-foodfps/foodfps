@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 
 interface BulletProps {
+  paused?: boolean;
   position: [number, number, number];
   direction: [number, number, number];
   isEnemy?: boolean;
@@ -18,6 +19,7 @@ interface BulletProps {
 }
 
 export const Bullet = ({
+  paused = false,
   position,
   direction,
   isEnemy = false,
@@ -45,7 +47,7 @@ export const Bullet = ({
 
   useFrame((_, delta) => {
     const mesh = meshRef.current;
-    if (!mesh || hasHit.current) return;
+    if (paused || !mesh || hasHit.current) return;
 
     // Move bullet
     mesh.position.add(velocity);
