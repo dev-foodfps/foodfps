@@ -32,7 +32,9 @@ export function Shooter1Integration({ username, userId, isAdmin, isOwner, touchM
   const scoreMultiplier = getScoreMultiplier(adminAbuseEvents);
   const role = isOwner ? "owner" : isAdmin ? "admin" : "user";
   const [mode, setMode] = useState<Mode | null>(null);
+  // Gun unlocks follow only the anniversary event, which the PvP host's server check also honors.
   const anniversary = isAnniversaryActive();
+  const liveGodmode = liveEffects().godmode;
   const unlockAll = anniversary || (canManageShooter(role) && settings.unlockWeapons);
   const [roomCode, setRoomCode] = useState<string | null>(null);
   const [joinCode, setJoinCode] = useState("");
@@ -109,7 +111,7 @@ export function Shooter1Integration({ username, userId, isAdmin, isOwner, touchM
 
   if (mode) return <div className="fixed inset-0 z-40 bg-background">
     <Suspense fallback={<div className="flex h-full items-center justify-center text-foreground">Loading Shooter1…</div>}>
-      <ImportedGame pvp={pvpBridge} managementOpen={managerOpen} mode={mode === "pvp" ? "solo" : mode} username={username} userId={userId} isAdmin={canManageShooter(role)} playerLevel={role} isFullAdmin={isOwner} allUnlocked={unlockAll} godMode={anniversary && mode !== "pvp"} scoreMultiplier={scoreMultiplier} managementSettings={canManageShooter(role) ? { ...settings, unlockWeapons: unlockAll } : undefined} touchMode={touchMode} loadoutWeapons={mode === "pvp" ? pvpLoadout : loadout} initialAmmo={(() => { const l = mode === "pvp" ? pvpLoadout : loadout; return { rifle: l.rifle?.ammoCapacity ?? 12, pistol: l.pistol?.ammoCapacity ?? (unlockAll ? 20 : 0), ak47: l.ak47?.ammoCapacity ?? (unlockAll ? 50 : 0) }; })()} onBackToMenu={mode === "pvp" ? leave : onBack} />
+      <ImportedGame pvp={pvpBridge} managementOpen={managerOpen} mode={mode === "pvp" ? "solo" : mode} username={username} userId={userId} isAdmin={canManageShooter(role)} playerLevel={role} isFullAdmin={isOwner} allUnlocked={unlockAll} godMode={liveGodmode && mode !== "pvp"} scoreMultiplier={scoreMultiplier} managementSettings={canManageShooter(role) ? { ...settings, unlockWeapons: unlockAll } : undefined} touchMode={touchMode} loadoutWeapons={mode === "pvp" ? pvpLoadout : loadout} initialAmmo={(() => { const l = mode === "pvp" ? pvpLoadout : loadout; return { rifle: l.rifle?.ammoCapacity ?? 12, pistol: l.pistol?.ammoCapacity ?? (unlockAll ? 20 : 0), ak47: l.ak47?.ammoCapacity ?? (unlockAll ? 50 : 0) }; })()} onBackToMenu={mode === "pvp" ? leave : onBack} />
     </Suspense>
     {mode === "pvp" && <div className="pointer-events-none fixed top-28 right-4 z-50 rounded-lg bg-card/90 p-3 text-sm text-card-foreground"><div className="mb-1 font-bold">Room {roomCode}{room.hostId === userId ? " · Host" : ""}</div>{[...room.players].sort((a, b) => b.kills - a.kills).map(p => <div key={p.id}>{p.username}: {p.kills} K / {p.deaths} D</div>)}</div>}
     {abuseBy && <div className="pointer-events-none fixed top-16 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-destructive px-6 py-2 text-lg font-black text-destructive-foreground animate-pulse">ADMIN ABUSE — {abuseBy}</div>}
