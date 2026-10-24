@@ -1,3 +1,4 @@
+import { withRegistryFallback } from "@/utils/weaponRegistry";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -26,14 +27,14 @@ interface GameResult {
 
 type Weapon = "pistol" | "shotgun" | "minigun" | "sniper" | "sword"|"admin_gun";
 
-const WEAPONS: Record<Weapon, { name: string; fireRate: number; damage: number; ammo: number; maxAmmo: number; spread: number; bulletSpeed: number; color: string; isMelee: boolean }> = {
+const WEAPONS: Record<Weapon, { name: string; fireRate: number; damage: number; ammo: number; maxAmmo: number; spread: number; bulletSpeed: number; color: string; isMelee: boolean }> = withRegistryFallback({
   pistol: { name: "Pistol", fireRate: 0.18, damage: 40, ammo: 10, maxAmmo: 10, spread: 10, bulletSpeed: 420, color: "#FFB84D", isMelee: false },
   shotgun: { name: "Shotgun", fireRate: 0.5, damage: 25, ammo: 6, maxAmmo: 6, spread: 40, bulletSpeed: 380, color: "#FF6B6B", isMelee: false },
   sword: { name: "Sword", fireRate: 0.4, damage: 80, ammo: 999, maxAmmo: 999, spread: 0, bulletSpeed: 0, color: "#C0C0C0", isMelee: true },
   sniper: { name: "Sniper", fireRate: 1.0, damage: 120, ammo: 5, maxAmmo: 5, spread: 0, bulletSpeed: 800, color: "#A6FFB3", isMelee: false },
   minigun: { name: "Minigun", fireRate: 0.05, damage: 20, ammo: 100, maxAmmo: 100, spread: 20, bulletSpeed: 500, color: "#6BAFFF", isMelee: false },
   admin_gun: { name: "Admin Gun", fireRate: 0.04, damage: 80, ammo: 999, maxAmmo: 999, spread: 5, bulletSpeed: 600, color: "#FF4444", isMelee: false },
-};
+});
 
 const WEAPON_ORDER: Weapon[] = ["pistol", "shotgun", "sword", "sniper", "minigun"];
 

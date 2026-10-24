@@ -15,6 +15,8 @@
 //      getEnabledWeaponKeys(orderArray).
 
 import { supabase } from "@/integrations/supabase/client";
+import { applyWeaponBuff } from "@/lib/liveEvents";
+export { applyWeaponBuff, WEAPON_BUFF_EVENT } from "@/lib/liveEvents";
 import { GUNS } from "@/features/shooter1/weaponCatalog";
 import { shooterWeaponKey, toFoodWeapon } from "@/features/shooter1/weaponCompatibility";
 
@@ -199,11 +201,27 @@ export const initWeaponRegistry = async (): Promise<void> => {
 };
 
 /** Synchronous: returns merged stats for a weapon key (default or custom id). */
-export const getWeapon = (key: string): WeaponStats => {
+const baseWeapon = (key: string): WeaponStats => {
   const entry = cache.get(key);
   if (entry) return { ...SHOOTER_WEAPONS[key], ...entry.stats, ownerOnly: SHOOTER_WEAPONS[key]?.ownerOnly };
   return SHOOTER_WEAPONS[key] || DEFAULT_WEAPONS[key] || DEFAULT_WEAPONS.pistol;
 };
+
+export const getWeapon = (key: string): WeaponStats => applyWeaponBuff(baseWeapon(key));
+
+/** Wraps a mode's hardcoded weapon table: known keys keep their table stats, unknown keys
+ * (custom / Shooter1 weapons from the loadout) resolve through the registry instead of
+ * returning undefined. The Super Weapons buff applies to both. */
+export function withRegistryFallback<T extends object>(table: T): T {
+  return new Proxy(table, {
+    get(target, key, receiver) {
+      if (typeof key !== "string") return Reflect.get(target, key, receiver);
+      if (Object.prototype.hasOwnProperty.call(target, key)) return applyWeaponBuff((target as any)[key]);
+      if (key in Object.prototype) return Reflect.get(target, key, receiver);
+      return getWeapon(key);
+    },
+  });
+}
 
 /** Synchronous: returns true unless the weapon has been explicitly disabled. */
 export const isWeaponEnabled = (key: string): boolean => {

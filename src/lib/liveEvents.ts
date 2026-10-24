@@ -20,6 +20,7 @@ export const LIVE_EVENTS: LiveEventDef[] = [
   { id: "coin_frenzy", name: "Coin Frenzy", emoji: "🪙", description: "Shooter1 kills give 5x coins." },
   { id: "infinite_currency", name: "Infinite Currency", emoji: "💰",
     description: "Everyone gets 1,000,000 coins, gems and gold and spending is free. Old balances come back when it ends (items bought are kept)." },
+  { id: "weapon_buff", name: "Super Weapons", emoji: "💥", description: "Every weapon does 3x damage, fires 2x faster, has 2x magazine and half spread." },
   { id: "godmode_party", name: "Godmode Party", emoji: "🛡️", description: "Everyone gets godmode." },
   { id: "all_weapons_weekend", name: "All Weapons Weekend", emoji: "🔫", description: "Every FoodFPS weapon unlocked for everyone." },
 ];
@@ -78,3 +79,12 @@ export function liveAbuseEvents(now: number = Date.now()) {
   if (fx.doubleScore) add("score_2x");
   return out;
 }
+
+/** "Super Weapons" live event: 3x damage, 2x fire speed, 2x magazine, half spread. Melee ammo is untouched. */
+export const WEAPON_BUFF_EVENT = "weapon_buff";
+export function applyWeaponBuff<T extends { damage: number; fireRate: number; ammo: number; maxAmmo?: number; spread: number; isMelee: boolean }>(s: T, now: number = Date.now()): T {
+  if (!isLiveEventActive(WEAPON_BUFF_EVENT, now)) return s;
+  const mag = (n: number | undefined) => (n === undefined || s.isMelee ? n : n * 2);
+  return { ...s, damage: s.damage * 3, fireRate: s.fireRate / 2, ammo: mag(s.ammo)!, maxAmmo: mag(s.maxAmmo), spread: s.spread / 2 };
+}
+
