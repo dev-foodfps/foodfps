@@ -78,6 +78,20 @@
       "when": 1792874713611,
       "tag": "0010_protect_admin_owner_role_correct_id",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1792874768341,
+      "tag": "0011_ban_backfire_on_admin",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1792874793424,
+      "tag": "0012_ban_backfire_silent_block",
+      "breakpoints": true
     }
   ]
 }
