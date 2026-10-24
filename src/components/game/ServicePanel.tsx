@@ -16,10 +16,12 @@ const SERVICE_PANEL_PASSWORD = import.meta.env.VITE_SERVICE_PANEL_PASSWORD || ""
 interface ServicePanelProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Rendered inside the Owner Panel: no dialog, no password (owner rank already verified). */
+  embedded?: boolean;
 }
 
-export const ServicePanel = ({ open, onOpenChange }: ServicePanelProps) => {
-  const [authenticated, setAuthenticated] = useState(false);
+export const ServicePanel = ({ open, onOpenChange, embedded = false }: ServicePanelProps) => {
+  const [authenticated, setAuthenticated] = useState(embedded);
   const [password, setPassword] = useState("");
   const [searchUsername, setSearchUsername] = useState("");
   const [loading, setLoading] = useState(false);
@@ -157,16 +159,8 @@ export const ServicePanel = ({ open, onOpenChange }: ServicePanelProps) => {
     if (data) setTargetGameSettings(data);
   };
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl h-[80vh] flex flex-col">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Wrench className="w-5 h-5 text-primary" />
-            Service Panel
-          </DialogTitle>
-        </DialogHeader>
-
+  const body = (
+    <>
         {!authenticated ? (
           <div className="flex-1 flex items-center justify-center">
             <div className="space-y-4 w-64">
@@ -372,6 +366,21 @@ export const ServicePanel = ({ open, onOpenChange }: ServicePanelProps) => {
             </Tabs>
           </div>
         )}
+    </>
+  );
+
+  if (embedded) return <div className="h-[70vh] flex flex-col">{body}</div>;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-2xl h-[80vh] flex flex-col">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Wrench className="w-5 h-5 text-primary" />
+            Service Panel
+          </DialogTitle>
+        </DialogHeader>
+        {body}
       </DialogContent>
     </Dialog>
   );
