@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { useShooterRoom, isValidRoomCode, newRoomCode } from "./multiplayer/useShooterRoom";
 import { resolvePvpGun } from "./multiplayer/authority";
 import { isAnniversaryActive } from "@/lib/anniversaryEvent";
+import { getScoreMultiplier } from "@/lib/scoreEvent";
 import { supabase } from "@/integrations/supabase/client";
 import { getWeapon, isWeaponEnabled, subscribeWeaponRegistry } from "@/utils/weaponRegistry";
 import { GUNS, type GunDefinition } from "./weaponCatalog";
