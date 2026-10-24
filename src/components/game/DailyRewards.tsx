@@ -35,9 +35,12 @@ export const DailyRewards = ({ open, onOpenChange }: DailyRewardsProps) => {
   const [lastClaimed, setLastClaimed] = useState<Date | null>(null);
   const [loading, setLoading] = useState(true);
   const [claiming, setClaiming] = useState(false);
+  // Paid boosts: upgrade doubles today's reward (300 coins); skip claims the next day now (25 gems).
+  const [upgraded, setUpgraded] = useState(false);
 
   useEffect(() => {
     if (open) {
+      setUpgraded(false);
       loadRewardStatus();
     }
   }, [open]);
@@ -98,13 +101,20 @@ export const DailyRewards = ({ open, onOpenChange }: DailyRewardsProps) => {
     }
   };
 
-  const claimReward = async () => {
+  const claimReward = async (dayOverride?: number) => {
     setClaiming(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      const reward = DAILY_REWARDS[currentDay];
+      const day = dayOverride ?? currentDay;
+      const base = DAILY_REWARDS[day];
+      const mult = upgraded ? 2 : 1;
+      const reward = mult === 1 ? base : {
+        ...base,
+        value: String(parseInt(base.value) * mult),
+        label: base.label.replace(/^\d+/, String(parseInt(base.value) * mult)),
+      };
 
       // Record the claim
       await supabase.from("daily_rewards").insert({
@@ -156,13 +166,39 @@ export const DailyRewards = ({ open, onOpenChange }: DailyRewardsProps) => {
       }
 
       setCanClaim(false);
-      setCurrentDay((currentDay + 1) % 7);
+      setUpgraded(false);
+      setCurrentDay((day + 1) % 7);
     } catch (error) {
       console.error("Error claiming reward:", error);
       toast.error("Failed to claim reward");
     } finally {
       setClaiming(false);
     }
+  };
+
+  const buyBoost = async (kind: "upgrade" | "skip") => {
+    const { data, error } = await supabase.rpc("buy_daily_reward_boost", { _kind: kind });
+    if (error || !data) {
+      toast.error(kind === "upgrade" ? "You need 300 Coins to upgrade" : "You need 25 Gems to skip");
+      return false;
+    }
+    return true;
+  };
+
+  const upgradeReward = async () => {
+    if (upgraded || claiming) return;
+    if (await buyBoost("upgrade")) {
+      setUpgraded(true);
+      toast.success("Reward upgraded to 2x!");
+    }
+  };
+
+  const skipToNext = async () => {
+    if (claiming) return;
+    setClaiming(true);
+    const ok = await buyBoost("skip");
+    setClaiming(false);
+    if (ok) await claimReward(currentDay);
   };
 
   return (
@@ -206,12 +242,23 @@ export const DailyRewards = ({ open, onOpenChange }: DailyRewardsProps) => {
             {canClaim ? (
               <Button
                 className="w-full"
-                onClick={claimReward}
+                onClick={() => claimReward()}
                 disabled={claiming}
               >
-                {claiming ? "Claiming..." : `Claim Day ${currentDay + 1} Reward: ${DAILY_REWARDS[currentDay].label}`}
+                {claiming ? "Claiming..." : `Claim Day ${currentDay + 1} Reward: ${DAILY_REWARDS[currentDay].label}${upgraded ? " (2x)" : ""}`}
               </Button>
-            ) : (
+            ) : null}
+            {canClaim && (
+              <Button variant="outline" className="w-full" onClick={upgradeReward} disabled={upgraded || claiming}>
+                {upgraded ? "Upgraded to 2x ✓" : "Upgrade to 2x reward · 300 Coins"}
+              </Button>
+            )}
+            {!canClaim && (
+              <Button variant="outline" className="w-full" onClick={skipToNext} disabled={claiming}>
+                {claiming ? "Claiming..." : `Skip the wait · claim Day ${currentDay + 1} now · 25 Gems`}
+              </Button>
+            )}
+            {canClaim ? null : (
               <div className="text-center py-4">
                 <p className="text-muted-foreground">Come back tomorrow for your next reward!</p>
                 <p className="text-sm text-muted-foreground mt-2">
