@@ -30,16 +30,16 @@ export const RightClickLookControls = forwardRef<RightClickLookControlsRef, Righ
       () => ({
         getObject: () => camera,
         lock: () => {
-          if (!hasStarted.current) {
-            hasStarted.current = true;
-            onLock();
-          }
+          hasStarted.current = true;
+          onLock();
         },
         unlock: () => {
+          isRightClickHeld.current = false;
+          if (document.pointerLockElement === gl.domElement) document.exitPointerLock();
           onUnlock();
         },
       }),
-      [camera, onLock, onUnlock]
+      [camera, gl, onLock, onUnlock]
     );
 
     useEffect(() => {
