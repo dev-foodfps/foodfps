@@ -2789,6 +2789,30 @@ export type Database = {
         }
         Relationships: []
       }
+      staff_messages: {
+        Row: {
+          created_at: string
+          id: string
+          message: string
+          user_id: string
+          username: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          message: string
+          user_id: string
+          username: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message?: string
+          user_id?: string
+          username?: string
+        }
+        Relationships: []
+      }
       tournament_participants: {
         Row: {
           id: string
@@ -3035,6 +3059,7 @@ export type Database = {
       }
       are_friends: { Args: { _a: string; _b: string }; Returns: boolean }
       assign_daily_quests: { Args: never; Returns: number }
+      buy_daily_reward_boost: { Args: { _kind: string }; Returns: boolean }
       buy_shooter1_gun: { Args: { _gun_id: string }; Returns: Json }
       can_view_shared_clip: { Args: { _path: string }; Returns: boolean }
       check_rate_limit_and_ban: {
@@ -3057,6 +3082,13 @@ export type Database = {
           class_name: string
           school_mode_only: boolean
           session_ends_at: string
+        }[]
+      }
+      get_display_ranks: {
+        Args: { _user_ids: string[] }
+        Returns: {
+          rank: string
+          user_id: string
         }[]
       }
       gift_currency: {

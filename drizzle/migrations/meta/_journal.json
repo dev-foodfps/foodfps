@@ -57,6 +57,13 @@
       "when": 1792870585926,
       "tag": "0007_infinite_currency_event",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1792873948840,
+      "tag": "0008_staff_talk_ranks_daily_boost",
+      "breakpoints": true
     }
   ]
 }
