@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getAdminGunProfile } from "@/utils/adminGun";
 import { useAdminGunUnlock } from "@/hooks/useAdminGunUnlock";
+import { applyScoreEvent } from "@/lib/scoreEvent";
 
 interface ArenaDeathmatchProps {
   username: string;
@@ -398,7 +399,7 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
       const { data: { user } } = await supabase.auth.getUser();
       if (!user || s <= 0) return;
       const { data: p } = await supabase.from("profiles").select("total_score").eq("user_id", user.id).single();
-      await supabase.from("profiles").update({ total_score: (p?.total_score || 0) + s }).eq("user_id", user.id);
+      await supabase.from("profiles").update({ total_score: (p?.total_score || 0) + applyScoreEvent(s, adminAbuseEvents) }).eq("user_id", user.id);
     } catch {}
   };
 

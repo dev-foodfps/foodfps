@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getAdminGunProfile } from "@/utils/adminGun";
 import { useAdminGunUnlock } from "@/hooks/useAdminGunUnlock";
+import { applyScoreEvent } from "@/lib/scoreEvent";
 
 // ── Types ──────────────────────────────────────────────────────────────
 interface Game3DSoloModeProps {
@@ -2120,7 +2121,7 @@ export const Game3DSoloMode = ({ mode, username, roomCode, onBack, adminAbuseEve
       if (!user || newScore <= 0) return;
       const { data: currentProfile } = await supabase.from("profiles").select("total_score").eq("user_id", user.id).single();
       const currentTotal = currentProfile?.total_score || 0;
-      const newTotal = currentTotal + newScore;
+      const newTotal = currentTotal + applyScoreEvent(newScore, adminAbuseEvents);
       await supabase.from("profiles").update({ total_score: newTotal }).eq("user_id", user.id);
       setTotalScore(newTotal);
     } catch (error) { console.error("Error saving progress:", error); }
