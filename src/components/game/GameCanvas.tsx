@@ -775,7 +775,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       }
 
       setTotalScore(newTotal);
-      console.log(`Score saved: ${currentTotal} + ${newScore} = ${newTotal}`);
+      console.log(`Score saved: ${currentTotal} + ${boostedScore} = ${newTotal}`);
 
       const newlyUnlocked: Weapon[] = [];
       for (const weapon of WEAPON_ORDER) {
