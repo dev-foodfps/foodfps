@@ -1,7 +1,20 @@
 // Host-authoritative rules for Shooter1 multiplayer.
 // Clients only send intents (position, shot). The host runs these checks and
 // is the only one who changes health, kills and deaths.
-import { GUNS } from "../weaponCatalog";
+import { GUNS, type GunDefinition } from "../weaponCatalog";
+
+/** FoodFPS Shooter1 default slots, same damage and cooldowns as the original game (rifle 2.5s, pistol 1.5s, AK-47 2s). */
+export const DEFAULT_PVP_GUNS: GunDefinition[] = [
+  { id: "default_rifle", name: "Rifle", damage: 1, fireRate: 1 / 2.5, ammoCapacity: 12, reloadTime: 2, color: "#888888", rarity: "common", icon: "" },
+  { id: "default_pistol", name: "Pistol", damage: 2, fireRate: 1 / 1.5, ammoCapacity: 20, reloadTime: 2, color: "#888888", rarity: "common", icon: "" },
+  { id: "default_ak47", name: "AK-47", damage: 5, fireRate: 1 / 2, ammoCapacity: 50, reloadTime: 2, color: "#888888", rarity: "common", icon: "" },
+];
+export const RESPAWN_DELAY_MS = 2000;
+/** Only catalog or default guns exist on the host; owner-only guns are never allowed in PvP. */
+export function resolvePvpGun(id: string): GunDefinition | null {
+  const gun = DEFAULT_PVP_GUNS.find(g => g.id === id) ?? GUNS.find(g => g.id === id);
+  return gun && !gun.ownerOnly ? gun : null;
+}
 
 export const MAX_HP = 100;
 export const MAX_SHOT_RANGE = 200;
@@ -19,13 +32,14 @@ export interface NetPlayer {
   lastShotAt: number;
   lastMoveAt: number;
   spawnedAt: number;
+  diedAt: number;
 }
 
 export interface ShotIntent { shooterId: string; targetId: string; gunId: string; at: number }
 export type ShotResult = { ok: false; reason: string } | { ok: true; damage: number; killed: boolean };
 
 export function newPlayer(id: string, username: string, now: number): NetPlayer {
-  return { id, username, x: 0, y: 1, z: 0, hp: MAX_HP, alive: true, kills: 0, deaths: 0, lastShotAt: 0, lastMoveAt: now, spawnedAt: now };
+  return { id, username, x: 0, y: 1, z: 0, hp: MAX_HP, alive: true, kills: 0, deaths: 0, lastShotAt: 0, lastMoveAt: now, spawnedAt: now, diedAt: 0 };
 }
 
 const dist = (a: NetPlayer, b: NetPlayer) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -38,8 +52,8 @@ export function applyShot(players: Map<string, NetPlayer>, shot: ShotIntent, now
   if (shooter.id === target.id) return { ok: false, reason: "self" };
   if (!shooter.alive) return { ok: false, reason: "shooter_dead" };
   if (!target.alive) return { ok: false, reason: "target_dead" };
-  const gun = GUNS.find(g => g.id === shot.gunId);
-  if (!gun || gun.ownerOnly) return { ok: false, reason: "bad_gun" };
+  const gun = resolvePvpGun(shot.gunId);
+  if (!gun) return { ok: false, reason: "bad_gun" };
   const cooldownMs = 1000 / gun.fireRate;
   if (now - shooter.lastShotAt < cooldownMs * 0.9) return { ok: false, reason: "too_fast" };
   if (dist(shooter, target) > MAX_SHOT_RANGE) return { ok: false, reason: "out_of_range" };
@@ -48,7 +62,7 @@ export function applyShot(players: Map<string, NetPlayer>, shot: ShotIntent, now
   const damage = gun.damage; // damage always comes from the host's catalog, never the client
   target.hp = Math.max(0, target.hp - damage);
   let killed = false;
-  if (target.hp === 0) { target.alive = false; target.deaths++; shooter.kills++; killed = true; }
+  if (target.hp === 0) { target.alive = false; target.diedAt = now; target.deaths++; shooter.kills++; killed = true; }
   return { ok: true, damage, killed };
 }
 
@@ -61,6 +75,9 @@ export function applyMove(p: NetPlayer, x: number, y: number, z: number, now: nu
   return true;
 }
 
-export function respawn(p: NetPlayer, now: number) {
-  p.hp = MAX_HP; p.alive = true; p.x = 0; p.y = 1; p.z = 0; p.spawnedAt = now; p.lastMoveAt = now;
+/** Respawns a dead player in place (the game does not move the player on respawn) after the death delay. */
+export function respawn(p: NetPlayer, now: number): boolean {
+  if (p.alive || now - p.diedAt < RESPAWN_DELAY_MS) return false;
+  p.hp = MAX_HP; p.alive = true; p.spawnedAt = now; p.lastMoveAt = now;
+  return true;
 }
