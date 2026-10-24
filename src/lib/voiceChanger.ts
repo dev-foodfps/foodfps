@@ -54,7 +54,7 @@ class FoodFpsPitchShifter extends AudioWorkletProcessor {
     this.buf = new Float32Array(this.size);
     this.w = 0;
     this.phase = 0;
-    this.grain = 1024;
+    this.grain = 3000;
     this.ratio = 1;
     this.port.onmessage = (e) => { const r = Number(e.data); if (r > 0) this.ratio = r; };
   }
