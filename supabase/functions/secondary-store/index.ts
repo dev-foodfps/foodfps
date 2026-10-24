@@ -45,12 +45,14 @@ serve(async (req) => {
         if (!isAdmin) return json({ error: "Forbidden" }, 403);
         return json({ secondaryConfigured });
 
+      // Session recordings always live in the main database. Older rows that were
+      // sent to the secondary database are still listed, played and deleted from there.
       case "record_session": {
         // Owners are never recorded.
         if (isOwner) return json({ ok: true, skipped: "owner" });
         const r = body.recording ?? {};
         if (!Array.isArray(r.recording_data)) return json({ error: "Invalid recording" }, 400);
-        const { error } = await store.from("session_recordings").insert({
+        const { error } = await main.from("session_recordings").insert({
           user_id: userId, // always taken from the verified session, never from the client
           username: String(r.username ?? "").slice(0, 100),
           recording_data: r.recording_data,
@@ -64,33 +66,42 @@ serve(async (req) => {
 
       case "list_recordings": {
         if (!isOwner) return json({ error: "Forbidden" }, 403);
-        const buildQuery = (client: typeof store) => {
-          let q = client
-            .from("session_recordings")
-            .select("id, user_id, username, page_url, duration_seconds, file_size, created_at, recording_data")
-            .order("created_at", { ascending: false })
-            .limit(30);
-          const search = String(body.username ?? "").trim();
-          if (search) q = q.ilike("username", `%${search.replace(/[%_]/g, "")}%`);
-          return q;
+        // Metadata only — the event data is fetched one recording at a time (get_recording),
+        // otherwise 30 large recordings exceed the function's memory limit.
+        const search = String(body.username ?? "").trim().replace(/[%_]/g, "");
+        const list = async (client: typeof main, source: string) => {
+          let q = client.from("session_recordings")
+            .select("id, user_id, username, page_url, duration_seconds, file_size, created_at")
+            .order("created_at", { ascending: false }).limit(50);
+          if (search) q = q.ilike("username", `%${search}%`);
+          const { data, error } = await q;
+          return { rows: (data ?? []).map((r: Record<string, unknown>) => ({ ...r, source })), error };
         };
-        let { data, error } = await buildQuery(store);
-        // If the secondary database isn't set up yet (missing table), fall back
-        // to the main database so existing recordings still show up.
-        if (error && secondaryConfigured) {
-          ({ data, error } = await buildQuery(main));
+        const primary = await list(main, "main");
+        if (primary.error) return json({ error: primary.error.message }, 500);
+        let rows = primary.rows;
+        if (secondaryConfigured) {
+          const sec = await list(store, "secondary");
+          if (!sec.error) rows = rows.concat(sec.rows);
         }
+        rows.sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)));
+        return json({ recordings: rows.slice(0, 50) });
+      }
+
+      case "get_recording": {
+        if (!isOwner) return json({ error: "Forbidden" }, 403);
+        const client = body.source === "secondary" && secondaryConfigured ? store : main;
+        const { data, error } = await client.from("session_recordings").select("recording_data").eq("id", String(body.id)).maybeSingle();
         if (error) return json({ error: error.message }, 500);
-        return json({ recordings: data ?? [] });
+        if (!data) return json({ error: "Recording not found" }, 404);
+        return json({ recording_data: data.recording_data });
       }
 
       case "delete_recording": {
         if (!isAdmin) return json({ error: "Forbidden" }, 403);
-        let { error } = await store.from("session_recordings").delete().eq("id", String(body.id));
-        if (error && secondaryConfigured) {
-          ({ error } = await main.from("session_recordings").delete().eq("id", String(body.id)));
-        }
+        const { error } = await main.from("session_recordings").delete().eq("id", String(body.id));
         if (error) return json({ error: error.message }, 500);
+        if (secondaryConfigured) await store.from("session_recordings").delete().eq("id", String(body.id));
         return json({ ok: true });
       }
 
@@ -98,8 +109,9 @@ serve(async (req) => {
         if (!isAdmin) return json({ error: "Forbidden" }, 403);
         // Recordings are kept for 1 month (30 days).
         const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-        const { error } = await store.from("session_recordings").delete().lt("created_at", cutoff);
+        const { error } = await main.from("session_recordings").delete().lt("created_at", cutoff);
         if (error) return json({ error: error.message }, 500);
+        if (secondaryConfigured) await store.from("session_recordings").delete().lt("created_at", cutoff);
         return json({ ok: true });
       }
 
@@ -142,7 +154,7 @@ serve(async (req) => {
         };
         const started = Date.now();
         const moved: Record<string, number> = { session_recordings: 0, ai_manager_log: 0 };
-        for (const table of ["ai_manager_log", "session_recordings"]) {
+        for (const table of ["ai_manager_log"]) {
           while (Date.now() - started < MIGRATE_TIME_BUDGET_MS) {
             const { data: idRows, error: idErr } = await main
               .from(table).select("id").order("created_at", { ascending: true }).limit(MIGRATE_BATCH);
@@ -179,11 +191,11 @@ serve(async (req) => {
           }
         }
         const counts: Record<string, number> = {};
-        for (const table of ["ai_manager_log", "session_recordings"]) {
+        for (const table of ["ai_manager_log"]) {
           const { count } = await main.from(table).select("id", { count: "exact", head: true });
           counts[table] = count ?? 0;
         }
-        return json({ moved, remaining: counts, done: counts.ai_manager_log === 0 && counts.session_recordings === 0 });
+        return json({ moved, remaining: counts, done: counts.ai_manager_log === 0 });
       }
 
       default:
