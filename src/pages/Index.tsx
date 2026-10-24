@@ -61,7 +61,6 @@ import { FoodPassModal } from "@/components/game/FoodPassModal";
 import { PlayerProfileModal } from "@/components/game/PlayerProfileModal";
 import { InventoryModal } from "@/components/game/InventoryModal";
 import { ShopModal } from "@/components/game/ShopModal";
-import { ServicePanel } from "@/components/game/ServicePanel";
 import { ImpersonationBanner } from "@/components/game/ImpersonationBanner";
 import { GamemodeCreator } from "@/components/game/GamemodeCreator";
 import { MysteryBoxModal } from "@/components/game/MysteryBoxModal";
@@ -170,7 +169,6 @@ const Index = () => {
   const [showProfile, setShowProfile] = useState(false);
   const [showInventory, setShowInventory] = useState(false);
   const [showItemShop, setShowItemShop] = useState(false);
-  const [showServicePanel, setShowServicePanel] = useState(false);
   const [showGamemodeCreator, setShowGamemodeCreator] = useState(false);
   const [showMysteryBox, setShowMysteryBox] = useState(false);
   const [showEggShop, setShowEggShop] = useState(false);
@@ -938,14 +936,13 @@ const Index = () => {
       <SkinsShop open={showSkinsShop} onOpenChange={setShowSkinsShop} currentSkin={currentSkin} onSkinSelect={(color) => { setCurrentSkin(color); localStorage.setItem("foodfps_skin", color); }} />
       <PublicLeaderboard open={showLeaderboard} onOpenChange={setShowLeaderboard} />
       <DailyRewards open={showDailyRewards} onOpenChange={setShowDailyRewards} />
-      <SettingsModal open={showSettings} onOpenChange={setShowSettings} touchscreenMode={touchscreenMode} onTouchscreenModeChange={handleTouchscreenChange} onOpenServicePanel={() => setShowServicePanel(true)} threeDMode={threeDMode} onThreeDModeChange={setThreeDMode} />
+      <SettingsModal open={showSettings} onOpenChange={setShowSettings} touchscreenMode={touchscreenMode} onTouchscreenModeChange={handleTouchscreenChange} threeDMode={threeDMode} onThreeDModeChange={setThreeDMode} />
       <AdSignupModal open={showAdSignup} onOpenChange={setShowAdSignup} />
       <RedeemCodeModal open={showRedeemCodes} onOpenChange={setShowRedeemCodes} />
       <FoodPassModal open={showFoodPass} onOpenChange={setShowFoodPass} />
       <PlayerProfileModal open={showProfile} onOpenChange={setShowProfile} />
       <InventoryModal open={showInventory} onOpenChange={setShowInventory} onEquipPower={(power) => setEquippedPower(power)} />
       <ShopModal open={showItemShop} onOpenChange={setShowItemShop} />
-      <ServicePanel open={showServicePanel} onOpenChange={setShowServicePanel} />
       <GamemodeCreator open={showGamemodeCreator} onOpenChange={setShowGamemodeCreator} />
       <MysteryBoxModal open={showMysteryBox} onOpenChange={setShowMysteryBox} />
       <EggShopModal open={showEggShop} onOpenChange={setShowEggShop} />
