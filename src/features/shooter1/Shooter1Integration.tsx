@@ -4,7 +4,10 @@ import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, Crosshair, Eye, Shield, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Crosshair, Eye, Shield, TriangleAlert, Users } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { useShooterRoom, isValidRoomCode, newRoomCode } from "./multiplayer/useShooterRoom";
+import { resolvePvpGun } from "./multiplayer/authority";
 import { supabase } from "@/integrations/supabase/client";
 import { getWeapon, isWeaponEnabled, subscribeWeaponRegistry } from "@/utils/weaponRegistry";
 import { GUNS, type GunDefinition } from "./weaponCatalog";
@@ -15,7 +18,7 @@ import { canEquipShooterWeapon, canManageShooter, toShooterWeapon } from "./weap
 import { type ShooterSettings } from "./Shooter1Controls";
 
 const ImportedGame = lazy(() => import("./Shooter1Game").then(module => ({ default: module.Game })));
-type Mode = "solo" | "hazard" | "spectator";
+type Mode = "solo" | "hazard" | "spectator" | "pvp";
 type Slot = "rifle" | "pistol" | "ak47";
 
 export function Shooter1Integration({ username, userId, isAdmin, isOwner, touchMode, onBack, settings, onSettingsChange }: {
@@ -24,6 +27,10 @@ export function Shooter1Integration({ username, userId, isAdmin, isOwner, touchM
 }) {
   const role = isOwner ? "owner" : isAdmin ? "admin" : "user";
   const [mode, setMode] = useState<Mode | null>(null);
+  const [roomCode, setRoomCode] = useState<string | null>(null);
+  const [joinCode, setJoinCode] = useState("");
+  const [pvpLobby, setPvpLobby] = useState(false);
+  const room = useShooterRoom(mode === "pvp" ? roomCode : null, { id: userId, username });
   const [managerOpen, setManagerOpen] = useState(false);
   const [ownedFoodGuns, setOwnedFoodGuns] = useState<GunDefinition[]>([]);
   const [selected, setSelected] = useState<Record<Slot, string>>({ rifle: "default", pistol: "default", ak47: "default" });
@@ -75,10 +82,29 @@ export function Shooter1Integration({ username, userId, isAdmin, isOwner, touchM
   }, [ownedFoodGuns, ownedShooterGuns, role, settings.unlockWeapons, registryVersion]);
   const loadout = useMemo(() => Object.fromEntries((["rifle", "pistol", "ak47"] as const).map(slot => [slot, available.find(g => g.id === selected[slot]) || null])) as Record<Slot, GunDefinition | null>, [available, selected]);
 
+  // PvP uses only the unmodified Shooter1 catalog so the host and the shooter agree on stats; owner-only guns are excluded.
+  const pvpLoadout = useMemo(() => Object.fromEntries((["rifle", "pistol", "ak47"] as const).map(slot => {
+    const g = loadout[slot];
+    return [slot, g ? resolvePvpGun(g.id) : null];
+  })) as Record<Slot, GunDefinition | null>, [loadout]);
+  const pvpBridge = useMemo(() => mode === "pvp" && room.status === "ready" ? {
+    me: room.players.find(p => p.id === userId) ?? null,
+    others: room.players.filter(p => p.id !== userId),
+    sendMove: room.sendMove, sendShot: room.sendShot, requestRespawn: room.requestRespawn,
+  } : undefined, [mode, room.status, room.players, room.sendMove, room.sendShot, room.requestRespawn, userId]);
+  const leave = () => { setMode(null); setRoomCode(null); setPvpLobby(false); };
+
+  if (mode === "pvp" && room.status !== "ready") return <div className="fixed inset-0 z-40 flex items-center justify-center bg-background p-6 text-foreground"><Card className="max-w-md space-y-4 p-6 text-center">
+    <h2 className="text-2xl font-bold">Room {roomCode}</h2>
+    <p className="text-muted-foreground">{room.status === "connecting" ? "Connecting…" : room.status === "full" ? "This room is full (8 players)." : room.status === "duplicate" ? "Your account is already in this room in another tab or device." : "Could not connect to multiplayer."}</p>
+    <Button variant="outline" onClick={leave}>Back</Button>
+  </Card></div>;
+
   if (mode) return <div className="fixed inset-0 z-40 bg-background">
     <Suspense fallback={<div className="flex h-full items-center justify-center text-foreground">Loading Shooter1…</div>}>
-      <ImportedGame managementOpen={managerOpen} mode={mode} username={username} userId={userId} isAdmin={canManageShooter(role)} playerLevel={role} isFullAdmin={isOwner} allUnlocked={canManageShooter(role) && settings.unlockWeapons} managementSettings={canManageShooter(role) ? settings : undefined} touchMode={touchMode} loadoutWeapons={loadout} initialAmmo={{ rifle: loadout.rifle?.ammoCapacity ?? 12, pistol: loadout.pistol?.ammoCapacity ?? (canManageShooter(role) && settings.unlockWeapons ? 20 : 0), ak47: loadout.ak47?.ammoCapacity ?? (canManageShooter(role) && settings.unlockWeapons ? 50 : 0) }} onBackToMenu={onBack} />
+      <ImportedGame pvp={pvpBridge} managementOpen={managerOpen} mode={mode === "pvp" ? "solo" : mode} username={username} userId={userId} isAdmin={canManageShooter(role)} playerLevel={role} isFullAdmin={isOwner} allUnlocked={canManageShooter(role) && settings.unlockWeapons} managementSettings={canManageShooter(role) ? settings : undefined} touchMode={touchMode} loadoutWeapons={mode === "pvp" ? pvpLoadout : loadout} initialAmmo={(() => { const l = mode === "pvp" ? pvpLoadout : loadout; return { rifle: l.rifle?.ammoCapacity ?? 12, pistol: l.pistol?.ammoCapacity ?? (canManageShooter(role) && settings.unlockWeapons ? 20 : 0), ak47: l.ak47?.ammoCapacity ?? (canManageShooter(role) && settings.unlockWeapons ? 50 : 0) }; })()} onBackToMenu={mode === "pvp" ? leave : onBack} />
     </Suspense>
+    {mode === "pvp" && <div className="pointer-events-none fixed top-4 right-4 z-50 rounded-lg bg-card/90 p-3 text-sm text-card-foreground"><div className="mb-1 font-bold">Room {roomCode}{room.hostId === userId ? " · Host" : ""}</div>{[...room.players].sort((a, b) => b.kills - a.kills).map(p => <div key={p.id}>{p.username}: {p.kills} K / {p.deaths} D</div>)}</div>}
     {abuseBy && <div className="pointer-events-none fixed top-16 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-destructive px-6 py-2 text-lg font-black text-destructive-foreground animate-pulse">ADMIN ABUSE — {abuseBy}</div>}
     {canManageShooter(role) && <Button variant="outline" className="fixed bottom-4 right-4 z-50 gap-2" data-shop-button onClick={() => { if (document.pointerLockElement) document.exitPointerLock(); setManagerOpen(true); }}><Shield className="h-4 w-4" />Shooter1 controls</Button>}
     <Dialog open={managerOpen} onOpenChange={setManagerOpen}><DialogContent className="max-w-3xl"><DialogHeader><DialogTitle>Shooter1 {isOwner ? "Owner" : "Admin"} Panel</DialogTitle></DialogHeader><Shooter1StaffPanel role={role} userId={userId} username={username} settings={settings} onSettingsChange={onSettingsChange} /></DialogContent></Dialog>
@@ -93,7 +119,15 @@ export function Shooter1Integration({ username, userId, isAdmin, isOwner, touchM
         { id: "solo" as const, name: "Solo 3D", icon: Crosshair },
         { id: "hazard" as const, name: "Hazard Mayhem", icon: TriangleAlert },
         { id: "spectator" as const, name: "Spectator", icon: Eye },
-      ].map(item => <Card key={item.id} className="p-5"><item.icon className="mb-4 h-8 w-8 text-primary" /><h2 className="mb-4 text-xl font-semibold">{item.name}</h2><Button disabled={loading || ownedLoading || ban !== null} onClick={() => setMode(item.id)}>Play</Button></Card>)}</div>
+        { id: "pvp" as const, name: "PvP Multiplayer", icon: Users },
+      ].map(item => <Card key={item.id} className="p-5"><item.icon className="mb-4 h-8 w-8 text-primary" /><h2 className="mb-4 text-xl font-semibold">{item.name}</h2><Button disabled={loading || ownedLoading || ban !== null} onClick={() => item.id === "pvp" ? setPvpLobby(true) : setMode(item.id)}>Play</Button></Card>)}</div>
+      <Dialog open={pvpLobby} onOpenChange={setPvpLobby}><DialogContent><DialogHeader><DialogTitle>PvP Multiplayer</DialogTitle></DialogHeader>
+        <div className="space-y-4">
+          <Button className="w-full" onClick={() => { setRoomCode(newRoomCode()); setPvpLobby(false); setMode("pvp"); }}>Create room</Button>
+          <div className="flex gap-2"><Input aria-label="Room code" inputMode="numeric" maxLength={5} placeholder="5-digit code" value={joinCode} onChange={e => setJoinCode(e.target.value.replace(/\D/g, ""))} /><Button disabled={!isValidRoomCode(joinCode)} onClick={() => { setRoomCode(joinCode); setPvpLobby(false); setMode("pvp"); }}>Join</Button></div>
+          <p className="text-sm text-muted-foreground">Up to 8 players. Owner-only guns can't be used in PvP.</p>
+        </div>
+      </DialogContent></Dialog>
       <section className="space-y-4"><h2 className="text-xl font-semibold">Weapons</h2>{loading && <p className="text-muted-foreground">Loading inventory…</p>}{loadError && <p className="text-destructive">Inventory unavailable. Default weapons remain available.</p>}
         <div className="grid gap-4 sm:grid-cols-3">{(["rifle", "pistol", "ak47"] as const).map(slot => <div key={slot} className="space-y-2"><Label htmlFor={`shooter-slot-${slot}`}>{slot === "ak47" ? "AK-47" : slot === "rifle" ? "Rifle" : "Pistol"}</Label><Select value={selected[slot]} onValueChange={id => setSelected(previous => ({ ...previous, [slot]: id }))}><SelectTrigger id={`shooter-slot-${slot}`}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="default">Default</SelectItem>{available.map(g => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>)}</div>
       </section>
