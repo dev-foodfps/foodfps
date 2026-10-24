@@ -154,6 +154,7 @@ const ADMIN_COMMANDS = [
 
 export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const rankOf = useDisplayRanks(messages.map(m => m.user_id));
   const [input, setInput] = useState("");
   const [isChatBanned, setIsChatBanned] = useState(false);
   const [warningCount, setWarningCount] = useState(0);
