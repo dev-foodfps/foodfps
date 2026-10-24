@@ -11,6 +11,6 @@
 - [x] Shooter1 Admin/Owner panel with separate Shooter1 bans and admin abuse.
 - [x] Host-authority multiplayer rules (tested).
 - [x] Shooter1 PvP rooms (create/join 5-digit code, up to 8, signed messages, host-decided damage). Two-account join verified; live hits not browser-tested.
-- [ ] Live 2-player Shooter1 PvP match test (shoot, die, respawn, kills/health).
-- [ ] Shooter1 touchscreen support and recordings.
-- [ ] 1-year anniversary event Oct 24 – Nov 5 2026: godmode + all weapons + crazy stuff in FoodFPS and Shooter1, with "Happy 1 year FoodFPS anniversary" banner.
+- [x] Live 2-player Shooter1 PvP match test (shoot, die, respawn, kills/health).
+- [x] Shooter1 touchscreen (tested touch start, look, shoot) and clips (clip saved from Shooter1).
+- [x] 1-year anniversary event Oct 24 – Nov 5 2026: godmode + all weapons + crazy stuff in FoodFPS and Shooter1, with "Happy 1 year FoodFPS anniversary" banner.
