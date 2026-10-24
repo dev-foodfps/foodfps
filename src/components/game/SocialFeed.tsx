@@ -6,6 +6,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { X, Send, ImagePlus, Clock, Upload, Link, Home, TrendingUp, User } from "lucide-react";
+import { useDisplayRanks } from "@/hooks/useDisplayRanks";
+import { RankBadge } from "@/components/RankBadge";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -73,6 +75,7 @@ interface SocialFeedProps {
 
 interface Post {
   id: string;
+  user_id?: string;
   username: string;
   content: string;
   image_url: string | null;
@@ -81,6 +84,7 @@ interface Post {
 
 export const SocialFeed = ({ open, onOpenChange }: SocialFeedProps) => {
   const [posts, setPosts] = useState<Post[]>([]);
+  const rankOf = useDisplayRanks(posts.map(p => p.user_id));
   const [loading, setLoading] = useState(false);
   const [composing, setComposing] = useState(false);
   const [content, setContent] = useState("");
@@ -383,7 +387,7 @@ export const SocialFeed = ({ open, onOpenChange }: SocialFeedProps) => {
                               {post.username.charAt(0).toUpperCase()}
                             </div>
                             <div>
-                              <p className="font-semibold">{post.username}</p>
+                              <p className="font-semibold">{post.username}<RankBadge rank={rankOf(post.user_id)} /></p>
                               <p className="text-xs text-muted-foreground">
                                 {new Date(post.created_at).toLocaleDateString(undefined, {
                                   year: "numeric",
