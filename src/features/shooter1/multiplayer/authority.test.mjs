@@ -47,7 +47,7 @@ test("teleport moves are rejected", () => {
 test("default rifle does 1 damage and owner-only guns are refused", () => {
   const m = setup();
   assert.deepEqual(applyShot(m, { shooterId: "a", targetId: "b", gunId: "default_rifle" }, 10000), { ok: true, damage: 1, killed: false });
-  assert.equal(resolvePvpGun("admin_gun"), null);
+  assert.equal(resolvePvpGun("glock_owner"), null);
 });
 test("respawn only after 2 seconds dead, at full health", () => {
   const p = newPlayer("a", "A", 0); p.hp = 0; p.alive = false; p.diedAt = 10000;
