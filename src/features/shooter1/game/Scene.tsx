@@ -327,6 +327,7 @@ export const Scene = ({
         isEnemy: false,
         damage: weaponDamage,
         gunId: pvpGunId,
+        ...(console.log("[PVPDBG] bullet", JSON.stringify([position.x,position.y,position.z]), JSON.stringify(direction), JSON.stringify(otherPlayerPositions.map(o=>o.position))), {}),
       },
     ]);
   }, [playerShootTrigger, controlsRef, mousePosition, canvasSize]);
