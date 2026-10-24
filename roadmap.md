@@ -18,3 +18,4 @@
 - [ ] Live Events: On/Off button instead of switch
 - [ ] Temporary weapon buff (live event)
 - [ ] Fix crash joining non-solo modes with a custom weapon
+- [ ] Huge anniversary banner + active events list on sign up / sign in screen
