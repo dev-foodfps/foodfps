@@ -99,6 +99,8 @@ export const useGameStatus = (userId: string | null) => {
         supabase.from("live_events").select("id,enabled,starts_at,ends_at"),
       ]);
       if (liveRows) setLiveEventRows(liveRows);
+      // Infinite Currency event: server tops up or restores this player's balance.
+      if (userId) await supabase.rpc("sync_infinite_currency");
 
       setStatus({
         websiteEnabled: settings?.website_enabled ?? true,
