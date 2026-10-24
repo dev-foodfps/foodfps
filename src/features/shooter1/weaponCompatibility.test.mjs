@@ -22,6 +22,7 @@ test("weapon conversion preserves damage, magazine and timing in both directions
   const restored = toShooterWeapon("shooter1:minigun", food);
   assert.equal(restored.fireRate, 35);
   assert.equal(restored.ammoCapacity, 150);
+  assert.equal(restored.reloadTime, 5);
 });
 test("only FoodFPS admins and owners manage Shooter1", () => {
   for (const role of ["user", "beta_tester", "moderator", "teacher", "creator", "admin_level_1"]) assert.equal(canManageShooter(role), false);

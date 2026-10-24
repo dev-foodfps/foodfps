@@ -31,6 +31,7 @@ export interface WeaponStats {
   color: string;
   isMelee: boolean;
   unlockScore: number;
+  reloadTime?: number;
 }
 
 // Canonical defaults — copied verbatim from the existing game modes so behavior

@@ -12,6 +12,7 @@ export interface CompatibleWeaponStats {
   color: string;
   isMelee: boolean;
   unlockScore: number;
+  reloadTime?: number;
 }
 
 export const shooterWeaponKey = (id: string) => `shooter1:${id}`;
@@ -22,6 +23,7 @@ export function toFoodWeapon(gun: GunDefinition): CompatibleWeaponStats {
     ammo: gun.ammoCapacity, maxAmmo: gun.ammoCapacity,
     spread: 0, bulletSpeed: 600, color: gun.color,
     isMelee: false, unlockScore: -1,
+    reloadTime: gun.reloadTime,
   };
 }
 
@@ -30,7 +32,7 @@ export function toShooterWeapon(key: string, stats: CompatibleWeaponStats): GunD
   if (stats.isMelee || stats.fireRate <= 0 || stats.maxAmmo <= 0) return null;
   return {
     id: key, name: stats.name, damage: stats.damage, fireRate: 1 / stats.fireRate,
-    ammoCapacity: stats.maxAmmo, reloadTime: 3, color: stats.color,
+    ammoCapacity: stats.maxAmmo, reloadTime: stats.reloadTime ?? 3, color: stats.color,
     rarity: key === "admin_gun" ? "owner" : "common", icon: "🔫",
     ownerOnly: key === "admin_gun",
   };

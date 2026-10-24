@@ -34,6 +34,7 @@ interface BulletData {
   position: [number, number, number];
   direction: [number, number, number];
   isEnemy: boolean;
+    damage?: number;
 }
 
 const STRAFE_RANGE = 3;
@@ -224,9 +225,7 @@ export const Scene = ({
   
   // Update spawned positions when count changes
   useEffect(() => {
-    if (spawnedEnemyCount > 0) {
-      setSpawnedPositions(generateSpawnPositions(spawnedEnemyCount));
-    }
+    setSpawnedPositions(generateSpawnPositions(spawnedEnemyCount));
   }, [spawnedEnemyCount]);
   
   // All enemy positions (base + spawned)
@@ -321,6 +320,7 @@ export const Scene = ({
         position: [position.x, position.y, position.z],
         direction: [direction.x, direction.y, direction.z],
         isEnemy: false,
+        damage: weaponDamage,
       },
     ]);
   }, [playerShootTrigger, controlsRef, mousePosition, canvasSize]);
@@ -348,19 +348,19 @@ export const Scene = ({
     }
   };
 
-  const handleBulletHitEnemy = (enemyIndex: number) => {
+  const handleBulletHitEnemy = (enemyIndex: number, damage: number) => {
     const enemyPos = enemyPositionsRef.current[enemyIndex];
     
     setEnemyHealths((prev) => {
       if (prev[enemyIndex] <= 0) return prev;
       const next = [...prev];
-      const newHealth = Math.max(0, next[enemyIndex] - weaponDamage);
+      const newHealth = Math.max(0, next[enemyIndex] - damage);
       const isKill = newHealth === 0;
       next[enemyIndex] = newHealth;
       
       // Report damage dealt with position for visual feedback
       if (onDamageDealt && enemyPos) {
-        onDamageDealt(weaponDamage, enemyPos, isKill);
+        onDamageDealt(damage, enemyPos, isKill);
       }
       
       if (isKill) onHit();
@@ -437,7 +437,7 @@ export const Scene = ({
           isEnemy={bullet.isEnemy}
           onRemove={() => removeBullet(bullet.id)}
           onPlayerHit={bullet.isEnemy ? onPlayerHit : undefined}
-          onEnemyHit={!bullet.isEnemy && !isPVPMode ? handleBulletHitEnemy : undefined}
+          onEnemyHit={!bullet.isEnemy && !isPVPMode ? index => handleBulletHitEnemy(index, bullet.damage ?? weaponDamage) : undefined}
           playerPosition={controlsRef.current?.getObject()?.position}
           enemyPositions={!bullet.isEnemy && !isPVPMode ? enemyPositionsSnapshot : undefined}
           // PVP: Pass other player positions and hit callback
