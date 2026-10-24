@@ -458,8 +458,9 @@ const Index = () => {
       const verdict = detector.click(e.timeStamp);
       if (!verdict) return;
       supabase.rpc("record_anti_cheat_offend", { _reason: `macros: auto clicker (${verdict})` }).then(({ data }) => {
-        const res = data as { banned?: boolean } | null;
-        if (res?.banned) toast.error("Banned for using an auto clicker.");
+        const res = data as { banned?: boolean; skipped?: boolean } | null;
+        if (!res || res.skipped) return;
+        if (res.banned) toast.error("Banned for using an auto clicker.");
         else toast.warning("Auto clicker detected. One more detection will get you banned.");
       });
     };
