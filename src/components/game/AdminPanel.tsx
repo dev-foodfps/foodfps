@@ -66,7 +66,7 @@ interface UserData {
   isBanned?: boolean;
   hasCommands?: boolean;
   isBetaTester?: boolean;
-  role?: "user" | "beta_tester" | "teacher" | "admin" | "owner";
+  role?: "user" | "beta_tester" | "teacher" | "admin" | "owner" | "fake_admin";
 }
 
 interface ActivePlayer {
@@ -1119,6 +1119,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
                           <option value="moderator">Moderator</option>
                           <option value="teacher">Teacher</option>
                           <option value="admin">Admin</option>
+                          <option value="fake_admin">Fake Admin</option>
                           <option value="owner">Owner</option>
                         </select>
                         <Button

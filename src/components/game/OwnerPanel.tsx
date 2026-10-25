@@ -27,6 +27,7 @@ import { MacrosPanel } from "./MacrosPanel";
 import { LiveEventsPanel } from "./LiveEventsPanel";
 import { ImpersonationPanel } from "./ImpersonationPanel";
 import { StaffTalk } from "./StaffTalk";
+import { FakeRankAssignments } from "./FakeRankAssignments";
 import { ServicePanel } from "./ServicePanel";
 import { Shooter1StaffPanel } from "@/features/shooter1/Shooter1StaffPanel";
 import { DEFAULT_SHOOTER_SETTINGS, type ShooterSettings } from "@/features/shooter1/Shooter1Controls";
@@ -1190,6 +1191,7 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
           <TabsList className="mx-4 mt-2 flex-wrap h-auto gap-1">
+            <TabsTrigger value="fake-ranks" className="gap-1 text-xs">Fake Ranks</TabsTrigger>
             <TabsTrigger value="liveevents" className="gap-1 text-xs"><Sparkles className="w-3 h-3" />Live Events</TabsTrigger>
             <TabsTrigger value="stafftalk" className="gap-1 text-xs">Staff Talk</TabsTrigger>
             <TabsTrigger value="impersonate" className="gap-1 text-xs"><Eye className="w-3 h-3" />Impersonate</TabsTrigger>
@@ -1270,6 +1272,7 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
           </TabsList>
 
           <ScrollArea className="flex-1 p-4">
+            <TabsContent value="fake-ranks" className="mt-0"><FakeRankAssignments /></TabsContent>
             <TabsContent value="liveevents" className="mt-0"><LiveEventsPanel userId={userId} /></TabsContent>
             <TabsContent value="stafftalk" className="mt-0"><StaffTalk /></TabsContent>
             <TabsContent value="impersonate" className="mt-0"><ImpersonationPanel /></TabsContent>

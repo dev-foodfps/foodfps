@@ -3083,6 +3083,10 @@ export type Database = {
       }
       are_friends: { Args: { _a: string; _b: string }; Returns: boolean }
       assign_daily_quests: { Args: never; Returns: number }
+      assign_fake_rank: {
+        Args: { _rank: string; _target_user_id: string }
+        Returns: boolean
+      }
       buy_daily_reward_boost: { Args: { _kind: string }; Returns: boolean }
       buy_shooter1_gun: { Args: { _gun_id: string }; Returns: Json }
       can_view_shared_clip: { Args: { _path: string }; Returns: boolean }
@@ -3183,7 +3187,15 @@ export type Database = {
       upgrade_pet: { Args: { _pet_id: string }; Returns: number }
     }
     Enums: {
-      app_role: "admin" | "moderator" | "user" | "teacher" | "owner" | "creator"
+      app_role:
+        | "admin"
+        | "moderator"
+        | "user"
+        | "teacher"
+        | "owner"
+        | "creator"
+        | "fake_admin"
+        | "fake_owner"
       egg_tier: "wood" | "bronze" | "silver" | "gold" | "diamond"
       pet_rarity: "common" | "rare" | "epic" | "legendary" | "dragon"
       user_status: "active" | "offline"
@@ -3314,7 +3326,16 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "moderator", "user", "teacher", "owner", "creator"],
+      app_role: [
+        "admin",
+        "moderator",
+        "user",
+        "teacher",
+        "owner",
+        "creator",
+        "fake_admin",
+        "fake_owner",
+      ],
       egg_tier: ["wood", "bronze", "silver", "gold", "diamond"],
       pet_rarity: ["common", "rare", "epic", "legendary", "dragon"],
       user_status: ["active", "offline"],
