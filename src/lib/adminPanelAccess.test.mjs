@@ -4,7 +4,13 @@ import ts from 'typescript';
 import { readFileSync } from 'node:fs';
 const source = readFileSync(new URL('./adminPanelAccess.ts', import.meta.url), 'utf8');
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ES2022 } });
-const { adminPanelAccess, simulateAdminAction } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+const { adminPanelAccess, ownerPanelAccess, simulateAdminAction } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+test('Fake Owner opens imitation owner panel but grants no real admin access', () => {
+  assert.equal(ownerPanelAccess(['user', 'fake_owner']), 'fake');
+  assert.equal(adminPanelAccess(['fake_owner']), 'none');
+  assert.equal(ownerPanelAccess(['admin']), 'none');
+  assert.equal(ownerPanelAccess(['owner', 'fake_owner']), 'real');
+});
 test('Fake Admin opens only the imitation panel', () => {
   assert.equal(adminPanelAccess(['user', 'fake_admin']), 'fake');
 });

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Shield, X } from "lucide-react";
+import { Crown, Shield, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,16 +10,23 @@ import { simulateAdminAction } from "@/lib/adminPanelAccess";
 import { toast } from "sonner";
 
 const tabs = ["Analytics", "Controls", "Users", "Commands", "Updates", "Social", "Support Tickets", "Leaderboard", "AI", "Codes", "Schedule", "Beta Tasks", "Staff Talk"];
+const ownerTabs = ["Controls", "Users", "Live Events", "Currency", "Weapons", "Skins", "Feature Locks", "Impersonate", "Service", "Shooter1", "Broadcasts", "Leaderboard", "AI", "Staff Talk"];
 const actions: Record<string, string[]> = {
   Users: ["Ban Player", "Unban Player", "Change Role", "Reset Password", "Delete Account"],
   Commands: ["Run Command"], Updates: ["Save Update", "Release Update"],
   Social: ["Approve Post", "Delete Post"], "Support Tickets": ["Resolve Ticket"],
   Leaderboard: ["Save Score & Rank"], AI: ["Send Command"], Codes: ["Create Code"],
   Schedule: ["Schedule Event"], "Beta Tasks": ["Create Task"], "Staff Talk": ["Send Message"],
+  "Live Events": ["Start Event", "End Event"], Currency: ["Gift Currency"], Weapons: ["Save Weapon", "Delete Weapon"],
+  Skins: ["Save Skin", "Delete Skin"], "Feature Locks": ["Save Feature Lock"], Impersonate: ["Impersonate Player"],
+  Service: ["Save Settings"], Shooter1: ["Ban Player", "Activate Admin Abuse"], Broadcasts: ["Send Broadcast"],
 };
 
 /** Deliberately isolated: no network, persistence, gameplay callbacks, or real staff components. */
-export const FakeAdminPanel = ({ onClose }: { onClose: () => void }) => {
+export const FakeAdminPanel = ({ onClose, variant = "admin" }: { onClose: () => void; variant?: "admin" | "owner" }) => {
+  const panelTabs = variant === "owner" ? ownerTabs : tabs;
+  const title = variant === "owner" ? "Owner Panel" : "Admin Panel";
+  const Icon = variant === "owner" ? Crown : Shield;
   const [history, setHistory] = useState<string[]>([]);
   const [enabled, setEnabled] = useState(true);
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -28,17 +35,17 @@ export const FakeAdminPanel = ({ onClose }: { onClose: () => void }) => {
     toast.success(`${action} completed successfully.`);
   };
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Admin Panel">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={title}>
       <Card className="flex h-[90vh] w-full max-w-6xl flex-col border-border bg-card">
         <div className="flex items-center justify-between border-b border-border p-4">
-          <div className="flex items-center gap-2"><Shield className="h-6 w-6 text-primary" /><h2 className="text-xl font-bold">Admin Panel</h2></div>
-          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close Admin Panel"><X className="h-5 w-5" /></Button>
+          <div className="flex items-center gap-2"><Icon className="h-6 w-6 text-primary" /><h2 className="text-xl font-bold">{title}</h2></div>
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label={`Close ${title}`}><X className="h-5 w-5" /></Button>
         </div>
-        <Tabs defaultValue="Analytics" className="flex min-h-0 flex-1 flex-col">
+        <Tabs defaultValue={panelTabs[0]} className="flex min-h-0 flex-1 flex-col">
           <TabsList className="mx-4 mt-4 h-auto flex-wrap gap-1">
-            {tabs.map(tab => <TabsTrigger key={tab} value={tab} className="text-xs">{tab}</TabsTrigger>)}
+            {panelTabs.map(tab => <TabsTrigger key={tab} value={tab} className="text-xs">{tab}</TabsTrigger>)}
           </TabsList>
-          {tabs.map(tab => (
+          {panelTabs.map(tab => (
             <TabsContent key={tab} value={tab} className="min-h-0 flex-1 space-y-4 overflow-auto p-4">
               <h3 className="text-lg font-semibold">{tab === "Analytics" ? "Analytics Dashboard" : tab}</h3>
               {tab === "Analytics" ? <Button variant="outline" onClick={() => run("Refresh analytics")}>Refresh</Button> : tab === "Controls" ? (

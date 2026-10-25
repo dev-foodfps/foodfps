@@ -93,7 +93,7 @@ import { toast } from "sonner";
 import { applyRainbowToDocument, removeRainbowFromDocument } from "@/utils/rainbowEffect";
 import { withTimeout } from "@/lib/authErrors";
 import { hasAcceptedCurrentTerms } from "@/lib/termsPolicy";
-import { adminPanelAccess } from "@/lib/adminPanelAccess";
+import { adminPanelAccess, ownerPanelAccess } from "@/lib/adminPanelAccess";
 import { FakeAdminPanel } from "@/components/game/FakeAdminPanel";
 
 export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "basketball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | "og" | "freezetag" | "battleroyale" | "tournament" | "openworld" | "shooter1" | null;
@@ -111,6 +111,7 @@ const Index = () => {
   const [showUsernameModal, setShowUsernameModal] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isFakeAdmin, setIsFakeAdmin] = useState(false);
+  const [isFakeOwner, setIsFakeOwner] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
   const [isTeacher, setIsTeacher] = useState(false);
   const [isModerator, setIsModerator] = useState(false);
@@ -535,9 +536,10 @@ const Index = () => {
 
   const checkAdminRole = async () => {
     if (!user) return;
-    const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).in("role", ["admin", "owner", "fake_admin"]);
+    const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).in("role", ["admin", "owner", "fake_admin", "fake_owner"]);
     const access = adminPanelAccess(data?.map(r => r.role) || []);
     setIsAdmin(access === "real"); setIsFakeAdmin(access === "fake");
+    setIsFakeOwner(ownerPanelAccess(data?.map(r => r.role) || []) === "fake");
     setIsOwner(data?.some(r => r.role === "owner") || false);
   };
 
@@ -784,6 +786,7 @@ const Index = () => {
           unreadUpdates={unreadUpdates}
           isAdmin={isAdmin}
           isFakeAdmin={isFakeAdmin}
+          isFakeOwner={isFakeOwner}
           isOwner={isOwner}
           isTeacher={isTeacher}
           isModerator={isModerator}
@@ -901,6 +904,7 @@ const Index = () => {
       <AnimeEventRuntime />
       {showAdminPanel && isFakeAdmin ? <FakeAdminPanel onClose={() => setShowAdminPanel(false)} /> :
         (isAdmin || isOwner) && <AdminPanel open={showAdminPanel} onClose={() => setShowAdminPanel(false)} />}
+      {showOwnerPanel && isFakeOwner && <FakeAdminPanel variant="owner" onClose={() => setShowOwnerPanel(false)} />}
       <OwnerPanel
         open={showOwnerPanel && isOwner}
         shooterSettings={shooterSettings}
