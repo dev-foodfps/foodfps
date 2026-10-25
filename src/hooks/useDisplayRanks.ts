@@ -28,6 +28,7 @@ const request = (ids: string[]) => {
 };
 
 export const RANK_LABELS: Record<string, string> = {
+  fake_admin: "FAKE ADMIN",
   owner: "OWNER", admin: "ADMIN", teacher: "TEACHER", moderator: "MOD", creator: "CREATOR", beta_tester: "BETA",
 };
 

@@ -1,4 +1,5 @@
 # Integration rules
+- Fake Admin uses a separate local-only imitation panel with no network, persistence or gameplay callbacks; never include it in real admin checks because its rank is cosmetic.
 - Keep imported Shooter1 gameplay in its own namespace, copied from its solo source; preserve the existing FoodFPS solo implementation for backward compatibility.
 - Use the existing FoodFPS server-validated account roles for integrated game controls; never synchronize credentials or add another database.
 - Keep weapon identifiers namespaced and convert shots per second explicitly to cooldown seconds to prevent catalog collisions and timing changes.

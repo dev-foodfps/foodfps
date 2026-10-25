@@ -53,6 +53,7 @@ interface GameHubProps {
   unreadMessages: number;
   unreadUpdates: number;
   isAdmin: boolean;
+  isFakeAdmin?: boolean;
   isOwner: boolean;
   isTeacher: boolean;
   isModerator: boolean;
@@ -146,6 +147,7 @@ export const GameHub = ({
   unreadMessages,
   unreadUpdates,
   isAdmin,
+  isFakeAdmin,
   isOwner,
   isTeacher,
   isModerator,
@@ -228,7 +230,7 @@ export const GameHub = ({
     (isBetaTester || isModerator || isAdmin || isOwner) && { key: "beta", icon: FlaskConical, label: "Beta", onClick: onShowBetaPanel, lockKey: "beta_panel" },
     { key: "settings", icon: Settings, label: "Settings", onClick: onShowSettings },
     isOwner && { key: "owner", icon: Crown, label: "Owner", onClick: onShowOwnerPanel },
-    (isAdmin || isOwner) && { key: "admin", icon: Shield, label: "Admin", onClick: onShowAdminPanel },
+    (isAdmin || isOwner || isFakeAdmin) && { key: "admin", icon: Shield, label: "Admin", onClick: onShowAdminPanel },
     (isModerator || isAdmin || isOwner) && { key: "mod", icon: Gavel, label: "Mod", onClick: onShowModPanel },
     (isCreator || isAdmin || isOwner) && onShowCreatorPanel && { key: "creator", icon: Hammer, label: "Creator", onClick: onShowCreatorPanel },
     isTeacher && { key: "teacher", icon: GraduationCap, label: "Teacher", onClick: onShowTeacherPanel },
