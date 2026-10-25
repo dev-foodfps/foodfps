@@ -120,6 +120,13 @@
       "when": 1792894600247,
       "tag": "0016_fake_admin_rank",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1792894709025,
+      "tag": "0017_fake_owner_rank_and_assignment",
+      "breakpoints": true
     }
   ]
 }
