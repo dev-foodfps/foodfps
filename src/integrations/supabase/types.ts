@@ -2750,6 +2750,21 @@ export type Database = {
         }
         Relationships: []
       }
+      slack_join_log: {
+        Row: {
+          last_sent_at: string
+          user_id: string
+        }
+        Insert: {
+          last_sent_at?: string
+          user_id: string
+        }
+        Update: {
+          last_sent_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       social_posts: {
         Row: {
           approved_at: string | null

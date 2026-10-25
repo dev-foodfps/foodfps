@@ -636,6 +636,16 @@ const Index = () => {
       }
     }
     if (code) setRoomCode(code);
+    // Fire-and-forget: announce the join in Slack #general (server throttles per user).
+    if (user && username) {
+      supabase.auth.getSession().then(({ data }) => {
+        const token = data.session?.access_token;
+        if (!token) return;
+        supabase.functions
+          .invoke("slack-notify", { body: { username }, headers: { Authorization: `Bearer ${token}` } })
+          .catch(() => {});
+      });
+    }
   };
   const handleStartGame = () => setIsInGame(true);
   const handleTimedStartGame = (minutes: number) => { setTimedMinutes(minutes); setIsInGame(true); };

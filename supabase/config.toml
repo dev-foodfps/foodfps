@@ -21,3 +21,6 @@ verify_jwt = false
 
 [functions.tournament-runner]
 verify_jwt = false
+
+[functions.slack-notify]
+verify_jwt = false
