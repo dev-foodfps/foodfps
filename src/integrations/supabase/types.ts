@@ -3183,7 +3183,14 @@ export type Database = {
       upgrade_pet: { Args: { _pet_id: string }; Returns: number }
     }
     Enums: {
-      app_role: "admin" | "moderator" | "user" | "teacher" | "owner" | "creator"
+      app_role:
+        | "admin"
+        | "moderator"
+        | "user"
+        | "teacher"
+        | "owner"
+        | "creator"
+        | "fake_admin"
       egg_tier: "wood" | "bronze" | "silver" | "gold" | "diamond"
       pet_rarity: "common" | "rare" | "epic" | "legendary" | "dragon"
       user_status: "active" | "offline"
@@ -3314,7 +3321,15 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "moderator", "user", "teacher", "owner", "creator"],
+      app_role: [
+        "admin",
+        "moderator",
+        "user",
+        "teacher",
+        "owner",
+        "creator",
+        "fake_admin",
+      ],
       egg_tier: ["wood", "bronze", "silver", "gold", "diamond"],
       pet_rarity: ["common", "rare", "epic", "legendary", "dragon"],
       user_status: ["active", "offline"],
