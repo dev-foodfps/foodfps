@@ -1,5 +1,6 @@
 # Requested work
 - [ ] Add Fake Admin rank, isolated imitation panel, assignment controls and permission tests.
+- [ ] Add Fake Owner imitation rank and allow real owners to assign both fake ranks.
 - [x] Replace terms PDF; require every player to accept the new version; opening PDF optional. Acceptance rules pass automated tests.
 - [x] Remove outbound account credential synchronization from FoodFPS login/signup.
 - [x] Import Shooter1 local Solo 3D, Hazard Mayhem, and Spectator modes, not its unrelated website or databases.
