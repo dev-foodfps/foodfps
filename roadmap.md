@@ -1,8 +1,10 @@
 # Requested work
-- [ ] Fix Food Pass Claim All currency delivery.
-- [ ] Stop firing on release outside the canvas; fix Demolition stage progression.
-- [ ] Secure class accounts against predictable credentials.
-- [ ] Remove direct economy bypasses and tournament kill tampering; test protected flows.
+- [x] Fix Food Pass Claim All currency delivery; live claim and zero-reward retry verified.
+- [x] Stop firing on release outside the canvas; Demolition played through Stage 4 without resetting.
+- [x] Secure class accounts against predictable credentials; nine legacy accounts retired, regular-account class join required.
+- [x] Remove direct balance/skin/pet/inventory writes and tournament kill tampering; ordinary-account attacks blocked.
+- [ ] Restore Boss/Timed/Open World currency earning through authoritative match evidence; legacy self-award calls are intentionally blocked until trusted match validation exists.
+- [ ] Connect tournament gameplay to trusted result verification; no winner is selected from legacy unverified kills.
 - [ ] Add Fake Admin rank, isolated imitation panel, assignment controls and permission tests.
 - [ ] Add Fake Owner imitation rank and allow real owners to assign both fake ranks.
 - [x] Replace terms PDF; require every player to accept the new version; opening PDF optional. Acceptance rules pass automated tests.
