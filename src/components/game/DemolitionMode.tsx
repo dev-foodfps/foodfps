@@ -10,6 +10,7 @@ import { usePartySync } from "@/hooks/usePartySync";
 import { getAdminGunProfile } from "@/utils/adminGun";
 import { useAdminGunUnlock } from "@/hooks/useAdminGunUnlock";
 import { applyScoreEvent } from "@/lib/scoreEvent";
+import { bindShootingRelease } from "@/lib/releaseShooting";
 
 interface DemolitionModeProps { username: string; onBack: () => void; adminAbuseEvents?: { event_type: string; expires_at: string }[]; touchscreenMode?: boolean; playerSkin?: string; partyCode?: string | null; }
 type Weapon = "pistol"|"shotgun"|"minigun"|"sniper"|"sword"|"knife"|"axe"|"rifle"|"smg"|"rpg"|"flamethrower"|"railgun"|"crossbow"|"laser_pistol"|"grenade_launcher"|"katana"|"dual_pistols"|"plasma_rifle"|"boomerang"|"whip"|"freeze_ray"|"harpoon_gun"|"admin_gun";
@@ -49,6 +50,10 @@ export const DemolitionMode = ({ username, onBack, adminAbuseEvents = [], touchs
   const touchMoveRef = useRef({ x: 0, y: 0 });
   const touchAimRef = useRef({ x: 480, y: 320 });
   const touchShootingRef = useRef(false);
+  const unlockedWeaponsRef = useRef(unlockedWeapons);
+  unlockedWeaponsRef.current = unlockedWeapons;
+  const skinRef = useRef(playerSkin);
+  skinRef.current = playerSkin;
 
   useEffect(() => { checkPermissions(); loadUserProgress(); }, []);
   useEffect(() => { const now = new Date(); for (const event of adminAbuseEvents) { if (new Date(event.expires_at) > now) { if (event.event_type === "godmode") adminStateRef.current.godMode = true; else if (event.event_type === "all_weapons") setUnlockedWeapons([...WEAPON_ORDER]); } } }, [adminAbuseEvents]);
@@ -137,11 +142,12 @@ export const DemolitionMode = ({ username, onBack, adminAbuseEvents = [], touchs
       }
     };
 
-    const handleKeyDown = (e: KeyboardEvent) => { keys[e.key.toLowerCase()] = true; if (e.key.toLowerCase() === "r" && !WEAPONS[player.weapon].isMelee) { player.ammo = player.maxAmmo; setAmmo(player.ammo); } const keyNum = parseInt(e.key); if (keyNum >= 1 && keyNum <= unlockedWeapons.length) { const w = unlockedWeapons[keyNum - 1]; if (w) { player.weapon = w; const wc = WEAPONS[w]; player.ammo = wc.ammo; player.maxAmmo = wc.maxAmmo; setCurrentWeapon(w); setAmmo(player.ammo); setMaxAmmo(player.maxAmmo); } } };
+    const handleKeyDown = (e: KeyboardEvent) => { keys[e.key.toLowerCase()] = true; if (e.key.toLowerCase() === "r" && !WEAPONS[player.weapon].isMelee) { player.ammo = player.maxAmmo; setAmmo(player.ammo); } const keyNum = parseInt(e.key); if (keyNum >= 1 && keyNum <= unlockedWeaponsRef.current.length) { const w = unlockedWeaponsRef.current[keyNum - 1]; if (w) { player.weapon = w; const wc = WEAPONS[w]; player.ammo = wc.ammo; player.maxAmmo = wc.maxAmmo; setCurrentWeapon(w); setAmmo(player.ammo); setMaxAmmo(player.maxAmmo); } } };
     const handleKeyUp = (e: KeyboardEvent) => { keys[e.key.toLowerCase()] = false; };
     const handleMouseMove = (e: MouseEvent) => { const rect = canvas.getBoundingClientRect(); mouse.x = (e.clientX - rect.left) * (canvas.width / rect.width); mouse.y = (e.clientY - rect.top) * (canvas.height / rect.height); };
     const handleMouseDown = (e: MouseEvent) => { if (e.button === 0) mouse.down = true; };
     const handleMouseUp = (e: MouseEvent) => { if (e.button === 0) mouse.down = false; };
+    const releaseShooting = bindShootingRelease(() => { mouse.down = false; touchShootingRef.current = false; });
     window.addEventListener("keydown", handleKeyDown); window.addEventListener("keyup", handleKeyUp);
     canvas.addEventListener("mousemove", handleMouseMove); canvas.addEventListener("mousedown", handleMouseDown); canvas.addEventListener("mouseup", handleMouseUp);
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -256,7 +262,7 @@ export const DemolitionMode = ({ username, onBack, adminAbuseEvents = [], touchs
       ctx.save(); ctx.fillStyle = "rgba(0,0,0,0.3)"; ctx.beginPath(); ctx.ellipse(player.x, player.y + player.r * 0.8, player.r * 1.1, player.r * 0.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       ctx.save(); ctx.translate(player.x, player.y); ctx.rotate(player.angle);
       if (isImmune) { ctx.strokeStyle = "#EF4444"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, player.r + 5, 0, Math.PI * 2); ctx.stroke(); }
-      ctx.fillStyle = playerSkin; ctx.beginPath(); ctx.arc(0, 0, player.r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = skinRef.current; ctx.beginPath(); ctx.arc(0, 0, player.r, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#2b2b2b"; ctx.beginPath(); ctx.arc(player.r * 0.45, -4, 3.5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = WEAPONS[player.weapon].color; if (WEAPONS[player.weapon].isMelee) ctx.fillRect(player.r - 2, -3, 25, 6); else ctx.fillRect(player.r - 2, -6, 18, 12);
       ctx.restore();
@@ -270,8 +276,8 @@ export const DemolitionMode = ({ username, onBack, adminAbuseEvents = [], touchs
     for (let i = 0; i < 4; i++) spawnEnemy();
     for (let i = 0; i < 2; i++) spawnPickup();
     gameLoopRef.current = requestAnimationFrame(loop);
-    return () => { window.removeEventListener("keydown", handleKeyDown); window.removeEventListener("keyup", handleKeyUp); canvas.removeEventListener("mousemove", handleMouseMove); canvas.removeEventListener("mousedown", handleMouseDown); canvas.removeEventListener("mouseup", handleMouseUp); if (gameLoopRef.current) cancelAnimationFrame(gameLoopRef.current); };
-  }, [unlockedWeapons, playerSkin, touchscreenMode]);
+    return () => { releaseShooting(); window.removeEventListener("keydown", handleKeyDown); window.removeEventListener("keyup", handleKeyUp); canvas.removeEventListener("mousemove", handleMouseMove); canvas.removeEventListener("mousedown", handleMouseDown); canvas.removeEventListener("mouseup", handleMouseUp); if (gameLoopRef.current) cancelAnimationFrame(gameLoopRef.current); };
+  }, [touchscreenMode]);
 
   return (
     <div className="relative">

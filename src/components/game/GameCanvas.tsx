@@ -1450,6 +1450,10 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       lastActivityRef.current = Date.now();
       if (e.button === 0) mouse.down = false;
     };
+    const releaseHeldInput = () => { mouse.down = false; touchShootingRef.current = false; };
+    window.addEventListener("mouseup", releaseHeldInput, true);
+    window.addEventListener("pointercancel", releaseHeldInput, true);
+    window.addEventListener("blur", releaseHeldInput);
 
     // Global activity listener — any input anywhere counts as "not AFK".
     // This prevents false positives when the cursor leaves the canvas, when
@@ -1460,6 +1464,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     // When the tab regains visibility, reset the AFK timer — time spent
     // backgrounded must NOT be counted as AFK abuse.
     const handleVisibility = () => {
+      releaseHeldInput();
       if (!document.hidden) lastActivityRef.current = Date.now();
     };
 
@@ -2645,6 +2650,10 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     gameLoopRef.current = requestAnimationFrame(loop);
 
     return () => {
+      releaseHeldInput();
+      window.removeEventListener("mouseup", releaseHeldInput, true);
+      window.removeEventListener("pointercancel", releaseHeldInput, true);
+      window.removeEventListener("blur", releaseHeldInput);
       // Persist input state for re-initialization
       gameStateRef.current.keys = keys;
       gameStateRef.current.mouse = mouse;
