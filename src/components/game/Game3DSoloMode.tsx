@@ -676,12 +676,17 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
     const handleContextMenu = (e: Event) => e.preventDefault();
     canvas.addEventListener("mousemove", handleMouseMove);
     canvas.addEventListener("mousedown", handleMouseDown);
-    canvas.addEventListener("mouseup", handleMouseUp);
+    window.addEventListener("mouseup", handleMouseUp, true);
+    const releaseHeld = () => { gs.current.mouseDown = false; };
+    window.addEventListener("blur", releaseHeld);
+    document.addEventListener("visibilitychange", releaseHeld);
     canvas.addEventListener("contextmenu", handleContextMenu);
     return () => {
       canvas.removeEventListener("mousemove", handleMouseMove);
       canvas.removeEventListener("mousedown", handleMouseDown);
-      canvas.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener("mouseup", handleMouseUp, true);
+      window.removeEventListener("blur", releaseHeld);
+      document.removeEventListener("visibilitychange", releaseHeld);
       canvas.removeEventListener("contextmenu", handleContextMenu);
     };
   }, [gl, camera, gs, raycaster, mouseVec, groundPlane]);

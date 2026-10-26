@@ -127,6 +127,27 @@
       "when": 1792894709025,
       "tag": "0017_fake_owner_rank_and_assignment",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1792984165631,
+      "tag": "0018_secure_economy_claims_and_class_membership",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1792984237186,
+      "tag": "0019_validated_reward_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1792984280093,
+      "tag": "0020_server_rolled_mystery_drops",
+      "breakpoints": true
     }
   ]
 }

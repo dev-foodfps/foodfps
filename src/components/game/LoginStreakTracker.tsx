@@ -24,82 +24,14 @@ export const LoginStreakTracker = ({ userId, username }: LoginStreakTrackerProps
 
   const trackLogin = async () => {
     try {
-      const today = new Date().toISOString().split("T")[0];
-
-      const { data: existing } = await supabase
-        .from("login_streaks")
-        .select("*")
-        .eq("user_id", userId)
-        .maybeSingle();
-
-      if (!existing) {
-        // First login ever
-        await supabase.from("login_streaks").insert({
-          user_id: userId,
-          current_streak: 1,
-          longest_streak: 1,
-          last_login_date: today,
-          total_logins: 1,
-        });
-        setStreak(1);
-        setLongestStreak(1);
-        setTotalLogins(1);
+      const { data, error } = await supabase.rpc("track_login_reward");
+      if (error) throw error;
+      const result = data as { current_streak: number; longest_streak: number; total_logins: number; new_login: boolean; coins: number; gems: number; gold: number; first_login: boolean };
+      setStreak(result.current_streak); setLongestStreak(result.longest_streak); setTotalLogins(result.total_logins);
+      if (result.new_login) {
         setShowWelcomeBack(true);
-        setBonusEarned("Welcome to FoodFPS! 🎉");
-        return;
+        setBonusEarned(result.first_login ? "Welcome to FoodFPS! 🎉" : `+${result.coins} Coins, +${result.gems} Gems, +${result.gold} Gold`);
       }
-
-      const lastDate = existing.last_login_date;
-      if (lastDate === today) {
-        // Already logged in today
-        setStreak(existing.current_streak);
-        setLongestStreak(existing.longest_streak);
-        setTotalLogins(existing.total_logins);
-        return;
-      }
-
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
-      const yesterdayStr = yesterday.toISOString().split("T")[0];
-
-      let newStreak = 1;
-      if (lastDate === yesterdayStr) {
-        newStreak = existing.current_streak + 1;
-      }
-
-      const newLongest = Math.max(newStreak, existing.longest_streak);
-      const newTotal = existing.total_logins + 1;
-
-      await supabase
-        .from("login_streaks")
-        .update({
-          current_streak: newStreak,
-          longest_streak: newLongest,
-          last_login_date: today,
-          total_logins: newTotal,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("user_id", userId);
-
-      setStreak(newStreak);
-      setLongestStreak(newLongest);
-      setTotalLogins(newTotal);
-
-      // Award streak bonuses
-      let bonus: string | null = null;
-      if (newStreak >= 7 && newStreak % 7 === 0) {
-        await supabase.rpc("add_player_currency", { _user_id: userId, _gold: 5 });
-        bonus = `🔥 ${newStreak}-day streak! +5 Gold!`;
-      } else if (newStreak >= 3 && newStreak % 3 === 0) {
-        await supabase.rpc("add_player_currency", { _user_id: userId, _gems: 15 });
-        bonus = `🔥 ${newStreak}-day streak! +15 Gems!`;
-      } else if (newStreak > 1) {
-        await supabase.rpc("add_player_currency", { _user_id: userId, _coins: 50 * newStreak });
-        bonus = `🔥 ${newStreak}-day streak! +${50 * newStreak} Coins!`;
-      }
-
-      setBonusEarned(bonus);
-      setShowWelcomeBack(true);
     } catch (error) {
       console.error("Error tracking login streak:", error);
     }

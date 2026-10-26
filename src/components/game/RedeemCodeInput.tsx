@@ -11,6 +11,7 @@ export const RedeemCodeInput = () => {
   const [loading, setLoading] = useState(false);
 
   const redeemCode = async () => {
+    if (loading) return;
     if (!code.trim()) {
       toast.error("Please enter a code");
       return;
@@ -24,102 +25,11 @@ export const RedeemCodeInput = () => {
         return;
       }
 
-      // Find the code
-      const { data: codeData, error: findError } = await supabase
-        .from("redeem_codes")
-        .select("*")
-        .eq("code", code.toUpperCase().trim())
-        .eq("is_active", true)
-        .single();
-
-      if (findError || !codeData) {
-        toast.error("Invalid or expired code");
-        return;
-      }
-
-      // Check if already redeemed
-      const { data: existingRedemption } = await supabase
-        .from("redeemed_codes")
-        .select("id")
-        .eq("user_id", user.id)
-        .eq("code_id", codeData.id)
-        .single();
-
-      if (existingRedemption) {
-        toast.error("You've already redeemed this code");
-        return;
-      }
-
-      // Check max uses
-      if (codeData.max_uses && codeData.current_uses >= codeData.max_uses) {
-        toast.error("This code has reached its maximum uses");
-        return;
-      }
-
-      // Check expiry
-      if (codeData.expires_at && new Date(codeData.expires_at) < new Date()) {
-        toast.error("This code has expired");
-        return;
-      }
-
-      // Apply rewards based on type
-      if (codeData.reward_type === "skin" && codeData.skin_id) {
-        // Give skin
-        const { error: skinError } = await supabase
-          .from("player_custom_skins")
-          .insert({
-            user_id: user.id,
-            skin_id: codeData.skin_id,
-          });
-
-        if (skinError) {
-          if (skinError.code === "23505") {
-            toast.error("You already own this skin");
-          } else {
-            toast.error("Failed to redeem skin");
-          }
-          return;
-        }
-      } else {
-        // Give currency
-        const coins = codeData.reward_type === "coins" || codeData.reward_type === "all_currency" ? codeData.reward_value : 0;
-        const gems = codeData.reward_type === "gems" || codeData.reward_type === "all_currency" ? codeData.reward_value : 0;
-        const gold = codeData.reward_type === "gold" || codeData.reward_type === "all_currency" ? codeData.reward_value : 0;
-
-        const { error: currencyError } = await supabase.rpc("add_player_currency", {
-          _user_id: user.id,
-          _coins: coins,
-          _gems: gems,
-          _gold: gold,
-        });
-
-        if (currencyError) {
-          toast.error("Failed to add currency");
-          return;
-        }
-      }
-
-      // Record redemption
-      await supabase.from("redeemed_codes").insert({
-        user_id: user.id,
-        code_id: codeData.id,
-      });
-
-      // Update use count
-      await supabase
-        .from("redeem_codes")
-        .update({ current_uses: codeData.current_uses + 1 })
-        .eq("id", codeData.id);
-
-      // Success message based on reward type
-      if (codeData.reward_type === "skin") {
-        toast.success("🎨 Skin unlocked! Check the Custom tab in the shop.");
-      } else if (codeData.reward_type === "all_currency") {
-        toast.success(`🎉 Received ${codeData.reward_value} coins, gems, and gold!`);
-      } else {
-        toast.success(`🎉 Received ${codeData.reward_value} ${codeData.reward_type}!`);
-      }
-
+      const { data, error } = await supabase.rpc("redeem_reward_code", { _code: code });
+      if (error) throw error;
+      const reward = data as { reward_type: string; reward_value: number };
+      toast.success(`Received ${reward.reward_value} ${reward.reward_type}!`);
+      window.dispatchEvent(new Event("currency-updated"));
       setCode("");
     } catch (error) {
       console.error("Error redeeming code:", error);

@@ -200,94 +200,19 @@ export const Auth = () => {
 
     setLoading(true);
     try {
-      // Check if class code exists and is active
-      const { data: classData, error: classError } = await supabase
-        .from("class_codes")
-        .select("*")
-        .eq("code", classCode.toUpperCase())
-        .eq("is_active", true)
-        .single();
-
-      if (classError || !classData) {
-        toast.error("Invalid or inactive class code");
-        setLoading(false);
-        return;
-      }
-
-      // Create a class-specific account with a deterministic password based on code and username
-      const email = `${username.toLowerCase().replace(/\s+/g, "_")}_class_${classCode.toLowerCase()}@foodfps.game`;
-      // Use a consistent password so users can rejoin
-      const tempPassword = `Class${classCode.toUpperCase()}User${username.toLowerCase().replace(/\s+/g, "")}123!`;
-
-      // First try to sign in (in case user already exists)
-      const { error: signInError } = await withAuthRetry(async () => {
-        const result = await withTimeout(
-          supabase.auth.signInWithPassword({ email, password: tempPassword }),
-          8000,
-          "Class login",
-        );
-        if (result.error && isRetryableAuthError(result.error)) throw result.error;
-        return result;
-      });
-
-      if (signInError) {
-        // Account doesn't exist, create it
-        const { data: signUpData, error: signUpError } = await withAuthRetry(async () => {
-          const result = await withTimeout(
-            supabase.auth.signUp({
-              email,
-              password: tempPassword,
-              options: {
-                data: { username: username.trim(), isClassMember: true, classCode: classCode.toUpperCase() },
-                emailRedirectTo: `${window.location.origin}/`,
-              },
-            }),
-            8000,
-            "Class signup",
-          );
-          if (result.error && isRetryableAuthError(result.error)) throw result.error;
-          return result;
-        });
-
-        if (signUpError) {
-          console.error("Signup error:", signUpError);
-          toast.error("Failed to create class account. Try a different username.");
-          setLoading(false);
-          return;
-        }
-      }
-
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (user) {
-        // Add to class members using upsert
-        const { error: memberError } = await supabase.from("class_members").upsert(
-          {
-            class_code_id: classData.id,
-            user_id: user.id,
-            username: username.trim(),
-            is_ip_blocked: true,
-          },
-          {
-            onConflict: "user_id,class_code_id",
-          },
-        );
-
-        if (memberError) {
-          console.error("Member add error:", memberError);
-        }
-
-        // Store class mode flag
-        localStorage.setItem("isClassMode", "true");
-        localStorage.setItem("classCode", classCode.toUpperCase());
-      }
-
-      toast.success(`Joined ${classData.name}! School Mode only.`);
+      if (password.length < 6) throw new Error("Enter your own account password (minimum 6 characters)");
+      const email = `${username.trim().toLowerCase()}@foodfps.game`;
+      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+      if (signInError) throw new Error("Sign in with your regular account, or create one in the Regular tab first");
+      const { data, error: joinError } = await supabase.rpc("join_class", { _code: classCode });
+      if (joinError) { await supabase.auth.signOut(); throw joinError; }
+      localStorage.setItem("isClassMode", "true");
+      localStorage.setItem("classCode", classCode.toUpperCase());
+      toast.success(`Joined ${(data as { name: string }).name}! School Mode only.`);
       navigate("/");
     } catch (error: any) {
       console.error("Class join error:", error);
-      toast.error(isRetryableAuthError(error) ? RETRYABLE_AUTH_MESSAGE : "Failed to join class");
+      toast.error(isRetryableAuthError(error) ? RETRYABLE_AUTH_MESSAGE : toUserErrorMessage(error, "Failed to join class"));
     } finally {
       setLoading(false);
     }
@@ -428,6 +353,11 @@ export const Auth = () => {
                   disabled={loading}
                   maxLength={6}
                 />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm text-muted-foreground">Your Account Password</label>
+                <Input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter your account password" minLength={6} required disabled={loading} />
               </div>
 
               <div className="p-3 bg-secondary/50 rounded-lg text-sm text-muted-foreground">

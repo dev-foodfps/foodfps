@@ -1,4 +1,8 @@
 # Integration rules
+- Economy purchases and claims must use atomic, server-validated RPCs; direct player balance and entitlement writes are prohibited to prevent free rewards.
+- Class membership uses regular account passwords and a code-validating RPC; legacy derived-password accounts are retired because class codes are not credentials.
+- Tournament winners use server-only verified results; local/client kills must never decide prizes.
+- Canvas games release held shooting through global capture and focus-loss handlers; Demolition's match loop must not restart on event/loadout refreshes.
 - Fake Admin and Fake Owner use a separate local-only imitation panel with no network, persistence or gameplay callbacks; never include fake ranks in real privilege checks. Real owners assign fake ranks through an owner-validated RPC that preserves existing real roles.
 - Keep imported Shooter1 gameplay in its own namespace, copied from its solo source; preserve the existing FoodFPS solo implementation for backward compatibility.
 - Use the existing FoodFPS server-validated account roles for integrated game controls; never synchronize credentials or add another database.

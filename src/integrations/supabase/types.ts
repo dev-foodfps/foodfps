@@ -1193,6 +1193,9 @@ export type Database = {
         Row: {
           claimed_tiers: number[]
           current_tier: number
+          daily_reward_date: string | null
+          daily_reward_day: number
+          daily_reward_upgraded: boolean
           id: string
           updated_at: string
           user_id: string
@@ -1200,6 +1203,9 @@ export type Database = {
         Insert: {
           claimed_tiers?: number[]
           current_tier?: number
+          daily_reward_date?: string | null
+          daily_reward_day?: number
+          daily_reward_upgraded?: boolean
           id?: string
           updated_at?: string
           user_id: string
@@ -1207,6 +1213,9 @@ export type Database = {
         Update: {
           claimed_tiers?: number[]
           current_tier?: number
+          daily_reward_date?: string | null
+          daily_reward_day?: number
+          daily_reward_upgraded?: boolean
           id?: string
           updated_at?: string
           user_id?: string
@@ -2417,6 +2426,24 @@ export type Database = {
         }
         Relationships: []
       }
+      ranked_reward_claims: {
+        Row: {
+          claimed_at: string
+          rank: string
+          user_id: string
+        }
+        Insert: {
+          claimed_at?: string
+          rank: string
+          user_id: string
+        }
+        Update: {
+          claimed_at?: string
+          rank?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       rate_limit_log: {
         Row: {
           action_type: string
@@ -2838,6 +2865,7 @@ export type Database = {
           tournament_id: string
           user_id: string
           username: string
+          verified_kills: number
         }
         Insert: {
           id?: string
@@ -2848,6 +2876,7 @@ export type Database = {
           tournament_id: string
           user_id: string
           username: string
+          verified_kills?: number
         }
         Update: {
           id?: string
@@ -2858,6 +2887,7 @@ export type Database = {
           tournament_id?: string
           user_id?: string
           username?: string
+          verified_kills?: number
         }
         Relationships: [
           {
@@ -3094,7 +3124,32 @@ export type Database = {
         Args: { _action_type: string; _user_id: string }
         Returns: boolean
       }
+      claim_daily_reward: { Args: { _skip?: boolean }; Returns: Json }
+      claim_food_pass: { Args: { _tier?: number }; Returns: Json }
       claim_quest_reward: { Args: { _player_quest_id: string }; Returns: Json }
+      claim_ranked_reward: { Args: { _rank: string }; Returns: boolean }
+      consume_health_pack: { Args: { _item_id: string }; Returns: boolean }
+      credit_validated_currency: {
+        Args: {
+          _coins?: number
+          _gems?: number
+          _gold?: number
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      daily_reward_status: { Args: never; Returns: Json }
+      food_pass_catalog: {
+        Args: never
+        Returns: {
+          power_unlock: string
+          reward_type: string
+          reward_value: number
+          score_required: number
+          skin_id: string
+          tier: number
+        }[]
+      }
       get_ban_hours_for_reason: { Args: { _reason: string }; Returns: number }
       get_ban_info: {
         Args: { _user_id: string }
@@ -3157,6 +3212,12 @@ export type Database = {
       is_owner: { Args: { _user_id: string }; Returns: boolean }
       is_shooter1_banned: { Args: { _user_id: string }; Returns: boolean }
       is_user_banned: { Args: { _user_id: string }; Returns: boolean }
+      join_class: { Args: { _code: string }; Returns: Json }
+      open_mystery_drop: { Args: { _tier: string }; Returns: Json }
+      purchase_economy_item: {
+        Args: { _id: string; _kind: string }
+        Returns: Json
+      }
       record_alt_detection: {
         Args: {
           _alt_user_id: string
@@ -3169,6 +3230,7 @@ export type Database = {
         Returns: boolean
       }
       record_anti_cheat_offend: { Args: { _reason: string }; Returns: Json }
+      redeem_reward_code: { Args: { _code: string }; Returns: Json }
       respond_friend_request: {
         Args: { _accept: boolean; _id: string }
         Returns: boolean
@@ -3183,6 +3245,7 @@ export type Database = {
         Returns: boolean
       }
       sync_infinite_currency: { Args: never; Returns: boolean }
+      track_login_reward: { Args: never; Returns: Json }
       try_claim_dragon: { Args: never; Returns: boolean }
       upgrade_pet: { Args: { _pet_id: string }; Returns: number }
     }

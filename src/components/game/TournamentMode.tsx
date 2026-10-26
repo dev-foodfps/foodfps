@@ -1,3 +1,4 @@
+import { bindShootingRelease } from "@/lib/releaseShooting";
 import { withRegistryFallback } from "@/utils/weaponRegistry";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
@@ -220,6 +221,7 @@ export const TournamentMode = ({ username, onBack, adminAbuseEvents = [], touchs
     canvas.addEventListener("mousemove", onMM);
     canvas.addEventListener("mousedown", onMD);
     canvas.addEventListener("mouseup", onMU);
+    const cleanupShootingRelease = bindShootingRelease(() => onMU({ button: 0 } as MouseEvent));
     canvas.addEventListener("contextmenu", e => e.preventDefault());
 
     const loop = (now: number) => {
@@ -441,7 +443,7 @@ export const TournamentMode = ({ username, onBack, adminAbuseEvents = [], touchs
       window.removeEventListener("keyup", onKeyUp);
       canvas.removeEventListener("mousemove", onMM);
       canvas.removeEventListener("mousedown", onMD);
-      canvas.removeEventListener("mouseup", onMU);
+      cleanupShootingRelease(); canvas.removeEventListener("mouseup", onMU);
       if (gameLoopRef.current) cancelAnimationFrame(gameLoopRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
