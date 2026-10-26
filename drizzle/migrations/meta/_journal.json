@@ -127,6 +127,13 @@
       "when": 1792894709025,
       "tag": "0017_fake_owner_rank_and_assignment",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1792984165631,
+      "tag": "0018_secure_economy_claims_and_class_membership",
+      "breakpoints": true
     }
   ]
 }
