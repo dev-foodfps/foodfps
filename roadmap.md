@@ -1,4 +1,8 @@
 # Requested work
+- [ ] Fix Food Pass Claim All currency delivery.
+- [ ] Stop firing on release outside the canvas; fix Demolition stage progression.
+- [ ] Secure class accounts against predictable credentials.
+- [ ] Remove direct economy bypasses and tournament kill tampering; test protected flows.
 - [ ] Add Fake Admin rank, isolated imitation panel, assignment controls and permission tests.
 - [ ] Add Fake Owner imitation rank and allow real owners to assign both fake ranks.
 - [x] Replace terms PDF; require every player to accept the new version; opening PDF optional. Acceptance rules pass automated tests.
