@@ -134,6 +134,13 @@
       "when": 1792984165631,
       "tag": "0018_secure_economy_claims_and_class_membership",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1792984237186,
+      "tag": "0019_validated_reward_sources",
+      "breakpoints": true
     }
   ]
 }
