@@ -255,7 +255,7 @@ export const CustomGamemodeCanvas = ({ config, username, onBack, playerSkin = "#
     canvas.addEventListener("mousemove", onMouseMove);
     canvas.addEventListener("mousedown", onMouseDown);
     canvas.addEventListener("mouseup", onMouseUp);
-    const cleanupShootingRelease = bindShootingRelease(() => onMouseUp({ button: 0 } as MouseEvent));
+    const cleanupShootingRelease = bindShootingRelease(onMouseUp);
 
     return () => {
       if (gameLoopRef.current) cancelAnimationFrame(gameLoopRef.current);
