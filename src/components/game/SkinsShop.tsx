@@ -134,8 +134,7 @@ export const SkinsShop = ({ open, onOpenChange, onSkinSelect, currentSkin = "#FF
       if (currData) {
         setCurrencies({ gems: currData.gems, coins: currData.coins, gold: currData.gold });
       } else {
-        // Create currency record
-        await supabase.from("player_currencies").insert({ user_id: user.id });
+        setCurrencies({ coins: 0, gems: 0, gold: 0 });
       }
     } catch (error) {
       console.error("Error loading skins:", error);
@@ -146,100 +145,22 @@ export const SkinsShop = ({ open, onOpenChange, onSkinSelect, currentSkin = "#FF
 
   const purchaseSkin = async (skin: Skin) => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      // Determine which currency to use (primary = first non-zero)
-      const price = getPrice(skin);
-      if (!price) return;
-
-      if (price.type === "gems" && currencies.gems < price.amount) {
-        toast.error("Not enough gems!");
-        return;
-      }
-      if (price.type === "coins" && currencies.coins < price.amount) {
-        toast.error("Not enough coins!");
-        return;
-      }
-      if (price.type === "gold" && currencies.gold < price.amount) {
-        toast.error("Not enough gold!");
-        return;
-      }
-
-      // Deduct only the primary currency
-      const newCurrencies = {
-        gems: currencies.gems - (price.type === "gems" ? price.amount : 0),
-        coins: currencies.coins - (price.type === "coins" ? price.amount : 0),
-        gold: currencies.gold - (price.type === "gold" ? price.amount : 0),
-      };
-
-      await supabase
-        .from("player_currencies")
-        .update(newCurrencies)
-        .eq("user_id", user.id);
-
-      // Add to owned skins
-      await supabase.from("player_owned_skins").insert({
-        user_id: user.id,
-        skin_id: skin.id,
-      });
-
-      setCurrencies(newCurrencies);
+      const { data, error } = await supabase.rpc("purchase_economy_item", { _kind: "skin", _id: skin.id });
+      if (error) throw error;
+      setCurrencies(data as unknown as Currencies);
       setOwnedSkinIds(prev => new Set([...prev, skin.id]));
       toast.success(`Purchased ${skin.name}!`);
-    } catch (error) {
-      console.error("Error purchasing skin:", error);
-      toast.error("Failed to purchase skin");
-    }
+    } catch { toast.error("Purchase failed: check your balance and ownership"); }
   };
 
   const purchaseCustomSkin = async (skin: CustomSkin) => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      // Determine which currency to use (primary = first non-zero)
-      const price = getPrice(skin);
-      if (!price) return;
-
-      if (price.type === "gems" && currencies.gems < price.amount) {
-        toast.error("Not enough gems!");
-        return;
-      }
-      if (price.type === "coins" && currencies.coins < price.amount) {
-        toast.error("Not enough coins!");
-        return;
-      }
-      if (price.type === "gold" && currencies.gold < price.amount) {
-        toast.error("Not enough gold!");
-        return;
-      }
-
-      // Deduct only the primary currency
-      const newCurrencies = {
-        gems: currencies.gems - (price.type === "gems" ? price.amount : 0),
-        coins: currencies.coins - (price.type === "coins" ? price.amount : 0),
-        gold: currencies.gold - (price.type === "gold" ? price.amount : 0),
-      };
-
-      await supabase
-        .from("player_currencies")
-        .update(newCurrencies)
-        .eq("user_id", user.id);
-
-      // Add to owned custom skins
-      await supabase.from("player_custom_skins").insert({
-        user_id: user.id,
-        skin_id: skin.id,
-      });
-
-      setCurrencies(newCurrencies);
+      const { data, error } = await supabase.rpc("purchase_economy_item", { _kind: "custom_skin", _id: skin.id });
+      if (error) throw error;
+      setCurrencies(data as unknown as Currencies);
       setOwnedCustomSkinIds(prev => new Set([...prev, skin.id]));
       toast.success(`Purchased ${skin.name}!`);
-    } catch (error) {
-      console.error("Error purchasing custom skin:", error);
-      toast.error("Failed to purchase skin");
-    }
+    } catch { toast.error("Purchase failed: check your balance and ownership"); }
   };
 
   const selectSkin = (skin: Skin) => {

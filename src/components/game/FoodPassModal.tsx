@@ -7,7 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Utensils, Gift, Coins, Gem, Medal, Zap, Check, Lock, ChevronLeft, ChevronRight, Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { generateFoodPassTiers, type GeneratedTier } from "@/utils/foodPassAlgorithm";
+
 
 interface FoodPassModalProps {
   open: boolean;
@@ -45,14 +45,6 @@ const RANKED_TIERS = [
 const RANK_ORDER = ["Rookie", "Iron", "Bronze", "Silver", "Gold", "Platinum", "Diamond", "Master", "Grandmaster", "Pro", "Legend", "Mythic", "Immortal", "Titan", "Apex", "Transcendent"];
 
 export const FoodPassModal = ({ open, onOpenChange }: FoodPassModalProps) => {
-  const algorithmicTiers = useMemo(() => {
-    const generated = generateFoodPassTiers(600);
-    return generated.map((t) => ({
-      ...t,
-      id: `algo_tier_${t.tier}`,
-    }));
-  }, []);
-
   const [tiers, setTiers] = useState<Tier[]>([]);
   const [currentScore, setCurrentScore] = useState(0);
   const [claimedTiers, setClaimedTiers] = useState<number[]>([]);
@@ -75,26 +67,9 @@ export const FoodPassModal = ({ open, onOpenChange }: FoodPassModalProps) => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      // Use algorithm-generated tiers (DB tiers are optional overrides)
-      const { data: dbTiers } = await supabase
-        .from("food_pass_tiers")
-        .select("*")
-        .order("tier", { ascending: true })
-        .limit(600);
-
-      const dbTierMap = new Map<number, Tier>();
-      if (dbTiers) {
-        for (const t of dbTiers) {
-          dbTierMap.set(t.tier, t);
-        }
-      }
-
-      const mergedTiers: Tier[] = algorithmicTiers.map((algoTier) => {
-        const dbOverride = dbTierMap.get(algoTier.tier);
-        return dbOverride || algoTier;
-      });
-
-      setTiers(mergedTiers);
+      const { data: catalog, error: catalogError } = await supabase.rpc("food_pass_catalog");
+      if (catalogError) throw catalogError;
+      setTiers((catalog ?? []).map(t => ({ ...t, id: `tier_${t.tier}` })));
 
       // Load player score and rank
       const { data: profile } = await supabase
@@ -115,22 +90,9 @@ export const FoodPassModal = ({ open, onOpenChange }: FoodPassModalProps) => {
         .eq("user_id", user.id)
         .maybeSingle();
 
-      if (progress) {
-        setClaimedTiers(progress.claimed_tiers || []);
-      } else {
-        await supabase.from("food_pass_progress").insert({
-          user_id: user.id,
-          current_tier: 0,
-          claimed_tiers: [],
-        });
-        setClaimedTiers([]);
-      }
-
-      // Load claimed ranked rewards from localStorage
-      const savedRanked = localStorage.getItem(`ranked_rewards_claimed_${user.id}`);
-      if (savedRanked) {
-        try { setClaimedRankedRewards(JSON.parse(savedRanked)); } catch { setClaimedRankedRewards([]); }
-      }
+      setClaimedTiers(progress?.claimed_tiers ?? []);
+      const { data: ranked } = await supabase.from("ranked_reward_claims").select("rank").eq("user_id", user.id);
+      setClaimedRankedRewards((ranked ?? []).map(r => r.rank));
     } catch (error) {
       console.error("Error loading food pass data:", error);
     } finally {
@@ -138,216 +100,31 @@ export const FoodPassModal = ({ open, onOpenChange }: FoodPassModalProps) => {
     }
   };
 
-  const claimReward = async (tier: Tier) => {
-    if (currentScore < tier.score_required || claimedTiers.includes(tier.tier)) return;
-
-    setClaiming(tier.tier);
+  const claimableTiers = tiers.filter(t => currentScore >= t.score_required && !claimedTiers.includes(t.tier));
+  const claimPass = async (tier?: number) => {
+    if (claimAllLoading || claiming !== null) return;
+    tier === undefined ? setClaimAllLoading(true) : setClaiming(tier);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      // Add reward based on type
-      if (tier.reward_type === "coins" || tier.reward_type === "gems" || tier.reward_type === "gold") {
-        const { error: rpcError } = await supabase.rpc("add_player_currency", {
-          _user_id: user.id,
-          _coins: tier.reward_type === "coins" ? tier.reward_value : 0,
-          _gems: tier.reward_type === "gems" ? tier.reward_value : 0,
-          _gold: tier.reward_type === "gold" ? tier.reward_value : 0,
-        });
-        if (rpcError) {
-          console.error("RPC error:", rpcError);
-          toast.error("Failed to add currency reward");
-          return;
-        }
-      }
-
-      // If power unlock, add to inventory
-      if (tier.power_unlock) {
-        const { data: existing } = await supabase
-          .from("player_inventory")
-          .select("id")
-          .eq("user_id", user.id)
-          .eq("item_id", tier.power_unlock)
-          .maybeSingle();
-
-        if (!existing) {
-          await supabase.from("player_inventory").insert({
-            user_id: user.id,
-            item_type: "power",
-            item_id: tier.power_unlock,
-            quantity: 1,
-            is_equipped: false,
-          });
-        }
-      }
-
-      // Update claimed tiers
-      const newClaimedTiers = [...claimedTiers, tier.tier];
-
-      const { error: updateError } = await supabase
-        .from("food_pass_progress")
-        .update({
-          current_tier: tier.tier,
-          claimed_tiers: newClaimedTiers,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("user_id", user.id);
-
-      if (updateError) {
-        console.error("Update error:", updateError);
-        // Try upsert as fallback
-        await supabase
-          .from("food_pass_progress")
-          .upsert({
-            user_id: user.id,
-            current_tier: tier.tier,
-            claimed_tiers: newClaimedTiers,
-            updated_at: new Date().toISOString(),
-          }, { onConflict: "user_id" });
-      }
-
-      setClaimedTiers(newClaimedTiers);
-
-      const rewardLabel = tier.power_unlock
-        ? `${tier.power_unlock.replace(/_/g, " ")} power`
-        : `${tier.reward_value} ${tier.reward_type}`;
-
-      toast.success(`Claimed Tier ${tier.tier}: ${rewardLabel}!`);
+      const { data, error } = await supabase.rpc("claim_food_pass", tier === undefined ? {} : { _tier: tier });
+      if (error) throw error;
+      const result = data as { claimed_tiers: number[]; count: number; coins: number; gems: number; gold: number };
+      setClaimedTiers(result.claimed_tiers);
+      toast.success(`Claimed ${result.count} rewards: ${result.coins} coins, ${result.gems} gems, ${result.gold} gold!`);
+      window.dispatchEvent(new Event("currency-updated"));
     } catch (error) {
-      console.error("Error claiming reward:", error);
-      toast.error("Failed to claim reward");
-    } finally {
-      setClaiming(null);
-    }
+      toast.error(error instanceof Error ? error.message : "Failed to claim rewards");
+    } finally { setClaimAllLoading(false); setClaiming(null); }
   };
-
-  const claimableTiers = tiers.filter(
-    (t) => currentScore >= t.score_required && !claimedTiers.includes(t.tier)
-  );
-
-  const claimAllRewards = async () => {
-    if (claimAllLoading || claimableTiers.length === 0) return;
-    setClaimAllLoading(true);
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const eligible = [...claimableTiers].sort((a, b) => a.tier - b.tier);
-
-      let coins = 0, gems = 0, gold = 0;
-      const powers: string[] = [];
-      for (const t of eligible) {
-        if (t.reward_type === "coins") coins += t.reward_value;
-        else if (t.reward_type === "gems") gems += t.reward_value;
-        else if (t.reward_type === "gold") gold += t.reward_value;
-        if (t.power_unlock && !powers.includes(t.power_unlock)) powers.push(t.power_unlock);
-      }
-
-      if (coins > 0 || gems > 0 || gold > 0) {
-        const { error: rpcError } = await supabase.rpc("add_player_currency", {
-          _user_id: user.id,
-          _coins: coins,
-          _gems: gems,
-          _gold: gold,
-        });
-        if (rpcError) {
-          console.error("RPC error:", rpcError);
-          toast.error("Failed to add currency rewards");
-          return;
-        }
-      }
-
-      for (const power of powers) {
-        const { data: existing } = await supabase
-          .from("player_inventory")
-          .select("id")
-          .eq("user_id", user.id)
-          .eq("item_id", power)
-          .maybeSingle();
-        if (!existing) {
-          await supabase.from("player_inventory").insert({
-            user_id: user.id,
-            item_type: "power",
-            item_id: power,
-            quantity: 1,
-            is_equipped: false,
-          });
-        }
-      }
-
-      const newClaimedTiers = [...claimedTiers, ...eligible.map((t) => t.tier)];
-      const highestTier = eligible[eligible.length - 1].tier;
-
-      const { error: updateError } = await supabase
-        .from("food_pass_progress")
-        .update({
-          current_tier: highestTier,
-          claimed_tiers: newClaimedTiers,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("user_id", user.id);
-
-      if (updateError) {
-        console.error("Update error:", updateError);
-        await supabase
-          .from("food_pass_progress")
-          .upsert({
-            user_id: user.id,
-            current_tier: highestTier,
-            claimed_tiers: newClaimedTiers,
-            updated_at: new Date().toISOString(),
-          }, { onConflict: "user_id" });
-      }
-
-      setClaimedTiers(newClaimedTiers);
-
-      const parts: string[] = [];
-      if (coins > 0) parts.push(`${coins} coins`);
-      if (gems > 0) parts.push(`${gems} gems`);
-      if (gold > 0) parts.push(`${gold} gold`);
-      if (powers.length > 0) parts.push(`${powers.length} power${powers.length === 1 ? "" : "s"}`);
-      toast.success(`Claimed ${eligible.length} tier${eligible.length === 1 ? "" : "s"}${parts.length ? `: ${parts.join(", ")}` : ""}!`);
-    } catch (error) {
-      console.error("Error claiming all rewards:", error);
-      toast.error("Failed to claim rewards");
-    } finally {
-      setClaimAllLoading(false);
-    }
-  };
-
+  const claimReward = (tier: Tier) => claimPass(tier.tier);
+  const claimAllRewards = () => claimPass();
   const claimRankedReward = async (rank: string) => {
-    if (!playerRank || claimedRankedRewards.includes(rank)) return;
-
-    const playerRankIndex = RANK_ORDER.indexOf(playerRank);
-    const rewardRankIndex = RANK_ORDER.indexOf(rank);
-    if (playerRankIndex < rewardRankIndex) return;
-
-    const rankedTier = RANKED_TIERS.find(r => r.rank === rank);
-    if (!rankedTier) return;
-
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { error } = await supabase.rpc("add_player_currency", {
-        _user_id: user.id,
-        _coins: rankedTier.rewards.coins,
-        _gems: rankedTier.rewards.gems,
-        _gold: rankedTier.rewards.gold,
-      });
-
-      if (error) {
-        toast.error("Failed to claim ranked reward");
-        return;
-      }
-
-      const newClaimed = [...claimedRankedRewards, rank];
-      setClaimedRankedRewards(newClaimed);
-      localStorage.setItem(`ranked_rewards_claimed_${user.id}`, JSON.stringify(newClaimed));
-      toast.success(`Claimed ${rank} reward! +${rankedTier.rewards.coins}🪙 +${rankedTier.rewards.gems}💎 +${rankedTier.rewards.gold}⭐`);
-    } catch {
-      toast.error("Failed to claim ranked reward");
-    }
+      const { error } = await supabase.rpc("claim_ranked_reward", { _rank: rank });
+      if (error) throw error;
+      setClaimedRankedRewards(previous => [...previous, rank]);
+      toast.success(`Claimed ${rank} reward!`);
+      window.dispatchEvent(new Event("currency-updated"));
+    } catch { toast.error("Rank reward unavailable or already claimed"); }
   };
 
   const getRewardIcon = (type: string) => {
@@ -404,7 +181,7 @@ export const FoodPassModal = ({ open, onOpenChange }: FoodPassModalProps) => {
               <Button
                 size="sm"
                 onClick={claimAllRewards}
-                disabled={claimAllLoading || claimableTiers.length === 0}
+                disabled={claimAllLoading || claiming !== null || claimableTiers.length === 0}
               >
                 <Gift className="w-4 h-4 mr-1" />
                 {claimAllLoading
@@ -497,7 +274,7 @@ export const FoodPassModal = ({ open, onOpenChange }: FoodPassModalProps) => {
                                 size="sm"
                                 className="w-full"
                                 onClick={() => claimReward(tier)}
-                                disabled={claiming === tier.tier}
+                                disabled={claiming !== null || claimAllLoading}
                               >
                                 {claiming === tier.tier ? "Claiming..." : "Claim"}
                               </Button>

@@ -117,46 +117,9 @@ export const ShopModal = ({ open, onOpenChange }: ShopModalProps) => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      // Deduct currencies
-      const newCurrencies = {
-        coins: currencies.coins - item.price_coins,
-        gems: currencies.gems - item.price_gems,
-        gold: currencies.gold - item.price_gold,
-      };
-
-      await supabase
-        .from("player_currencies")
-        .update(newCurrencies)
-        .eq("user_id", user.id);
-
-      // Add to inventory (or increase quantity for health packs)
-      if (item.item_type === "health_pack" && ownedItems.has(item.item_id)) {
-        // Increase quantity
-        const { data: existing } = await supabase
-          .from("player_inventory")
-          .select("quantity")
-          .eq("user_id", user.id)
-          .eq("item_id", item.item_id)
-          .single();
-
-        if (existing) {
-          await supabase
-            .from("player_inventory")
-            .update({ quantity: existing.quantity + 1 })
-            .eq("user_id", user.id)
-            .eq("item_id", item.item_id);
-        }
-      } else {
-        await supabase.from("player_inventory").insert({
-          user_id: user.id,
-          item_type: item.item_type,
-          item_id: item.item_id,
-          quantity: 1,
-          is_equipped: false,
-        });
-      }
-
-      setCurrencies(newCurrencies);
+      const { data, error } = await supabase.rpc("purchase_economy_item", { _kind: "item", _id: item.id });
+      if (error) throw error;
+      setCurrencies(data as unknown as Currencies);
       setOwnedItems(prev => new Set([...prev, item.item_id]));
       toast.success(`Purchased ${item.name}!`);
     } catch (error) {
