@@ -263,6 +263,9 @@ export const GameHub = ({
   useEffect(() => {
     loadLobbyBackground();
     loadCurrencies();
+    const refresh = () => { void loadCurrencies(); };
+    window.addEventListener("currency-updated", refresh);
+    return () => window.removeEventListener("currency-updated", refresh);
   }, []);
 
   const loadLobbyBackground = async () => {
