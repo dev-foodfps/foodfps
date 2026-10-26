@@ -176,7 +176,9 @@ canvas.addEventListener('mousemove', function(e) {
   mouse.y = (e.clientY - rect.top) * (canvas.height / rect.height);
 });
 canvas.addEventListener('mousedown', function(e) { if (e.button===0) mouse.down = true; });
-canvas.addEventListener('mouseup', function(e) { if (e.button===0) mouse.down = false; });
+window.addEventListener('mouseup', function(e) { if (e.button===0) mouse.down = false; });
+window.addEventListener('blur', function() { mouse.down = false; });
+document.addEventListener('visibilitychange', function() { mouse.down = false; });
 canvas.addEventListener('contextmenu', function(e) { e.preventDefault(); });
 
 function rand(min,max){ return Math.random()*(max-min)+min; }

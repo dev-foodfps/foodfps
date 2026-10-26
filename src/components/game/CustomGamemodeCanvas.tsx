@@ -1,3 +1,4 @@
+import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Shield } from "lucide-react";
@@ -254,6 +255,7 @@ export const CustomGamemodeCanvas = ({ config, username, onBack, playerSkin = "#
     canvas.addEventListener("mousemove", onMouseMove);
     canvas.addEventListener("mousedown", onMouseDown);
     canvas.addEventListener("mouseup", onMouseUp);
+    const cleanupShootingRelease = bindShootingRelease(() => onMouseUp({ button: 0 } as MouseEvent));
 
     return () => {
       if (gameLoopRef.current) cancelAnimationFrame(gameLoopRef.current);
@@ -261,7 +263,7 @@ export const CustomGamemodeCanvas = ({ config, username, onBack, playerSkin = "#
       window.removeEventListener("keyup", onKeyUp);
       canvas.removeEventListener("mousemove", onMouseMove);
       canvas.removeEventListener("mousedown", onMouseDown);
-      canvas.removeEventListener("mouseup", onMouseUp);
+      cleanupShootingRelease(); canvas.removeEventListener("mouseup", onMouseUp);
     };
   }, [config]);
 

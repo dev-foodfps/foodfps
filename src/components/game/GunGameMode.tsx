@@ -1,3 +1,4 @@
+import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, MessageSquare, Shield } from "lucide-react";
@@ -176,6 +177,7 @@ export const GunGameMode = ({ username, onBack, adminAbuseEvents = [], touchscre
 
     window.addEventListener("keydown", handleKeyDown); window.addEventListener("keyup", handleKeyUp);
     canvas.addEventListener("mousemove", handleMouseMove); canvas.addEventListener("mousedown", handleMouseDown); canvas.addEventListener("mouseup", handleMouseUp);
+    const cleanupShootingRelease = bindShootingRelease(() => handleMouseUp({ button: 0 } as MouseEvent));
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
     for (let i = 0; i < 5; i++) spawnEnemy();
@@ -271,7 +273,7 @@ export const GunGameMode = ({ username, onBack, adminAbuseEvents = [], touchscre
     };
 
     gameLoopRef.current = requestAnimationFrame(loop);
-    return () => { window.removeEventListener("keydown", handleKeyDown); window.removeEventListener("keyup", handleKeyUp); canvas.removeEventListener("mousemove", handleMouseMove); canvas.removeEventListener("mousedown", handleMouseDown); canvas.removeEventListener("mouseup", handleMouseUp); if (gameLoopRef.current) cancelAnimationFrame(gameLoopRef.current); };
+    return () => { window.removeEventListener("keydown", handleKeyDown); window.removeEventListener("keyup", handleKeyUp); canvas.removeEventListener("mousemove", handleMouseMove); canvas.removeEventListener("mousedown", handleMouseDown); cleanupShootingRelease(); canvas.removeEventListener("mouseup", handleMouseUp); if (gameLoopRef.current) cancelAnimationFrame(gameLoopRef.current); };
   }, [playerSkin, touchscreenMode]);
 
   return (

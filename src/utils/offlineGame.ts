@@ -203,7 +203,9 @@ export const openOfflineGame = (username: string) => {
       mouse.y = (e.clientY - rect.top) * (H / rect.height);
     });
     canvas.addEventListener('mousedown', () => mouse.down = true);
-    canvas.addEventListener('mouseup', () => mouse.down = false);
+    window.addEventListener('mouseup', () => mouse.down = false);
+window.addEventListener('blur', function() { mouse.down = false; });
+document.addEventListener('visibilitychange', function() { mouse.down = false; });
 
     let last = performance.now();
     const loop = (now) => {

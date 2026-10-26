@@ -1,3 +1,4 @@
+import { bindShootingRelease } from "@/lib/releaseShooting";
 import { withRegistryFallback } from "@/utils/weaponRegistry";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
@@ -319,6 +320,7 @@ export const SurvivalMode = ({ username, onBack, adminAbuseEvents = [], touchscr
     canvas.addEventListener("mousemove", handleMouseMove);
     canvas.addEventListener("mousedown", handleMouseDown);
     canvas.addEventListener("mouseup", handleMouseUp);
+    const cleanupShootingRelease = bindShootingRelease(() => handleMouseUp({ button: 0 } as MouseEvent));
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
     const loop = (now: number) => {
@@ -565,7 +567,7 @@ export const SurvivalMode = ({ username, onBack, adminAbuseEvents = [], touchscr
       window.removeEventListener("keyup", handleKeyUp);
       canvas.removeEventListener("mousemove", handleMouseMove);
       canvas.removeEventListener("mousedown", handleMouseDown);
-      canvas.removeEventListener("mouseup", handleMouseUp);
+      cleanupShootingRelease(); canvas.removeEventListener("mouseup", handleMouseUp);
       if (gameLoopRef.current) cancelAnimationFrame(gameLoopRef.current);
     };
   }, [unlockedWeapons, playerSkin, touchscreenMode]);

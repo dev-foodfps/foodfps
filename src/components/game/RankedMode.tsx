@@ -1,3 +1,4 @@
+import { bindShootingRelease } from "@/lib/releaseShooting";
 import { withRegistryFallback } from "@/utils/weaponRegistry";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
@@ -650,6 +651,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
     canvas.addEventListener("mousemove", handleMouseMove);
     canvas.addEventListener("mousedown", handleMouseDown);
     canvas.addEventListener("mouseup", handleMouseUp);
+    const cleanupShootingRelease = bindShootingRelease(() => handleMouseUp({ button: 0 } as MouseEvent));
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
     const gameLoop = (now: number) => {
@@ -1106,7 +1108,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
       window.removeEventListener("keyup", handleKeyUp);
       canvas.removeEventListener("mousemove", handleMouseMove);
       canvas.removeEventListener("mousedown", handleMouseDown);
-      canvas.removeEventListener("mouseup", handleMouseUp);
+      cleanupShootingRelease(); canvas.removeEventListener("mouseup", handleMouseUp);
       if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
     };
   }, [gameState, unlockedWeapons, currentWave, playerSkin, touchscreenMode]);
