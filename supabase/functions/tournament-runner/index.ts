@@ -1,6 +1,6 @@
 // Cron'd weekly. Manages tournament lifecycle:
 // - Ensures there's always an upcoming "open" weekly tournament (Sunday 18:00 UTC).
-// - When ends_at passes, picks the participant with most kills as winner,
+// - Only trusted server-verified kills are eligible to choose a winner,
 //   marks tournament finished, sets winner fields. Wish DM is sent when the
 //   user submits via the wish modal (handled client-side -> messages table).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
@@ -24,8 +24,18 @@ function nextWeeklyStart(from: Date): Date {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
-  const url = Deno.env.get("SUPABASE_URL")!;
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !serviceKey) return new Response("Configuration unavailable", { status: 503 });
+  if (req.headers.get("authorization") !== `Bearer ${serviceKey}`) {
+    const token = req.headers.get("authorization")?.replace(/^Bearer /i, "");
+    if (!token) return new Response("Unauthorized", { status: 401 });
+    const authClient = createClient(url, serviceKey, { global: { headers: { Authorization: `Bearer ${token}` } } });
+    const { data: { user }, error } = await authClient.auth.getUser(token);
+    if (error || !user) return new Response("Unauthorized", { status: 401 });
+    const { data: owner } = await authClient.rpc("has_role", { _user_id: user.id, _role: "owner" });
+    if (!owner) return new Response("Forbidden", { status: 403 });
+  }
   const admin = createClient(url, serviceKey);
 
   try {
@@ -36,8 +46,8 @@ Deno.serve(async (req) => {
       .select("id").lte("ends_at", now.toISOString()).neq("status", "finished");
     for (const t of due || []) {
       const { data: parts } = await admin.from("tournament_participants")
-        .select("user_id, username, kills").eq("tournament_id", t.id)
-        .order("kills", { ascending: false }).limit(1);
+        .select("user_id, username, verified_kills").eq("tournament_id", t.id).gt("verified_kills", 0)
+        .order("verified_kills", { ascending: false }).order("joined_at", { ascending: true }).limit(1);
       const winner = parts?.[0];
       await admin.from("tournaments").update({
         status: "finished",

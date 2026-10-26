@@ -278,15 +278,9 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         const { data: { session } } = await supabase.auth.getSession();
         const user = session?.user;
         if (!user) throw new Error("Not signed in");
-        const { data: row, error } = await supabase.from("player_inventory").select("id, quantity")
-          .eq("user_id", user.id).eq("item_type", "health_pack").eq("item_id", o.key)
-          .gt("quantity", 0).limit(1).maybeSingle();
+        const { data, error } = await supabase.rpc("consume_health_pack", { _item_id: o.key });
         if (error) throw error;
-        if (!row) throw new Error("You don't own this pack anymore");
-        const res = row.quantity <= 1
-          ? await supabase.from("player_inventory").delete().eq("id", row.id)
-          : await supabase.from("player_inventory").update({ quantity: row.quantity - 1 }).eq("id", row.id);
-        if (res.error) throw res.error;
+        if (!data) throw new Error("You don't own this pack anymore");
         if (ownedPacksRef.current) ownedPacksRef.current[o.key] = Math.max(0, (ownedPacksRef.current[o.key] ?? 0) - 1);
       }
       player.hp = Math.min(player.maxHp ?? 100, player.hp + o.heal);

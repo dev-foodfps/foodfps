@@ -51,49 +51,10 @@ export const DailyRewards = ({ open, onOpenChange }: DailyRewardsProps) => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      // Get last claimed reward
-      const { data: rewards } = await supabase
-        .from("daily_rewards")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("claimed_at", { ascending: false })
-        .limit(7);
-
-      if (!rewards || rewards.length === 0) {
-        setCurrentDay(0);
-        setCanClaim(true);
-        setLastClaimed(null);
-      } else {
-        const lastReward = rewards[0];
-        const lastDate = new Date(lastReward.claimed_at);
-        const now = new Date();
-        
-        // Check if it's a new day
-        const lastDateStr = lastDate.toDateString();
-        const todayStr = now.toDateString();
-        
-        if (lastDateStr === todayStr) {
-          // Already claimed today
-          setCanClaim(false);
-          setCurrentDay(rewards.length % 7);
-        } else {
-          // Check if streak continues (claimed yesterday)
-          const yesterday = new Date(now);
-          yesterday.setDate(yesterday.getDate() - 1);
-          const yesterdayStr = yesterday.toDateString();
-          
-          if (lastDateStr === yesterdayStr) {
-            // Streak continues
-            setCurrentDay(rewards.length % 7);
-            setCanClaim(true);
-          } else {
-            // Streak broken, reset
-            setCurrentDay(0);
-            setCanClaim(true);
-          }
-        }
-        setLastClaimed(lastDate);
-      }
+      const { data, error } = await supabase.rpc("daily_reward_status");
+      if (error) throw error;
+      const status = data as { day: number; can_claim: boolean; upgraded: boolean };
+      setCurrentDay(status.day); setCanClaim(status.can_claim); setUpgraded(status.upgraded);
     } catch (error) {
       console.error("Error loading rewards:", error);
     } finally {
@@ -101,79 +62,18 @@ export const DailyRewards = ({ open, onOpenChange }: DailyRewardsProps) => {
     }
   };
 
-  const claimReward = async (dayOverride?: number) => {
+  const claimReward = async (skip = false) => {
+    if (claiming) return;
     setClaiming(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const day = dayOverride ?? currentDay;
-      const base = DAILY_REWARDS[day];
-      const mult = upgraded ? 2 : 1;
-      const reward = mult === 1 ? base : {
-        ...base,
-        value: String(parseInt(base.value) * mult),
-        label: base.label.replace(/^\d+/, String(parseInt(base.value) * mult)),
-      };
-
-      // Record the claim
-      await supabase.from("daily_rewards").insert({
-        user_id: user.id,
-        reward_type: reward.type,
-        reward_value: reward.value,
-      });
-
-      // Apply the reward
-      if (reward.type === "coins" || reward.type === "gems" || reward.type === "gold") {
-        const { data: current } = await supabase
-          .from("player_currencies")
-          .select("*")
-          .eq("user_id", user.id)
-          .single();
-
-        if (current) {
-          const updateData: any = {};
-          if (reward.type === "coins") updateData.coins = current.coins + parseInt(reward.value);
-          if (reward.type === "gems") updateData.gems = current.gems + parseInt(reward.value);
-          if (reward.type === "gold") updateData.gold = current.gold + parseInt(reward.value);
-
-          await supabase
-            .from("player_currencies")
-            .update(updateData)
-            .eq("user_id", user.id);
-        } else {
-          const insertData: any = { user_id: user.id, coins: 0, gems: 0, gold: 0 };
-          if (reward.type === "coins") insertData.coins = parseInt(reward.value);
-          if (reward.type === "gems") insertData.gems = parseInt(reward.value);
-          if (reward.type === "gold") insertData.gold = parseInt(reward.value);
-
-          await supabase.from("player_currencies").insert(insertData);
-        }
-        
-        toast.success(`Claimed ${reward.label}!`);
-      } else if (reward.type === "godmode" || reward.type === "all_guns") {
-        // Create a temporary admin abuse event for just this user
-        const expiresAt = new Date();
-        expiresAt.setMinutes(expiresAt.getMinutes() + parseInt(reward.value));
-
-        await supabase.from("admin_abuse_events").insert({
-          event_type: reward.type === "godmode" ? "godmode" : "all_weapons",
-          created_by: user.id,
-          expires_at: expiresAt.toISOString(),
-        });
-
-        toast.success(`${reward.label} activated! Enjoy!`);
-      }
-
-      setCanClaim(false);
-      setUpgraded(false);
-      setCurrentDay((day + 1) % 7);
-    } catch (error) {
-      console.error("Error claiming reward:", error);
-      toast.error("Failed to claim reward");
-    } finally {
-      setClaiming(false);
-    }
+      const { data, error } = await supabase.rpc("claim_daily_reward", { _skip: skip });
+      if (error) throw error;
+      const reward = data as { type: string; value: number; day: number };
+      toast.success(`Claimed ${reward.value} ${reward.type}!`);
+      setCanClaim(false); setUpgraded(false); setCurrentDay(reward.day);
+      window.dispatchEvent(new Event("currency-updated"));
+    } catch { toast.error("Failed to claim reward"); }
+    finally { setClaiming(false); }
   };
 
   const buyBoost = async (kind: "upgrade" | "skip") => {
@@ -193,13 +93,7 @@ export const DailyRewards = ({ open, onOpenChange }: DailyRewardsProps) => {
     }
   };
 
-  const skipToNext = async () => {
-    if (claiming) return;
-    setClaiming(true);
-    const ok = await buyBoost("skip");
-    setClaiming(false);
-    if (ok) await claimReward(currentDay);
-  };
+  const skipToNext = () => claimReward(true);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

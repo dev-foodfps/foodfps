@@ -284,25 +284,12 @@ export const InventoryModal = ({ open, onOpenChange, onEquipPower, onEquipWeapon
         return;
       }
 
-      // Store in localStorage for game to use
+      const { data: consumed, error } = await supabase.rpc("consume_health_pack", { _item_id: itemId });
+      if (error) throw error;
+      if (!consumed) throw new Error("No health packs available");
       const pendingHealthPacks = JSON.parse(localStorage.getItem("pendingHealthPacks") || "[]");
       pendingHealthPacks.push({ itemId, healAmount: HEALTH_PACK_VALUES[itemId] });
       localStorage.setItem("pendingHealthPacks", JSON.stringify(pendingHealthPacks));
-
-      // Reduce quantity
-      if (item.quantity <= 1) {
-        await supabase
-          .from("player_inventory")
-          .delete()
-          .eq("user_id", user.id)
-          .eq("item_id", itemId);
-      } else {
-        await supabase
-          .from("player_inventory")
-          .update({ quantity: item.quantity - 1 })
-          .eq("user_id", user.id)
-          .eq("item_id", itemId);
-      }
 
       setInventory(prev => {
         const updated = prev.map(i => {
