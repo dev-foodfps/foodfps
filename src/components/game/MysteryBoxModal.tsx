@@ -708,7 +708,6 @@ export const MysteryBoxModal = ({ open, onOpenChange }: MysteryBoxModalProps) =>
       if (data) {
         setCurrencies({ coins: data.coins, gems: data.gems, gold: data.gold });
       } else {
-        await supabase.from("player_currencies").insert({ user_id: user.id, coins: 0, gems: 0, gold: 0 });
         setCurrencies({ coins: 0, gems: 0, gold: 0 });
       }
     } catch {
@@ -738,32 +737,13 @@ export const MysteryBoxModal = ({ open, onOpenChange }: MysteryBoxModalProps) =>
       return;
     }
 
-    const { data: fresh } = await supabase
-      .from("player_currencies")
-      .select("coins, gems, gold")
-      .eq("user_id", user.id)
-      .maybeSingle();
-    if (!fresh || fresh.coins < tier.costCoins || fresh.gems < tier.costGems || fresh.gold < tier.costGold) {
-      toast.error("Not enough currency!");
-      if (fresh) setCurrencies({ coins: fresh.coins, gems: fresh.gems, gold: fresh.gold });
-      setPurchasing(false);
-      return;
+    const { data, error } = await supabase.rpc("open_mystery_drop", { _tier: tier.id });
+    if (error || !data) {
+      toast.error("Purchase failed: check your currency balance");
+      setPurchasing(false); return;
     }
-
-    const newCurr = {
-      coins: fresh.coins - tier.costCoins,
-      gems: fresh.gems - tier.costGems,
-      gold: fresh.gold - tier.costGold,
-    };
-    const { error } = await supabase.from("player_currencies").update(newCurr).eq("user_id", user.id);
-    if (error) {
-      toast.error("Purchase failed");
-      setPurchasing(false);
-      return;
-    }
-    setCurrencies(newCurr);
-
-    const won = pickReward(tier.weights);
+    const won = data as unknown as BoxReward;
+    await loadCurrencies();
     setReward(won);
     setPhase("falling");
   }, [canAfford, purchasing, currencies, tier]);
@@ -784,32 +764,6 @@ export const MysteryBoxModal = ({ open, onOpenChange }: MysteryBoxModalProps) =>
     if (grantRewardCalled.current) return;
     grantRewardCalled.current = true;
     setPurchasing(false);
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
-
-    const addCoins = won.type === "coins" ? won.amount : 0;
-    const addGems = won.type === "gems" ? won.amount : 0;
-    const addGold = won.type === "gold" ? won.amount : 0;
-
-    await supabase.rpc("add_player_currency", {
-      _user_id: user.id,
-      _coins: addCoins,
-      _gems: addGems,
-      _gold: addGold,
-    });
-
-    setCurrencies((prev) =>
-      prev
-        ? {
-            coins: prev.coins + addCoins,
-            gems: prev.gems + addGems,
-            gold: prev.gold + addGold,
-          }
-        : null,
-    );
 
     toast.success(`You won: ${won.name}!`);
   };
