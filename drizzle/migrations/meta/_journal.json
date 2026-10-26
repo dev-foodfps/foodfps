@@ -141,6 +141,13 @@
       "when": 1792984237186,
       "tag": "0019_validated_reward_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1792984280093,
+      "tag": "0020_server_rolled_mystery_drops",
+      "breakpoints": true
     }
   ]
 }

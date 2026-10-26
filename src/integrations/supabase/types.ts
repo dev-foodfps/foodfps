@@ -3213,6 +3213,7 @@ export type Database = {
       is_shooter1_banned: { Args: { _user_id: string }; Returns: boolean }
       is_user_banned: { Args: { _user_id: string }; Returns: boolean }
       join_class: { Args: { _code: string }; Returns: Json }
+      open_mystery_drop: { Args: { _tier: string }; Returns: Json }
       purchase_economy_item: {
         Args: { _id: string; _kind: string }
         Returns: Json
