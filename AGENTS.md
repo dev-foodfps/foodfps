@@ -1,4 +1,5 @@
 # Integration rules
+- Update teasers use versioned browser-local dismissal keys and reviewed CDN video assets; pending previews have separate keys so they cannot suppress the completed announcement.
 - Economy purchases and claims must use atomic, server-validated RPCs; direct player balance and entitlement writes are prohibited to prevent free rewards.
 - Class membership uses regular account passwords and a code-validating RPC; legacy derived-password accounts are retired because class codes are not credentials.
 - Tournament winners use server-only verified results; local/client kills must never decide prizes.

@@ -39,6 +39,10 @@ All colors MUST be HSL.
     --ring: 35 100% 65%;
 
     --radius: 0.5rem;
+    --potion-invisibility: 185 80% 64%;
+    --potion-strength: 350 85% 68%;
+    --potion-regeneration: 140 70% 60%;
+    --potion-player: 0 0% 4%;
 
     --gradient-primary: linear-gradient(135deg, hsl(35 100% 65%), hsl(35 100% 75%));
     --gradient-accent: linear-gradient(135deg, hsl(140 70% 60%), hsl(140 80% 70%));
@@ -51,6 +55,12 @@ All colors MUST be HSL.
     --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   }
 }
+
+.potions-announcement { background: hsl(var(--card)); }
+.potions-invisibility { color: hsl(var(--potion-invisibility)); }
+.potions-strength { color: hsl(var(--potion-strength)); }
+.potions-regeneration { color: hsl(var(--potion-regeneration)); }
+.potions-player { background: hsl(var(--potion-player)); }
 
 @layer base {
   * {

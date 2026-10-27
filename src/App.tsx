@@ -26,6 +26,7 @@ import { RecoveryQuestionModal } from "./components/game/RecoveryQuestionModal";
 import { useAltDetection } from "./hooks/useAltDetection";
 import { initWeaponRegistry } from "./utils/weaponRegistry";
 import { startListening as startToAllListening, stopListening as stopToAllListening } from "./lib/toAllVoice";
+import { PotionsTeaser } from "./components/game/PotionsTeaser";
 
 // Warm the weapon registry at module load so game modes see overrides on mount.
 void initWeaponRegistry();
@@ -170,6 +171,7 @@ const App = () => (
                   <Route path="/wiki" element={<Wiki />} />
                   <Route path="*" element={<NotFound />} />
                 </Routes>
+                <PotionsTeaser />
               </main>
               <footer className="border-t border-border/60 bg-background/95 px-4 py-3 text-center text-xs text-muted-foreground sm:text-sm">
                 For support email{" "}
