@@ -1,5 +1,6 @@
 # Requested work
-- [ ] Add first-visit Potions announcement, generated concept teaser, fullscreen playback, tests and delivered screenshot.
+- [x] Add first-visit Potions announcement and dismissal tests; verify desktop/narrow layout and deliver screenshot.
+- [ ] Generate and review Potions concept video, connect fullscreen playback and verify it; blocked by insufficient workspace credits (tool estimated 6.09 credits).
 - [x] Fix Food Pass Claim All currency delivery; live claim and zero-reward retry verified.
 - [x] Stop firing on release outside the canvas; Demolition played through Stage 4 without resetting.
 - [x] Secure class accounts against predictable credentials; nine legacy accounts retired, regular-account class join required.
