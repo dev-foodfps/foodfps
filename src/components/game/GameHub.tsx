@@ -192,6 +192,7 @@ export const GameHub = ({
   const [currencies, setCurrencies] = useState({ coins: 0, gems: 0, gold: 0 });
   const [showModeSelector, setShowModeSelector] = useState(false);
   const [showHallOfFame, setShowHallOfFame] = useState(false);
+  const [showPotions, setShowPotions] = useState(false);
   const { isLocked } = useFeatureLocks();
 
   // Determine user's role string for feature lock checks
@@ -390,6 +391,13 @@ export const GameHub = ({
               locked={isLocked("inventory", userRole)}
             />
           )}
+          <Button
+            onClick={() => setShowPotions(true)}
+            className="h-auto min-w-[140px] justify-start gap-3 rounded-lg px-4 py-3 shadow-lg"
+          >
+            <FlaskConical className="h-5 w-5 shrink-0" />
+            <span className="text-sm font-bold">Potions</span>
+          </Button>
         </div>
 
         {/* Center: Title + Play button */}
@@ -496,6 +504,15 @@ export const GameHub = ({
       </div>
 
       {/* Bottom Row: Food Pass, Daily Rewards | last 2 opened, ⋯ menu */}
+      <Dialog open={showPotions} onOpenChange={setShowPotions}>
+        <DialogContent className="max-w-sm text-center">
+          <DialogHeader>
+            <DialogTitle className="text-center">Potions</DialogTitle>
+          </DialogHeader>
+          <FlaskConical className="mx-auto h-12 w-12 text-primary" aria-hidden="true" />
+          <p className="text-xl font-semibold">Coming soon…</p>
+        </DialogContent>
+      </Dialog>
       <div className="flex flex-col items-center gap-2 p-4">
         <div className="flex items-center gap-3 flex-wrap justify-center">
           {!isLocked("food_pass", userRole) && (
