@@ -506,7 +506,7 @@ export const GameHub = ({
       </div>
 
       {/* Bottom Row: Food Pass, Daily Rewards | last 2 opened, ⋯ menu */}
-      <Dialog modal={!watchingPotions} open={showPotions} onOpenChange={(next) => { if (!watchingPotions) setShowPotions(next); }}>
+      <Dialog modal={false} open={showPotions} onOpenChange={(next) => { if (!watchingPotions) setShowPotions(next); }}>
         <DialogContent className="max-w-sm text-center">
           <DialogHeader>
             <DialogTitle className="text-center">Potions</DialogTitle>
