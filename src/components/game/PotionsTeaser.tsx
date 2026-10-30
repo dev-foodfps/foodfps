@@ -27,7 +27,7 @@ export function PotionsTeaser() {
 
   return (
     <>
-      <Dialog open={open} onOpenChange={(next) => { if (!next && !watching) dismiss(); }}>
+      <Dialog modal={!watching} open={open} onOpenChange={(next) => { if (!next && !watching) dismiss(); }}>
         <DialogContent className="potions-announcement w-[calc(100%-2rem)] max-w-xl overflow-hidden p-0">
           <div className="px-8 pb-8 pt-12 text-center sm:px-12 sm:pb-10">
             <p className="mb-6 text-xs font-bold uppercase text-primary">FoodFPS · Coming soon</p>
