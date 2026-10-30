@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { PotionsWatchButton } from "./PotionsWatchButton";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 type MenuItem = { key: string; icon: any; label: string; onClick: () => void; badge?: number; lockKey?: string };
@@ -193,6 +194,7 @@ export const GameHub = ({
   const [showModeSelector, setShowModeSelector] = useState(false);
   const [showHallOfFame, setShowHallOfFame] = useState(false);
   const [showPotions, setShowPotions] = useState(false);
+  const [watchingPotions, setWatchingPotions] = useState(false);
   const { isLocked } = useFeatureLocks();
 
   // Determine user's role string for feature lock checks
@@ -504,13 +506,14 @@ export const GameHub = ({
       </div>
 
       {/* Bottom Row: Food Pass, Daily Rewards | last 2 opened, ⋯ menu */}
-      <Dialog open={showPotions} onOpenChange={setShowPotions}>
+      <Dialog modal={false} open={showPotions} onOpenChange={(next) => { if (!watchingPotions) setShowPotions(next); }}>
         <DialogContent className="max-w-sm text-center">
           <DialogHeader>
             <DialogTitle className="text-center">Potions</DialogTitle>
           </DialogHeader>
           <FlaskConical className="mx-auto h-12 w-12 text-primary" aria-hidden="true" />
           <p className="text-xl font-semibold">Coming soon…</p>
+          <PotionsWatchButton onWatchingChange={setWatchingPotions}>Coming soon… · Watch teaser</PotionsWatchButton>
         </DialogContent>
       </Dialog>
       <div className="flex flex-col items-center gap-2 p-4">
