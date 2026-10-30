@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { PotionsWatchButton } from "./PotionsWatchButton";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 type MenuItem = { key: string; icon: any; label: string; onClick: () => void; badge?: number; lockKey?: string };
@@ -511,6 +512,7 @@ export const GameHub = ({
           </DialogHeader>
           <FlaskConical className="mx-auto h-12 w-12 text-primary" aria-hidden="true" />
           <p className="text-xl font-semibold">Coming soon…</p>
+          <PotionsWatchButton>Coming soon… · Watch teaser</PotionsWatchButton>
         </DialogContent>
       </Dialog>
       <div className="flex flex-col items-center gap-2 p-4">
