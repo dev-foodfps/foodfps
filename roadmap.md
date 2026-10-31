@@ -1,4 +1,6 @@
 # Requested work
+- [ ] Finish beta-and-higher Potions gameplay from a separate copy of Solo; invisibility, strength, regeneration.
+- [ ] Add server-validated material gathering during gamemodes, material purchases, crafting and potion consumption; test access and economy.
 - [x] Add first-visit Potions announcement and dismissal tests; verify desktop/narrow layout and deliver screenshot.
 - [x] Connect the completed effects-only Potions teaser; fullscreen playback, close and versioned dismissal verified. WebM added with MP4 fallback.
 - [x] Add Potions button opposite Shooter1 and connect its Coming soon… watch button; signed-in lobby verification awaits a preview session.
