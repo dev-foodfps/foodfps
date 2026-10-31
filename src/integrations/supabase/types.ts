@@ -2198,6 +2198,30 @@ export type Database = {
         }
         Relationships: []
       }
+      potion_inventory: {
+        Row: {
+          materials: Json
+          next_collect_at: string
+          next_material: string
+          potions: Json
+          user_id: string
+        }
+        Insert: {
+          materials?: Json
+          next_collect_at?: string
+          next_material?: string
+          potions?: Json
+          user_id: string
+        }
+        Update: {
+          materials?: Json
+          next_collect_at?: string
+          next_material?: string
+          potions?: Json
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -3119,6 +3143,7 @@ export type Database = {
       }
       buy_daily_reward_boost: { Args: { _kind: string }; Returns: boolean }
       buy_shooter1_gun: { Args: { _gun_id: string }; Returns: Json }
+      can_try_potions: { Args: never; Returns: boolean }
       can_view_shared_clip: { Args: { _path: string }; Returns: boolean }
       check_rate_limit_and_ban: {
         Args: { _action_type: string; _user_id: string }
@@ -3214,6 +3239,10 @@ export type Database = {
       is_user_banned: { Args: { _user_id: string }; Returns: boolean }
       join_class: { Args: { _code: string }; Returns: Json }
       open_mystery_drop: { Args: { _tier: string }; Returns: Json }
+      potion_action: {
+        Args: { _action: string; _item?: string }
+        Returns: Json
+      }
       purchase_economy_item: {
         Args: { _id: string; _kind: string }
         Returns: Json
