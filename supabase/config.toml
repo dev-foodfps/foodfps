@@ -24,3 +24,6 @@ verify_jwt = false
 
 [functions.slack-notify]
 verify_jwt = false
+
+[functions.staff-slack]
+verify_jwt = false
