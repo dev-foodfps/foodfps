@@ -194,7 +194,6 @@ export const GameHub = ({
   const [showModeSelector, setShowModeSelector] = useState(false);
   const [showHallOfFame, setShowHallOfFame] = useState(false);
   const [showPotions, setShowPotions] = useState(false);
-  const [watchingPotions, setWatchingPotions] = useState(false);
   const { isLocked } = useFeatureLocks();
 
   // Determine user's role string for feature lock checks
