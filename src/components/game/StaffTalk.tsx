@@ -5,6 +5,62 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useDisplayRanks } from "@/hooks/useDisplayRanks";
 import { RankBadge } from "@/components/RankBadge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { FunctionsHttpError } from "@supabase/supabase-js";
+
+type SlackMessage = { ts: string; author: string; text: string };
+
+const callSlack = async (body: Record<string, unknown>) => {
+  const { data, error } = await supabase.functions.invoke("staff-slack", { body });
+  if (error) {
+    const details = error instanceof FunctionsHttpError ? await error.context.text() : error.message;
+    throw new Error(details);
+  }
+  return data;
+};
+
+/** Slack #general only — messages are sent with "sent by <username>" appended by the server. */
+const SlackGeneral = () => {
+  const [messages, setMessages] = useState<SlackMessage[]>([]);
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const load = async () => {
+    try { const d = await callSlack({ action: "list" }); setMessages(d.messages || []); setError(""); }
+    catch (e) { setError(e instanceof Error ? e.message : "Could not load Slack"); }
+  };
+  useEffect(() => { void load(); const t = window.setInterval(() => void load(), 10000); return () => window.clearInterval(t); }, []);
+  useEffect(() => { bottomRef.current?.scrollIntoView({ block: "end" }); }, [messages.length]);
+  const send = async () => {
+    const msg = text.trim();
+    if (!msg || sending) return;
+    setSending(true);
+    try { await callSlack({ action: "send", message: msg }); setText(""); await load(); }
+    catch { toast.error("Could not send to Slack"); }
+    finally { setSending(false); }
+  };
+  return (
+    <div className="flex flex-col h-[55vh] gap-2">
+      <div className="flex-1 overflow-y-auto space-y-2 rounded border border-border p-2">
+        {error && <p className="text-sm text-destructive">Could not load Slack messages.</p>}
+        {!error && messages.length === 0 && <p className="text-sm text-muted-foreground">No messages in #general yet.</p>}
+        {messages.map(m => (
+          <div key={m.ts} className="text-sm">
+            <span className="font-medium text-primary">{m.author}</span>
+            <span className="ml-2 text-[10px] text-muted-foreground">{new Date(Number(m.ts) * 1000).toLocaleString()}</span>
+            <div className="text-foreground break-words whitespace-pre-wrap">{m.text}</div>
+          </div>
+        ))}
+        <div ref={bottomRef} />
+      </div>
+      <div className="flex gap-2">
+        <Input value={text} maxLength={1000} placeholder="Message #general in Slack..." onChange={e => setText(e.target.value)} onKeyDown={e => e.key === "Enter" && send()} />
+        <Button onClick={send} disabled={sending || !text.trim()}>Send</Button>
+      </div>
+    </div>
+  );
+};
 
 type StaffMessage = { id: string; user_id: string; username: string; message: string; created_at: string };
 
@@ -52,7 +108,11 @@ export const StaffTalk = () => {
   };
 
   return (
-    <div className="flex flex-col h-[60vh] gap-2 p-2">
+    <Tabs defaultValue="staff" className="p-2">
+      <TabsList className="grid w-full grid-cols-2"><TabsTrigger value="staff">Staff Chat</TabsTrigger><TabsTrigger value="slack">Slack #general</TabsTrigger></TabsList>
+      <TabsContent value="slack"><SlackGeneral /></TabsContent>
+      <TabsContent value="staff">
+    <div className="flex flex-col h-[55vh] gap-2">
       <div className="flex-1 overflow-y-auto space-y-2 rounded border border-border p-2">
         {messages.length === 0 && <p className="text-sm text-muted-foreground">No staff messages yet.</p>}
         {messages.map(m => (
@@ -69,5 +129,7 @@ export const StaffTalk = () => {
         <Button onClick={send} disabled={sending || !text.trim()}>Send</Button>
       </div>
     </div>
+      </TabsContent>
+    </Tabs>
   );
 };
