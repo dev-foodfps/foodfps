@@ -23,6 +23,8 @@ import { ProtectTheVIPMode } from "@/components/game/ProtectTheVIPMode";
 import { LastManStandingMode } from "@/components/game/LastManStandingMode";
 import { DodgeballMode } from "@/components/game/DodgeballMode";
 import { BasketballMode } from "@/components/game/BasketballMode";
+import { PotionsCanvas } from "@/components/game/PotionsCanvas";
+import { MaterialCollectButton } from "@/components/game/MaterialCollectButton";
 import { PayloadMode } from "@/components/game/PayloadMode";
 import { SniperEliteMode } from "@/components/game/SniperEliteMode";
 import { TagMode } from "@/components/game/TagMode";
@@ -96,7 +98,7 @@ import { hasAcceptedCurrentTerms } from "@/lib/termsPolicy";
 import { adminPanelAccess, ownerPanelAccess } from "@/lib/adminPanelAccess";
 import { FakeAdminPanel } from "@/components/game/FakeAdminPanel";
 
-export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "basketball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | "og" | "freezetag" | "battleroyale" | "tournament" | "openworld" | "shooter1" | null;
+export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "basketball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | "og" | "freezetag" | "battleroyale" | "tournament" | "openworld" | "shooter1" | "potions" | null;
 
 const Index = () => {
   const { user, loading } = useAuth();
@@ -366,7 +368,7 @@ const Index = () => {
     };
   }, [user, username, gameMode, autoPartyCode, isInParty, partyCode, clientIP, isIdle]);
 
-  const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "basketball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay", "og", "openworld", "tournament", "battleroyale", "freezetag", "shooter1"]);
+  const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "basketball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay", "og", "openworld", "tournament", "battleroyale", "freezetag", "shooter1", "potions"]);
 
   const syncUrlForMode = (mode: GameMode) => {
     if (!mode) {
@@ -704,7 +706,7 @@ const Index = () => {
   const all3DModes: GameMode[] = [...soloBasedModes, "boss", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "ranked", "youvsme", "school", "3d-solo", "quickplay", "og"];
   // Modes that only have a 2D implementation — always rendered via render2DMode(),
   // regardless of the 3D toggle (otherwise selecting them renders nothing).
-  const twoDOnlyModes: GameMode[] = ["basketball", "freezetag", "battleroyale", "tournament"];
+  const twoDOnlyModes: GameMode[] = ["potions", "basketball", "freezetag", "battleroyale", "tournament"];
   // Modes that use 2D GameCanvas (solo-based modes when 3D is off)
   const twoDCanvasModes: GameMode[] = [...soloBasedModes];
   const render2DMode = () => {
@@ -742,6 +744,10 @@ const Index = () => {
         return withPierce(<LastManStandingMode username={username} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />);
       case "dodgeball":
         return withPierce(<DodgeballMode username={username} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />);
+      case "potions":
+        return (isBetaTester || isModerator || isTeacher || isAdmin || isOwner)
+          ? <PotionsCanvas mode="solo" username={username} roomCode={roomCode} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />
+          : null;
       case "basketball":
         return <BasketballMode username={username} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />;
       case "payload":
@@ -772,6 +778,7 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <ImpersonationBanner />
+      {user && gameMode && (isBetaTester || isModerator || isTeacher || isAdmin || isOwner) && <MaterialCollectButton />}
       {user && <DebugPanel role={isOwner ? "owner" : isAdmin ? "admin" : isTeacher ? "teacher" : isModerator ? "moderator" : isBetaTester ? "beta_tester" : "user"} />}
 
       {/* Hub UI replaces sidebar + mode selector when not in game */}
