@@ -2,9 +2,9 @@ import { useEffect, useRef, useCallback } from "react";
 import { record } from "rrweb";
 import { supabase } from "@/integrations/supabase/client";
 import { isIdle } from "@/utils/idleGate";
+import { takeRecordingBatch } from "@/lib/recordingBatch";
 
 const FLUSH_INTERVAL_MS = 30_000; // flush every 30s
-const MAX_EVENTS_PER_FLUSH = 500;
 const LIVE_BROADCAST_INTERVAL_MS = 1_000;
 
 /**
@@ -14,9 +14,9 @@ const LIVE_BROADCAST_INTERVAL_MS = 1_000;
  * the first event in the buffer in order to render the real DOM. Without it
  * the player just shows a white background with the cursor moving. To make
  * sure both flushed recordings AND live viewers always have a snapshot, we:
- *   1. Trigger `record.takeFullSnapshot` periodically.
- *   2. Cache the most recent full snapshot + meta event and prepend them to
- *      every live broadcast batch and every flushed recording row.
+ *   1. Trigger a fresh full snapshot after each flush for the next batch.
+ *   2. Keep uploaded events in chronological order, while caching the most
+ *      recent checkpoint for late-joining live viewers.
  */
 export const useSessionRecording = (userId: string | null, username: string | null) => {
   const eventsRef = useRef<any[]>([]);
@@ -26,17 +26,19 @@ export const useSessionRecording = (userId: string | null, username: string | nu
   const flushTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startTimeRef = useRef<number>(0);
   const liveCursorRef = useRef<number>(0); // index into eventsRef for live broadcast
+  const flushingRef = useRef(false);
 
   const flushEvents = useCallback(async () => {
-    if (!userId || !username || eventsRef.current.length === 0) return;
+    if (!userId || !username || eventsRef.current.length === 0 || flushingRef.current) return;
     if (isIdle()) return; // pause uploads when user inactive
+    flushingRef.current = true;
 
     // Upload events in their original chronological order. Prepending a newer
     // snapshot to older canvas commands drops or corrupts the beginning of play.
     // Never split a checkpoint from its following canvas commands at 500 events.
-    const batch = eventsRef.current.splice(0);
+    const batch = takeRecordingBatch(eventsRef.current);
     liveCursorRef.current = 0;
-    record.takeFullSnapshot(true);
+    if (stopFnRef.current) record.takeFullSnapshot(true);
 
     const durationSeconds = Math.round((Date.now() - startTimeRef.current) / 1000);
     const jsonSize = JSON.stringify(batch).length;
@@ -63,6 +65,8 @@ export const useSessionRecording = (userId: string | null, username: string | nu
       eventsRef.current.unshift(...batch);
       liveCursorRef.current = 0;
       console.error("Failed to flush session recording:", err);
+    } finally {
+      flushingRef.current = false;
     }
   }, [userId, username]);
 
@@ -126,6 +130,7 @@ export const useSessionRecording = (userId: string | null, username: string | nu
 
     return () => {
       if (stopFnRef.current) stopFnRef.current();
+      stopFnRef.current = null;
       if (flushTimerRef.current) clearInterval(flushTimerRef.current);
       window.removeEventListener("beforeunload", handleUnload);
       // Final flush

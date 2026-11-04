@@ -1,6 +1,6 @@
 # Requested work
-- [ ] Fix session replay canvas gameplay and verify visible captured frames.
-- [ ] Add bounded AI recording summaries and cheating reviews; retain results before deleting raw recordings and show reviews in Owner Panel.
+- [x] Enable canvas gameplay replay; chronological flush regression and browser pixel checks pass. Real saved-match verification blocked by unavailable database.
+- [ ] Add bounded AI recording summaries and cheating reviews; retain results before deleting raw recordings and show reviews in Owner Panel. Blocked: database tenant unavailable; review schema could not be applied.
 - [ ] Finish beta-and-higher Potions gameplay from a separate copy of Solo; invisibility, strength, regeneration.
 - [ ] Add server-validated material gathering during gamemodes, material purchases, crafting and potion consumption; test access and economy.
 - [x] Add first-visit Potions announcement and dismissal tests; verify desktop/narrow layout and deliver screenshot.
