@@ -5,7 +5,6 @@ import { isIdle } from "@/utils/idleGate";
 
 const FLUSH_INTERVAL_MS = 30_000; // flush every 30s
 const MAX_EVENTS_PER_FLUSH = 500;
-const FULL_SNAPSHOT_INTERVAL_MS = 5_000; // force a fresh full snapshot every 5s
 const LIVE_BROADCAST_INTERVAL_MS = 1_000;
 
 /**
@@ -25,7 +24,6 @@ export const useSessionRecording = (userId: string | null, username: string | nu
   const lastMetaRef = useRef<any | null>(null);
   const stopFnRef = useRef<(() => void) | null>(null);
   const flushTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const snapshotTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startTimeRef = useRef<number>(0);
   const liveCursorRef = useRef<number>(0); // index into eventsRef for live broadcast
 
@@ -33,11 +31,12 @@ export const useSessionRecording = (userId: string | null, username: string | nu
     if (!userId || !username || eventsRef.current.length === 0) return;
     if (isIdle()) return; // pause uploads when user inactive
 
-    // Always include the most recent snapshot so the recording is replayable on its own.
-    const batch: any[] = [];
-    if (lastMetaRef.current) batch.push(lastMetaRef.current);
-    if (lastSnapshotRef.current) batch.push(lastSnapshotRef.current);
-    batch.push(...eventsRef.current.splice(0, MAX_EVENTS_PER_FLUSH));
+    // Upload events in their original chronological order. Prepending a newer
+    // snapshot to older canvas commands drops or corrupts the beginning of play.
+    // Never split a checkpoint from its following canvas commands at 500 events.
+    const batch = eventsRef.current.splice(0);
+    liveCursorRef.current = 0;
+    record.takeFullSnapshot(true);
 
     const durationSeconds = Math.round((Date.now() - startTimeRef.current) / 1000);
     const jsonSize = JSON.stringify(batch).length;
@@ -55,8 +54,14 @@ export const useSessionRecording = (userId: string | null, username: string | nu
           },
         },
       });
-      if (error) console.error("Failed to flush session recording:", error);
+      if (error) {
+        eventsRef.current.unshift(...batch);
+        liveCursorRef.current = 0;
+        console.error("Failed to flush session recording:", error);
+      }
     } catch (err) {
+      eventsRef.current.unshift(...batch);
+      liveCursorRef.current = 0;
       console.error("Failed to flush session recording:", err);
     }
   }, [userId, username]);
@@ -110,16 +115,6 @@ export const useSessionRecording = (userId: string | null, username: string | nu
 
     stopFnRef.current = typeof stopFn === "function" ? stopFn : null;
 
-    // Periodically force a fresh full snapshot so both replays and live
-    // viewers always have a recent base to render from.
-    snapshotTimerRef.current = setInterval(() => {
-      try {
-        (record as any).takeFullSnapshot?.(true);
-      } catch {
-        // ignore
-      }
-    }, FULL_SNAPSHOT_INTERVAL_MS);
-
     // Periodic flush to DB
     flushTimerRef.current = setInterval(flushEvents, FLUSH_INTERVAL_MS);
 
@@ -132,7 +127,6 @@ export const useSessionRecording = (userId: string | null, username: string | nu
     return () => {
       if (stopFnRef.current) stopFnRef.current();
       if (flushTimerRef.current) clearInterval(flushTimerRef.current);
-      if (snapshotTimerRef.current) clearInterval(snapshotTimerRef.current);
       window.removeEventListener("beforeunload", handleUnload);
       // Final flush
       flushEvents();
