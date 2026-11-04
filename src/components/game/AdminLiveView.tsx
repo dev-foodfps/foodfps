@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Eye, MousePointer, X, Search, Play, Trash2, Users, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
+import { recordingReplayOptions } from "@/lib/recordingReplay";
 
 interface RecordingRow {
   id: string;
@@ -81,11 +82,6 @@ export const AdminLiveView = () => {
     fetchAltDetections();
   }, [fetchRecordings, fetchAltDetections]);
 
-  // Auto-delete recordings older than 1 month
-  useEffect(() => {
-    supabase.functions.invoke("secondary-store", { body: { action: "cleanup_recordings" } });
-  }, []);
-
   // Replay recording with rrweb-player
   useEffect(() => {
     if (!playingRecording || !replayContainerRef.current) return;
@@ -100,9 +96,12 @@ export const AdminLiveView = () => {
         await import("rrweb-player/dist/style.css");
         
         const RRWebPlayer = rrwebPlayerModule.default;
+        const target = replayContainerRef.current;
+        if (!target) return;
         new (RRWebPlayer as any)({
-          target: replayContainerRef.current!,
+          target,
           props: {
+            ...recordingReplayOptions,
             events,
             width: 800,
             height: 450,
@@ -183,6 +182,7 @@ export const AdminLiveView = () => {
       livePlayerRef.current = new (RRWebPlayer as any)({
         target: liveReplayContainerRef.current,
         props: {
+          ...recordingReplayOptions,
           events: [...events],
           width: 800,
           height: 450,
