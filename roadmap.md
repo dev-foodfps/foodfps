@@ -1,4 +1,6 @@
 # Requested work
+- [x] Fix invisible 3D geometry with preserved WebGL buffers; reproduced blank geometry before and visible geometry after. Actual Solo replay shows player, enemies, gun and bullets; recording tests pass.
+- [ ] Verify a persisted recording through the real Owner Panel; blocked: Cloud database unavailable, so a signed-in test session cannot be minted.
 - [x] Enable canvas gameplay replay; chronological flush regression and browser pixel checks pass. Real saved-match verification blocked by unavailable database.
 - [ ] Add bounded AI recording summaries and cheating reviews; retain results before deleting raw recordings and show reviews in Owner Panel. Blocked: database tenant unavailable; review schema could not be applied.
 - [ ] Finish beta-and-higher Potions gameplay from a separate copy of Solo; invisibility, strength, regeneration.
