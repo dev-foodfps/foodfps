@@ -1,4 +1,5 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { recordingWebGLContextOptions } from "@/lib/recordingReplay";
 import { liveEffects } from "@/lib/liveEvents";
 import { Sky, Html } from "@react-three/drei";
 import { Suspense, useState, useRef, useEffect, useCallback, useMemo } from "react";
@@ -1420,7 +1421,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
 
       <Button variant="outline" className="absolute top-4 left-4 z-40" data-shop-button onClick={() => { controlsRef.current?.unlock(); onBackToMenu?.(); }}>Back to Menu</Button>
 
-      <Canvas camera={{ fov: 75, position: [0, 1.6, 0] }} shadows={!touchMode} dpr={touchMode ? [0.5, 1] : [1, 2]}>
+      <Canvas gl={recordingWebGLContextOptions} camera={{ fov: 75, position: [0, 1.6, 0] }} shadows={!touchMode} dpr={touchMode ? [0.5, 1] : [1, 2]}>
         <Suspense fallback={null}>
           <Sky sunPosition={[100, 20, 100]} turbidity={touchMode ? 4 : 8} rayleigh={0.5} />
           

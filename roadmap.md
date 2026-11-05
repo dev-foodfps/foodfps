@@ -1,4 +1,5 @@
 # Requested work
+- [ ] Fix remaining invisible 3D recording frames and test gameplay capture/replay; authenticated saved-recording check blocked by unavailable Cloud database.
 - [x] Enable canvas gameplay replay; chronological flush regression and browser pixel checks pass. Real saved-match verification blocked by unavailable database.
 - [ ] Add bounded AI recording summaries and cheating reviews; retain results before deleting raw recordings and show reviews in Owner Panel. Blocked: database tenant unavailable; review schema could not be applied.
 - [ ] Finish beta-and-higher Potions gameplay from a separate copy of Solo; invisibility, strength, regeneration.
