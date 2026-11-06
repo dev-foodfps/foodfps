@@ -45,6 +45,20 @@ export function LiveEventsPanel({ userId }: { userId: string }) {
     load();
   };
 
+  const launch = async (id: string) => {
+    // Quick launch: turn on right now for 7 days.
+    setSaving(id);
+    const now = new Date();
+    const end = new Date(now.getTime() + 7 * 24 * 3600_000);
+    const { data, error } = await supabase.from("live_events")
+      .upsert({ id, enabled: true, starts_at: now.toISOString(), ends_at: end.toISOString(), updated_by: userId, updated_at: now.toISOString() })
+      .select("id").maybeSingle();
+    setSaving(null);
+    if (error || !data) { toast.error("Launch failed — admin or owner rank required"); return; }
+    toast.success("Event launched for 7 days");
+    load();
+  };
+
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">Turn events on or off and set when they run. Leave a time empty for no limit. Times use your local clock. Changes reach players within seconds; effects inside a match apply from the next match.</p>
@@ -60,7 +74,10 @@ export function LiveEventsPanel({ userId }: { userId: string }) {
                 </div>
                 <p className="text-xs text-muted-foreground">{e.description}</p>
               </div>
-              <Button size="sm" className="min-w-20 font-bold" variant={row?.enabled ? "default" : "outline"} aria-pressed={!!row?.enabled} disabled={saving === e.id} onClick={() => save(e.id, !row?.enabled)}>{row?.enabled ? "ON" : "OFF"}</Button>
+              <div className="flex gap-2">
+                <Button size="sm" variant="secondary" disabled={saving === e.id} onClick={() => launch(e.id)}>🚀 Launch</Button>
+                <Button size="sm" className="min-w-20 font-bold" variant={row?.enabled ? "default" : "outline"} aria-pressed={!!row?.enabled} disabled={saving === e.id} onClick={() => save(e.id, !row?.enabled)}>{row?.enabled ? "ON" : "OFF"}</Button>
+              </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end">
               <div><Label className="text-xs">Start</Label><Input type="datetime-local" value={d.start} onChange={ev => setDrafts(p => ({ ...p, [e.id]: { ...d, start: ev.target.value } }))} /></div>

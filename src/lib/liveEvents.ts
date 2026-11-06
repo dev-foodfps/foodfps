@@ -28,6 +28,8 @@ export const LIVE_EVENTS: LiveEventDef[] = [
   { id: "extra_pickups", name: "Ammo Rain", emoji: "📦", description: "Solo mode: matches start with 6 ammo pickups instead of 2." },
   { id: "godmode_party", name: "Godmode Party", emoji: "🛡️", description: "Everyone gets godmode." },
   { id: "all_weapons_weekend", name: "All Weapons Weekend", emoji: "🔫", description: "Every FoodFPS weapon unlocked for everyone." },
+  { id: "thanksgiving", name: "Thanksgiving Feast", emoji: "🦃", banner: "Happy Thanksgiving!",
+    description: "Enemies become turkeys and colorful autumn leaves fall across every FoodFPS match." },
 ];
 
 let rows: Record<string, LiveEventRow> = {};
@@ -65,6 +67,7 @@ export function liveEffects(now: number = Date.now()) {
     healthRegen: on("health_regen"),
     slowEnemies: on("slow_enemies"),
     extraPickups: on("extra_pickups"),
+    thanksgiving: on("thanksgiving"),
     shooterCoinMult: anniversary || on("coin_frenzy") ? 5 : 1,
     banners: LIVE_EVENTS.filter(e => e.banner && on(e.id)).map(e => ({ id: e.id, text: e.banner!, emoji: e.emoji })),
   };

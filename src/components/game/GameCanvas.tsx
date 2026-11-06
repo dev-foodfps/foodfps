@@ -1139,6 +1139,17 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     let enemies: any[] = gameStateRef.current.enemies?.length > 0 ? gameStateRef.current.enemies : [];
     let pickups: any[] = gameStateRef.current.pickups?.length > 0 ? gameStateRef.current.pickups : [];
     let particles: any[] = [];
+    // Thanksgiving event: colorful autumn leaves drifting down the screen.
+    const LEAF_COLORS = ["#E8862E", "#D94F2B", "#F2C14E", "#A63D1E", "#8FB339"];
+    let leaves: any[] = [];
+    const spawnLeaf = (anywhere: boolean) => {
+      leaves.push({
+        x: rand(0, W), y: anywhere ? rand(0, H) : -12,
+        vy: rand(30, 70), sway: rand(20, 60), phase: rand(0, Math.PI * 2),
+        size: rand(3, 6), rot: rand(0, Math.PI * 2), spin: rand(-2, 2),
+        color: LEAF_COLORS[Math.floor(rand(0, LEAF_COLORS.length))],
+      });
+    };
     let time = 0;
     let lastSpawn = 0;
     let enemySpawnInterval = soloVariant?.spawnInterval ?? (mode === "zombie" ? 1.0 : mode === "survival" ? 2.5 : mode === "infection" ? 3.0 : 2.0);
@@ -1883,6 +1894,18 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         if (p.life <= 0) particles.splice(i, 1);
       }
 
+      // Thanksgiving leaves: keep ~40 falling, swaying side to side.
+      if (LIVE_FX_REF.current.thanksgiving) {
+        while (leaves.length < 40) spawnLeaf(time < 1);
+        for (let i = leaves.length - 1; i >= 0; i--) {
+          const l = leaves[i];
+          l.y += l.vy * dt;
+          l.x += Math.sin(time * 2 + l.phase) * l.sway * dt;
+          l.rot += l.spin * dt;
+          if (l.y > H + 12) leaves.splice(i, 1);
+        }
+      } else if (leaves.length) leaves = [];
+
       // Spawn enemies (only host spawns in coop multiplayer)
       const isMultiplayerCoop = (mode === "host" || mode === "join") && coopModeRef.current;
       const shouldSpawn = !isMultiplayerCoop || (isMultiplayerCoop && isHostRef.current);
@@ -2243,13 +2266,22 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       }
 
       // Draw enemies
+      const thanksgivingOn = LIVE_FX_REF.current.thanksgiving;
       for (const e of enemies) {
         ctx.save();
         ctx.translate(e.x, e.y);
-        ctx.fillStyle = e.color;
-        ctx.beginPath();
-        ctx.arc(0, 0, e.r, 0, Math.PI * 2);
-        ctx.fill();
+        if (thanksgivingOn) {
+          // Thanksgiving: enemies are turkeys.
+          ctx.font = `${Math.round(e.r * 2.2)}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("🦃", 0, 0);
+        } else {
+          ctx.fillStyle = e.color;
+          ctx.beginPath();
+          ctx.arc(0, 0, e.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
         const hpW = 28;
         ctx.fillStyle = "#333";
         ctx.fillRect(-hpW / 2, -e.r - 12, hpW, 6);
@@ -2471,6 +2503,19 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       // Draw party members (co-op via party code)
       if (partyActive) {
         drawPartyPlayers(ctx, player.r, WEAPONS as any);
+      }
+
+      // Thanksgiving leaves on top of the world, below the HUD.
+      for (const l of leaves) {
+        ctx.save();
+        ctx.translate(l.x, l.y);
+        ctx.rotate(l.rot);
+        ctx.globalAlpha = 0.85;
+        ctx.fillStyle = l.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, l.size, l.size * 0.55, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
 
       // Draw particles
