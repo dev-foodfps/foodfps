@@ -1894,6 +1894,18 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         if (p.life <= 0) particles.splice(i, 1);
       }
 
+      // Thanksgiving leaves: keep ~40 falling, swaying side to side.
+      if (LIVE_FX_REF.current.thanksgiving) {
+        while (leaves.length < 40) spawnLeaf(time < 1);
+        for (let i = leaves.length - 1; i >= 0; i--) {
+          const l = leaves[i];
+          l.y += l.vy * dt;
+          l.x += Math.sin(time * 2 + l.phase) * l.sway * dt;
+          l.rot += l.spin * dt;
+          if (l.y > H + 12) leaves.splice(i, 1);
+        }
+      } else if (leaves.length) leaves = [];
+
       // Spawn enemies (only host spawns in coop multiplayer)
       const isMultiplayerCoop = (mode === "host" || mode === "join") && coopModeRef.current;
       const shouldSpawn = !isMultiplayerCoop || (isMultiplayerCoop && isHostRef.current);
