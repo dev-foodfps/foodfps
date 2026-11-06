@@ -2505,6 +2505,19 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         drawPartyPlayers(ctx, player.r, WEAPONS as any);
       }
 
+      // Thanksgiving leaves on top of the world, below the HUD.
+      for (const l of leaves) {
+        ctx.save();
+        ctx.translate(l.x, l.y);
+        ctx.rotate(l.rot);
+        ctx.globalAlpha = 0.85;
+        ctx.fillStyle = l.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, l.size, l.size * 0.55, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
       // Draw particles
       for (const p of particles) {
         ctx.save();
