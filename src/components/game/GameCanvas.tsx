@@ -1139,6 +1139,17 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     let enemies: any[] = gameStateRef.current.enemies?.length > 0 ? gameStateRef.current.enemies : [];
     let pickups: any[] = gameStateRef.current.pickups?.length > 0 ? gameStateRef.current.pickups : [];
     let particles: any[] = [];
+    // Thanksgiving event: colorful autumn leaves drifting down the screen.
+    const LEAF_COLORS = ["#E8862E", "#D94F2B", "#F2C14E", "#A63D1E", "#8FB339"];
+    let leaves: any[] = [];
+    const spawnLeaf = (anywhere: boolean) => {
+      leaves.push({
+        x: rand(0, W), y: anywhere ? rand(0, H) : -12,
+        vy: rand(30, 70), sway: rand(20, 60), phase: rand(0, Math.PI * 2),
+        size: rand(3, 6), rot: rand(0, Math.PI * 2), spin: rand(-2, 2),
+        color: LEAF_COLORS[Math.floor(rand(0, LEAF_COLORS.length))],
+      });
+    };
     let time = 0;
     let lastSpawn = 0;
     let enemySpawnInterval = soloVariant?.spawnInterval ?? (mode === "zombie" ? 1.0 : mode === "survival" ? 2.5 : mode === "infection" ? 3.0 : 2.0);
