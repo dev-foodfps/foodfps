@@ -2243,13 +2243,22 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       }
 
       // Draw enemies
+      const thanksgivingOn = LIVE_FX_REF.current.thanksgiving;
       for (const e of enemies) {
         ctx.save();
         ctx.translate(e.x, e.y);
-        ctx.fillStyle = e.color;
-        ctx.beginPath();
-        ctx.arc(0, 0, e.r, 0, Math.PI * 2);
-        ctx.fill();
+        if (thanksgivingOn) {
+          // Thanksgiving: enemies are turkeys.
+          ctx.font = `${Math.round(e.r * 2.2)}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("🦃", 0, 0);
+        } else {
+          ctx.fillStyle = e.color;
+          ctx.beginPath();
+          ctx.arc(0, 0, e.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
         const hpW = 28;
         ctx.fillStyle = "#333";
         ctx.fillRect(-hpW / 2, -e.r - 12, hpW, 6);
