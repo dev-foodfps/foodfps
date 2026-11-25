@@ -155,6 +155,20 @@
       "when": 1793412748460,
       "tag": "0021_potions_materials_crafting",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795642647258,
+      "tag": "0022_security_hardening_scores_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795642668497,
+      "tag": "0023_shooter1_ban_check_online_players",
+      "breakpoints": true
     }
   ]
 }

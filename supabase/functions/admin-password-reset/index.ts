@@ -98,15 +98,25 @@ serve(async (req) => {
         });
       }
 
+      if (typeof answer !== "string" || !answer.trim()) {
+        return new Response(JSON.stringify({ error: "Recovery answer required" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
       const { data: recovery } = await adminClient
         .from("recovery_questions")
-        .select("id")
+        .select("answer")
         .eq("user_id", targetUserId)
         .maybeSingle();
 
       if (!recovery) {
         return new Response(JSON.stringify({ error: "No recovery question found" }), {
           status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if ((recovery.answer || "").trim().toLowerCase() !== answer.trim().toLowerCase()) {
+        return new Response(JSON.stringify({ error: "Incorrect answer" }), {
+          status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
 

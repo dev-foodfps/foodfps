@@ -16,7 +16,7 @@ export const ClipPlayer = ({ clip }: { clip: Clip }) => {
 
   useEffect(() => {
     if (!clip.file_url) return;
-    supabase.storage.from("clips").createSignedUrl(clip.file_url, 3600).then(({ data, error }) => {
+    supabase.storage.from("clips").createSignedUrl(clip.file_url, 120).then(({ data, error }) => {
       if (error || !data) setErr(error?.message || "Could not load clip");
       else setUrl(data.signedUrl);
     });

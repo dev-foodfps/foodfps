@@ -404,8 +404,9 @@ PERSONALITY:
     ];
 
     if (conversationHistory && Array.isArray(conversationHistory)) {
-      for (const msg of conversationHistory) {
-        aiMessages.push({ role: msg.role, content: msg.content });
+      for (const msg of conversationHistory.slice(-30)) {
+        if (!msg || (msg.role !== "user" && msg.role !== "assistant") || typeof msg.content !== "string") continue;
+        aiMessages.push({ role: msg.role, content: msg.content.slice(0, 4000) });
       }
     }
 

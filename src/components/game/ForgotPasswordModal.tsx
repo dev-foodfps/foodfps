@@ -86,7 +86,7 @@ export const ForgotPasswordModal = ({ open, onOpenChange }: ForgotPasswordModalP
     setLoading(true);
     try {
       const { data, error } = await supabase.functions.invoke("admin-password-reset", {
-        body: { newPassword, recoveryOverride: true, targetUserId: userId },
+        body: { newPassword, recoveryOverride: true, targetUserId: userId, answer: answer.trim() },
       });
 
       if (error || !data?.success) {

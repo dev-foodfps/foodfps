@@ -3,9 +3,6 @@ project_id = "dkehpwpvjblaaggfzhhx"
 [functions.admin-ai]
 verify_jwt = false
 
-[functions.sync-account]
-verify_jwt = false
-
 [functions.receive-account-sync]
 verify_jwt = false
 

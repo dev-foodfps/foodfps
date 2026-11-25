@@ -2230,6 +2230,7 @@ export type Database = {
           created_at: string
           forgot_password_disabled: boolean
           id: string
+          last_score_update_at: string | null
           ranked_rank: string | null
           ranked_tier: number | null
           status: Database["public"]["Enums"]["user_status"] | null
@@ -2250,6 +2251,7 @@ export type Database = {
           created_at?: string
           forgot_password_disabled?: boolean
           id?: string
+          last_score_update_at?: string | null
           ranked_rank?: string | null
           ranked_tier?: number | null
           status?: Database["public"]["Enums"]["user_status"] | null
@@ -2270,6 +2272,7 @@ export type Database = {
           created_at?: string
           forgot_password_disabled?: boolean
           id?: string
+          last_score_update_at?: string | null
           ranked_rank?: string | null
           ranked_tier?: number | null
           status?: Database["public"]["Enums"]["user_status"] | null
