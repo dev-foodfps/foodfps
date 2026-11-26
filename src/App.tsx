@@ -14,6 +14,7 @@ import CustomGamemodePage from "./pages/CustomGamemodePage";
 import EncoderEdu from "./pages/EncoderEdu";
 import Support from "./pages/Support";
 import BetaTesting from "./pages/BetaTesting";
+import Dashboard from "./pages/Dashboard";
 import Wiki from "./pages/Wiki";
 import { BanCheck } from "./components/BanCheck";
 import { SEOHead, StructuredData } from "./components/SEOHead";
@@ -169,6 +170,7 @@ const App = () => (
                   <Route path="/support" element={<Support />} />
                   <Route path="/betatesting" element={<BetaTesting />} />
                   <Route path="/wiki" element={<Wiki />} />
+                  <Route path="/dashboard" element={<Dashboard />} />
                   <Route path="*" element={<NotFound />} />
                 </Routes>
                 <PotionsTeaser />

@@ -190,6 +190,13 @@
       "when": 1795682571267,
       "tag": "0026_match_recording_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1795684451744,
+      "tag": "0027_players_view_own_reviews",
+      "breakpoints": true
     }
   ]
 }

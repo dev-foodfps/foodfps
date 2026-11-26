@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import {
+  LayoutDashboard,
   User,
   Store,
   MessageCircle,
@@ -230,6 +231,7 @@ export const GameHub = ({
     onShowQuests && { key: "quests", icon: ScrollText, label: "Quests", onClick: onShowQuests },
     onShowClips && { key: "clips", icon: Film, label: "Clips", onClick: onShowClips },
     onShowFriends && { key: "friends", icon: UserPlus, label: "Friends", onClick: onShowFriends },
+    { key: "dashboard", icon: LayoutDashboard, label: "My Stats", onClick: () => { window.location.href = "/dashboard"; } },
     { key: "halloffame", icon: Award, label: "Hall of Fame", onClick: () => setShowHallOfFame(true) },
     (isBetaTester || isModerator || isAdmin || isOwner) && { key: "beta", icon: FlaskConical, label: "Beta", onClick: onShowBetaPanel, lockKey: "beta_panel" },
     { key: "settings", icon: Settings, label: "Settings", onClick: onShowSettings },
