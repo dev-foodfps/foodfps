@@ -382,6 +382,23 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
   const onBackRef = useRef(onBack);
   onBackRef.current = onBack;
   const gameSavedRef = useRef(false);
+  const deathsRef = useRef(deaths);
+  deathsRef.current = deaths;
+  // Survival Night: save this session's kills/deaths once (shown on My Stats).
+  const nightStatsSavedRef = useRef(false);
+  const saveNightStats = async () => {
+    if (mode !== "survivalnight" || nightStatsSavedRef.current) return;
+    const k = killsRef.current, d = deathsRef.current;
+    if (k <= 0 && d <= 0) return;
+    nightStatsSavedRef.current = true;
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { nightStatsSavedRef.current = false; return; }
+    const { error } = await supabase.from("kill_stats").insert({ user_id: user.id, kills: k, deaths: d });
+    if (error) { nightStatsSavedRef.current = false; console.error("Survival Night stats save failed:", error); }
+  };
+  const saveNightStatsRef = useRef(saveNightStats);
+  saveNightStatsRef.current = saveNightStats;
+  useEffect(() => () => { void saveNightStatsRef.current(); }, []);
 
   // Load anti-cheat settings from DB
   useEffect(() => {
@@ -2748,6 +2765,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       gameSavedRef.current = true;
       await saveProgress(scoreRef.current);
     }
+    await saveNightStats();
     
     if (mode === "host" || mode === "join") {
       setShowScoreboard(true);
