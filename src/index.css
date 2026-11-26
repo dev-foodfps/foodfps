@@ -60,6 +60,9 @@ All colors MUST be HSL.
 .potions-invisibility { color: hsl(var(--potion-invisibility)); }
 .potions-strength { color: hsl(var(--potion-strength)); }
 .potions-regeneration { color: hsl(var(--potion-regeneration)); }
+.potions-fill-invisibility { background: hsl(var(--potion-invisibility)); }
+.potions-fill-strength { background: hsl(var(--potion-strength)); }
+.potions-fill-regeneration { background: hsl(var(--potion-regeneration)); }
 .potions-player { background: hsl(var(--potion-player)); }
 
 @layer base {

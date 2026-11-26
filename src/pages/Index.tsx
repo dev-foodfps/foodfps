@@ -362,11 +362,18 @@ const Index = () => {
     upsertActive();
     const interval = setInterval(upsertActive, 15000);
 
-    return () => {
-      clearInterval(interval);
-      removeActive().then(() => {});
-    };
+    return () => clearInterval(interval);
   }, [user, username, gameMode, autoPartyCode, isInParty, partyCode, clientIP, isIdle]);
+
+  // Remove presence only when the signed-in user changes or leaves the page.
+  // Mode/IP changes must not delete the freshly-upserted row during their cleanup.
+  useEffect(() => {
+    if (!user) return;
+    const userId = user.id;
+    return () => {
+      void supabase.from("active_players").delete().eq("user_id", userId);
+    };
+  }, [user]);
 
   const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "basketball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay", "og", "openworld", "tournament", "battleroyale", "freezetag", "shooter1", "potions"]);
 

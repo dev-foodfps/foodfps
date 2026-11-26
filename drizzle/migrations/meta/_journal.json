@@ -176,6 +176,13 @@
       "when": 1795676466237,
       "tag": "0024_hide_active_player_ips",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795679269295,
+      "tag": "0025_fix_active_player_presence_upsert",
+      "breakpoints": true
     }
   ]
 }

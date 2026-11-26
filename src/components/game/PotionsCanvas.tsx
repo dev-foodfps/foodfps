@@ -1,5 +1,6 @@
 import { PotionBar } from "./PotionBar";
-import { POTIONS, emptyPotionTimers, potionActive, potionDamage, potionHeal, type PotionId } from "@/lib/potions";
+import { POTIONS, emptyPotionTimers, potionActive, potionDamage, potionForHotkey, potionHeal, type PotionId } from "@/lib/potions";
+import { usePotions } from "@/hooks/usePotions";
 import { anyDebugFlag, getDebugFlags } from "@/lib/debugFlags";
 import { withRegistryFallback } from "@/utils/weaponRegistry";
 import { useEffect, useRef, useState, useCallback } from "react";
@@ -153,18 +154,24 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
   const potionClockRef = useRef(0);
   const potionBusyRef = useRef(false);
   const [potionRemaining, setPotionRemaining] = useState(emptyPotionTimers());
-  const drinkPotion = async (id: PotionId, consume: () => Promise<boolean>) => {
+  const { stock: potionStock, busy: potionStockBusy, run: runPotionAction } = usePotions();
+  const drinkPotionRef = useRef<(id: PotionId) => Promise<void>>(async () => {});
+  const drinkPotion = async (id: PotionId) => {
     if (potionBusyRef.current || !playerRef.current || playerRef.current.hp <= 0 || potionActive(potionTimersRef.current, id, potionClockRef.current)) return;
+    if (!potionStock) { toast.info("Your potion belt is still loading"); return; }
+    if ((potionStock.potions[id] ?? 0) < 1) { toast.error("Craft this potion in the Potions area first"); return; }
     potionBusyRef.current = true;
     try {
-      const consumed = await consume();
+      const consumed = !!await runPotionAction("consume", id);
       if (!consumed || !playerRef.current || playerRef.current.hp <= 0) return;
       const potion = POTIONS.find(p => p.id === id);
       if (!potion) return;
       potionTimersRef.current[id] = potionClockRef.current + potion.duration;
       setPotionRemaining(prev => ({ ...prev, [id]: potion.duration }));
+      toast.success(`${potion.name} active · ${potion.effect}`);
     } finally { potionBusyRef.current = false; }
   };
+  drinkPotionRef.current = drinkPotion;
   const liveFxRef = useRef(liveEffects());
   const [chatOpen, setChatOpen] = useState(false);
   const [onlinePlayersOpen, setOnlinePlayersOpen] = useState(false);
@@ -1093,6 +1100,8 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
 
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    const rootStyles = getComputedStyle(document.documentElement);
+    const potionColors = Object.fromEntries(POTIONS.map(p => [p.id, `hsl(${rootStyles.getPropertyValue(`--potion-${p.id}`).trim()})`])) as Record<PotionId, string>;
 
     canvas.width = deviceProfile.canvasWidth;
     canvas.height = deviceProfile.canvasHeight;
@@ -1370,6 +1379,14 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
       if (healPanelOpenRef.current) {
         const k = e.key.toLowerCase();
         if (k === "h" || k === "escape") closeHealPanelRef.current();
+        return;
+      }
+      const potionId = potionForHotkey(e.key);
+      if (potionId) {
+        const target = e.target;
+        if (e.repeat || (target instanceof HTMLElement && target.closest("input, textarea, [contenteditable='true']"))) return;
+        e.preventDefault();
+        void drinkPotionRef.current(potionId);
         return;
       }
       keys[e.key.toLowerCase()] = true;
@@ -2292,6 +2309,27 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
       ctx.save();
       ctx.translate(player.x, player.y);
       ctx.rotate(player.angle);
+      const activePotionAuras = POTIONS.filter(p => potionActive(potionTimersRef.current, p.id, time));
+      activePotionAuras.forEach((p, index) => {
+        ctx.save();
+        ctx.globalAlpha = 0.55 + Math.sin(time * 3 + index) * 0.1;
+        ctx.strokeStyle = potionColors[p.id];
+        ctx.fillStyle = potionColors[p.id];
+        ctx.lineWidth = 2;
+        if (p.id === "invisibility") ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(0, 0, player.r + 7 + index * 4, 0, Math.PI * 2);
+        ctx.stroke();
+        if (p.id === "regeneration") {
+          ctx.fillRect(-1.5, -player.r - 21, 3, 10);
+          ctx.fillRect(-5, -player.r - 17.5, 10, 3);
+        } else if (p.id === "strength") {
+          ctx.font = "bold 10px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("3×", 0, -player.r - 15);
+        }
+        ctx.restore();
+      });
       if (player.cloaked || specialPowerRef.current === "invisibility" || potionActive(potionTimersRef.current, "invisibility", time)) ctx.globalAlpha = 0.35;
       if (specialPowerRef.current === "rainbow") {
         ctx.save();
@@ -2696,7 +2734,7 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
 
   return (
     <div className="relative max-w-full space-y-3">
-      <PotionBar alive={!gameOver} remaining={potionRemaining} onDrink={drinkPotion} />
+      <PotionBar alive={!gameOver} stock={potionStock} busy={potionStockBusy} remaining={potionRemaining} onDrink={drinkPotion} />
       {/* ALL HAIL OWNER overlay */}
       {ownerHailOverlay && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center pointer-events-none">
@@ -2718,6 +2756,7 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
           <div><span className="text-primary font-mono">Mouse</span> aim</div>
           <div><span className="text-primary font-mono">LMB</span> shoot</div>
           {!weaponOf(currentWeapon).isMelee && <div><span className="text-primary font-mono">R</span> reload</div>}
+          <div><span className="text-primary font-mono">6-8</span> drink potions</div>
           <div><span className="text-primary font-mono">1-{unlockedWeapons.length}</span> weapons</div>
           {isOwnerUser && <div><span className="text-primary font-mono">F9</span> aimbot</div>}
         </div>

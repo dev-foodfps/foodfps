@@ -1,4 +1,5 @@
 # Requested work
+- [x] Polish Potions effects, controls, and crafting for Beta Tester and higher; real craft/drink, immediate presence, desktop/narrow layout and regression tests verified.
 - [x] Fix invisible 3D geometry with preserved WebGL buffers; reproduced blank geometry before and visible geometry after. Actual Solo replay shows player, enemies, gun and bullets; recording tests pass.
 - [ ] Verify a persisted recording through the real Owner Panel; blocked: Cloud database unavailable, so a signed-in test session cannot be minted.
 - [x] Enable canvas gameplay replay; chronological flush regression and browser pixel checks pass. Real saved-match verification blocked by unavailable database.
