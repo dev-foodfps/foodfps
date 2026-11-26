@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { currentRecordingMatch, onRecordingMatchChange, setRecordingMatch } from "./recordingMatch";
 
 test("starting, switching and ending matches reports the finished match", () => {
-  const ended: (string | null)[] = [];
+  const ended = [];
   const off = onRecordingMatchChange(prev => ended.push(prev?.mode ?? null));
   setRecordingMatch("solo");
   const first = currentRecordingMatch();
