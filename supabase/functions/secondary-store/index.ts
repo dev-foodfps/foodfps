@@ -59,6 +59,8 @@ serve(async (req) => {
           page_url: r.page_url ? String(r.page_url).slice(0, 500) : null,
           duration_seconds: Number(r.duration_seconds) || 0,
           file_size: Number(r.file_size) || 0,
+          match_id: typeof r.match_id === "string" && /^[0-9a-f-]{36}$/i.test(r.match_id) ? r.match_id : null,
+          game_mode: r.game_mode ? String(r.game_mode).slice(0, 50) : null,
         });
         if (error) return json({ error: error.message }, 500);
         return json({ ok: true });

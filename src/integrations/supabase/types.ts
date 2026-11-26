@@ -2492,6 +2492,75 @@ export type Database = {
         }
         Relationships: []
       }
+      recording_reviews: {
+        Row: {
+          confidence: number | null
+          created_at: string
+          duration_seconds: number
+          ended_at: string | null
+          error: string | null
+          findings: Json
+          game_mode: string | null
+          id: string
+          match_id: string
+          model: string | null
+          raw_deleted_at: string | null
+          recording_count: number
+          started_at: string | null
+          status: string
+          summary: string | null
+          telemetry: Json
+          updated_at: string
+          user_id: string
+          username: string
+          verdict: string | null
+        }
+        Insert: {
+          confidence?: number | null
+          created_at?: string
+          duration_seconds?: number
+          ended_at?: string | null
+          error?: string | null
+          findings?: Json
+          game_mode?: string | null
+          id?: string
+          match_id: string
+          model?: string | null
+          raw_deleted_at?: string | null
+          recording_count?: number
+          started_at?: string | null
+          status?: string
+          summary?: string | null
+          telemetry?: Json
+          updated_at?: string
+          user_id: string
+          username?: string
+          verdict?: string | null
+        }
+        Update: {
+          confidence?: number | null
+          created_at?: string
+          duration_seconds?: number
+          ended_at?: string | null
+          error?: string | null
+          findings?: Json
+          game_mode?: string | null
+          id?: string
+          match_id?: string
+          model?: string | null
+          raw_deleted_at?: string | null
+          recording_count?: number
+          started_at?: string | null
+          status?: string
+          summary?: string | null
+          telemetry?: Json
+          updated_at?: string
+          user_id?: string
+          username?: string
+          verdict?: string | null
+        }
+        Relationships: []
+      }
       recovery_questions: {
         Row: {
           answer: string
@@ -2656,7 +2725,9 @@ export type Database = {
           created_at: string
           duration_seconds: number
           file_size: number
+          game_mode: string | null
           id: string
+          match_id: string | null
           page_url: string | null
           recording_data: Json
           user_id: string
@@ -2666,7 +2737,9 @@ export type Database = {
           created_at?: string
           duration_seconds?: number
           file_size?: number
+          game_mode?: string | null
           id?: string
+          match_id?: string | null
           page_url?: string | null
           recording_data?: Json
           user_id: string
@@ -2676,7 +2749,9 @@ export type Database = {
           created_at?: string
           duration_seconds?: number
           file_size?: number
+          game_mode?: string | null
           id?: string
+          match_id?: string | null
           page_url?: string | null
           recording_data?: Json
           user_id?: string

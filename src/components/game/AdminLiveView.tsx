@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Eye, MousePointer, X, Search, Play, Trash2, Users, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { recordingReplayOptions } from "@/lib/recordingReplay";
+import { MatchReviewsPanel } from "./MatchReviewsPanel";
 
 interface RecordingRow {
   id: string;
@@ -31,7 +32,7 @@ interface AltDetection {
 }
 
 export const AdminLiveView = () => {
-  const [activeTab, setActiveTab] = useState<"live" | "recordings" | "alts">("recordings");
+  const [activeTab, setActiveTab] = useState<"live" | "recordings" | "alts" | "reviews">("recordings");
   const [recordings, setRecordings] = useState<RecordingRow[]>([]);
   const [recordingsError, setRecordingsError] = useState<string | null>(null);
   const [searchUsername, setSearchUsername] = useState("");
@@ -332,6 +333,13 @@ export const AdminLiveView = () => {
           <Play className="w-4 h-4 mr-1" /> Recordings
         </Button>
         <Button
+          variant={activeTab === "reviews" ? "default" : "outline"}
+          onClick={() => setActiveTab("reviews")}
+          size="sm"
+        >
+          Match Reviews
+        </Button>
+        <Button
           variant={activeTab === "live" ? "default" : "outline"}
           onClick={() => setActiveTab("live")}
           size="sm"
@@ -346,6 +354,8 @@ export const AdminLiveView = () => {
           <AlertTriangle className="w-4 h-4 mr-1" /> Alt Detections {pendingAlts.length > 0 && `(${pendingAlts.length})`}
         </Button>
       </div>
+
+      {activeTab === "reviews" && <MatchReviewsPanel />}
 
       {activeTab === "recordings" && (
         <div className="space-y-3">

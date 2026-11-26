@@ -24,3 +24,6 @@ verify_jwt = false
 
 [functions.staff-slack]
 verify_jwt = false
+
+[functions.review-recordings]
+verify_jwt = false

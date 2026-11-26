@@ -97,6 +97,7 @@ import { withTimeout } from "@/lib/authErrors";
 import { hasAcceptedCurrentTerms } from "@/lib/termsPolicy";
 import { adminPanelAccess, ownerPanelAccess } from "@/lib/adminPanelAccess";
 import { FakeAdminPanel } from "@/components/game/FakeAdminPanel";
+import { setRecordingMatch } from "@/lib/recordingMatch";
 
 export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "basketball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | "og" | "freezetag" | "battleroyale" | "tournament" | "openworld" | "shooter1" | "potions" | null;
 
@@ -120,6 +121,9 @@ const Index = () => {
   const [isBetaTester, setIsBetaTester] = useState(false);
   const [isCreator, setIsCreator] = useState(false);
 
+  // Each game mode session is one reviewed match recording.
+  useEffect(() => { setRecordingMatch(gameMode ?? null); }, [gameMode]);
+  useEffect(() => () => setRecordingMatch(null), []);
   // Sync user role to localStorage for components that can't access props
   useEffect(() => {
     const role = isOwner ? "owner" : isAdmin ? "admin" : isModerator ? "moderator" : isTeacher ? "teacher" : isBetaTester ? "beta_tester" : "user";

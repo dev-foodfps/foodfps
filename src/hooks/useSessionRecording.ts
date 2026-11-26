@@ -3,6 +3,7 @@ import { record } from "rrweb";
 import { supabase } from "@/integrations/supabase/client";
 import { isIdle } from "@/utils/idleGate";
 import { takeRecordingBatch } from "@/lib/recordingBatch";
+import { currentRecordingMatch, onRecordingMatchChange, type RecordingMatch } from "@/lib/recordingMatch";
 
 const FLUSH_INTERVAL_MS = 30_000; // flush every 30s
 const LIVE_BROADCAST_INTERVAL_MS = 1_000;
@@ -28,10 +29,17 @@ export const useSessionRecording = (userId: string | null, username: string | nu
   const liveCursorRef = useRef<number>(0); // index into eventsRef for live broadcast
   const flushingRef = useRef(false);
 
-  const flushEvents = useCallback(async () => {
+  const flushPromiseRef = useRef<Promise<void> | null>(null);
+
+  // `match` tags the batch with the match it was recorded in; `force` uploads even when idle
+  // (used when a match ends so its final seconds are saved before the AI review starts).
+  const flushEvents = useCallback(async (match: RecordingMatch = currentRecordingMatch(), force = false) => {
+    if (flushPromiseRef.current) await flushPromiseRef.current;
     if (!userId || !username || eventsRef.current.length === 0 || flushingRef.current) return;
-    if (isIdle()) return; // pause uploads when user inactive
+    if (!force && isIdle()) return; // pause uploads when user inactive
     flushingRef.current = true;
+    let release!: () => void;
+    flushPromiseRef.current = new Promise<void>(r => { release = r; });
 
     // Upload events in their original chronological order. Prepending a newer
     // snapshot to older canvas commands drops or corrupts the beginning of play.
@@ -53,6 +61,8 @@ export const useSessionRecording = (userId: string | null, username: string | nu
             page_url: window.location.pathname,
             duration_seconds: durationSeconds,
             file_size: jsonSize,
+            match_id: match?.id ?? null,
+            game_mode: match?.mode ?? null,
           },
         },
       });
@@ -67,8 +77,22 @@ export const useSessionRecording = (userId: string | null, username: string | nu
       console.error("Failed to flush session recording:", err);
     } finally {
       flushingRef.current = false;
+      flushPromiseRef.current = null;
+      release();
     }
   }, [userId, username]);
+
+  // When a match starts or ends, upload what was recorded under the previous match,
+  // then ask the server to review the finished match.
+  useEffect(() => {
+    if (!userId || !username) return;
+    return onRecordingMatchChange(async (prev) => {
+      await flushEvents(prev, true);
+      if (!prev) return;
+      const { error } = await supabase.functions.invoke("review-recordings", { body: { action: "finish_match", match_id: prev.id } });
+      if (error) console.error("Failed to queue match review:", error);
+    });
+  }, [userId, username, flushEvents]);
 
   useEffect(() => {
     if (!userId || !username) return;
@@ -120,7 +144,7 @@ export const useSessionRecording = (userId: string | null, username: string | nu
     stopFnRef.current = typeof stopFn === "function" ? stopFn : null;
 
     // Periodic flush to DB
-    flushTimerRef.current = setInterval(flushEvents, FLUSH_INTERVAL_MS);
+    flushTimerRef.current = setInterval(() => { void flushEvents(); }, FLUSH_INTERVAL_MS);
 
     // Flush on page unload
     const handleUnload = () => {
