@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { useLocation } from "react-router-dom";
 import { FlaskConical } from "lucide-react";
 import { PotionsWatchButton } from "./PotionsWatchButton";
@@ -7,13 +8,23 @@ import { POTIONS_TEASER_URL, POTIONS_UPDATE_ID, potionsSeenKey, shouldShowPotion
 
 export function PotionsTeaser() {
   const { pathname } = useLocation();
-  const [open, setOpen] = useState(() => {
-    try {
-      return shouldShowPotionsAnnouncement(localStorage.getItem(potionsSeenKey(POTIONS_TEASER_URL)));
-    } catch {
-      return true;
-    }
-  });
+  const [open, setOpen] = useState(false);
+
+  // Show once per browser, and only to signed-in players.
+  useEffect(() => {
+    const maybeShow = (signedIn: boolean) => {
+      if (!signedIn) { setOpen(false); return; }
+      try {
+        const key = potionsSeenKey(POTIONS_TEASER_URL);
+        if (!shouldShowPotionsAnnouncement(localStorage.getItem(key))) return;
+        localStorage.setItem(key, POTIONS_UPDATE_ID);
+      } catch { return; }
+      setOpen(true);
+    };
+    supabase.auth.getSession().then(({ data }) => maybeShow(!!data.session));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => maybeShow(!!session));
+    return () => sub.subscription.unsubscribe();
+  }, []);
   const [watching, setWatching] = useState(false);
 
   const dismiss = () => {
@@ -23,7 +34,7 @@ export function PotionsTeaser() {
     } catch { /* Still dismiss when browser storage is unavailable. */ }
   };
 
-  if (pathname !== "/" && pathname !== "/auth") return null;
+  if (pathname !== "/") return null;
 
   return (
     <>
