@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { RefreshCw, Sparkles } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import type { Tables } from "@/integrations/supabase/types";
 
@@ -20,7 +20,6 @@ export const MatchReviewsPanel = () => {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
-  const [running, setRunning] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -34,26 +33,16 @@ export const MatchReviewsPanel = () => {
   }, [search]);
 
   useEffect(() => { load(); }, [load]);
-
-  const reviewPending = async () => {
-    setRunning(true);
-    const { data, error } = await supabase.functions.invoke("review-recordings", { body: { action: "review_pending" } });
-    setRunning(false);
-    if (error) { toast.error("Could not review waiting matches"); return; }
-    const n = Object.keys((data as { results?: Record<string, string> })?.results ?? {}).length;
-    toast.success(n ? `Reviewed ${n} finished match${n === 1 ? "" : "es"}` : "No finished matches are waiting");
-    load();
-  };
+  useEffect(() => { const t = setInterval(load, 30_000); return () => clearInterval(t); }, [load]);
 
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
-        Each finished match is summarized and checked for cheating by AI, then its raw footage is deleted. If a review fails, the footage is kept. AI verdicts are advice only and never ban anyone.
+        Each finished match is summarized and checked for cheating by AI, then its raw footage is deleted. This runs automatically every 10 minutes and this list refreshes itself. If a review fails, the footage is kept. AI verdicts are advice only and never ban anyone.
       </p>
       <div className="flex gap-2 flex-wrap">
         <Input placeholder="Search by username..." value={search} onChange={e => setSearch(e.target.value)} className="max-w-xs" />
         <Button size="sm" variant="outline" onClick={load} disabled={loading}><RefreshCw className="w-4 h-4" /></Button>
-        <Button size="sm" onClick={reviewPending} disabled={running}><Sparkles className="w-4 h-4 mr-1" />{running ? "Reviewing…" : "Review waiting matches"}</Button>
       </div>
       {reviews.length === 0 && !loading && <p className="text-sm text-muted-foreground">No match reviews yet.</p>}
       {reviews.map(r => (

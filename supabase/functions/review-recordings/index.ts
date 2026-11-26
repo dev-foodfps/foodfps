@@ -4,6 +4,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { generateChatCompletion, GatewayError } from "npm:@lovable.dev/ai-gateway";
+import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 import { addEvents, newTelemetryState, summarizeTelemetry } from "../_shared/matchTelemetry.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
@@ -120,6 +121,18 @@ async function staleMatches(limit: number): Promise<string[]> {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
+    const peek = await req.clone().json().catch(() => ({}));
+    if (peek?.action === "scheduled_review") {
+      const denied = authenticateCronRequest(req);
+      if (denied) return new Response(denied.body, { status: denied.status, headers: corsHeaders });
+      const results: Record<string, string> = {};
+      const started = Date.now();
+      for (const id of await staleMatches(5)) {
+        if (Date.now() - started > 100_000) break;
+        results[id] = await reviewMatch(id);
+      }
+      return json({ ok: true, scheduled: true, results });
+    }
     const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
     if (!token) return json({ error: "Missing authorization token" }, 401);
     const { data: u, error: uErr } = await admin.auth.getUser(token);
