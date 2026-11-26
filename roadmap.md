@@ -58,4 +58,4 @@
 - [x] Wall building: saved account materials (server-validated award/spend)
 - [x] Wall building: shared wall logic + tests
 - [x] Wall building: GameCanvas (solo, variants, Survival Night, survival/zombie/etc. default modes)
-- [ ] Wall building: every other mode (own canvases, Basketball, Shooter1 3D, Open World)
+- [x] Wall building: every other mode (own canvases, Basketball, Shooter1 solo/hazard, Open World, 3D solo)

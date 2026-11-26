@@ -1,5 +1,6 @@
 import { PotionBar } from "./PotionBar";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
+import { useWallLayer } from "@/hooks/useWallLayer";
 import { POTIONS, emptyPotionTimers, potionActive, potionDamage, potionForHotkey, potionHeal, type PotionId } from "@/lib/potions";
 import { usePotions } from "@/hooks/usePotions";
 import { anyDebugFlag, getDebugFlags } from "@/lib/debugFlags";
@@ -214,6 +215,7 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
   const gameStateRef = useRef<any>({ enemies: [], pickups: [], W: 960, H: 640, mapBoundsMultiplier: 1, keys: {} as Record<string, boolean>, mouse: { x: 480, y: 320, down: false } });
   const playerRef = useRef<any>(null);
   useMaterialSpotTracker(playerRef, canvasRef);
+  const wall = useWallLayer(playerRef as any, canvasRef, kills, touchscreenMode);
   const spawnTimeRef = useRef(0);
   const spawnImmunityRef = useRef(true);
   const positionUpdateIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -1631,7 +1633,7 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
         dy = touchMoveRef.current.y;
         mouse.x = touchAimRef.current.x;
         mouse.y = touchAimRef.current.y;
-        mouse.down = touchShootingRef.current;
+        mouse.down = touchShootingRef.current && !wall.buildModeRef.current;
       } else {
         if (keys["w"] || keys["arrowup"]) dy -= 1;
         if (keys["s"] || keys["arrowdown"]) dy += 1;
@@ -1644,7 +1646,7 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
         dy *= -1;
       }
       
-      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, enemies, enemyBullets);
 
       if (dx !== 0 || dy !== 0) {
         const len = Math.hypot(dx, dy);
@@ -2864,6 +2866,7 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
       </div>
 
       <div className="relative">
+        {wall.layer}
         <canvas 
           ref={canvasRef} 
           width={deviceProfile.canvasWidth} 

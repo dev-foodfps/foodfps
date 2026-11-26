@@ -1,5 +1,6 @@
 import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
+import { useWallLayer } from "@/hooks/useWallLayer";
 import { withRegistryFallback } from "@/utils/weaponRegistry";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
@@ -45,6 +46,7 @@ export const TagMode = ({ username, onBack, adminAbuseEvents = [], touchscreenMo
   const gameStateRef = useRef<any>({ enemies: [], pickups: [] });
   const playerRef = useRef<any>(null);
   useMaterialSpotTracker(playerRef, canvasRef);
+  const wall = useWallLayer(playerRef, canvasRef, kills, touchscreenMode);
   const localPartyIdRef = useRef(`party_${crypto.randomUUID()}`);
   const { updateLocalState: updatePartyState, broadcastBullets: broadcastPartyBullets, drawRemotePlayers: drawPartyPlayers, isActive: partyActive } = usePartySync(partyCode, localPartyIdRef.current, username, "tagmode");
   const spawnImmunityRef = useRef(true);
@@ -170,9 +172,9 @@ export const TagMode = ({ username, onBack, adminAbuseEvents = [], touchscreenMo
       }
 
       let dx = 0, dy = 0;
-      if (touchscreenMode) { dx = touchMoveRef.current.x; dy = touchMoveRef.current.y; mouse.x = touchAimRef.current.x; mouse.y = touchAimRef.current.y; mouse.down = touchShootingRef.current; }
+      if (touchscreenMode) { dx = touchMoveRef.current.x; dy = touchMoveRef.current.y; mouse.x = touchAimRef.current.x; mouse.y = touchAimRef.current.y; mouse.down = touchShootingRef.current && !wall.buildModeRef.current; }
       else { if (keys["w"]||keys["arrowup"]) dy -= 1; if (keys["s"]||keys["arrowdown"]) dy += 1; if (keys["a"]||keys["arrowleft"]) dx -= 1; if (keys["d"]||keys["arrowright"]) dx += 1; }
-      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, enemies, enemyBullets);
 
       // Sync state to party members
       if (partyActive) {
@@ -333,6 +335,7 @@ export const TagMode = ({ username, onBack, adminAbuseEvents = [], touchscreenMo
         ))}
       </div>
       <canvas ref={canvasRef} width={960} height={640} className="border-2 border-yellow-500/30 rounded-lg shadow-2xl" />
+      {wall.layer}
       <div className="mt-4 flex gap-2">
         <Button variant="outline" onClick={() => { if (score > 0) saveProgress(scoreRef.current); onBack(); }}><ArrowLeft className="w-4 h-4 mr-2" />Back to Menu</Button>
         <Button variant="outline" onClick={() => setChatOpen(!chatOpen)}><MessageSquare className="w-4 h-4 mr-2" />Console</Button>

@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { enemyBulletHitsWall3D } from "@/lib/wallRegistry3d";
 
 interface BulletProps {
   paused?: boolean;
@@ -51,6 +52,13 @@ export const Bullet = ({
 
     // Move bullet
     mesh.position.add(velocity);
+
+    // Enemy bullets are stopped by built walls (each hit damages the wall).
+    if (isEnemy && enemyBulletHitsWall3D(mesh.position.x, mesh.position.z)) {
+      hasHit.current = true;
+      onRemove();
+      return;
+    }
 
     // Check collision with player for enemy bullets
     if (isEnemy && onPlayerHit && playerPosition) {

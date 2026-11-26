@@ -2,6 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { MutableRefObject, useRef, useMemo } from "react";
 import * as THREE from "three";
 import { getEnvironmentColliders, checkEnvironmentCollision } from "./EnvironmentColliders";
+import { pushOutOfWalls3D } from "@/lib/wallRegistry3d";
 
 const SHADOW_STEP_DISTANCE = 7;
 const SHADOW_STEP_DURATION = 750; // 0.75 seconds in milliseconds
@@ -272,6 +273,8 @@ export const Movement = ({
       if (collides) {
         pos.add(pushVector);
       }
+      // Built walls block the player too.
+      pushOutOfWalls3D(pos);
 
       // Store player position for 3rd person mode
       playerPosition.current.copy(pos);

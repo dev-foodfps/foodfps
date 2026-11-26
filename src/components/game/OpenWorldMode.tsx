@@ -14,6 +14,8 @@ import skyTextureUrl from "@/assets/openworld_sky.png";
 import waterTextureUrl from "@/assets/openworld_water.png";
 import poiTextureUrl from "@/assets/openworld_poi.png";
 import coinTextureUrl from "@/assets/openworld_coin.png";
+import { useWallLayer } from "@/hooks/useWallLayer";
+import { Walls3D } from "./Walls3D";
 
 function loadTiledTexture(url: string, repeat: number): THREE.Texture {
   const loader = new THREE.TextureLoader();
@@ -1328,7 +1330,37 @@ const CompassStrip = ({
 
 
 // ─── Main component ────────────────────────────────────────────────────────
+// Wall building in Open World: forward is (-sin yaw, -cos yaw), so the shared 3D angle is yaw + PI.
+const OW_WALL_SCALE = 20;
+const OpenWorldWalls = ({ wall, state, enemies, bullets, onBulletsChanged }: {
+  wall: ReturnType<typeof useWallLayer>;
+  state: React.MutableRefObject<OpenWorldState>;
+  enemies: React.MutableRefObject<Enemy[]>;
+  bullets: React.MutableRefObject<EnemyBullet[]>;
+  onBulletsChanged: () => void;
+}) => {
+  useFrame(() => {
+    const s = state.current;
+    const p = { x: s.px, z: s.pz, r: PLAYER_RADIUS, angle: s.yaw + Math.PI, hp: 1 };
+    const E = enemies.current.filter((e) => e.alive).map((e) => ({ x: e.x, z: e.z, r: 0.8, src: e }));
+    const B = bullets.current.map((b) => ({ x: b.x, z: b.z, r: 0.25, src: b }));
+    const before = B.length;
+    wall.tick3D(OW_WALL_SCALE, p, E, B);
+    s.px = p.x; s.pz = p.z;
+    for (const e of E) { e.src.x = e.x; e.src.z = e.z; }
+    if (B.length !== before) {
+      const keep = new Set(B.map((b) => b.src));
+      bullets.current = bullets.current.filter((b) => keep.has(b));
+      onBulletsChanged();
+    }
+  });
+  return <Walls3D wallsRef={wall.wallsRef} scale={OW_WALL_SCALE} />;
+};
+
 export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModeProps) => {
+  const [owKills, setOwKills] = useState(0);
+  const wallPlayerRef = useRef<any>({ x: 0, y: 0, r: 10, angle: 0, hp: 1 });
+  const wall = useWallLayer(wallPlayerRef, null, owKills, false);
   const obstaclesRef = useRef<Obstacle[]>(generateObstacles());
   const stateRef = useRef<OpenWorldState>({
     px: 0, pz: 6, yaw: 0, pitch: 0, bobPhase: 0, keys: {}, pointerLocked: false,
@@ -1486,6 +1518,7 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
     setEnemiesVersion(v => v + 1);
   }, []);
   const handleEnemyKilled = useCallback((_e: Enemy) => {
+    setOwKills(k => k + 1);
     setEnemiesVersion(v => v + 1);
     toast.success("Enemy defeated!", { duration: 1200 });
   }, []);
@@ -1722,6 +1755,7 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
 
   return (
     <div className="fixed inset-0 bg-background">
+      {wall.layer}
       <div ref={canvasContainerRef} className="absolute inset-0 cursor-crosshair">
         <Canvas
           camera={{ fov: 75, near: 0.1, far: WORLD_SIZE * 4, position: [0, EYE_HEIGHT, 6] }}
@@ -1749,6 +1783,7 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
           <TraderNPC />
           <Tracers tracers={tracersRef} version={tracersVersion} />
           <EnemyBullets bullets={enemyBulletsRef} version={enemyBulletsVersion} />
+          <OpenWorldWalls wall={wall} state={stateRef} enemies={enemiesRef} bullets={enemyBulletsRef} onBulletsChanged={() => setEnemyBulletsVersion(v => v + 1)} />
           <PlayerController
             state={stateRef}
             obstacles={obstaclesRef.current}

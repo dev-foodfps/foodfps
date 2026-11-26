@@ -1,5 +1,6 @@
 import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
+import { useWallLayer } from "@/hooks/useWallLayer";
 import { withRegistryFallback } from "@/utils/weaponRegistry";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
@@ -67,6 +68,7 @@ export const TimedGameCanvas = ({
   const gameStateRef = useRef<any>({ enemies: [], pickups: [], bullets: [], W: 960, H: 640 });
   const playerRef = useRef<any>(null);
   useMaterialSpotTracker(playerRef, canvasRef);
+  const wall = useWallLayer(playerRef as any, canvasRef, kills, touchscreenMode);
   const gameLoopRef = useRef<number | null>(null);
   const killsRef = useRef(0);
   const scoreRef = useRef(0);
@@ -241,7 +243,7 @@ export const TimedGameCanvas = ({
         dx = touchMoveRef.current.x * player.speed;
         dy = touchMoveRef.current.y * player.speed;
         mouse = touchAimRef.current;
-        shooting = touchShootingRef.current;
+        shooting = touchShootingRef.current && !wall.buildModeRef.current;
       } else {
         if (keys["w"] || keys["arrowup"]) dy -= player.speed;
         if (keys["s"] || keys["arrowdown"]) dy += player.speed;
@@ -251,7 +253,7 @@ export const TimedGameCanvas = ({
 
       player.x = Math.max(player.r, Math.min(W - player.r, player.x + dx * dt));
       player.y = Math.max(player.r, Math.min(H - player.r, player.y + dy * dt));
-      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, gameStateRef.current.enemies, null);
 
       // Spawn enemies
       spawnTimer += dt;
@@ -503,6 +505,8 @@ export const TimedGameCanvas = ({
           />
         </div>
       </div>
+
+      {wall.layer}
 
       <canvas
         ref={canvasRef}

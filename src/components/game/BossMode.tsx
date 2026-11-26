@@ -1,5 +1,6 @@
 import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
+import { useWallLayer } from "@/hooks/useWallLayer";
 import { withRegistryFallback } from "@/utils/weaponRegistry";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
@@ -96,6 +97,8 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
   const touchShootingRef = useRef(false);
   const playerRef = useRef<any>(null);
   useMaterialSpotTracker(playerRef, canvasRef);
+  const [bossKills, setBossKills] = useState(0); // bosses beaten this session (wall materials)
+  const wall = useWallLayer(playerRef as any, canvasRef, bossKills, touchscreenMode);
   const localPartyIdRef = useRef(`party_${crypto.randomUUID()}`);
   const { updateLocalState: updatePartyState, broadcastBullets: broadcastPartyBullets, drawRemotePlayers: drawPartyPlayers, isActive: partyActive } = usePartySync(partyCode, localPartyIdRef.current, username, "bossmode");
   const gameLoopRef = useRef<number | null>(null);
@@ -493,6 +496,7 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
       if (boss.hp <= 0 && !bossDefeatedThisFrame) {
         // Guard: only award once per boss defeat
         bossDefeatedThisFrame = true;
+        setBossKills(k => k + 1);
         
         // Boss defeated - award rewards and spawn next boss
         const currentLevel = bossLevelRef.current;
@@ -551,7 +555,7 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
         dy = touchMoveRef.current.dy;
         mouse.x = touchAimRef.current.x;
         mouse.y = touchAimRef.current.y;
-        mouse.down = touchShootingRef.current;
+        mouse.down = touchShootingRef.current && !wall.buildModeRef.current;
       } else {
         if (keys["w"] || keys["arrowup"]) dy -= 1;
         if (keys["s"] || keys["arrowdown"]) dy += 1;
@@ -559,7 +563,7 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
         if (keys["d"] || keys["arrowright"]) dx += 1;
       }
       
-      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, [boss as any], bossBullets);
 
       // Sync state to party members
       if (partyActive) {
@@ -1109,6 +1113,8 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
           </div>
         ))}
       </div>
+
+      {wall.layer}
 
       <canvas 
         ref={canvasRef} 

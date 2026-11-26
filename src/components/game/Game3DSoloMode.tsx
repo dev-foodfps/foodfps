@@ -1,6 +1,10 @@
 import { withRegistryFallback } from "@/utils/weaponRegistry";
 import React, { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useWallLayer } from "@/hooks/useWallLayer";
+import { Walls3D } from "./Walls3D";
+/** 2D wall pixels per 3D world unit (player radius 0.7 → 14 px, same as 2D modes). */
+const WALL_SCALE_3D = 20;
 import { Text, Plane } from "@react-three/drei";
 import * as THREE from "three";
 import { Button } from "@/components/ui/button";
@@ -610,7 +614,8 @@ interface GameState {
 }
 
 // ── 3D Scene ──────────────────────────────────────────────────────────
-const GameScene = ({ gs, onStateChange, theme, mode }: {
+const GameScene = ({ gs, onStateChange, theme, mode, wall }: {
+  wall: ReturnType<typeof useWallLayer>;
   gs: React.MutableRefObject<GameState>;
   onStateChange: () => void;
   theme: ModeTheme;
@@ -798,7 +803,7 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
 
     // ── Shooting ──
     const weapon = WEAPONS[p.weapon];
-    const isShooting = g.mouseDown || g.touchShooting;
+    const isShooting = (g.mouseDown || g.touchShooting) && !wall.buildModeRef.current;
     if (weapon.isMelee) {
       if (isShooting && g.time - p.lastMelee >= weapon.fireRate) {
         p.lastMelee = g.time;
@@ -919,6 +924,9 @@ const GameScene = ({ gs, onStateChange, theme, mode }: {
         }
       }
     }
+
+    // Walls: push player/enemies out, enemy bullets and touching enemies damage walls.
+    wall.tick3D(WALL_SCALE_3D, p, g.enemies, g.enemyBullets);
 
     // ── Update enemy bullets ──
     for (let i = g.enemyBullets.length - 1; i >= 0; i--) {
@@ -1890,6 +1898,8 @@ export const Game3DSoloMode = ({ mode, username, roomCode, onBack, adminAbuseEve
   useAdminGunUnlock(unlockedWeapons as any, setUnlockedWeapons as any);
   const [gameOver, setGameOver] = useState(false);
   const [kills, setKills] = useState(0);
+  const wallPlayerRef = useRef<any>({ x: 0, y: 0, r: 14, angle: 0, hp: 1 });
+  const wall = useWallLayer(wallPlayerRef, null, kills, touchscreenMode);
   const [deaths, setDeaths] = useState(0);
   const [spawnImmunity, setSpawnImmunity] = useState(true);
   const [cameraMode, setCameraMode] = useState<"fps" | "topdown">("topdown");
@@ -2194,10 +2204,12 @@ export const Game3DSoloMode = ({ mode, username, roomCode, onBack, adminAbuseEve
           shadows
           style={{ background: theme.skyColor, cursor: ctrlHeld ? "crosshair" : "default" }}
         >
-          <GameScene gs={gsRef} onStateChange={handleStateChange} theme={theme} mode={mode || "solo"} />
+          <GameScene gs={gsRef} onStateChange={handleStateChange} theme={theme} mode={mode || "solo"} wall={wall} />
+          <Walls3D wallsRef={wall.wallsRef} scale={WALL_SCALE_3D} />
         </Canvas>
       </div>
 
+      {wall.layer}
       {touchscreenMode && (
         <TouchControls
           onMove={handleTouchMove}

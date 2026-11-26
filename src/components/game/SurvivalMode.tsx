@@ -1,5 +1,6 @@
 import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
+import { useWallLayer } from "@/hooks/useWallLayer";
 import { withRegistryFallback } from "@/utils/weaponRegistry";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
@@ -88,6 +89,7 @@ export const SurvivalMode = ({ username, onBack, adminAbuseEvents = [], touchscr
   const gameStateRef = useRef<any>({ enemies: [], pickups: [], W: 960, H: 640 });
   const playerRef = useRef<any>(null);
   useMaterialSpotTracker(playerRef, canvasRef);
+  const wall = useWallLayer(playerRef, canvasRef, kills, touchscreenMode);
   const localPartyIdRef = useRef(`party_${crypto.randomUUID()}`);
   const { updateLocalState: updatePartyState, broadcastBullets: broadcastPartyBullets, drawRemotePlayers: drawPartyPlayers, isActive: partyActive } = usePartySync(partyCode, localPartyIdRef.current, username, "survivalmode");
   const spawnImmunityRef = useRef(true);
@@ -357,9 +359,9 @@ export const SurvivalMode = ({ username, onBack, adminAbuseEvents = [], touchscr
 
       // Input
       let dx = 0, dy = 0;
-      if (touchscreenMode) { dx = touchMoveRef.current.x; dy = touchMoveRef.current.y; mouse.x = touchAimRef.current.x; mouse.y = touchAimRef.current.y; mouse.down = touchShootingRef.current; }
+      if (touchscreenMode) { dx = touchMoveRef.current.x; dy = touchMoveRef.current.y; mouse.x = touchAimRef.current.x; mouse.y = touchAimRef.current.y; mouse.down = touchShootingRef.current && !wall.buildModeRef.current; }
       else { if (keys["w"] || keys["arrowup"]) dy -= 1; if (keys["s"] || keys["arrowdown"]) dy += 1; if (keys["a"] || keys["arrowleft"]) dx -= 1; if (keys["d"] || keys["arrowright"]) dx += 1; }
-      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, enemies, enemyBullets);
 
       // Sync state to party members
       if (partyActive) {
@@ -625,6 +627,7 @@ export const SurvivalMode = ({ username, onBack, adminAbuseEvents = [], touchscr
 
       <div className="relative">
         <canvas ref={canvasRef} width={960} height={640} className="border-2 border-orange-500/30 rounded-lg shadow-2xl" />
+        {wall.layer}
         {gameOver && (
           <div className="absolute inset-0 flex items-center justify-center" style={{ pointerEvents: 'none' }}>
             <button onClick={revivePlayer} style={{ pointerEvents: 'auto' }} className="mt-32 px-8 py-3 rounded-xl bg-green-600 hover:bg-green-500 text-white font-bold text-lg shadow-lg hover:scale-105 transition-all animate-pulse">

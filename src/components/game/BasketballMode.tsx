@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useWallLayer } from "@/hooks/useWallLayer";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ArrowLeft, Bot, Target, Timer, User } from "lucide-react";
@@ -98,6 +99,9 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin, 
   variantRef.current = variant;
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  // Wall building: virtual player for the shared wall layer (no enemies here, so no kill materials).
+  const wallPlayerRef = useRef<any>({ x: 400, y: 500, r: 16, angle: -Math.PI / 2, hp: 1 });
+  const wall = useWallLayer(wallPlayerRef, canvasRef, 0, !!touchscreenMode);
   const stateRef = useRef({
     playerX: 400, playerY: 500, botX: 600, botY: 500,
     aimX: 400, aimY: 200,
@@ -242,6 +246,7 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin, 
     const onTouchStart = (e: TouchEvent) => {
       if (!e.touches[0]) return;
       e.preventDefault();
+      if (wall.buildModeRef.current) return; // build mode: no shooting
       const p = toCanvas(e.touches[0].clientX, e.touches[0].clientY);
       s.aimX = p.x; s.aimY = p.y;
       playerShoot(p.x, p.y);
@@ -323,6 +328,16 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin, 
         }
 
         if (b.y > H + 40 || b.x < -40 || b.x > W + 40) b.active = false;
+      }
+      // Walls block the bot's balls and the player.
+      {
+        const P = { x: s.playerX, y: s.playerY, r: 16 };
+        const botBalls = s.balls.filter((b) => b.owner === "bot").map((b) => ({ x: b.x, y: b.y, r: 10, src: b }));
+        wall.tick(P, null, botBalls as any);
+        const kept = new Set(botBalls.map((b) => b.src));
+        for (const b of s.balls) if (b.owner === "bot" && !kept.has(b)) b.active = false;
+        s.playerX = P.x; s.playerY = P.y;
+        wallPlayerRef.current = { x: s.playerX, y: s.playerY - 30, r: 16, angle: Math.atan2(s.aimY - (s.playerY - 30), s.aimX - s.playerX), hp: 1 };
       }
       s.balls = s.balls.filter((b) => b.active);
 
@@ -534,6 +549,7 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin, 
       </div>
 
       <div className="relative rounded-lg overflow-hidden border-2 border-orange-500/40 shadow-lg shadow-orange-500/20">
+        {wall.layer}
         <canvas
           ref={canvasRef}
           width={W}

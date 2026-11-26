@@ -34,6 +34,24 @@ import { AlertTriangle } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { advanceQuest, getInventory, getSkinColors, getWalletCoins } from "./localStore";
+import { useWallLayer } from "@/hooks/useWallLayer";
+import { Walls3D } from "@/components/game/Walls3D";
+import { active3DWalls } from "@/lib/wallRegistry3d";
+import { useFrame as useWallFrame, useThree as useWallThree } from "@react-three/fiber";
+
+const S1_WALL_SCALE = 20;
+/** Tracks the player for wall placement and draws walls; aim comes from the camera direction. */
+const Shooter1Walls = ({ wall, thirdPerson, tpPosRef }: { wall: ReturnType<typeof useWallLayer>; thirdPerson: boolean; tpPosRef: React.MutableRefObject<THREE.Vector3> }) => {
+  const { camera } = useWallThree();
+  const dir = useRef(new THREE.Vector3());
+  useWallFrame(() => {
+    // Movement pushes the player out of walls; here we only track where a new wall would go.
+    camera.getWorldDirection(dir.current);
+    const src = thirdPerson ? tpPosRef.current : camera.position;
+    wall.tick3D(S1_WALL_SCALE, { x: src.x, z: src.z, r: 0.5, angle: Math.atan2(dir.current.x, dir.current.z), hp: 1 }, null, null);
+  });
+  return <Walls3D wallsRef={wall.wallsRef} scale={S1_WALL_SCALE} height={3} />;
+};
 
 // Component to handle camera zoom when scoped
 const ZoomCamera = ({ isZoomed, weaponType }: { isZoomed: boolean; weaponType: string }) => {
@@ -305,6 +323,16 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   const [hazardsActive, setHazardsActive] = useState(false);
   const lastHazardEntryRef = useRef<number>(0);
   const playerPositionRef = useRef(new THREE.Vector3(0, 1.6, 0));
+  // Wall building (solo only: multiplayer walls would not be synced to other players).
+  const wallsEnabled = !pvp && !multiplayerSession && !isSpectator;
+  const [s1Kills, setS1Kills] = useState(0);
+  const wallPlayerRef = useRef<any>({ x: 0, y: 0, r: 10, angle: 0, hp: 1 });
+  const wall = useWallLayer(wallPlayerRef, null, s1Kills, touchMode, wallsEnabled);
+  useEffect(() => {
+    if (!wallsEnabled) return;
+    active3DWalls.walls = wall.wallsRef.current; active3DWalls.scale = S1_WALL_SCALE;
+    return () => { active3DWalls.walls = null; };
+  }, [wallsEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
   
   // Hit marker and damage number state
   const [showHitMarker, setShowHitMarker] = useState(false);
@@ -674,6 +702,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   }, [currentWeapon, loadoutWeapons]);
 
   const handleShoot = useCallback(() => {
+    if (wall.buildModeRef.current) return; // build mode: no shooting
     // CRITICAL GATE 1: Absolutely NO shooting while reloading - this is the highest priority check
     if (isReloading) {
       console.log('[SHOOT] BLOCKED: Currently reloading');
@@ -848,6 +877,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
 
   const handleHit = () => {
     if (isSpectator || pvp) return;
+    setS1Kills(k => k + 1);
     earnedScoreRef.current += 10;
     // Coin frenzy (anniversary or Coin Frenzy live event): 5x coins per kill.
     const coinAmount = (doubleCoinActive ? 20 : 10) * liveEffects().shooterCoinMult;
@@ -1169,6 +1199,8 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
           }
           break;
         case 'q':
+          // Q is the wall-building key when walls are on (Ctrl still toggles the pointer).
+          if (wallsEnabled) break;
           // Q key toggles cursor mode (pointer lock/unlock for free look)
           if (!cursorMode) {
             setCursorMode(true);
@@ -1449,8 +1481,10 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
 
       <Button variant="outline" className="absolute top-4 left-4 z-40" data-shop-button onClick={() => { controlsRef.current?.unlock(); void backToMenu(); }}>Back to Menu</Button>
 
+      {wall.layer}
       <Canvas gl={recordingWebGLContextOptions} camera={{ fov: 75, position: [0, 1.6, 0] }} shadows={!touchMode} dpr={touchMode ? [0.5, 1] : [1, 2]}>
         <Suspense fallback={null}>
+          {wallsEnabled && <Shooter1Walls wall={wall} thirdPerson={perspective === 3} tpPosRef={thirdPersonPlayerPosRef} />}
           <Sky sunPosition={[100, 20, 100]} turbidity={touchMode ? 4 : 8} rayleigh={0.5} />
           
           {/* Enhanced Lighting - reduced in touch mode */}

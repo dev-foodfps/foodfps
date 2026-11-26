@@ -1,5 +1,6 @@
 import { withRegistryFallback } from "@/utils/weaponRegistry";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
+import { useWallLayer } from "@/hooks/useWallLayer";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, MessageSquare, Shield } from "lucide-react";
@@ -108,6 +109,7 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
   const adminStateRef = useRef({ active: false, godMode: false, speedMultiplier: 1, infiniteAmmo: false });
   const playerRef = useRef<any>(null);
   useMaterialSpotTracker(playerRef, canvasRef);
+  const wall = useWallLayer(playerRef, canvasRef, kills, touchscreenMode);
   const deadRef = useRef(false);
   const spawnImmunityRef = useRef(true);
   const gameLoopRef = useRef<number | null>(null);
@@ -671,12 +673,12 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
         if (touchscreenMode) {
           dx = touchMoveRef.current.x; dy = touchMoveRef.current.y;
           mouse.x = touchAimRef.current.x; mouse.y = touchAimRef.current.y;
-          mouse.down = touchShootingRef.current;
+          mouse.down = touchShootingRef.current && !wall.buildModeRef.current;
         } else {
           if (keys["w"]) dy -= 1; if (keys["s"]) dy += 1;
           if (keys["a"]) dx -= 1; if (keys["d"]) dx += 1;
         }
-        player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+        player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, null, remoteBulletsRef.current as any);
         if (dx !== 0 || dy !== 0) {
           const l = Math.hypot(dx, dy); dx /= l; dy /= l;
           player.x = Math.max(20, Math.min(W - 20, player.x + dx * player.speed * dt));
@@ -1031,6 +1033,8 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
       </div>
 
       <canvas ref={canvasRef} width={W} height={H} className="border-2 border-red-500/30 rounded-lg shadow-2xl" />
+
+      {wall.layer}
 
       <div className="mt-4 flex gap-2">
         <Button variant="outline" onClick={() => { if (score > 0) saveProgress(scoreRef.current); onBack(); }}>

@@ -1,5 +1,6 @@
 import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
+import { useWallLayer } from "@/hooks/useWallLayer";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Shield } from "lucide-react";
@@ -49,6 +50,7 @@ export const CustomGamemodeCanvas = ({ config, username, onBack, playerSkin = "#
   const shootingRef = useRef(false);
   const playerRef = useRef<any>(null);
   useMaterialSpotTracker(playerRef, canvasRef);
+  const wall = useWallLayer(playerRef as any, canvasRef, kills, false);
   const gameLoopRef = useRef<number | null>(null);
 
   const W = 960, H = 640;
@@ -95,6 +97,7 @@ export const CustomGamemodeCanvas = ({ config, username, onBack, playerSkin = "#
       lastTime = now;
       const p = playerRef.current;
       if (!p || p.hp <= 0) { gameLoopRef.current = requestAnimationFrame(gameLoop); return; }
+      wall.tick(p, enemies, null);
 
       // Spawn immunity
       if (spawnImmunityTime > 0) {
@@ -359,6 +362,8 @@ export const CustomGamemodeCanvas = ({ config, username, onBack, playerSkin = "#
           </div>
         ))}
       </div>
+
+      {wall.layer}
 
       <canvas ref={canvasRef} width={W} height={H} className="border-2 border-border rounded-lg shadow-2xl" />
 

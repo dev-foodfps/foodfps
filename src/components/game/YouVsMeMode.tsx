@@ -1,5 +1,6 @@
 import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
+import { useWallLayer } from "@/hooks/useWallLayer";
 import { withRegistryFallback } from "@/utils/weaponRegistry";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
@@ -67,6 +68,7 @@ export const YouVsMeMode = ({ username, onBack, touchscreenMode = false, playerS
 
   const playerRef = useRef<any>(null);
   useMaterialSpotTracker(playerRef, canvasRef);
+  const wall = useWallLayer(playerRef as any, canvasRef, 0, touchscreenMode);
   const botRef = useRef<any>(null);
   const playerBulletsRef = useRef<any[]>([]);
   const botBulletsRef = useRef<any[]>([]);
@@ -302,6 +304,7 @@ export const YouVsMeMode = ({ username, onBack, touchscreenMode = false, playerS
 
       const playerBullets = playerBulletsRef.current;
       const botBullets = botBulletsRef.current;
+      wall.tick(player, [bot], botBullets);
       const particles = particlesRef.current;
 
       // Check game over
@@ -321,7 +324,7 @@ export const YouVsMeMode = ({ username, onBack, touchscreenMode = false, playerS
         dy = touchMoveRef.current.y;
         mouseRef.current.x = touchAimRef.current.x;
         mouseRef.current.y = touchAimRef.current.y;
-        mouseRef.current.down = touchShootingRef.current;
+        mouseRef.current.down = touchShootingRef.current && !wall.buildModeRef.current;
       } else {
         if (keysRef.current["w"] || keysRef.current["arrowup"]) dy -= 1;
         if (keysRef.current["s"] || keysRef.current["arrowdown"]) dy += 1;
@@ -829,6 +832,8 @@ export const YouVsMeMode = ({ username, onBack, touchscreenMode = false, playerS
           Console
         </Button>
       </div>
+
+      {wall.layer}
 
       <canvas 
         ref={canvasRef} 

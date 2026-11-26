@@ -1,5 +1,6 @@
 import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
+import { useWallLayer } from "@/hooks/useWallLayer";
 import { withRegistryFallback } from "@/utils/weaponRegistry";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
@@ -205,6 +206,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
 
   const playerRef = useRef<any>(null);
   useMaterialSpotTracker(playerRef, canvasRef);
+  const wall = useWallLayer(playerRef as any, canvasRef, kills, touchscreenMode);
   const localPartyIdRef = useRef(`party_${crypto.randomUUID()}`);
   const { updateLocalState: updatePartyState, broadcastBullets: broadcastPartyBullets, drawRemotePlayers: drawPartyPlayers, isActive: partyActive } = usePartySync(partyCode, localPartyIdRef.current, username, "rankedmode");
   const enemiesRef = useRef<Enemy[]>([]);
@@ -670,6 +672,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
       const enemies = enemiesRef.current;
       const bullets = bulletsRef.current;
       const enemyBullets = enemyBulletsRef.current;
+      wall.tick(player, enemies, enemyBullets);
       const pickups = pickupsRef.current;
       const particles = particlesRef.current;
 
@@ -703,7 +706,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
         dy = touchMoveRef.current.y;
         mouseRef.current.x = touchAimRef.current.x;
         mouseRef.current.y = touchAimRef.current.y;
-        mouseRef.current.down = touchShootingRef.current;
+        mouseRef.current.down = touchShootingRef.current && !wall.buildModeRef.current;
       } else {
         if (keysRef.current["w"] || keysRef.current["arrowup"]) dy -= 1;
         if (keysRef.current["s"] || keysRef.current["arrowdown"]) dy += 1;
@@ -1356,6 +1359,8 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
           Console
         </Button>
       </div>
+
+      {wall.layer}
 
       <canvas 
         ref={canvasRef} 

@@ -1,5 +1,6 @@
 import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
+import { useWallLayer } from "@/hooks/useWallLayer";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -127,6 +128,7 @@ export const SchoolMode = ({
 
   const playerRef = useRef<any>(null);
   useMaterialSpotTracker(playerRef, canvasRef);
+  const wall = useWallLayer(playerRef as any, canvasRef, 0, touchscreenMode);
   const enemiesRef = useRef<Enemy[]>([]);
   const projectilesRef = useRef<any[]>([]);
   const enemyProjectilesRef = useRef<any[]>([]);
@@ -429,6 +431,7 @@ export const SchoolMode = ({
       const enemies = enemiesRef.current;
       const projectiles = projectilesRef.current;
       const enemyProjectiles = enemyProjectilesRef.current;
+      wall.tick(player, enemies, enemyProjectiles);
       const particles = particlesRef.current;
 
       if (player.hp <= 0) {
@@ -443,7 +446,7 @@ export const SchoolMode = ({
         dy = touchMoveRef.current.y;
         mouseRef.current.x = touchAimRef.current.x;
         mouseRef.current.y = touchAimRef.current.y;
-        mouseRef.current.down = touchShootingRef.current;
+        mouseRef.current.down = touchShootingRef.current && !wall.buildModeRef.current;
       } else {
         if (keysRef.current["w"] || keysRef.current["arrowup"]) dy -= 1;
         if (keysRef.current["s"] || keysRef.current["arrowdown"]) dy += 1;
@@ -817,6 +820,7 @@ export const SchoolMode = ({
 
       {gameState === "playing" && (
         <>
+          {wall.layer}
           <canvas
             ref={canvasRef}
             width={960}
