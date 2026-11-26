@@ -50,3 +50,4 @@
 - [x] Staff Talk tab in beta+ panels
 - [x] Rank tag next to names in global chat, staff chat, social, game modes
 - [x] Daily rewards: upgrade with currency, skip rewards
+- [x] Materials appear at random map spots in every game mode (Beta Tester and higher); walk to them to collect

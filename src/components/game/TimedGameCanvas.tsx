@@ -1,4 +1,5 @@
 import { bindShootingRelease } from "@/lib/releaseShooting";
+import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { withRegistryFallback } from "@/utils/weaponRegistry";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
@@ -65,6 +66,7 @@ export const TimedGameCanvas = ({
   const touchShootingRef = useRef(false);
   const gameStateRef = useRef<any>({ enemies: [], pickups: [], bullets: [], W: 960, H: 640 });
   const playerRef = useRef<any>(null);
+  useMaterialSpotTracker(playerRef, canvasRef);
   const gameLoopRef = useRef<number | null>(null);
   const killsRef = useRef(0);
   const scoreRef = useRef(0);

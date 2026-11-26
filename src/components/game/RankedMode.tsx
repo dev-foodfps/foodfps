@@ -1,4 +1,5 @@
 import { bindShootingRelease } from "@/lib/releaseShooting";
+import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { withRegistryFallback } from "@/utils/weaponRegistry";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
@@ -203,6 +204,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
   const [enemiesRemaining, setEnemiesRemaining] = useState(0);
 
   const playerRef = useRef<any>(null);
+  useMaterialSpotTracker(playerRef, canvasRef);
   const localPartyIdRef = useRef(`party_${crypto.randomUUID()}`);
   const { updateLocalState: updatePartyState, broadcastBullets: broadcastPartyBullets, drawRemotePlayers: drawPartyPlayers, isActive: partyActive } = usePartySync(partyCode, localPartyIdRef.current, username, "rankedmode");
   const enemiesRef = useRef<Enemy[]>([]);

@@ -1,4 +1,5 @@
 import { withRegistryFallback } from "@/utils/weaponRegistry";
+import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, MessageSquare, Shield } from "lucide-react";
@@ -43,6 +44,7 @@ export const DemolitionMode = ({ username, onBack, adminAbuseEvents = [], touchs
   const adminStateRef = useRef({ active: false, godMode: false, speedMultiplier: 1, infiniteAmmo: false });
   const gameStateRef = useRef<any>({ enemies: [], pickups: [] });
   const playerRef = useRef<any>(null);
+  useMaterialSpotTracker(playerRef, canvasRef);
   const localPartyIdRef = useRef(`party_${crypto.randomUUID()}`);
   const { updateLocalState: updatePartyState, broadcastBullets: broadcastPartyBullets, drawRemotePlayers: drawPartyPlayers, isActive: partyActive } = usePartySync(partyCode, localPartyIdRef.current, username, "demolitionmode");
   const spawnImmunityRef = useRef(true);

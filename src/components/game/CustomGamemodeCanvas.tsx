@@ -1,4 +1,5 @@
 import { bindShootingRelease } from "@/lib/releaseShooting";
+import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Shield } from "lucide-react";
@@ -47,6 +48,7 @@ export const CustomGamemodeCanvas = ({ config, username, onBack, playerSkin = "#
   const mouseRef = useRef({ x: 480, y: 320 });
   const shootingRef = useRef(false);
   const playerRef = useRef<any>(null);
+  useMaterialSpotTracker(playerRef, canvasRef);
   const gameLoopRef = useRef<number | null>(null);
 
   const W = 960, H = 640;

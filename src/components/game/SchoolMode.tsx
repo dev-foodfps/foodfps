@@ -1,4 +1,5 @@
 import { bindShootingRelease } from "@/lib/releaseShooting";
+import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -125,6 +126,7 @@ export const SchoolMode = ({
   const [reloadingPower, setReloadingPower] = useState<ElementalPower | null>(null);
 
   const playerRef = useRef<any>(null);
+  useMaterialSpotTracker(playerRef, canvasRef);
   const enemiesRef = useRef<Enemy[]>([]);
   const projectilesRef = useRef<any[]>([]);
   const enemyProjectilesRef = useRef<any[]>([]);

@@ -21,3 +21,4 @@
 - The "To All" voice channel (src/lib/toAllVoice.ts) uses one realtime channel per browser tab that every signed-in visitor joins from App; speakers open send-only WebRTC links to targeted listeners, so audio and TTS never pass through the database.
 - All outgoing mic audio goes through createVoiceChanger in src/lib/voiceChanger.ts so the pitch setting applies to every voice channel.
 - Match recordings are tagged with a match id from src/lib/recordingMatch.ts (set by Index on game-mode change); review-recordings saves the AI review before deleting raw pieces and keeps them on failure, because footage must never be lost unreviewed.
+- 2D game modes register player/canvas with useMaterialSpotTracker (src/lib/materialSpot.ts) so one shared overlay places material pickups; modes with a moving camera or 3D view must not register (coordinates would be wrong) and keep the collect button.

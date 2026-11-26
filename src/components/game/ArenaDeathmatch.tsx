@@ -1,4 +1,5 @@
 import { withRegistryFallback } from "@/utils/weaponRegistry";
+import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, MessageSquare, Shield } from "lucide-react";
@@ -106,6 +107,7 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
   const adminGunActiveRef = useRef(false);
   const adminStateRef = useRef({ active: false, godMode: false, speedMultiplier: 1, infiniteAmmo: false });
   const playerRef = useRef<any>(null);
+  useMaterialSpotTracker(playerRef, canvasRef);
   const deadRef = useRef(false);
   const spawnImmunityRef = useRef(true);
   const gameLoopRef = useRef<number | null>(null);

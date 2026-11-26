@@ -1,4 +1,5 @@
 import { PotionBar } from "./PotionBar";
+import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { POTIONS, emptyPotionTimers, potionActive, potionDamage, potionForHotkey, potionHeal, type PotionId } from "@/lib/potions";
 import { usePotions } from "@/hooks/usePotions";
 import { anyDebugFlag, getDebugFlags } from "@/lib/debugFlags";
@@ -210,6 +211,7 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
   const adminStateRef = useRef<AdminState>({ active: false, godMode: false, speedMultiplier: 1, infiniteAmmo: false });
   const gameStateRef = useRef<any>({ enemies: [], pickups: [], W: 960, H: 640, mapBoundsMultiplier: 1, keys: {} as Record<string, boolean>, mouse: { x: 480, y: 320, down: false } });
   const playerRef = useRef<any>(null);
+  useMaterialSpotTracker(playerRef, canvasRef);
   const spawnTimeRef = useRef(0);
   const spawnImmunityRef = useRef(true);
   const positionUpdateIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);

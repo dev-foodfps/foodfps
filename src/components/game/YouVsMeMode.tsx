@@ -1,4 +1,5 @@
 import { bindShootingRelease } from "@/lib/releaseShooting";
+import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { withRegistryFallback } from "@/utils/weaponRegistry";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
@@ -65,6 +66,7 @@ export const YouVsMeMode = ({ username, onBack, touchscreenMode = false, playerS
   const [hasPermission, setHasPermission] = useState(false);
 
   const playerRef = useRef<any>(null);
+  useMaterialSpotTracker(playerRef, canvasRef);
   const botRef = useRef<any>(null);
   const playerBulletsRef = useRef<any[]>([]);
   const botBulletsRef = useRef<any[]>([]);
