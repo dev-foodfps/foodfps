@@ -36,6 +36,7 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { PotionsArea } from "./PotionsArea";
+import { OPEN_POTIONS_EVENT } from "@/lib/potionsLaunch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 type MenuItem = { key: string; icon: any; label: string; onClick: () => void; badge?: number; lockKey?: string };
@@ -195,6 +196,11 @@ export const GameHub = ({
   const [showModeSelector, setShowModeSelector] = useState(false);
   const [showHallOfFame, setShowHallOfFame] = useState(false);
   const [showPotions, setShowPotions] = useState(false);
+  useEffect(() => {
+    const open = () => setShowPotions(true);
+    window.addEventListener(OPEN_POTIONS_EVENT, open);
+    return () => window.removeEventListener(OPEN_POTIONS_EVENT, open);
+  }, []);
   const { isLocked } = useFeatureLocks();
 
   // Determine user's role string for feature lock checks
@@ -396,10 +402,11 @@ export const GameHub = ({
           )}
           <Button
             onClick={() => setShowPotions(true)}
-            className="h-auto min-w-[140px] justify-start gap-3 rounded-lg px-4 py-3 shadow-lg"
+            className="relative h-auto min-w-[140px] justify-start gap-3 rounded-lg px-4 py-3 shadow-lg ring-2 ring-primary ring-offset-2 ring-offset-background"
           >
             <FlaskConical className="h-5 w-5 shrink-0" />
-            <span className="text-sm font-bold">Potions</span>
+            <span className="flex flex-col items-start leading-tight"><span className="text-sm font-bold">Potions</span><span className="text-xs font-semibold opacity-90">Out now!</span></span>
+            <span className="absolute -right-2 -top-2 animate-bounce rounded-full bg-destructive px-2 py-0.5 text-xs font-black text-destructive-foreground motion-reduce:animate-none">NEW</span>
           </Button>
         </div>
 

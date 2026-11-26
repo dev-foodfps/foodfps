@@ -6,13 +6,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MATERIALS, POTIONS, canCraftPotion, potionIngredients } from "@/lib/potions";
 import { usePotions } from "@/hooks/usePotions";
 import { supabase } from "@/integrations/supabase/client";
-import { PotionsWatchButton } from "./PotionsWatchButton";
 
 function Workshop({ onPlay }: { onPlay: () => void }) {
   const { stock, busy, error, run, refresh } = usePotions();
   return <div className="space-y-4">
     <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
-      <Button className="w-full gap-2" onClick={onPlay}><Play className="h-4 w-4" />Play Potions · Beta</Button>
+      <Button className="w-full gap-2" onClick={onPlay}><Play className="h-4 w-4" />Play Potions</Button>
       <p className="mt-2 text-center text-xs text-muted-foreground">Drink with the potion buttons or keys 6 / 7 / 8 during a match.</p>
     </div>
     {error ? <div className="space-y-2"><p className="text-sm text-destructive">{error}</p><Button variant="outline" onClick={() => void refresh()}>Retry</Button></div> : !stock ? <p className="text-muted-foreground">Loading materials…</p> : <>
@@ -53,7 +52,6 @@ export function PotionsArea({ open, onClose, onPlay }: { open: boolean; onClose:
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [accessError, setAccessError] = useState("");
   const [accessAttempt, setAccessAttempt] = useState(0);
-  const [watching, setWatching] = useState(false);
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
@@ -66,11 +64,10 @@ export function PotionsArea({ open, onClose, onPlay }: { open: boolean; onClose:
     });
     return () => { cancelled = true; };
   }, [open, accessAttempt]);
-  return <Dialog modal={false} open={open} onOpenChange={next => { if (!next && !watching) onClose(); }}>
+  return <Dialog modal={false} open={open} onOpenChange={next => { if (!next) onClose(); }}>
     <DialogContent className="max-h-[85dvh] max-w-xl overflow-y-auto">
-      <DialogHeader><DialogTitle className="flex items-center gap-2"><FlaskConical className="h-6 w-6 text-primary" />Potions <span className="rounded-full border border-border px-2 py-0.5 text-xs font-normal text-muted-foreground">Beta testing</span></DialogTitle></DialogHeader>
-      {accessError ? <div className="space-y-3 text-center"><p className="text-sm text-destructive">The workshop could not be loaded. {accessError}</p><Button variant="outline" className="gap-2" onClick={() => setAccessAttempt(v => v + 1)}><RotateCcw className="h-4 w-4" />Try again</Button></div> : allowed === null ? <p className="text-muted-foreground">Checking access…</p> : allowed ? <Workshop onPlay={onPlay} /> : <p className="text-center text-xl font-semibold">Coming soon…</p>}
-      <PotionsWatchButton onWatchingChange={setWatching}>Watch teaser</PotionsWatchButton>
+      <DialogHeader><DialogTitle className="flex items-center gap-2"><FlaskConical className="h-6 w-6 text-primary" />Potions <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">NEW</span></DialogTitle></DialogHeader>
+      {accessError ? <div className="space-y-3 text-center"><p className="text-sm text-destructive">The workshop could not be loaded. {accessError}</p><Button variant="outline" className="gap-2" onClick={() => setAccessAttempt(v => v + 1)}><RotateCcw className="h-4 w-4" />Try again</Button></div> : allowed === null ? <p className="text-muted-foreground">Checking access…</p> : allowed ? <Workshop onPlay={onPlay} /> : <p className="text-center text-lg font-semibold">Sign in to play Potions.</p>}
     </DialogContent>
   </Dialog>;
 }

@@ -23,7 +23,6 @@ export const potionActive = (timers: PotionTimers, id: PotionId, time: number) =
 export const potionDamage = (damage: number, timers: PotionTimers, time: number) => damage * (potionActive(timers, "strength", time) ? 3 : 1);
 export const potionHeal = (hp: number, maxHp: number, dt: number, timers: PotionTimers, time: number) =>
   hp > 0 && potionActive(timers, "regeneration", time) ? Math.min(maxHp, hp + 5 * Math.max(0, dt)) : hp;
-export const canTryPotions = (roles: string[], beta: boolean) => beta || roles.some(role => ["moderator", "teacher", "admin", "owner"].includes(role));
 export const canCraftPotion = (stock: Record<MaterialId, number>, id: PotionId) => {
   const potion = POTIONS.find(p => p.id === id);
   return !!potion && MATERIALS.every(m => stock[m.id] >= potion.recipe[m.id]);

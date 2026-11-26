@@ -756,7 +756,7 @@ const Index = () => {
       case "dodgeball":
         return withPierce(<DodgeballMode username={username} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />);
       case "potions":
-        return (isBetaTester || isModerator || isTeacher || isAdmin || isOwner)
+        return user
           ? <PotionsCanvas mode="solo" username={username} roomCode={roomCode} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />
           : null;
       case "basketball":
@@ -789,7 +789,7 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <ImpersonationBanner />
-      {user && gameMode && (isBetaTester || isModerator || isTeacher || isAdmin || isOwner) && <MaterialCollectButton />}
+      {user && gameMode && <MaterialCollectButton />}
       {user && <DebugPanel role={isOwner ? "owner" : isAdmin ? "admin" : isTeacher ? "teacher" : isModerator ? "moderator" : isBetaTester ? "beta_tester" : "user"} />}
 
       {/* Hub UI replaces sidebar + mode selector when not in game */}

@@ -1,11 +1,5 @@
 import { expect, test } from "bun:test";
-import { canTryPotions, emptyPotionTimers, potionActive, potionDamage, potionHeal, canCraftPotion, potionIngredients, potionForHotkey } from "./potions.ts";
-test("Potions is restricted to Beta Tester and higher real ranks", () => {
-  expect(canTryPotions(["user"], false)).toBe(false);
-  expect(canTryPotions(["fake_admin", "fake_owner"], false)).toBe(false);
-  expect(canTryPotions([], true)).toBe(true);
-  for (const role of ["moderator", "teacher", "admin", "owner"]) expect(canTryPotions([role], false)).toBe(true);
-});
+import { emptyPotionTimers, potionActive, potionDamage, potionHeal, canCraftPotion, potionIngredients, potionForHotkey } from "./potions.ts";
 test("invisibility expires after 12 seconds", () => {
   const t = { ...emptyPotionTimers(), invisibility: 12 };
   expect(potionActive(t, "invisibility", 11.9)).toBe(true);
