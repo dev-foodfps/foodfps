@@ -1,4 +1,6 @@
 # Requested work
+- [x] Fix selected recording ownership, moderator self-edits, ban targeting and post approval findings; nine unit tests and six live security checks passed, Food Media submission/readback verified, functions deployed and four selected statuses updated.
+- [ ] Five selected findings await approval: pause unverified score/Food Pass and quest rewards, and replace recovery-question lookup/reset with email recovery. These affect existing player behavior; no destructive or feature-limiting change applied without confirmation.
 - [x] Save Shooter1 and Basketball earned scores to FoodFPS profiles; give Potions 3× score. 17 tests pass; real Basketball basket saved +1, real Potions kill saved +30, Shooter1 simulated kill callback saved +10. Live Shooter1 shot-to-kill verification did not complete; no claim of a full live kill test.
 - [x] Polish Potions effects, controls, and crafting for Beta Tester and higher; real craft/drink, immediate presence, desktop/narrow layout and regression tests verified.
 - [x] Fix invisible 3D geometry with preserved WebGL buffers; reproduced blank geometry before and visible geometry after. Actual Solo replay shows player, enemies, gun and bullets; recording tests pass.

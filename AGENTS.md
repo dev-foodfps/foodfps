@@ -1,4 +1,6 @@
 # Integration rules
+- Match reviews require a single verified recording owner and scope every read, review update and raw deletion to that owner; mixed-owner match identifiers are refused to prevent cross-player evidence loss.
+- Food Media posts start pending under database policies; the moderation function reads the saved author's post and alone applies the AI decision, so client approval flags cannot publish content.
 - Shooter1, Basketball and Potions checkpoint cumulative earned score through the shared score helpers before exit or round reset; serialized delta saves prevent duplicate rewards after deaths and retries, while profile writes retain existing database guards.
 - Session replay players explicitly enable canvas playback and disable virtual DOM; recording batches preserve chronological checkpoints so gameplay commands are not applied to a newer snapshot. Do not automatically delete raw recordings from the UI before a durable AI review exists.
 - WebGL game canvases use the shared recording context options to preserve rendered frames; rrweb's numeric-FPS capture otherwise clears geometry before sampling.

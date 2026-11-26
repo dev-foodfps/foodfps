@@ -6,6 +6,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { generateChatCompletion, GatewayError } from "npm:@lovable.dev/ai-gateway";
 import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 import { addEvents, newTelemetryState, summarizeTelemetry } from "../_shared/matchTelemetry.ts";
+import { ownedRecordingPieces } from "../_shared/recordingOwnership.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 
@@ -22,32 +23,36 @@ const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE
 type Piece = { id: string; user_id: string; username: string; game_mode: string | null; created_at: string };
 
 async function claim(matchId: string, first: Piece): Promise<boolean> {
-  const { data: existing } = await admin.from("recording_reviews").select("status, updated_at").eq("match_id", matchId).maybeSingle();
+  const { data: existing, error } = await admin.from("recording_reviews").select("user_id, status, updated_at").eq("match_id", matchId).maybeSingle();
+  if (error) throw error;
   if (!existing) {
     const { error } = await admin.from("recording_reviews").insert({
       match_id: matchId, user_id: first.user_id, username: first.username, game_mode: first.game_mode, status: "pending",
     });
     return !error; // unique conflict = another worker claimed it
   }
+  if (existing.user_id !== first.user_id) return false;
   if (existing.status === "completed") return false;
   if (existing.status === "pending" && Date.now() - new Date(existing.updated_at).getTime() < 10 * 60_000) return false;
   const { data } = await admin.from("recording_reviews").update({ status: "pending", error: null })
-    .eq("match_id", matchId).eq("status", existing.status).eq("updated_at", existing.updated_at).select("id");
+    .eq("match_id", matchId).eq("user_id", first.user_id).eq("status", existing.status).eq("updated_at", existing.updated_at).select("id");
   return (data ?? []).length > 0;
 }
 
-async function reviewMatch(matchId: string): Promise<string> {
+async function reviewMatch(matchId: string, requestedUserId?: string): Promise<string> {
   const { data: pieces, error } = await admin.from("session_recordings")
     .select("id, user_id, username, game_mode, created_at").eq("match_id", matchId).order("created_at");
   if (error) throw error;
-  const list = (pieces ?? []) as Piece[];
+  const list = ownedRecordingPieces((pieces ?? []) as Piece[], requestedUserId);
   if (!list.length) return "no recordings";
+  const ownerId = list[0].user_id;
   if (!(await claim(matchId, list[0]))) return "already handled";
 
   try {
     const state = newTelemetryState();
     for (const p of list) {
-      const { data } = await admin.from("session_recordings").select("recording_data").eq("id", p.id).maybeSingle();
+      const { data, error: readError } = await admin.from("session_recordings").select("recording_data").eq("id", p.id).eq("user_id", ownerId).maybeSingle();
+      if (readError || !data) throw new Error("Recording unavailable");
       addEvents(state, data?.recording_data);
     }
     const telemetry = summarizeTelemetry(state);
@@ -90,15 +95,15 @@ async function reviewMatch(matchId: string): Promise<string> {
       findings: parsed.findings.slice(0, 20).map((f: unknown) => String(f).slice(0, 300)),
       telemetry: { ...telemetry, anti_cheat_offenses: (offends ?? []).length }, model: MODEL,
       started_at: startedAt, ended_at: endedAt, duration_seconds: telemetry.duration_seconds, recording_count: list.length, error: null,
-    }).eq("match_id", matchId);
+    }).eq("match_id", matchId).eq("user_id", ownerId);
     if (saveErr) throw saveErr;
 
-    const { error: delErr } = await admin.from("session_recordings").delete().in("id", list.map(p => p.id));
-    if (!delErr) await admin.from("recording_reviews").update({ raw_deleted_at: new Date().toISOString() }).eq("match_id", matchId);
+    const { error: delErr } = await admin.from("session_recordings").delete().eq("user_id", ownerId).eq("match_id", matchId).in("id", list.map(p => p.id));
+    if (!delErr) await admin.from("recording_reviews").update({ raw_deleted_at: new Date().toISOString() }).eq("match_id", matchId).eq("user_id", ownerId);
     return "reviewed";
   } catch (e) {
     const msg = e instanceof GatewayError ? `${e.code}: ${e.message}` : e instanceof Error ? e.message : String(e);
-    await admin.from("recording_reviews").update({ status: "failed", error: msg.slice(0, 500) }).eq("match_id", matchId);
+    await admin.from("recording_reviews").update({ status: "failed", error: msg.slice(0, 500) }).eq("match_id", matchId).eq("user_id", ownerId);
     return `failed: ${msg}`;
   }
 }
@@ -143,12 +148,12 @@ Deno.serve(async (req) => {
     if (body?.action === "finish_match") {
       const matchId = String(body.match_id ?? "");
       if (!UUID_RE.test(matchId)) return json({ error: "Invalid match id" }, 400);
-      const { data: own } = await admin.from("session_recordings").select("user_id").eq("match_id", matchId).limit(1).maybeSingle();
-      if (!own) return json({ ok: true, skipped: "no recordings" });
-      if (own.user_id !== userId) return json({ error: "Forbidden" }, 403);
+      const { data: pieces, error: ownershipError } = await admin.from("session_recordings").select("user_id").eq("match_id", matchId);
+      if (ownershipError) throw ownershipError;
+      if (!pieces?.length) return json({ ok: true, skipped: "no recordings" });
+      if (!ownedRecordingPieces(pieces, userId).length) return json({ error: "Forbidden" }, 403);
       EdgeRuntime.waitUntil((async () => {
-        await reviewMatch(matchId);
-        for (const id of await staleMatches(2)) await reviewMatch(id);
+        await reviewMatch(matchId, userId);
       })());
       return json({ ok: true, queued: true });
     }

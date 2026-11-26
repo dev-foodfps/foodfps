@@ -1,5 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { generateChatCompletion, type GeminiChatMessage } from "npm:@lovable.dev/ai-gateway";
+import { moderationDecision } from "../_shared/postModeration.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -19,11 +21,23 @@ serve(async (req) => {
     if (claimsError || !claimsData?.claims?.sub) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    const { content, image_url } = await req.json();
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
+    const { post_id } = await req.json();
+    if (typeof post_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(post_id)) {
+      return new Response(JSON.stringify({ error: "Invalid post" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    const userId = claimsData.claims.sub;
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { data: post, error: postError } = await admin.from("social_posts")
+      .select("content,image_url,is_pending,is_approved").eq("id", post_id).eq("user_id", userId).maybeSingle();
+    if (postError || !post) {
+      return new Response(JSON.stringify({ error: "Post not available" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    if (!post.is_pending || post.is_approved) {
+      return new Response(JSON.stringify({ error: "Post already reviewed" }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    const { content, image_url } = post;
 
-    const messages: any[] = [
+    const messages: GeminiChatMessage[] = [
       {
         role: "system",
         content: `You are a content moderator for a food-themed FPS game's social media platform called "Food Media".
@@ -54,8 +68,8 @@ Nothing else. No extra punctuation, no explanation beyond the short reason.`
     ];
 
     // Build the user message
-    let userContent: any;
-    if (image_url && !image_url.startsWith("data:")) {
+    let userContent: GeminiChatMessage["content"];
+    if (image_url) {
       userContent = [
         { type: "text", text: `Here is the post text: "${content}"\n\nAnd here is the attached photo. Decide Approve or Decline (with short reason).` },
         { type: "image_url", image_url: { url: image_url } }
@@ -66,70 +80,25 @@ Nothing else. No extra punctuation, no explanation beyond the short reason.`
 
     messages.push({ role: "user", content: userContent });
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
-        messages,
-        max_tokens: 40,
-      }),
-    });
-
-    if (!response.ok) {
-      if (response.status === 429) {
-        return new Response(JSON.stringify({ error: "Rate limited, please try again later", decision: "pending" }), {
-          status: 429,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      if (response.status === 402) {
-        return new Response(JSON.stringify({ error: "AI credits exhausted", decision: "pending" }), {
-          status: 402,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      const t = await response.text();
-      console.error("AI gateway error:", response.status, t);
-      return new Response(JSON.stringify({ error: "AI moderation unavailable", decision: "pending" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const data = await response.json();
+    const data = await generateChatCompletion({ model: "google/gemini-3-flash-preview", messages, max_tokens: 40 });
     const aiResponse = (data.choices?.[0]?.message?.content || "").trim();
-    const lower = aiResponse.toLowerCase();
-
-    let decision: "approve" | "decline" | "pending" = "pending";
-    let reason: string | null = null;
-
-    if (lower.startsWith("approve")) {
-      decision = "approve";
-    } else if (lower.startsWith("decline")) {
-      decision = "decline";
-      // Pull out anything after "Decline:" or "Decline -" etc.
-      const match = aiResponse.match(/decline\s*[:\-–]\s*(.+)/i);
-      reason = (match?.[1] || "").trim().replace(/^["']|["']$/g, "") || null;
-    } else if (lower.includes("approve")) {
-      decision = "approve";
-    } else if (lower.includes("decline")) {
-      decision = "decline";
-      const match = aiResponse.match(/decline\s*[:\-–]\s*(.+)/i);
-      reason = (match?.[1] || "").trim().replace(/^["']|["']$/g, "") || null;
+    const { decision, reason } = moderationDecision(aiResponse);
+    if (decision !== "pending") {
+      const { error: saveError } = await admin.from("social_posts").update({
+        is_approved: decision === "approve", is_pending: false,
+        approved_at: decision === "approve" ? new Date().toISOString() : null,
+      }).eq("id", post_id).eq("user_id", userId).eq("is_pending", true).eq("is_approved", false);
+      if (saveError) throw saveError;
     }
 
     console.log(`AI moderation result: "${aiResponse}" -> ${decision}${reason ? ` (${reason})` : ""}`);
 
-    return new Response(JSON.stringify({ decision, reason, raw: aiResponse }), {
+    return new Response(JSON.stringify({ decision, reason }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
     console.error("Moderation error:", e);
-    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error", decision: "pending" }), {
+    return new Response(JSON.stringify({ error: "AI moderation unavailable", decision: "pending" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

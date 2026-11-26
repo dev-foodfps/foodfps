@@ -185,19 +185,21 @@ export const SocialFeed = ({ open, onOpenChange }: SocialFeedProps) => {
         return;
       }
 
-      const { error } = await supabase.from("social_posts").insert({
+      const { data: post, error } = await supabase.from("social_posts").insert({
         user_id: user.id,
         username: profile?.username || "Unknown",
         content,
         image_url: imageUrl || null,
-        is_approved: true,
-        is_pending: false,
-        approved_at: new Date().toISOString(),
-      });
+        is_approved: false,
+        is_pending: true,
+      }).select("id").single();
 
       if (error) throw error;
 
-      toast.success("✅ Post published!");
+      const { data: moderation, error: moderationError } = await supabase.functions.invoke("moderate-post", { body: { post_id: post.id } });
+      if (!moderationError && moderation?.decision === "approve") toast.success("✅ Post approved and published!");
+      else if (!moderationError && moderation?.decision === "decline") toast.error(`Post declined: ${moderation.reason || "Not appropriate for Food Media"}`);
+      else toast.success("Post submitted and waiting for review.");
       loadPosts();
 
       setComposing(false);

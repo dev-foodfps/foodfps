@@ -975,11 +975,12 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
             setAiLog(prev => [...prev.slice(-40), `📝 Posting: "${postContent}"`]);
             onOpenSocial?.();
             await new Promise(r => setTimeout(r, 2000));
-            await supabase.from("social_posts").insert({
+            const { data: socialPost } = await supabase.from("social_posts").insert({
               user_id: currentUser.id, username: ownerUsername,
-              content: `[AI] ${postContent}`, is_approved: true, is_pending: false,
-            });
-            setAiLog(prev => [...prev.slice(-40), `✅ Post published!`]);
+              content: `[AI] ${postContent}`, is_approved: false, is_pending: true,
+            }).select("id").single();
+            if (socialPost) await supabase.functions.invoke("moderate-post", { body: { post_id: socialPost.id } });
+            setAiLog(prev => [...prev.slice(-40), `✅ Post submitted for review!`]);
             await new Promise(r => setTimeout(r, 1500));
             break;
           }

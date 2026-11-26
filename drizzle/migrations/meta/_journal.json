@@ -204,6 +204,13 @@
       "when": 1795684653893,
       "tag": "0028_release_potions_to_everyone",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795720842250,
+      "tag": "0029_protect_staff_stats_rate_limits_and_social_approval",
+      "breakpoints": true
     }
   ]
 }
