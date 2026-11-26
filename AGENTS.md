@@ -1,4 +1,5 @@
 # Integration rules
+- Shooter1, Basketball and Potions checkpoint cumulative earned score through the shared score helpers before exit or round reset; serialized delta saves prevent duplicate rewards after deaths and retries, while profile writes retain existing database guards.
 - Session replay players explicitly enable canvas playback and disable virtual DOM; recording batches preserve chronological checkpoints so gameplay commands are not applied to a newer snapshot. Do not automatically delete raw recordings from the UI before a durable AI review exists.
 - WebGL game canvases use the shared recording context options to preserve rendered frames; rrweb's numeric-FPS capture otherwise clears geometry before sampling.
 - Update teasers use a shared portal video player, versioned browser-local dismissal keys and reviewed CDN video assets; pending previews have separate keys so they cannot suppress the completed announcement.

@@ -158,6 +158,10 @@ export const HUD = ({
             <span>🪙</span>
             {coins}
           </div>
+          <div className="mt-2 border-t border-border pt-2">
+            <div className="text-xs text-muted-foreground">SCORE</div>
+            <div className="text-xl font-bold tabular-nums text-primary">{score}</div>
+          </div>
         </div>
       </div>
 

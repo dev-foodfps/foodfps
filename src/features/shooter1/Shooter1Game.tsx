@@ -1,6 +1,7 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { recordingWebGLContextOptions } from "@/lib/recordingReplay";
 import { liveEffects } from "@/lib/liveEvents";
+import { createScoreCheckpoint } from "@/lib/modeScore";
 import { Sky, Html } from "@react-three/drei";
 import { Suspense, useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -101,11 +102,12 @@ interface GameProps {
   touchMode?: boolean;
   pvp?: PvpBridge;
   scoreMultiplier?: number;
+  onSaveScore?: (earnedScore: number) => Promise<unknown>;
   godMode?: boolean;
 }
 
 export interface PvpBridge {
-  me: { hp: number; alive: boolean } | null;
+  me: { hp: number; alive: boolean; kills: number } | null;
   others: { id: string; username: string; x: number; y: number; z: number; hp: number; alive: boolean }[];
   sendMove: (x: number, y: number, z: number) => void;
   sendShot: (targetId: string, gunId: string) => void;
@@ -176,7 +178,7 @@ const HazardZoneChecker = ({
   return null;
 };
 
-export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = false, username = 'Player', onBackToMenu, isFullAdmin = false, playerLevel = 'player', multiplayerSession = null, multiplayerGameMode = null, userId = '', profileCoins = 0, onSaveCoins, onGunPickup, currentSkin = 'gray', loadoutWeapons, initialAmmo, touchMode = false, managementSettings, managementOpen = false, pvp, godMode = false, scoreMultiplier = 1 }: GameProps) => {
+export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = false, username = 'Player', onBackToMenu, isFullAdmin = false, playerLevel = 'player', multiplayerSession = null, multiplayerGameMode = null, userId = '', profileCoins = 0, onSaveCoins, onGunPickup, currentSkin = 'gray', loadoutWeapons, initialAmmo, touchMode = false, managementSettings, managementOpen = false, pvp, godMode = false, scoreMultiplier = 1, onSaveScore }: GameProps) => {
   const isSpectator = mode === 'spectator';
   const isHazardMode = mode === 'hazard';
   const [locked, setLocked] = useState(false);
@@ -185,6 +187,23 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   const [pistolAmmo, setPistolAmmo] = useState(initialAmmo?.pistol ?? (initialUnlocked ? 20 : 0));
   const [ak47Ammo, setAk47Ammo] = useState(initialAmmo?.ak47 ?? (initialUnlocked ? 50 : 0));
   const [score, setScore] = useState(0);
+  const earnedScoreRef = useRef(0);
+  const saveScoreRef = useRef(onSaveScore);
+  saveScoreRef.current = onSaveScore;
+  const [checkpointScore] = useState(() => createScoreCheckpoint(async delta => saveScoreRef.current?.(delta)));
+  const exitingRef = useRef(false);
+  const backToMenu = async () => {
+    if (exitingRef.current) return;
+    exitingRef.current = true;
+    try {
+      await checkpointScore(earnedScoreRef.current);
+      onBackToMenu?.();
+    } catch {
+      // Keep this game mounted and its earnings intact so the player can retry.
+    } finally {
+      exitingRef.current = false;
+    }
+  };
   const [coinsEarnedThisSession, setCoinsEarnedThisSession] = useState(0);
   const [coins, setCoins] = useState(initialUnlocked ? 9999 : 0);
   const [shooting, setShooting] = useState(false);
@@ -828,6 +847,8 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   }, []);
 
   const handleHit = () => {
+    if (isSpectator || pvp) return;
+    earnedScoreRef.current += 10;
     // Coin frenzy (anniversary or Coin Frenzy live event): 5x coins per kill.
     const coinAmount = (doubleCoinActive ? 20 : 10) * liveEffects().shooterCoinMult;
     setScore(prev => prev + 10 * scoreMultiplier);
@@ -1021,6 +1042,11 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   // PvP: health always mirrors the host's authoritative state.
   const pvpMe = pvp?.me;
   useEffect(() => { if (pvpMe) setPlayerHealth(pvpMe.hp); }, [pvpMe]);
+  useEffect(() => {
+    if (!pvpMe) return;
+    earnedScoreRef.current = Math.max(earnedScoreRef.current, pvpMe.kills * 10);
+    setScore(pvpMe.kills * 10 * scoreMultiplier);
+  }, [pvpMe?.kills, scoreMultiplier]);
   const pvpDead = Boolean(pvp && pvpMe && !pvpMe.alive);
   const requestRespawnRef = useRef(pvp?.requestRespawn);
   requestRespawnRef.current = pvp?.requestRespawn;
@@ -1046,19 +1072,21 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   // Respawn when health reaches 0
   useEffect(() => {
     if (playerHealth <= 0) {
-      setTimeout(() => {
+      void checkpointScore(earnedScoreRef.current).catch(() => {});
+      const respawnTimer = setTimeout(() => {
         if (!isPvp) setPlayerHealth(100);
         setDashCooldown(0);
         setRifleAmmo(magazineFor('rifle'));
         if (weaponCollected) setPistolAmmo(magazineFor('pistol'));
         if (hasAK47) setAk47Ammo(magazineFor('ak47'));
         setCurrentWeapon('rifle');
-        setScore(0);
+        if (!isPvp) setScore(0);
         // Keep coins on death
         if (controlsRef.current) {
           controlsRef.current.unlock();
         }
       }, 2000);
+      return () => clearTimeout(respawnTimer);
     }
   }, [playerHealth]);
   // Movement controls
@@ -1181,7 +1209,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
             if (coinsEarnedThisSession > 0) {
               onSaveCoins?.(coinsEarnedThisSession);
             }
-            onBackToMenu();
+            void backToMenu();
           }
           break;
         case 'e':
@@ -1419,7 +1447,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
         </div>
       )}
 
-      <Button variant="outline" className="absolute top-4 left-4 z-40" data-shop-button onClick={() => { controlsRef.current?.unlock(); onBackToMenu?.(); }}>Back to Menu</Button>
+      <Button variant="outline" className="absolute top-4 left-4 z-40" data-shop-button onClick={() => { controlsRef.current?.unlock(); void backToMenu(); }}>Back to Menu</Button>
 
       <Canvas gl={recordingWebGLContextOptions} camera={{ fov: 75, position: [0, 1.6, 0] }} shadows={!touchMode} dpr={touchMode ? [0.5, 1] : [1, 2]}>
         <Suspense fallback={null}>
@@ -1651,7 +1679,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
             onOpenShop={handleOpenShop}
             hasAK47={hasAK47}
             maxAmmo={maxAmmo}
-            onBackToMenu={onBackToMenu}
+            onBackToMenu={backToMenu}
             cursorMode={cursorMode}
             shadowStepCooldown={shadowStepCooldown}
             isShadowStepping={isShadowStepping}
@@ -1756,7 +1784,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
               onReload={handleReload}
               onShadowStep={() => { if (shadowStepCooldown === 0 && !isShadowStepping) shadowStep.current = true; }}
               onOpenShop={handleOpenShop}
-              onBackToMenu={onBackToMenu}
+              onBackToMenu={backToMenu}
               onWeaponSwitch={(w) => {
                 if (w === 'pistol' && !weaponCollected) return;
                 if (w === 'ak47' && !hasAK47) return;
@@ -1915,7 +1943,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
             if (coinsEarnedThisSession > 0) {
               onSaveCoins?.(coinsEarnedThisSession);
             }
-            onBackToMenu?.();
+            void backToMenu();
           }}
           onCoinsUpdate={setPermanentCoins}
         />

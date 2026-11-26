@@ -1,4 +1,5 @@
 # Requested work
+- [x] Save Shooter1 and Basketball earned scores to FoodFPS profiles; give Potions 3× score. 17 tests pass; real Basketball basket saved +1, real Potions kill saved +30, Shooter1 simulated kill callback saved +10. Live Shooter1 shot-to-kill verification did not complete; no claim of a full live kill test.
 - [x] Polish Potions effects, controls, and crafting for Beta Tester and higher; real craft/drink, immediate presence, desktop/narrow layout and regression tests verified.
 - [x] Fix invisible 3D geometry with preserved WebGL buffers; reproduced blank geometry before and visible geometry after. Actual Solo replay shows player, enemies, gun and bullets; recording tests pass.
 - [ ] Verify a persisted recording through the real Owner Panel; blocked: Cloud database unavailable, so a signed-in test session cannot be minted.

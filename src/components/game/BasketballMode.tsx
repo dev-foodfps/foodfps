@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ArrowLeft, Bot, Target, Timer, User } from "lucide-react";
+import { createScoreCheckpoint } from "@/lib/modeScore";
+import { saveModeScore } from "@/lib/saveModeScore";
+import { applyScoreEvent } from "@/lib/scoreEvent";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 interface BasketballModeProps {
   username: string;
@@ -42,7 +47,25 @@ const solveArc = (x0: number, y0: number, tx: number, ty: number) => {
 
 // Basketball mode: auto-starts in Solo so there's never a blank screen.
 // Players can switch variants at any time from the top bar.
-export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin }: BasketballModeProps) => {
+export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin, adminAbuseEvents = [] }: BasketballModeProps) => {
+  const earnedScoreRef = useRef(0);
+  const eventsRef = useRef(adminAbuseEvents);
+  eventsRef.current = adminAbuseEvents;
+  const [saving, setSaving] = useState(false);
+  const [saveScore] = useState(() => createScoreCheckpoint(async delta => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error("Sign in to save your score");
+    return saveModeScore(user.id, applyScoreEvent(delta, eventsRef.current));
+  }));
+  const checkpointScore = async () => {
+    try { await saveScore(earnedScoreRef.current); return true; }
+    catch { toast.error("Couldn't save your Basketball score. Please try again."); return false; }
+  };
+  const leaveGame = async () => {
+    setSaving(true);
+    if (await checkpointScore()) onBack();
+    setSaving(false);
+  };
   const [variant, setVariant] = useState<Variant>("solo");
   const [playerScore, setPlayerScore] = useState(0);
   const [botScore, setBotScore] = useState(0);
@@ -69,6 +92,7 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin }
   });
 
   const addPlayerScore = () => {
+    earnedScoreRef.current += 1;
     playerScoreRef.current += 1;
     setPlayerScore(playerScoreRef.current);
   };
@@ -129,6 +153,10 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin }
     if (playerScore >= 11) setGameOver(`${username} wins ${playerScore}-${botScore}!`);
     else if (botScore >= 11) setGameOver(`Bot wins ${botScore}-${playerScore}.`);
   }, [variant, playerScore, botScore, gameOver, username]);
+
+  useEffect(() => {
+    if (gameOver) void checkpointScore();
+  }, [gameOver]);
 
   // Main game loop — runs once; reads mutable refs so scoring never goes stale.
   useEffect(() => {
@@ -417,7 +445,13 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin }
       key={v}
       size="sm"
       variant={variant === v ? "default" : "outline"}
-      onClick={() => setVariant(v)}
+      disabled={saving}
+      onClick={async () => {
+        if (v === variant) return;
+        setSaving(true);
+        if (await checkpointScore()) setVariant(v);
+        setSaving(false);
+      }}
       className="gap-1 text-xs"
     >
       <Icon className="w-3.5 h-3.5" />
@@ -437,7 +471,7 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin }
   return (
     <div className="w-full max-w-4xl space-y-2">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <Button variant="outline" size="sm" onClick={onBack} className="gap-1">
+        <Button variant="outline" size="sm" disabled={saving} onClick={leaveGame} className="gap-1">
           <ArrowLeft className="w-4 h-4" /> Back
         </Button>
         <div className="flex items-center gap-1 flex-wrap">
@@ -492,8 +526,12 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin }
                 {gameOver}
               </h2>
               <div className="flex gap-2 justify-center">
-                <Button onClick={() => resetRound(variant)}>Play Again</Button>
-                <Button variant="outline" onClick={onBack}>Exit</Button>
+                <Button disabled={saving} onClick={async () => {
+                  setSaving(true);
+                  if (await checkpointScore()) resetRound(variant);
+                  setSaving(false);
+                }}>Play Again</Button>
+                <Button variant="outline" disabled={saving} onClick={leaveGame}>Exit</Button>
               </div>
             </Card>
           </div>

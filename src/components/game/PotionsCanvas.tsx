@@ -23,6 +23,8 @@ import { emitQuestEvent } from "@/utils/questEvents";
 import { useAdminGunUnlock } from "@/hooks/useAdminGunUnlock";
 import { getWeapon, isWeaponEnabled, canEquipWeapon } from "@/utils/weaponRegistry";
 import { applyScoreEvent } from "@/lib/scoreEvent";
+import { createScoreCheckpoint, modeScore, POTIONS_SCORE_MULTIPLIER } from "@/lib/modeScore";
+import { saveModeScore } from "@/lib/saveModeScore";
 import { liveEffects, enemyScale, subscribeLiveEvents } from "@/lib/liveEvents";
 
 // Live events (anniversary chaos, sugar rush, wacky sizes, confetti...) are read once per match
@@ -776,41 +778,21 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
 
       // Anti-cheat checks run on the raw earned score; the 100x event
       // multiplier is applied afterwards so legit boosted scores don't trip it.
-      if (newScore > antiCheatRef.current.maxSessionScore) {
+      const rawScore = newScore / POTIONS_SCORE_MULTIPLIER;
+      if (rawScore > antiCheatRef.current.maxSessionScore) {
         await warnOrBan(`session score too high (${newScore})`);
         return;
       }
 
       const elapsedMinutes = Math.max((Date.now() - gameStartTimeRef.current) / 60000, 1 / 6);
-      if (newScore / elapsedMinutes > antiCheatRef.current.maxScorePerMinute) {
+      if (rawScore / elapsedMinutes > antiCheatRef.current.maxScorePerMinute) {
         await warnOrBan(`score rate too high (${Math.round(newScore / elapsedMinutes)}/min)`);
         return;
       }
 
-      const boostedScore = applyScoreEvent(newScore, adminAbuseEvents);
-
-      // Fetch current score from database to avoid stale state issues
-      const { data: currentProfile } = await supabase
-        .from("profiles")
-        .select("total_score")
-        .eq("user_id", user.id)
-        .single();
-
-      const currentTotal = currentProfile?.total_score || 0;
-      const newTotal = currentTotal + boostedScore;
-      
-      const { error } = await supabase
-        .from("profiles")
-        .update({ total_score: newTotal })
-        .eq("user_id", user.id);
-
-      if (error) {
-        console.error("Error updating score:", error);
-        return;
-      }
-
+      const newTotal = await checkpointScore(newScore);
+      if (newTotal === undefined) return;
       setTotalScore(newTotal);
-      console.log(`Score saved: ${currentTotal} + ${boostedScore} = ${newTotal}`);
 
       const newlyUnlocked: Weapon[] = [];
       for (const weapon of WEAPON_ORDER) {
@@ -833,8 +815,18 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
       }
     } catch (error) {
       console.error("Error saving progress:", error);
+      toast.error("Couldn't save your Potions score. Please try again.");
+      throw error;
     }
   };
+
+  const scoreEventsRef = useRef(adminAbuseEvents);
+  scoreEventsRef.current = adminAbuseEvents;
+  const [checkpointScore] = useState(() => createScoreCheckpoint(async delta => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error("Sign in to save your score");
+    return saveModeScore(user.id, applyScoreEvent(delta, scoreEventsRef.current));
+  }));
 
   const revivePlayer = useCallback(() => {
     if (playerRef.current) {
@@ -1274,8 +1266,9 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
                 killBurst(e.x, e.y, "#FF6B6B", 20);
                 setScore(prev => {
                   const dbgScoreMult = debugOverridesRef.current.active ? debugOverridesRef.current.scoreMultiplier : 1;
-                  const newScore = prev + Math.round(10 * (soloVariant?.scoreMult ?? 1) * dbgScoreMult);
+                  const newScore = prev + modeScore(Math.round(10 * (soloVariant?.scoreMult ?? 1) * dbgScoreMult), "potions");
                   player.score = newScore;
+                  scoreRef.current = newScore;
                   return newScore;
                 });
                 setKills(prev => prev + 1);
@@ -1608,7 +1601,7 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
           gameSavedRef.current = true;
           setGameOver(true);
           setDeaths(prev => prev + 1);
-          saveProgress(scoreRef.current);
+          void saveProgress(scoreRef.current).catch(() => {});
         }
         
         ctx.save();
@@ -1751,8 +1744,9 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
               if (player.weapon === "flamethrower") flamethrowerKillsRef.current++;
               setScore(prev => {
                 const dbgScoreMult = debugOverridesRef.current.active ? debugOverridesRef.current.scoreMultiplier : 1;
-                const newScore = prev + Math.round(10 * dbgScoreMult);
+                const newScore = prev + modeScore(Math.round(10 * dbgScoreMult), "potions");
                 player.score = newScore;
+                scoreRef.current = newScore;
                 return newScore;
               });
               setKills(prev => prev + 1);
@@ -1931,7 +1925,7 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
       // Arena win condition
       if (mode === "arena" && kills >= arenaKillTarget && !modeWon) {
         modeWon = true;
-        saveProgress(scoreRef.current);
+        void saveProgress(scoreRef.current).catch(() => {});
         toast.success(`🏆 Arena Victory! ${arenaKillTarget} kills reached!`);
       }
 
@@ -1951,7 +1945,7 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
           toast.success(`🎉 Flag captured! Score: ${ctfPlayerScore}/3`);
           if (ctfPlayerScore >= 3 && !modeWon) {
             modeWon = true;
-            saveProgress(scoreRef.current);
+            void saveProgress(scoreRef.current).catch(() => {});
             toast.success("🏆 CTF Victory! You captured 3 flags!");
           }
         }
@@ -2722,9 +2716,10 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
 
   const handleBackWithScoreboard = async () => {
     // Save progress when leaving the game (only if not already saved this round)
-    if (!gameSavedRef.current && scoreRef.current > 0) {
+    if (scoreRef.current > 0) {
       gameSavedRef.current = true;
-      await saveProgress(scoreRef.current);
+      try { await saveProgress(scoreRef.current); }
+      catch { return; }
     }
     
     if (mode === "host" || mode === "join") {
@@ -2819,7 +2814,7 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
 
         <div className="pt-2 border-t border-border">
           <div className="flex justify-between items-center">
-            <span className="text-sm text-muted-foreground">Score</span>
+            <span className="text-sm text-muted-foreground">Score · 3×</span>
             <span className="font-bold text-lg text-primary">{score}</span>
           </div>
           <div className="flex justify-between text-xs text-muted-foreground mt-1">
