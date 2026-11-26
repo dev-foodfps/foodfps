@@ -21,6 +21,8 @@ import { useAdminGunUnlock } from "@/hooks/useAdminGunUnlock";
 import { getWeapon, isWeaponEnabled, canEquipWeapon } from "@/utils/weaponRegistry";
 import { applyScoreEvent } from "@/lib/scoreEvent";
 import { liveEffects, enemyScale, subscribeLiveEvents } from "@/lib/liveEvents";
+import { useWallBuilder, WallBuildHud, WallBuildTouch } from "@/hooks/useWallBuilder";
+import { drawWalls, drawWallPreview, hitWall, pushOutOfWalls, removeBroken, circleHitsWall } from "@/lib/buildWalls";
 
 // Live events (anniversary chaos, sugar rush, wacky sizes, confetti...) are read once per match
 // from the Owner Panel "Live Events" settings; nothing flashes or fills the screen.
@@ -382,6 +384,9 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
   const onBackRef = useRef(onBack);
   onBackRef.current = onBack;
   const gameSavedRef = useRef(false);
+  // Wall building (Q): shared across modes; materials saved on the account.
+  const wb = useWallBuilder(kills);
+  const playerPosRef = useRef({ x: 0, y: 0, r: 14, angle: 0 });
   const deathsRef = useRef(deaths);
   deathsRef.current = deaths;
   // Survival Night: save this session's kills/deaths once (shown on My Stats).
@@ -1175,6 +1180,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       });
     };
     let time = 0;
+    wb.wallsRef.current = []; // walls last one match
     let lastSpawn = 0;
     let enemySpawnInterval = soloVariant?.spawnInterval ?? (mode === "zombie" ? 1.0 : mode === "survival" ? 2.5 : mode === "infection" ? 3.0 : 2.0);
     let waveNumber = 1;
@@ -1275,7 +1281,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       }
 
       if (weapon.isMelee && !isAdminGun) {
-        if (mouse.down && t - player.lastMelee >= weapon.fireRate) {
+        if (mouse.down && !wb.buildModeRef.current && t - player.lastMelee >= weapon.fireRate) {
           player.lastMelee = t;
           const meleeRange = 50;
           spawnParticles(player.x + Math.cos(player.angle) * meleeRange, player.y + Math.sin(player.angle) * meleeRange, weapon.color, 10);
@@ -1348,7 +1354,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
 
       const fireRate = (adminStateRef.current.godMode && !isAdminGun) ? 0 : effectiveFireRate;
       const hasInfiniteAmmo = adminStateRef.current.godMode || adminStateRef.current.infiniteAmmo || isAdminGun || LIVE_FX_REF.current.infiniteAmmo;
-      if (mouse.down && t - player.lastShot >= fireRate && (hasInfiniteAmmo || player.ammo > 0)) {
+      if (mouse.down && !wb.buildModeRef.current && t - player.lastShot >= fireRate && (hasInfiniteAmmo || player.ammo > 0)) {
         player.lastShot = t;
         if (!hasInfiniteAmmo) {
           player.ammo--;
@@ -1475,7 +1481,10 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
 
     const handleMouseDown = (e: MouseEvent) => {
       lastActivityRef.current = Date.now();
-      if (e.button === 0) mouse.down = true;
+      if (e.button !== 0) return;
+      // Build mode: a click places a wall instead of shooting.
+      if (wb.buildModeRef.current) { if (player.hp > 0) wb.tryPlace(player.x, player.y, player.r, player.angle); return; }
+      mouse.down = true;
     };
 
     const handleMouseUp = (e: MouseEvent) => {
@@ -1681,6 +1690,8 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         player.x = Math.max(20, Math.min(W * mult - 20, newX));
         player.y = Math.max(20, Math.min(H * mult - 20, newY));
       }
+      pushOutOfWalls(player, player.r, wb.wallsRef.current);
+      playerPosRef.current = { x: player.x, y: player.y, r: player.r, angle: player.angle };
 
       // Sync local state to party members
       if (partyActive) {
@@ -1826,6 +1837,14 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           continue;
         }
 
+        // Enemy bullets hit walls first: one hit of durability each.
+        const hitW = wb.wallsRef.current.find((w) => circleHitsWall(b.x, b.y, b.r, w));
+        if (hitW) {
+          if (hitWall(hitW)) { spawnParticles(hitW.x + hitW.w / 2, hitW.y + hitW.h / 2, "#d6d3d1", 14); removeBroken(wb.wallsRef.current); }
+          enemyBullets.splice(i, 1);
+          continue;
+        }
+
         const bx = b.x - player.x, by = b.y - player.y;
         if (bx * bx + by * by <= (b.r + player.r) * (b.r + player.r)) {
           if (!adminStateRef.current.godMode && !isImmune) {
@@ -1865,6 +1884,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         } else if (d > 0 && dbgHostile && playerNoticed) {
           e.x += (vx / d) * e.speed * enemySpeedMult * dt;
           e.y += (vy / d) * e.speed * enemySpeedMult * dt;
+          pushOutOfWalls(e, e.r, wb.wallsRef.current);
         }
 
         // Enemy collision damage
@@ -2152,6 +2172,12 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         ctx.stroke();
       }
       ctx.restore();
+
+      drawWalls(ctx, wb.wallsRef.current);
+      if (wb.buildModeRef.current && player.hp > 0) {
+        const pv = wb.previewWall(player.x, player.y, player.r, player.angle);
+        drawWallPreview(ctx, pv.wall, pv.ok);
+      }
 
       // Draw CTF flags
       if (mode === "ctf") {
@@ -2924,6 +2950,11 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
             aria-hidden="true"
             style={{ position: "fixed", left: -100000, top: 0, pointerEvents: "none" }}
           />
+        )}
+        <WallBuildHud materials={wb.materials} buildMode={wb.buildMode} kind={wb.kind} />
+        {touchscreenMode && !gameOver && (
+          <WallBuildTouch buildMode={wb.buildMode} kind={wb.kind} onToggle={wb.toggleBuild} onCycle={wb.cycleKind}
+            onPlace={() => { const p = playerPosRef.current; wb.tryPlace(p.x, p.y, p.r, p.angle); }} />
         )}
         {touchscreenMode && !gameOver && !healPanelOpen && (
           <button

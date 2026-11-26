@@ -55,3 +55,7 @@
 - [x] Daily rewards: upgrade with currency, skip rewards
 - [x] Materials appear at random map spots in every game mode (Beta Tester and higher); walk to them to collect
 - [x] Basketball: hoop moves to a new spot after every made shot
+- [x] Wall building: saved account materials (server-validated award/spend)
+- [x] Wall building: shared wall logic + tests
+- [x] Wall building: GameCanvas (solo, variants, Survival Night, survival/zombie/etc. default modes)
+- [ ] Wall building: every other mode (own canvases, Basketball, Shooter1 3D, Open World)

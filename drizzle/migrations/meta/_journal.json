@@ -211,6 +211,13 @@
       "when": 1795720842250,
       "tag": "0029_protect_staff_stats_rate_limits_and_social_approval",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1795722553517,
+      "tag": "0030_building_materials",
+      "breakpoints": true
     }
   ]
 }

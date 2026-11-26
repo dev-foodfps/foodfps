@@ -568,6 +568,36 @@ export type Database = {
         }
         Relationships: []
       }
+      building_materials: {
+        Row: {
+          metal: number
+          stone: number
+          updated_at: string
+          user_id: string
+          window_kills: number
+          window_start: string
+          wood: number
+        }
+        Insert: {
+          metal?: number
+          stone?: number
+          updated_at?: string
+          user_id: string
+          window_kills?: number
+          window_start?: string
+          wood?: number
+        }
+        Update: {
+          metal?: number
+          stone?: number
+          updated_at?: string
+          user_id?: string
+          window_kills?: number
+          window_start?: string
+          wood?: number
+        }
+        Relationships: []
+      }
       chat_permissions: {
         Row: {
           can_use_commands: boolean
@@ -3219,6 +3249,7 @@ export type Database = {
         Args: { _rank: string; _target_user_id: string }
         Returns: boolean
       }
+      award_kill_materials: { Args: { _kills: number }; Returns: Json }
       buy_daily_reward_boost: { Args: { _kind: string }; Returns: boolean }
       buy_shooter1_gun: { Args: { _gun_id: string }; Returns: Json }
       can_try_potions: { Args: never; Returns: boolean }
@@ -3358,6 +3389,7 @@ export type Database = {
         Args: { _gun_id: string; _user_id: string }
         Returns: boolean
       }
+      spend_wall_material: { Args: { _kind: string }; Returns: Json }
       sync_infinite_currency: { Args: never; Returns: boolean }
       track_login_reward: { Args: never; Returns: Json }
       try_claim_dragon: { Args: never; Returns: boolean }
