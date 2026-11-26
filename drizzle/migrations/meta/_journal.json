@@ -169,6 +169,13 @@
       "when": 1795642668497,
       "tag": "0023_shooter1_ban_check_online_players",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795676466237,
+      "tag": "0024_hide_active_player_ips",
+      "breakpoints": true
     }
   ]
 }

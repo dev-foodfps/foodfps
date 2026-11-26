@@ -300,7 +300,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
 
   const loadActivePlayers = async () => {
     const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
-    const { data } = await supabase.from("active_players").select("*").gt("last_seen", fiveMinutesAgo);
+    const { data } = await supabase.from("active_players").select("id, user_id, username, mode, room_code, last_seen, created_at").gt("last_seen", fiveMinutesAgo);
 
     if (data) setActivePlayers(data);
   };

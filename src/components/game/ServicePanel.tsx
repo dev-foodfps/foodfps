@@ -94,7 +94,7 @@ export const ServicePanel = ({ open, onOpenChange, embedded = false }: ServicePa
         supabase.from("bans").select("*").eq("user_id", profile.user_id).order("banned_at", { ascending: false }),
         supabase.from("player_currencies").select("*").eq("user_id", profile.user_id).maybeSingle(),
         supabase.from("user_roles").select("*").eq("user_id", profile.user_id),
-        supabase.from("active_players").select("*").eq("user_id", profile.user_id),
+        supabase.from("active_players").select("id, user_id, username, mode, room_code, last_seen, created_at").eq("user_id", profile.user_id),
         supabase.from("game_settings").select("*").eq("id", "00000000-0000-0000-0000-000000000001").maybeSingle(),
       ]);
 

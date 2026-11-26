@@ -107,12 +107,7 @@ export const useAltDetection = (userId: string | null, username: string | null) 
 
         // ---- Signal 1: Shared IP ----
         if (userIp) {
-          const { data: sameIpPlayers } = await supabase
-            .from("active_players")
-            .select("user_id, username")
-            .eq("ip_address", userIp)
-            .neq("user_id", userId)
-            .limit(10);
+          const { data: sameIpPlayers } = await supabase.rpc("find_same_ip_players", { _ip: userIp });
           if (sameIpPlayers) {
             for (const other of sameIpPlayers) {
               if (!other.user_id) continue;

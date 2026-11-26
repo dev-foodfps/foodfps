@@ -603,7 +603,7 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
         const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
         const { count: onlineCount } = await supabase
           .from("active_players")
-          .select("*", { count: "exact", head: true })
+          .select("id", { count: "exact", head: true })
           .gt("last_seen", fiveMinAgo);
         
         toast.info(`🟢 ${onlineCount || 0} players online right now`);

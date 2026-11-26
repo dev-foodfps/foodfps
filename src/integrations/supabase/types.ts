@@ -3167,6 +3167,13 @@ export type Database = {
         Returns: boolean
       }
       daily_reward_status: { Args: never; Returns: Json }
+      find_same_ip_players: {
+        Args: { _ip: string }
+        Returns: {
+          user_id: string
+          username: string
+        }[]
+      }
       food_pass_catalog: {
         Args: never
         Returns: {

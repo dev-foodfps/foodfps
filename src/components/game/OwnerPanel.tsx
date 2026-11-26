@@ -237,7 +237,7 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
     const recentCutoff = new Date(Date.now() - 15000).toISOString();
     const { data, error } = await supabase
       .from("active_players")
-      .select("*")
+      .select("id, user_id, username, mode, room_code, last_seen, created_at")
       .gt("last_seen", recentCutoff)
       .order("last_seen", { ascending: false });
 
