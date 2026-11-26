@@ -342,6 +342,35 @@ export const BetaTesterPanel = ({ open, onOpenChange, onLaunchMode }: BetaTester
                     <Play className="w-4 h-4 mr-2" /> Play Shooter1
                   </Button>
                 </Card>
+
+                <Card className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Gamepad2 className="w-5 h-5 text-yellow-400" />
+                      <div>
+                        <h4 className="font-bold">Survival Night</h4>
+                        <p className="text-xs text-muted-foreground">
+                          It's dark — you only see a small light around you. A new, harder wave every 30 seconds.
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant="outline" className="text-[10px] bg-yellow-500/20 text-yellow-400 border-yellow-500/30 shrink-0">
+                      In Dev
+                    </Badge>
+                  </div>
+                  <Button
+                    size="sm"
+                    className="w-full"
+                    disabled={!onLaunchMode}
+                    onClick={() => {
+                      if (!onLaunchMode) return;
+                      onOpenChange(false);
+                      onLaunchMode("survivalnight");
+                    }}
+                  >
+                    <Play className="w-4 h-4 mr-2" /> Play Survival Night
+                  </Button>
+                </Card>
               </div>
             </ScrollArea>
           </TabsContent>

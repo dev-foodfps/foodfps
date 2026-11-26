@@ -26,6 +26,23 @@ interface Ball {
 }
 interface Hoop { x: number; y: number; w: number; }
 
+/**
+ * After a made shot the hoop jumps to a new random spot.
+ * x stays within [minX, maxX] and at least `minMove` away from the old x; y stays in 100–200.
+ */
+export const nextHoopPosition = (hoop: Hoop, minX: number, maxX: number, rnd: () => number = Math.random, minMove = 120): Hoop => {
+  const span = maxX - minX;
+  let x = hoop.x;
+  for (let i = 0; i < 20; i++) {
+    x = minX + rnd() * span;
+    if (Math.abs(x - hoop.x) >= Math.min(minMove, span / 2)) break;
+  }
+  // Fallback if every random try was too close: go to the far side.
+  if (Math.abs(x - hoop.x) < Math.min(minMove, span / 2)) x = hoop.x - minX > maxX - hoop.x ? minX : maxX;
+  const y = 100 + rnd() * 100;
+  return { x, y, w: hoop.w };
+};
+
 const W = 800;
 const H = 600;
 const GRAV = 0.35;
@@ -288,6 +305,11 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin, 
               const crossX = b.prevX + (b.x - b.prevX) * t;
               if (Math.abs(crossX - h.x) < h.w / 2 - 6) {
                 b.scored = true;
+                if (b.owner === "player" && (variantNow !== "duel" || i === 1)) {
+                  // Player made a shot: move that hoop (duel keeps it on its own half).
+                  const [minX, maxX] = variantNow === "duel" ? (i === 0 ? [80, 360] : [440, 720]) : [80, 720];
+                  s.hoops[i] = nextHoopPosition(h, minX, maxX);
+                }
                 if (variantNow === "duel") {
                   if (b.owner === "player" && i === 1) addPlayerScore();
                   else if (b.owner === "bot" && i === 0) addBotScore();

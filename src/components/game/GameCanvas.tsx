@@ -101,7 +101,7 @@ const DEFAULT_ANTI_CHEAT = {
 } as const;
 
 
-type CustomSoloMode = "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan";
+type CustomSoloMode = "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "survivalnight";
 
 interface SoloVariantConfig {
   label: string;
@@ -120,6 +120,10 @@ interface SoloVariantConfig {
   lifeSteal?: number;
   reverseControls?: boolean;
   enemyBulletSlow?: boolean;
+  /** Survival Night: radius of the light circle around the player; everything else is dark. */
+  lightRadius?: number;
+  /** Survival Night: seconds per wave; each wave makes enemies tougher, faster and spawn sooner. */
+  waveSeconds?: number;
 }
 
 const SOLO_MODE_VARIANTS: Record<CustomSoloMode, SoloVariantConfig> = {
@@ -133,6 +137,7 @@ const SOLO_MODE_VARIANTS: Record<CustomSoloMode, SoloVariantConfig> = {
   vampire: { label: "VAMPIRE", enemyColor: "#FB7185", bgTop: "#1b070d", bgBottom: "#4a1220", playerSpeedMult: 1.03, enemySpeedMult: 1.1, enemyHpMult: 1.05, spawnInterval: 1.5, playerRadius: 13, enemyRadius: 16, scoreMult: 1.45, pickupChance: 0.3, bulletSpeedMult: 1.08, lifeSteal: 8 },
   frostbite: { label: "FROSTBITE", enemyColor: "#93C5FD", bgTop: "#071322", bgBottom: "#1b4365", playerSpeedMult: 0.95, enemySpeedMult: 0.8, enemyHpMult: 1.18, spawnInterval: 2.1, playerRadius: 14, enemyRadius: 17, scoreMult: 1.3, pickupChance: 0.38, bulletSpeedMult: 0.95, enemyBulletSlow: true },
   titan: { label: "TITAN ARENA", enemyColor: "#94A3B8", bgTop: "#0f1115", bgBottom: "#27313d", playerSpeedMult: 0.86, enemySpeedMult: 0.88, enemyHpMult: 1.65, spawnInterval: 2.45, playerRadius: 20, enemyRadius: 22, scoreMult: 1.8, pickupChance: 0.45, bulletSpeedMult: 0.9 },
+  survivalnight: { label: "SURVIVAL NIGHT", enemyColor: "#F87171", bgTop: "#05060c", bgBottom: "#0c1020", playerSpeedMult: 1, enemySpeedMult: 1, enemyHpMult: 1, spawnInterval: 2.2, playerRadius: 14, enemyRadius: 16, scoreMult: 1.5, pickupChance: 0.4, bulletSpeedMult: 1, lightRadius: 150, waveSeconds: 30 },
 };
 
 const getDeviceProfile = () => {
@@ -1174,17 +1179,20 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       gameStateRef.current.mapBoundsMultiplier += 0.1;
     };
 
+    // Survival Night: wave number from elapsed time (1, 2, 3, ...).
+    const getNightWave = () => soloVariant?.waveSeconds ? 1 + Math.floor(time / soloVariant.waveSeconds) : 1;
+
     const getEnemyHp = () => {
       const dbg = debugOverridesRef.current;
       if (dbg.active && dbg.enemyHealth > 0) return dbg.enemyHealth;
       const baseHp = mode === "survival" ? 60 + waveNumber * 15 : mode === "zombie" ? 40 : mode === "infection" ? 80 : 60;
-      return baseHp * (soloVariant?.enemyHpMult ?? 1);
+      return baseHp * (soloVariant?.enemyHpMult ?? 1) * (soloVariant?.waveSeconds ? 1 + (getNightWave() - 1) * 0.2 : 1);
     };
 
     const getEnemySpeed = () => {
       const dbg = debugOverridesRef.current;
       const baseSpeed = mode === "zombie" ? rand(20, 50) : mode === "survival" ? rand(40 + waveNumber * 3, 80 + waveNumber * 5) : mode === "infection" ? rand(50, 90) : rand(40, 80);
-      const speed = baseSpeed * (soloVariant?.enemySpeedMult ?? 1) * (LIVE_FX_REF.current.sugarRush ? 1.25 : 1) * (LIVE_FX_REF.current.slowEnemies ? 0.6 : 1);
+      const speed = baseSpeed * (soloVariant?.enemySpeedMult ?? 1) * (soloVariant?.waveSeconds ? Math.min(2, 1 + (getNightWave() - 1) * 0.08) : 1) * (LIVE_FX_REF.current.sugarRush ? 1.25 : 1) * (LIVE_FX_REF.current.slowEnemies ? 0.6 : 1);
       return dbg.active ? speed * dbg.enemySpeed : speed;
     };
 
@@ -1965,6 +1973,8 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           lastSpawn = time;
           spawnEnemy();
           if (enemySpawnInterval > 0.6) enemySpawnInterval *= 0.993;
+          // Survival Night: each wave spawns enemies sooner (never below 0.5s).
+          if (soloVariant?.waveSeconds) enemySpawnInterval = Math.max(0.5, Math.min(enemySpawnInterval, soloVariant.spawnInterval * Math.pow(0.88, getNightWave() - 1)));
           // Zombie mode spawns more frequently
           if (mode === "zombie" && enemySpawnInterval > 0.3) enemySpawnInterval *= 0.99;
         }
@@ -2526,6 +2536,24 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         ctx.globalAlpha = Math.max(0, p.life / 0.9);
         ctx.fillStyle = p.color;
         ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+        ctx.restore();
+      }
+
+      // Survival Night: darkness everywhere except a light circle around the player.
+      if (soloVariant?.lightRadius) {
+        ctx.save();
+        const lr = soloVariant.lightRadius;
+        const dark = ctx.createRadialGradient(player.x, player.y, lr * 0.55, player.x, player.y, lr);
+        dark.addColorStop(0, "rgba(0,0,0,0)");
+        dark.addColorStop(1, "rgba(0,0,0,0.96)");
+        ctx.fillStyle = dark;
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = "rgba(0,0,0,0.6)";
+        ctx.fillRect(W / 2 - 120, 10, 240, 30);
+        ctx.fillStyle = "#fde68a";
+        ctx.font = "bold 14px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`🌙 SURVIVAL NIGHT • Wave ${getNightWave()} • K ${kills}`, W / 2, 30);
         ctx.restore();
       }
 

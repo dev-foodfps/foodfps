@@ -99,7 +99,7 @@ import { adminPanelAccess, ownerPanelAccess } from "@/lib/adminPanelAccess";
 import { FakeAdminPanel } from "@/components/game/FakeAdminPanel";
 import { setRecordingMatch } from "@/lib/recordingMatch";
 
-export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "basketball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | "og" | "freezetag" | "battleroyale" | "tournament" | "openworld" | "shooter1" | "potions" | null;
+export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "basketball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | "og" | "freezetag" | "battleroyale" | "tournament" | "openworld" | "shooter1" | "potions" | "survivalnight" | null;
 
 const Index = () => {
   const { user, loading } = useAuth();
@@ -379,7 +379,7 @@ const Index = () => {
     };
   }, [user]);
 
-  const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "basketball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay", "og", "openworld", "tournament", "battleroyale", "freezetag", "shooter1", "potions"]);
+  const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "basketball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay", "og", "openworld", "tournament", "battleroyale", "freezetag", "shooter1", "potions", "survivalnight"]);
 
   const syncUrlForMode = (mode: GameMode) => {
     if (!mode) {
@@ -717,7 +717,7 @@ const Index = () => {
   const all3DModes: GameMode[] = [...soloBasedModes, "boss", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "ranked", "youvsme", "school", "3d-solo", "quickplay", "og"];
   // Modes that only have a 2D implementation — always rendered via render2DMode(),
   // regardless of the 3D toggle (otherwise selecting them renders nothing).
-  const twoDOnlyModes: GameMode[] = ["potions", "basketball", "freezetag", "battleroyale", "tournament"];
+  const twoDOnlyModes: GameMode[] = ["potions", "basketball", "freezetag", "battleroyale", "tournament", "survivalnight"];
   // Modes that use 2D GameCanvas (solo-based modes when 3D is off)
   const twoDCanvasModes: GameMode[] = [...soloBasedModes];
   const render2DMode = () => {
@@ -758,6 +758,11 @@ const Index = () => {
       case "potions":
         return user
           ? <PotionsCanvas mode="solo" username={username} roomCode={roomCode} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />
+          : null;
+      case "survivalnight":
+        // Beta-only while in development (real roles only; fake ranks never count).
+        return (isBetaTester || isModerator || isTeacher || isAdmin || isOwner)
+          ? <GameCanvas mode="survivalnight" username={username} roomCode={roomCode} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />
           : null;
       case "basketball":
         return <BasketballMode username={username} onBack={handleBackToMenu} adminAbuseEvents={gameStatus.adminAbuseEvents} touchscreenMode={touchscreenMode} playerSkin={currentSkin} partyCode={partyCode} />;
