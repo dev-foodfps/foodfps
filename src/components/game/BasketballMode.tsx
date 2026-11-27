@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { tickMatchPotions, matchPotionActive, resetMatchPotions, wanderEnemy } from "@/lib/matchPotions";
+import { basketballThrowSpeed, basketballStamina } from "@/lib/basketballPotions";
+import { Progress } from "@/components/ui/progress";
 import { useWallLayer } from "@/hooks/useWallLayer";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ArrowLeft, Bot, Target, Timer, User } from "lucide-react";
+import { ArrowLeft, Bot, Target, Timer, User, Zap } from "lucide-react";
 import { createScoreCheckpoint } from "@/lib/modeScore";
 import { saveModeScore } from "@/lib/saveModeScore";
 import { applyScoreEvent } from "@/lib/scoreEvent";
@@ -51,12 +54,12 @@ const SHOT_COOLDOWN_MS = 250;
 
 // Solve a ballistic arc from (x0,y0) to (tx,ty) under GRAV so the ball
 // arrives at the target on a descending path. One tap = one made-able shot.
-const solveArc = (x0: number, y0: number, tx: number, ty: number) => {
+const solveArc = (x0: number, y0: number, tx: number, ty: number, speed = 1) => {
   const dx = tx - x0;
   const dy = ty - y0;
   const dist = Math.hypot(dx, dy);
   // Flight time in frames — longer shots get more hang time.
-  const T = Math.max(26, Math.min(75, dist / 6 + 22));
+  const T = Math.max(26, Math.min(75, dist / 6 + 22)) / speed;
   return {
     vx: dx / T,
     vy: dy / T - 0.5 * GRAV * T,
@@ -89,6 +92,9 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin, 
   const [botScore, setBotScore] = useState(0);
   const [timeLeft, setTimeLeft] = useState(60);
   const [gameOver, setGameOver] = useState<string | null>(null);
+  const [stamina, setStamina] = useState(100);
+  const potionPlayerRef = useRef({ x: 400, y: 500, hp: 1, maxHp: 1 });
+  const wanderingBot = useRef({ x: 600, y: 500, speed: 40 });
 
   // Scores also live in refs so the canvas loop and timers never read stale values.
   const playerScoreRef = useRef(0);
@@ -107,6 +113,7 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin, 
     aimX: 400, aimY: 200,
     lastShot: 0,
     moveDir: 0, // -1 / 0 / 1 from on-screen buttons
+    sprint: false, stamina: 100,
     balls: [] as Ball[],
     hoops: [] as Hoop[],
     keys: new Set<string>(),
@@ -123,6 +130,7 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin, 
   };
 
   const resetRound = (v: Variant) => {
+    resetMatchPotions("basketball");
     playerScoreRef.current = 0;
     botScoreRef.current = 0;
     setPlayerScore(0);
@@ -134,6 +142,7 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin, 
     s.balls = [];
     s.lastShot = 0;
     s.moveDir = 0;
+    s.sprint = false; s.stamina = 100; setStamina(100);
     if (v === "solo") {
       s.playerX = 400; s.playerY = 500;
       s.hoops = [{ x: 400, y: 120, w: 110 }];
@@ -190,6 +199,7 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin, 
     let raf = 0;
     let botCooldown = 0;
     let frame = 0;
+    let lastFrame = performance.now();
 
     const onKey = (e: KeyboardEvent, down: boolean) => {
       const k = e.key.toLowerCase();
@@ -210,7 +220,7 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin, 
     };
 
     const shoot = (owner: "player" | "bot", x: number, y: number, tx: number, ty: number) => {
-      const { vx, vy } = solveArc(x, y, tx, ty);
+      const { vx, vy } = solveArc(x, y, tx, ty, basketballThrowSpeed(owner === "player" && matchPotionActive("strength")));
       s.balls.push({
         x, y, prevX: x, prevY: y,
         vx, vy,
@@ -257,19 +267,31 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin, 
     canvas.addEventListener("touchmove", onTouchMove, { passive: false });
 
     const tick = () => {
+      const now = performance.now();
+      const dt = Math.min(.05, Math.max(0, (now - lastFrame) / 1000)); lastFrame = now;
       frame++;
       const variantNow = variantRef.current;
       const over = !!gameOverRef.current;
-      const spd = 4;
       let dir = s.moveDir;
       if (s.keys.has("a") || s.keys.has("arrowleft")) dir -= 1;
       if (s.keys.has("d") || s.keys.has("arrowright")) dir += 1;
+      Object.assign(potionPlayerRef.current, { x: s.playerX, y: s.playerY, hp: over ? 0 : 1 });
+      tickMatchPotions(potionPlayerRef.current);
+      const sprinting = !over && variantNow !== "freethrow" && dir !== 0 && (s.sprint || s.keys.has("shift")) && s.stamina > 0;
+      s.stamina = basketballStamina(s.stamina, dt, sprinting, matchPotionActive("regeneration"));
+      if (frame % 6 === 0) setStamina(Math.round(s.stamina));
+      const spd = sprinting ? 6 : 4;
       s.playerX += Math.sign(dir) * spd;
       if (variantNow === "duel") s.playerX = Math.max(30, Math.min(W / 2 - 30, s.playerX));
       else if (variantNow === "freethrow") s.playerX = 400;
       else s.playerX = Math.max(30, Math.min(W - 30, s.playerX));
 
-      if (variantNow === "duel" && !over) {
+      if (variantNow === "duel" && !over && matchPotionActive("invisibility")) {
+        Object.assign(wanderingBot.current, { x: s.botX, y: s.botY });
+        wanderEnemy(wanderingBot.current, dt);
+        s.botX = Math.max(W / 2 + 30, Math.min(W - 30, wanderingBot.current.x));
+        s.botY = Math.max(450, Math.min(520, wanderingBot.current.y));
+      } else if (variantNow === "duel" && !over) {
         botCooldown--;
         if (botCooldown <= 0) {
           const hoop = s.hoops[0];
@@ -410,7 +432,7 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin, 
         const tx = s.aimX;
         const ty = s.aimY;
         const sx = s.playerX, sy = s.playerY - 30;
-        const arc = solveArc(sx, sy, tx, ty);
+        const arc = solveArc(sx, sy, tx, ty, basketballThrowSpeed(matchPotionActive("strength")));
         ctx.fillStyle = "rgba(250,204,21,0.45)";
         for (let i = 4; i <= 40; i += 4) {
           const px = sx + arc.vx * i;
@@ -421,11 +443,14 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin, 
       }
 
       // Player
+      ctx.save();
+      if (matchPotionActive("invisibility")) ctx.globalAlpha = 0.35;
       const skinColor = playerSkin || "#22c55e";
       ctx.shadowColor = skinColor; ctx.shadowBlur = 15;
       ctx.fillStyle = skinColor;
       ctx.beginPath(); ctx.arc(s.playerX, s.playerY, 20, 0, Math.PI * 2); ctx.fill();
       ctx.shadowBlur = 0;
+      ctx.restore();
       ctx.strokeStyle = "#f8fafc"; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(s.playerX, s.playerY, 20, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = "#f8fafc"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
@@ -519,6 +544,7 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin, 
       </div>
 
       {/* Scoreboard */}
+      {variant !== "freethrow" && <div className="flex items-center gap-2 text-xs text-muted-foreground"><Zap className="h-4 w-4"/><span>Sprint</span><Progress value={stamina} className="h-2 max-w-40" aria-label="Sprint stamina"/><span className="tabular-nums">{stamina}%</span></div>}
       <div className="flex items-stretch justify-center gap-3">
         <div
           className="flex-1 max-w-[220px] rounded-lg border-2 border-green-500/50 bg-gradient-to-b from-green-500/20 to-transparent px-4 py-2 text-center"
@@ -582,6 +608,7 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin, 
           <Button size="lg" variant="secondary" className="flex-1 h-14 text-lg touch-none select-none" {...holdMove(-1)}>
             ◀
           </Button>
+          <Button size="icon" variant="secondary" className="h-14 w-14 shrink-0 touch-none" aria-label="Sprint" title="Sprint" onPointerDown={e=>{e.preventDefault();stateRef.current.sprint=true;}} onPointerUp={()=>{stateRef.current.sprint=false;}} onPointerLeave={()=>{stateRef.current.sprint=false;}} onPointerCancel={()=>{stateRef.current.sprint=false;}}><Zap className="h-5 w-5"/></Button>
           <Button size="lg" variant="secondary" className="flex-1 h-14 text-lg touch-none select-none" {...holdMove(1)}>
             ▶
           </Button>

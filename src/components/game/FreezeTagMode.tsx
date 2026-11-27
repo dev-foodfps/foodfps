@@ -1,3 +1,4 @@
+import { matchPotionActive, matchPotionDamage, wanderEnemyInBounds } from "@/lib/matchPotions";
 import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { useWallLayer } from "@/hooks/useWallLayer";
@@ -114,7 +115,7 @@ export const FreezeTagMode = ({ username, onBack, adminAbuseEvents = [], touchsc
           for (let i = enemies.length - 1; i >= 0; i--) {
             const e = enemies[i], dx = e.x - player.x, dy = e.y - player.y;
             if (Math.hypot(dx, dy) <= 50 && Math.abs(Math.atan2(dy, dx) - player.angle) < 0.5) {
-              e.hp -= weapon.damage; e.stun = 0.6; spawnParticles(e.x, e.y, weapon.color, 12);
+              e.hp -= matchPotionDamage(weapon.damage); e.stun = 0.6; spawnParticles(e.x, e.y, weapon.color, 12);
               if (e.hp <= 0) { e.frozen = true; e.freezeTimer = FREEZE_DURATION; e.color = "#93C5FD"; spawnParticles(e.x, e.y, "#93C5FD", 20); setScore(p => { const ns = p + 15; player.score = ns; return ns; }); setKills(p => p + 1); }
             }
           }
@@ -131,7 +132,7 @@ export const FreezeTagMode = ({ username, onBack, adminAbuseEvents = [], touchsc
         for (let i = 0; i < count; i++) {
           const spread = weapon.spread * (Math.PI / 180);
           const ang = player.angle + rand(-spread, spread);
-          bullets.push({ x: player.x + Math.cos(player.angle) * player.r * 1.6, y: player.y + Math.sin(player.angle) * player.r * 1.6, vx: Math.cos(ang) * weapon.bulletSpeed, vy: Math.sin(ang) * weapon.bulletSpeed, r: 8, life: 2.5, dmg: weapon.damage, color: weapon.color, isFreeze: player.weapon === "freeze_ray" });
+          bullets.push({ x: player.x + Math.cos(player.angle) * player.r * 1.6, y: player.y + Math.sin(player.angle) * player.r * 1.6, vx: Math.cos(ang) * weapon.bulletSpeed, vy: Math.sin(ang) * weapon.bulletSpeed, r: 8, life: 2.5, dmg: matchPotionDamage(weapon.damage), color: weapon.color, isFreeze: player.weapon === "freeze_ray" });
         }
         if (partyActive) { broadcastPartyBullets(bullets.slice(-1).map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, color: b.color, life: b.life }))); }
         spawnParticles(player.x + Math.cos(player.angle) * player.r * 1.6, player.y + Math.sin(player.angle) * player.r * 1.6, weapon.color, 6);
@@ -181,7 +182,7 @@ export const FreezeTagMode = ({ username, onBack, adminAbuseEvents = [], touchsc
       let dx = 0, dy = 0;
       if (touchscreenMode) { dx = touchMoveRef.current.x; dy = touchMoveRef.current.y; mouse.x = touchAimRef.current.x; mouse.y = touchAimRef.current.y; mouse.down = touchShootingRef.current && !wall.buildModeRef.current; }
       else { if (keys["w"]||keys["arrowup"]) dy -= 1; if (keys["s"]||keys["arrowdown"]) dy += 1; if (keys["a"]||keys["arrowleft"]) dx -= 1; if (keys["d"]||keys["arrowright"]) dx += 1; }
-      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, enemies, enemyBullets);
+      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, enemies, enemyBullets, setHealth);
 
       if (partyActive) { updatePartyState({ x: player.x, y: player.y, angle: player.angle, hp: player.hp, weapon: player.weapon, skin: playerSkin || "#FFF3D6", score: player.score || 0 }); }
       if (dx !== 0 || dy !== 0) { const len = Math.hypot(dx, dy); dx /= len; dy /= len; player.x = Math.max(20, Math.min(W - 20, player.x + dx * player.speed * adminStateRef.current.speedMultiplier * dt)); player.y = Math.max(20, Math.min(H - 20, player.y + dy * player.speed * adminStateRef.current.speedMultiplier * dt)); }
@@ -209,7 +210,7 @@ export const FreezeTagMode = ({ username, onBack, adminAbuseEvents = [], touchsc
       }
 
       const isImmune = spawnImmunityRef.current;
-      for (let i = enemyBullets.length - 1; i >= 0; i--) { const b = enemyBullets[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (b.life <= 0) { enemyBullets.splice(i, 1); continue; } if ((b.x - player.x) ** 2 + (b.y - player.y) ** 2 <= (b.r + player.r) ** 2) { if (!adminStateRef.current.godMode && !isImmune) { player.hp -= b.dmg; setHealth(Math.max(0, player.hp)); } enemyBullets.splice(i, 1); } }
+      for (let i = enemyBullets.length - 1; i >= 0; i--) { const b = enemyBullets[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (b.life <= 0) { enemyBullets.splice(i, 1); continue; } if ((b.x - player.x) ** 2 + (b.y - player.y) ** 2 <= (b.r + player.r) ** 2) { if (!adminStateRef.current.godMode && !isImmune && !matchPotionActive("invisibility")) { player.hp -= b.dmg; setHealth(Math.max(0, player.hp)); } enemyBullets.splice(i, 1); } }
 
       // Update enemies
       let frozen = 0;
@@ -225,9 +226,10 @@ export const FreezeTagMode = ({ username, onBack, adminAbuseEvents = [], touchsc
           continue;
         }
         if (e.stun > 0) { e.stun -= dt; continue; }
+        if (matchPotionActive("invisibility")) { wanderEnemyInBounds(e, dt, W, H); continue; }
         const vx = player.x - e.x, vy = player.y - e.y, d = Math.hypot(vx, vy);
         if (d > 0) { e.x += (vx / d) * e.speed * dt; e.y += (vy / d) * e.speed * dt; }
-        if (d < player.r + e.r && !adminStateRef.current.godMode && !isImmune) { player.hp -= 12 * dt; setHealth(Math.max(0, player.hp)); }
+        if (d < player.r + e.r && !adminStateRef.current.godMode && !isImmune && !matchPotionActive("invisibility")) { player.hp -= 12 * dt; setHealth(Math.max(0, player.hp)); }
         if (d < 300 && time - e.lastShot >= 3.5) { e.lastShot = time; const ang = Math.atan2(player.y - e.y, player.x - e.x); enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(ang) * 200, vy: Math.sin(ang) * 200, r: 6, life: 3, dmg: 10, color: "#3B82F6" }); }
         e.x = Math.max(16, Math.min(W - 16, e.x)); e.y = Math.max(16, Math.min(H - 16, e.y));
       }

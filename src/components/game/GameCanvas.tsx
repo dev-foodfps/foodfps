@@ -1,4 +1,5 @@
 import { anyDebugFlag, getDebugFlags } from "@/lib/debugFlags";
+import { tickMatchPotions, matchPotionActive, matchPotionDamage, wanderEnemy } from "@/lib/matchPotions";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { withRegistryFallback } from "@/utils/weaponRegistry";
 import { useEffect, useRef, useState, useCallback } from "react";
@@ -1296,7 +1297,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
             
             if (dist <= meleeRange && angleDiff < 0.5) {
               const damageMultiplier = specialPowerRef.current === "double_damage" ? 2 : 1;
-              e.hp -= weapon.damage * damageMultiplier;
+              e.hp -= matchPotionDamage(weapon.damage * damageMultiplier);
               e.stun = 0.6;
               spawnParticles(e.x, e.y, weapon.color, 12);
               if (e.hp <= 0) {
@@ -1376,7 +1377,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
             vy: Math.sin(finalAngle) * speed,
             r: effectiveRadius,
             life: 2.5,
-            dmg: effectiveDamage * damageMultiplier * pierceDmgMult,
+            dmg: matchPotionDamage(effectiveDamage * damageMultiplier * pierceDmgMult),
             color: piercing ? "#58f6ff" : effectiveColor,
             createdAt: t,
           };
@@ -1539,6 +1540,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         return;
       }
       time += dt;
+      tickMatchPotions(player, setHealth);
 
       // Expire spawn immunity after 5 seconds (game-loop based, not setTimeout)
       if (spawnImmunityRef.current && (now - spawnTimeRef.current) >= 5000) {
@@ -1847,7 +1849,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
 
         const bx = b.x - player.x, by = b.y - player.y;
         if (bx * bx + by * by <= (b.r + player.r) * (b.r + player.r)) {
-          if (!adminStateRef.current.godMode && !isImmune) {
+          if (!adminStateRef.current.godMode && !isImmune && !matchPotionActive("invisibility")) {
             player.hp -= b.dmg;
             setHealth(Math.max(0, player.hp));
             spawnParticles(b.x, b.y, "#FF6B6B", 8);
@@ -1876,11 +1878,17 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         }
         // Invisibility power / cloak: enemies only notice the player up close
         const playerHidden = !!player.cloaked || specialPowerRef.current === "invisibility";
-        const playerNoticed = !playerHidden || d < 120;
+        const playerNoticed = !matchPotionActive("invisibility") && (!playerHidden || d < 120);
         
         // Freeze enemies during ALL HAIL OWNER
         if (ownerHailActiveRef.current) {
           // Enemies don't move during hail
+        } else if (!playerNoticed && dbgHostile) {
+          wanderEnemy(e, dt);
+          const bounds = gameStateRef.current.mapBoundsMultiplier || 1;
+          e.x = Math.max(-W * (bounds - 1) / 2 + e.r, Math.min(W + W * (bounds - 1) / 2 - e.r, e.x));
+          e.y = Math.max(-H * (bounds - 1) / 2 + e.r, Math.min(H + H * (bounds - 1) / 2 - e.r, e.y));
+          pushOutOfWalls(e, e.r, wb.wallsRef.current);
         } else if (d > 0 && dbgHostile && playerNoticed) {
           e.x += (vx / d) * e.speed * enemySpeedMult * dt;
           e.y += (vy / d) * e.speed * enemySpeedMult * dt;
@@ -1888,7 +1896,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
         }
 
         // Enemy collision damage
-        if (d < player.r + e.r && dbgHostile) {
+        if (d < player.r + e.r && dbgHostile && !matchPotionActive("invisibility")) {
           if (!adminStateRef.current.godMode && !isImmune) {
             player.hp -= 5 * dt;
             setHealth(Math.max(0, player.hp));
@@ -2366,7 +2374,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       ctx.save();
       ctx.translate(player.x, player.y);
       ctx.rotate(player.angle);
-      if (player.cloaked || specialPowerRef.current === "invisibility") ctx.globalAlpha = 0.5;
+      if (player.cloaked || specialPowerRef.current === "invisibility" || matchPotionActive("invisibility")) ctx.globalAlpha = 0.35;
       if (specialPowerRef.current === "rainbow") {
         ctx.save();
         ctx.strokeStyle = `hsl(${Math.floor(time * 120) % 360}, 90%, 60%)`;

@@ -44,7 +44,7 @@ export function usePotions() {
         if (material) toast.success(`${material.icon} ${material.name} added to your workshop`);
       } else if (kind === "craft") {
         const potion = POTIONS.find(p => p.id === item);
-        if (potion) toast.success(`${potion.name} potion crafted — press ${potion.hotkey} in Potions mode`);
+        if (potion) toast.success(`${potion.name} potion crafted`);
       } else if (kind === "collect" && next) {
         toast.success(collectedMaterial ? `${collectedMaterial.icon} Collected ${collectedMaterial.name}` : "Material collected");
       }

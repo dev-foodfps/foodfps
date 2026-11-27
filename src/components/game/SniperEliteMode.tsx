@@ -1,3 +1,4 @@
+import { matchPotionActive, matchPotionDamage, wanderEnemyInBounds } from "@/lib/matchPotions";
 import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { useWallLayer } from "@/hooks/useWallLayer";
@@ -140,7 +141,7 @@ export const SniperEliteMode = ({ username, onBack, adminAbuseEvents = [], touch
       let dx = 0, dy = 0;
       if (touchscreenMode) { dx = touchMoveRef.current.x; dy = touchMoveRef.current.y; mouse.x = touchAimRef.current.x; mouse.y = touchAimRef.current.y; mouse.down = touchShootingRef.current && !wall.buildModeRef.current; }
       else { if (keys["w"]||keys["arrowup"]) dy -= 1; if (keys["s"]||keys["arrowdown"]) dy += 1; if (keys["a"]||keys["arrowleft"]) dx -= 1; if (keys["d"]||keys["arrowright"]) dx += 1; }
-      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, enemies, enemyBullets);
+      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, enemies, enemyBullets, setHealth);
 
       // Sync state to party members
       if (partyActive) {
@@ -167,15 +168,16 @@ export const SniperEliteMode = ({ username, onBack, adminAbuseEvents = [], touch
         const b = enemyBullets[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
         if (b.life <= 0 || b.x < -50 || b.x > W + 50 || b.y < -50 || b.y > H + 50) { enemyBullets.splice(i, 1); continue; }
         if ((b.x - player.x) ** 2 + (b.y - player.y) ** 2 <= (b.r + player.r) ** 2) {
-          if (!adminStateRef.current.godMode && !isImmune) { player.hp -= b.dmg; setHealth(Math.max(0, player.hp)); } enemyBullets.splice(i, 1);
+          if (!adminStateRef.current.godMode && !isImmune && !matchPotionActive("invisibility")) { player.hp -= b.dmg; setHealth(Math.max(0, player.hp)); } enemyBullets.splice(i, 1);
         }
       }
 
       for (const e of enemies) {
         if (e.stun > 0) { e.stun -= dt; continue; }
+        if (matchPotionActive("invisibility")) { wanderEnemyInBounds(e, dt, W, H); continue; }
         const vx = player.x - e.x, vy = player.y - e.y, d = Math.hypot(vx, vy);
         if (d > 0) { e.x += (vx / d) * e.speed * dt; e.y += (vy / d) * e.speed * dt; }
-        if (d < player.r + e.r && !adminStateRef.current.godMode && !isImmune) { player.hp -= 8 * dt; setHealth(Math.max(0, player.hp)); }
+        if (d < player.r + e.r && !adminStateRef.current.godMode && !isImmune && !matchPotionActive("invisibility")) { player.hp -= 8 * dt; setHealth(Math.max(0, player.hp)); }
         if (d < 400 && time - e.lastShot >= 4.0) { e.lastShot = time; const ang = Math.atan2(player.y - e.y, player.x - e.x); enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(ang) * 250, vy: Math.sin(ang) * 250, r: 5, life: 3, dmg: 15, color: "#0D9488" }); }
       }
 

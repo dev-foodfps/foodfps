@@ -1,3 +1,4 @@
+import { matchPotionActive, matchPotionDamage, wanderEnemyInBounds } from "@/lib/matchPotions";
 import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { useWallLayer } from "@/hooks/useWallLayer";
@@ -157,7 +158,7 @@ export const GunGameMode = ({ username, onBack, adminAbuseEvents = [], touchscre
         if (mouse.down && t - player.lastMelee >= weapon.fireRate) {
           player.lastMelee = t; const meleeRange = 50;
           spawnParticles(player.x + Math.cos(player.angle) * meleeRange, player.y + Math.sin(player.angle) * meleeRange, weapon.color, 10);
-          for (let i = enemies.length - 1; i >= 0; i--) { const e = enemies[i]; const dx = e.x - player.x, dy = e.y - player.y; const dist = Math.hypot(dx, dy); const angleDiff = Math.abs(Math.atan2(dy, dx) - player.angle); if (dist <= meleeRange && angleDiff < 0.5) { e.hp -= weapon.damage; e.stun = 0.6; spawnParticles(e.x, e.y, weapon.color, 12); if (e.hp <= 0) { spawnParticles(e.x, e.y, "#FF6B9D", 20); setScore(prev => { const ns = prev + 15; player.score = ns; return ns; }); setKills(prev => prev + 1); advanceWeapon(); enemies.splice(i, 1); } } }
+          for (let i = enemies.length - 1; i >= 0; i--) { const e = enemies[i]; const dx = e.x - player.x, dy = e.y - player.y; const dist = Math.hypot(dx, dy); const angleDiff = Math.abs(Math.atan2(dy, dx) - player.angle); if (dist <= meleeRange && angleDiff < 0.5) { e.hp -= matchPotionDamage(weapon.damage); e.stun = 0.6; spawnParticles(e.x, e.y, weapon.color, 12); if (e.hp <= 0) { spawnParticles(e.x, e.y, "#FF6B9D", 20); setScore(prev => { const ns = prev + 15; player.score = ns; return ns; }); setKills(prev => prev + 1); advanceWeapon(); enemies.splice(i, 1); } } }
         }
         return;
       }
@@ -167,7 +168,7 @@ export const GunGameMode = ({ username, onBack, adminAbuseEvents = [], touchscre
         player.lastShot = t; if (!hasInfinite) { player.ammo--; setAmmo(player.ammo); }
         const adminProfile = isAdminGun ? getAdminGunProfile(t) : null;
         const bulletsToFire = isAdminGun ? (adminProfile?.count || 1) : Math.max(1, Math.floor(weapon.bulletsPerShot ?? (player.weapon === "shotgun" ? 5 : 1)));
-        for (let i = 0; i < bulletsToFire; i++) { const spread = weapon.spread * (Math.PI / 180); const finalAngle = player.angle + rand(-spread, spread); bullets.push({ x: player.x + Math.cos(player.angle) * player.r * 1.6, y: player.y + Math.sin(player.angle) * player.r * 1.6, vx: Math.cos(finalAngle) * weapon.bulletSpeed, vy: Math.sin(finalAngle) * weapon.bulletSpeed, r: player.weapon === "sniper" ? 6 : 8, life: 2.5, dmg: weapon.damage, color: weapon.color }); }
+        for (let i = 0; i < bulletsToFire; i++) { const spread = weapon.spread * (Math.PI / 180); const finalAngle = player.angle + rand(-spread, spread); bullets.push({ x: player.x + Math.cos(player.angle) * player.r * 1.6, y: player.y + Math.sin(player.angle) * player.r * 1.6, vx: Math.cos(finalAngle) * weapon.bulletSpeed, vy: Math.sin(finalAngle) * weapon.bulletSpeed, r: player.weapon === "sniper" ? 6 : 8, life: 2.5, dmg: matchPotionDamage(weapon.damage), color: weapon.color }); }
         spawnParticles(player.x + Math.cos(player.angle) * player.r * 1.6, player.y + Math.sin(player.angle) * player.r * 1.6, weapon.color, 6);
         if (partyActive) { broadcastPartyBullets(bullets.slice(-bulletsToFire || -1).map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, color: b.color, life: b.life }))); }
       }
@@ -206,7 +207,7 @@ export const GunGameMode = ({ username, onBack, adminAbuseEvents = [], touchscre
       let dx = 0, dy = 0;
       if (touchscreenMode) { dx = touchMoveRef.current.x; dy = touchMoveRef.current.y; mouse.x = touchAimRef.current.x; mouse.y = touchAimRef.current.y; mouse.down = touchShootingRef.current && !wall.buildModeRef.current; }
       else { if (keys["w"] || keys["arrowup"]) dy -= 1; if (keys["s"] || keys["arrowdown"]) dy += 1; if (keys["a"] || keys["arrowleft"]) dx -= 1; if (keys["d"] || keys["arrowright"]) dx += 1; }
-      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, enemies, enemyBullets);
+      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, enemies, enemyBullets, setHealth);
 
       // Sync state to party members
       if (partyActive) {
@@ -219,9 +220,10 @@ export const GunGameMode = ({ username, onBack, adminAbuseEvents = [], touchscre
       for (let i = bullets.length - 1; i >= 0; i--) { const b = bullets[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (b.life <= 0 || b.x < -50 || b.x > W + 50 || b.y < -50 || b.y > H + 50) { bullets.splice(i, 1); continue; } for (let j = enemies.length - 1; j >= 0; j--) { const e = enemies[j]; if ((b.x - e.x) ** 2 + (b.y - e.y) ** 2 <= (b.r + e.r) ** 2) { e.hp -= b.dmg; e.stun = 0.6; spawnParticles(b.x, b.y, "#FFF3D6", 8); if (e.hp <= 0) { spawnParticles(e.x, e.y, "#FF6B9D", 16); setScore(prev => { const ns = prev + 15; player.score = ns; return ns; }); setKills(prev => prev + 1); advanceWeapon(); enemies.splice(j, 1); } bullets.splice(i, 1); break; } } }
 
       const isImmune = spawnImmunityRef.current;
-      for (let i = enemyBullets.length - 1; i >= 0; i--) { const b = enemyBullets[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (b.life <= 0 || b.x < -50 || b.x > W + 50 || b.y < -50 || b.y > H + 50) { enemyBullets.splice(i, 1); continue; } if ((b.x - player.x) ** 2 + (b.y - player.y) ** 2 <= (b.r + player.r) ** 2) { if (!adminStateRef.current.godMode && !isImmune) { player.hp -= b.dmg; setHealth(Math.max(0, player.hp)); spawnParticles(b.x, b.y, "#FF6B6B", 8); } enemyBullets.splice(i, 1); } }
+      for (let i = enemyBullets.length - 1; i >= 0; i--) { const b = enemyBullets[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (b.life <= 0 || b.x < -50 || b.x > W + 50 || b.y < -50 || b.y > H + 50) { enemyBullets.splice(i, 1); continue; } if ((b.x - player.x) ** 2 + (b.y - player.y) ** 2 <= (b.r + player.r) ** 2) { if (!adminStateRef.current.godMode && !isImmune && !matchPotionActive("invisibility")) { player.hp -= b.dmg; setHealth(Math.max(0, player.hp)); spawnParticles(b.x, b.y, "#FF6B6B", 8); } enemyBullets.splice(i, 1); } }
 
-      for (const e of enemies) { if (e.stun > 0) { e.stun -= dt; continue; } const vx = player.x - e.x, vy = player.y - e.y; const d = Math.hypot(vx, vy); if (d > 0) { e.x += (vx / d) * e.speed * dt; e.y += (vy / d) * e.speed * dt; } if (d < player.r + e.r && !adminStateRef.current.godMode && !isImmune) { player.hp -= 5 * dt; setHealth(Math.max(0, player.hp)); } if (d < 350 && time - e.lastShot >= 3.0) { e.lastShot = time; const ang = Math.atan2(player.y - e.y, player.x - e.x); enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(ang) * 200, vy: Math.sin(ang) * 200, r: 6, life: 3, dmg: 10, color: "#FF8844" }); } }
+      for (const e of enemies) { if (e.stun > 0) { e.stun -= dt; continue; } if (matchPotionActive("invisibility")) { wanderEnemyInBounds(e, dt, W, H); continue; }
+        const vx = player.x - e.x, vy = player.y - e.y; const d = Math.hypot(vx, vy); if (d > 0) { e.x += (vx / d) * e.speed * dt; e.y += (vy / d) * e.speed * dt; } if (d < player.r + e.r && !adminStateRef.current.godMode && !isImmune && !matchPotionActive("invisibility")) { player.hp -= 5 * dt; setHealth(Math.max(0, player.hp)); } if (d < 350 && time - e.lastShot >= 3.0) { e.lastShot = time; const ang = Math.atan2(player.y - e.y, player.x - e.x); enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(ang) * 200, vy: Math.sin(ang) * 200, r: 6, life: 3, dmg: 10, color: "#FF8844" }); } }
 
       if (time - lastSpawn > 3 && enemies.length < 8) { lastSpawn = time; spawnEnemy(); }
 

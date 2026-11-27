@@ -514,7 +514,7 @@ export const GameHub = ({
       </div>
 
       {/* Bottom Row: Food Pass, Daily Rewards | last 2 opened, ⋯ menu */}
-      <PotionsArea open={showPotions} onClose={() => setShowPotions(false)} onPlay={() => { setShowPotions(false); onModeSelect("potions"); }} />
+      <PotionsArea open={showPotions} onClose={() => setShowPotions(false)} />
       <div className="flex flex-col items-center gap-2 p-4">
         <div className="flex items-center gap-3 flex-wrap justify-center">
           {!isLocked("food_pass", userRole) && (

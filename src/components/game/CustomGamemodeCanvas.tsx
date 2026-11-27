@@ -1,3 +1,4 @@
+import { matchPotionActive, matchPotionDamage, wanderEnemyInBounds } from "@/lib/matchPotions";
 import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { useWallLayer } from "@/hooks/useWallLayer";
@@ -97,7 +98,7 @@ export const CustomGamemodeCanvas = ({ config, username, onBack, playerSkin = "#
       lastTime = now;
       const p = playerRef.current;
       if (!p || p.hp <= 0) { gameLoopRef.current = requestAnimationFrame(gameLoop); return; }
-      wall.tick(p, enemies, null);
+      wall.tick(p, enemies, null, setHealth);
 
       // Spawn immunity
       if (spawnImmunityTime > 0) {
@@ -124,13 +125,13 @@ export const CustomGamemodeCanvas = ({ config, username, onBack, playerSkin = "#
         if (wConf.isMelee) {
           enemies.forEach(e => {
             const dist = Math.sqrt((e.x - p.x) ** 2 + (e.y - p.y) ** 2);
-            if (dist < 60) e.hp -= wConf.damage;
+            if (dist < 60) e.hp -= matchPotionDamage(wConf.damage);
           });
         } else {
           p.ammo--;
           setAmmo(p.ammo);
           const spread = ((Math.random() - 0.5) * wConf.spread * Math.PI) / 180;
-          bullets.push({ x: p.x, y: p.y, vx: Math.cos(angle + spread) * wConf.bulletSpeed, vy: Math.sin(angle + spread) * wConf.bulletSpeed, damage: wConf.damage, color: wConf.color, life: 2 });
+          bullets.push({ x: p.x, y: p.y, vx: Math.cos(angle + spread) * wConf.bulletSpeed, vy: Math.sin(angle + spread) * wConf.bulletSpeed, damage: matchPotionDamage(wConf.damage), color: wConf.color, life: 2 });
         }
       }
 
@@ -171,6 +172,7 @@ export const CustomGamemodeCanvas = ({ config, username, onBack, playerSkin = "#
 
       // Update enemies
       enemies.forEach(e => {
+        if (matchPotionActive("invisibility")) { wanderEnemyInBounds(e, dt, W, H); return; }
         const angle = Math.atan2(p.y - e.y, p.x - e.x);
         e.x += Math.cos(angle) * e.speed * dt;
         e.y += Math.sin(angle) * e.speed * dt;

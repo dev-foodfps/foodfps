@@ -2,6 +2,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useWallBuilder, WallBuildHud, WallBuildTouch } from "@/hooks/useWallBuilder";
 import { circleHitsWall, drawWallPreview, drawWalls, hitWall, pushOutOfWalls, removeBroken } from "@/lib/buildWalls";
+import { tickMatchPotions } from "@/lib/matchPotions";
 
 type P = { x: number; y: number; r?: number; radius?: number; angle?: number; hp?: number } | null;
 type Ent = { x: number; y: number; r?: number; radius?: number };
@@ -89,7 +90,8 @@ export const useWallLayer = (playerRef: RefObject<P>, canvasRef: RefObject<HTMLC
     return () => cancelAnimationFrame(raf);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const tick = (player: Ent | null | undefined, enemies?: Ent[] | null, enemyBullets?: Ent[] | null) => {
+  const tick = (player: Ent | null | undefined, enemies?: Ent[] | null, enemyBullets?: Ent[] | null, onHealth?: (hp: number) => void) => {
+    if (player) tickMatchPotions(player, onHealth);
     const walls = wb.wallsRef.current;
     if (walls.length === 0) return;
     if (player) pushOutOfWalls(player, player.r ?? player.radius ?? 14, walls);

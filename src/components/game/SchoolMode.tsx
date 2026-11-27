@@ -1,3 +1,4 @@
+import { matchPotionActive, matchPotionDamage, wanderEnemyInBounds } from "@/lib/matchPotions";
 import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { useWallLayer } from "@/hooks/useWallLayer";
@@ -431,7 +432,7 @@ export const SchoolMode = ({
       const enemies = enemiesRef.current;
       const projectiles = projectilesRef.current;
       const enemyProjectiles = enemyProjectilesRef.current;
-      wall.tick(player, enemies, enemyProjectiles);
+      wall.tick(player, enemies, enemyProjectiles, setHealth);
       const particles = particlesRef.current;
 
       if (player.hp <= 0) {
@@ -490,7 +491,7 @@ export const SchoolMode = ({
             vy: Math.sin(player.angle + spreadAngle) * 400,
             r: activePower === "earth" ? 12 : 8,
             life: 1.5,
-            dmg: power.damage,
+            dmg: matchPotionDamage(power.damage),
             color: power.color,
             element: activePower,
             trail: []
@@ -557,6 +558,7 @@ export const SchoolMode = ({
       for (let i = enemies.length - 1; i >= 0; i--) {
         const e = enemies[i];
         
+        if (matchPotionActive("invisibility")) { wanderEnemyInBounds(e, dt, W, H); continue; }
         if (e.stun > 0) {
           e.stun -= dt;
         } else {
@@ -581,7 +583,7 @@ export const SchoolMode = ({
         }
 
         const dist = Math.hypot(e.x - player.x, e.y - player.y);
-        if (dist < e.r + player.r && !spawnImmunityRef.current) {
+        if (dist < e.r + player.r && !spawnImmunityRef.current && !matchPotionActive("invisibility")) {
           player.hp -= 20;
           setHealth(Math.max(0, player.hp));
           e.x += (e.x - player.x) * 2;
@@ -602,7 +604,7 @@ export const SchoolMode = ({
         }
 
         const dist = Math.hypot(p.x - player.x, p.y - player.y);
-        if (dist < p.r + player.r && !spawnImmunityRef.current) {
+        if (dist < p.r + player.r && !spawnImmunityRef.current && !matchPotionActive("invisibility")) {
           player.hp -= p.dmg;
           setHealth(Math.max(0, player.hp));
           spawnParticles(p.x, p.y, "#FF0000", 8);

@@ -2987,6 +2987,94 @@ export type Database = {
         }
         Relationships: []
       }
+      sus_evidence: {
+        Row: {
+          banned_at: string | null
+          batch_id: string
+          confidence: number | null
+          created_at: string
+          error: string | null
+          events: Json
+          flags: Json
+          game_mode: string
+          id: string
+          reasoning: string | null
+          source: string
+          status: string
+          user_id: string
+          verdict: string | null
+        }
+        Insert: {
+          banned_at?: string | null
+          batch_id: string
+          confidence?: number | null
+          created_at?: string
+          error?: string | null
+          events?: Json
+          flags?: Json
+          game_mode: string
+          id?: string
+          reasoning?: string | null
+          source?: string
+          status?: string
+          user_id: string
+          verdict?: string | null
+        }
+        Update: {
+          banned_at?: string | null
+          batch_id?: string
+          confidence?: number | null
+          created_at?: string
+          error?: string | null
+          events?: Json
+          flags?: Json
+          game_mode?: string
+          id?: string
+          reasoning?: string | null
+          source?: string
+          status?: string
+          user_id?: string
+          verdict?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sus_evidence_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      sus_watches: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          user_id: string
+          watched_by: string
+        }
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          user_id: string
+          watched_by: string
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          user_id?: string
+          watched_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sus_watches_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       tournament_participants: {
         Row: {
           id: string
@@ -3390,6 +3478,12 @@ export type Database = {
         Returns: boolean
       }
       spend_wall_material: { Args: { _kind: string }; Returns: Json }
+      sus_apply_ban: { Args: { _evidence_id: string }; Returns: boolean }
+      sus_set_watch: {
+        Args: { _enabled: boolean; _user_id: string }
+        Returns: undefined
+      }
+      sus_status: { Args: never; Returns: boolean }
       sync_infinite_currency: { Args: never; Returns: boolean }
       track_login_reward: { Args: never; Returns: Json }
       try_claim_dragon: { Args: never; Returns: boolean }

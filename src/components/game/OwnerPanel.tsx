@@ -22,6 +22,7 @@ import { PreMadeUpdatesPanel } from "./PreMadeUpdatesPanel";
 import { MathProblemsPanel } from "./MathProblemsPanel";
 import { AbuseSchedulePanel } from "./AbuseSchedulePanel";
 import { AntiCheatEditor } from "./AntiCheatEditor";
+import { SusPanel } from "./SusPanel";
 import { AdminLiveView } from "./AdminLiveView";
 import { MacrosPanel } from "./MacrosPanel";
 import { LiveEventsPanel } from "./LiveEventsPanel";
@@ -1246,6 +1247,7 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
             <TabsTrigger value="anticheat" className="gap-1 text-xs">
               <Shield className="w-3 h-3" /> Anti-Cheat
             </TabsTrigger>
+            <TabsTrigger value="sus" className="gap-1 text-xs"><Eye className="w-3 h-3" /> Sus</TabsTrigger>
             <TabsTrigger value="aiplay" className="gap-1 text-xs">
               <Bot className="w-3 h-3" /> AI Player
             </TabsTrigger>
@@ -2097,6 +2099,7 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
             <TabsContent value="anticheat" className="mt-0 space-y-4">
               <AntiCheatEditor />
             </TabsContent>
+            <TabsContent value="sus" className="mt-0"><SusPanel /></TabsContent>
 
             {/* AI Auto-Play Tab */}
             <TabsContent value="aiplay" className="mt-0 space-y-4">

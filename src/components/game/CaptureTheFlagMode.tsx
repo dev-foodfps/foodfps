@@ -1,3 +1,4 @@
+import { matchPotionActive, matchPotionDamage, wanderEnemyInBounds } from "@/lib/matchPotions";
 import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { useWallLayer } from "@/hooks/useWallLayer";
@@ -238,7 +239,7 @@ export const CaptureTheFlagMode = ({ username, onBack, adminAbuseEvents = [], to
             const dist = Math.hypot(dx, dy);
             const angleDiff = Math.abs(Math.atan2(dy, dx) - player.angle);
             if (dist <= meleeRange && angleDiff < 0.5) {
-              e.hp -= weapon.damage; e.stun = 0.6;
+              e.hp -= matchPotionDamage(weapon.damage); e.stun = 0.6;
               spawnParticles(e.x, e.y, weapon.color, 12);
               if (e.hp <= 0) {
                 spawnParticles(e.x, e.y, "#FF4444", 20);
@@ -267,7 +268,7 @@ export const CaptureTheFlagMode = ({ username, onBack, adminAbuseEvents = [], to
             x: player.x + Math.cos(player.angle) * player.r * 1.6,
             y: player.y + Math.sin(player.angle) * player.r * 1.6,
             vx: Math.cos(finalAngle) * weapon.bulletSpeed, vy: Math.sin(finalAngle) * weapon.bulletSpeed,
-            r: player.weapon === "sniper" ? 6 : 8, life: 2.5, dmg: weapon.damage, color: weapon.color,
+            r: player.weapon === "sniper" ? 6 : 8, life: 2.5, dmg: matchPotionDamage(weapon.damage), color: weapon.color,
           });
         }
         spawnParticles(player.x + Math.cos(player.angle) * player.r * 1.6, player.y + Math.sin(player.angle) * player.r * 1.6, weapon.color, 6);
@@ -328,7 +329,7 @@ export const CaptureTheFlagMode = ({ username, onBack, adminAbuseEvents = [], to
       let dx = 0, dy = 0;
       if (touchscreenMode) { dx = touchMoveRef.current.x; dy = touchMoveRef.current.y; mouse.x = touchAimRef.current.x; mouse.y = touchAimRef.current.y; mouse.down = touchShootingRef.current && !wall.buildModeRef.current; }
       else { if (keys["w"] || keys["arrowup"]) dy -= 1; if (keys["s"] || keys["arrowdown"]) dy += 1; if (keys["a"] || keys["arrowleft"]) dx -= 1; if (keys["d"] || keys["arrowright"]) dx += 1; }
-      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, enemies, enemyBullets);
+      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, enemies, enemyBullets, setHealth);
 
       // Sync state to party members
       if (partyActive) {
@@ -387,7 +388,7 @@ export const CaptureTheFlagMode = ({ username, onBack, adminAbuseEvents = [], to
         b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
         if (b.life <= 0 || b.x < -50 || b.x > W + 50 || b.y < -50 || b.y > H + 50) { enemyBullets.splice(i, 1); continue; }
         if ((b.x - player.x) ** 2 + (b.y - player.y) ** 2 <= (b.r + player.r) ** 2) {
-          if (!adminStateRef.current.godMode && !isImmune) { player.hp -= b.dmg; setHealth(Math.max(0, player.hp)); spawnParticles(b.x, b.y, "#FF6B6B", 8); }
+          if (!adminStateRef.current.godMode && !isImmune && !matchPotionActive("invisibility")) { player.hp -= b.dmg; setHealth(Math.max(0, player.hp)); spawnParticles(b.x, b.y, "#FF6B6B", 8); }
           enemyBullets.splice(i, 1);
         }
       }
@@ -397,6 +398,7 @@ export const CaptureTheFlagMode = ({ username, onBack, adminAbuseEvents = [], to
         const e = enemies[i];
         if (e.stun > 0) { e.stun -= dt; continue; }
         
+        if (matchPotionActive("invisibility")) { wanderEnemyInBounds(e, dt, W, H); continue; }
         let targetX, targetY;
         if (e.role === "attacker" && !blueFlag.taken) {
           // Go for blue flag
@@ -424,7 +426,7 @@ export const CaptureTheFlagMode = ({ username, onBack, adminAbuseEvents = [], to
         
         // Shoot at player if close
         const dToPlayer = Math.hypot(player.x - e.x, player.y - e.y);
-        if (dToPlayer < player.r + e.r && !adminStateRef.current.godMode && !isImmune) { player.hp -= 5 * dt; setHealth(Math.max(0, player.hp)); }
+        if (dToPlayer < player.r + e.r && !adminStateRef.current.godMode && !isImmune && !matchPotionActive("invisibility")) { player.hp -= 5 * dt; setHealth(Math.max(0, player.hp)); }
         if (dToPlayer < 350 && time - e.lastShot >= 3.0) {
           e.lastShot = time;
           const ang = Math.atan2(player.y - e.y, player.x - e.x);

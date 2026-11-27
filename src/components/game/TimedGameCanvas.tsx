@@ -1,3 +1,4 @@
+import { matchPotionActive, matchPotionDamage, wanderEnemyInBounds } from "@/lib/matchPotions";
 import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { useWallLayer } from "@/hooks/useWallLayer";
@@ -253,7 +254,7 @@ export const TimedGameCanvas = ({
 
       player.x = Math.max(player.r, Math.min(W - player.r, player.x + dx * dt));
       player.y = Math.max(player.r, Math.min(H - player.r, player.y + dy * dt));
-      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, gameStateRef.current.enemies, null);
+      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, gameStateRef.current.enemies, null, setHealth);
 
       // Spawn enemies
       spawnTimer += dt;
@@ -270,7 +271,7 @@ export const TimedGameCanvas = ({
           gameStateRef.current.enemies.forEach((e: any) => {
             const dist = Math.hypot(e.x - player.x, e.y - player.y);
             if (dist < 60) {
-              e.hp -= weapon.damage;
+              e.hp -= matchPotionDamage(weapon.damage);
             }
           });
         } else {
@@ -282,7 +283,7 @@ export const TimedGameCanvas = ({
               y: player.y,
               vx: Math.cos(spreadAngle) * weapon.bulletSpeed,
               vy: Math.sin(spreadAngle) * weapon.bulletSpeed,
-              damage: weapon.damage,
+              damage: matchPotionDamage(weapon.damage),
               color: weapon.color,
               r: 4,
             });
@@ -318,6 +319,7 @@ export const TimedGameCanvas = ({
 
       // Update enemies
       gameStateRef.current.enemies = gameStateRef.current.enemies.filter((e: any) => {
+        if (matchPotionActive("invisibility") && e.hp > 0) { wanderEnemyInBounds(e, dt, W, H); return true; }
         const angle = Math.atan2(player.y - e.y, player.x - e.x);
         e.x += Math.cos(angle) * e.speed * dt;
         e.y += Math.sin(angle) * e.speed * dt;

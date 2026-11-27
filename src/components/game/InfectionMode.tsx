@@ -1,3 +1,4 @@
+import { matchPotionActive, matchPotionDamage, wanderEnemyInBounds } from "@/lib/matchPotions";
 import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { useWallLayer } from "@/hooks/useWallLayer";
@@ -250,7 +251,7 @@ export const InfectionMode = ({ username, onBack, adminAbuseEvents = [], touchsc
             const dist = Math.hypot(dx, dy);
             const angleDiff = Math.abs(Math.atan2(dy, dx) - player.angle);
             if (dist <= meleeRange && angleDiff < 0.5) {
-              e.hp -= weapon.damage; e.stun = 0.6;
+              e.hp -= matchPotionDamage(weapon.damage); e.stun = 0.6;
               spawnParticles(e.x, e.y, weapon.color, 12);
               if (e.hp <= 0) {
                 spawnParticles(e.x, e.y, "#00FF00", 20);
@@ -278,7 +279,7 @@ export const InfectionMode = ({ username, onBack, adminAbuseEvents = [], touchsc
             y: player.y + Math.sin(player.angle) * player.r * 1.6,
             vx: Math.cos(finalAngle) * weapon.bulletSpeed,
             vy: Math.sin(finalAngle) * weapon.bulletSpeed,
-            r: player.weapon === "sniper" ? 6 : 8, life: 2.5, dmg: weapon.damage, color: weapon.color,
+            r: player.weapon === "sniper" ? 6 : 8, life: 2.5, dmg: matchPotionDamage(weapon.damage), color: weapon.color,
           });
         }
         if (partyActive) { broadcastPartyBullets(bullets.slice(-bulletsToFire || -1).map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, color: b.color, life: b.life }))); }
@@ -340,7 +341,7 @@ export const InfectionMode = ({ username, onBack, adminAbuseEvents = [], touchsc
       let dx = 0, dy = 0;
       if (touchscreenMode) { dx = touchMoveRef.current.x; dy = touchMoveRef.current.y; mouse.x = touchAimRef.current.x; mouse.y = touchAimRef.current.y; mouse.down = touchShootingRef.current && !wall.buildModeRef.current; }
       else { if (keys["w"] || keys["arrowup"]) dy -= 1; if (keys["s"] || keys["arrowdown"]) dy += 1; if (keys["a"] || keys["arrowleft"]) dx -= 1; if (keys["d"] || keys["arrowright"]) dx += 1; }
-      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, enemies, enemyBullets);
+      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, enemies, enemyBullets, setHealth);
 
       // Sync state to party members
       if (partyActive) {
@@ -380,10 +381,11 @@ export const InfectionMode = ({ username, onBack, adminAbuseEvents = [], touchsc
       const isImmune = spawnImmunityRef.current;
       for (const e of enemies) {
         if (e.stun > 0) { e.stun -= dt; continue; }
+        if (matchPotionActive("invisibility")) { wanderEnemyInBounds(e, dt, W, H); continue; }
         const vx = player.x - e.x, vy = player.y - e.y;
         const d = Math.hypot(vx, vy);
         if (d > 0) { e.x += (vx / d) * e.speed * dt; e.y += (vy / d) * e.speed * dt; }
-        if (d < player.r + e.r && !adminStateRef.current.godMode && !isImmune) {
+        if (d < player.r + e.r && !adminStateRef.current.godMode && !isImmune && !matchPotionActive("invisibility")) {
           player.hp -= (e.isAlpha ? 15 : 8) * dt; setHealth(Math.max(0, player.hp));
         }
       }

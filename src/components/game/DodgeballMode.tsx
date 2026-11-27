@@ -1,4 +1,5 @@
 import { bindShootingRelease } from "@/lib/releaseShooting";
+import { matchPotionActive, matchPotionDamage, tickMatchPotions, wanderEnemy } from "@/lib/matchPotions";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { useWallLayer } from "@/hooks/useWallLayer";
 import { withRegistryFallback } from "@/utils/weaponRegistry";
@@ -112,6 +113,8 @@ export const DodgeballMode = ({ username, onBack, adminAbuseEvents = [], touchsc
     // Dodgeball: player has lives instead of HP, faster movement, projectile-only
     const player = { x: W / 4, y: H / 2, r: 14, speed: 240, angle: 0, weapon: "pistol" as Weapon, lastShot: -1, lastMelee: -1, lives: 3, score: 0, ammo: 5, maxAmmo: 5, invincibleTimer: 0 };
     playerRef.current = player;
+    const potionPlayer = { x: player.x, y: player.y, hp: 300, maxHp: 300 };
+    let potionLives = player.lives;
 
     let bullets: any[] = [], enemyBalls: any[] = [], enemies: any[] = [], particles: any[] = [];
     let time = 0, lastSpawn = 0, last = performance.now();
@@ -140,7 +143,7 @@ export const DodgeballMode = ({ username, onBack, adminAbuseEvents = [], touchsc
         // Throw a ball (large, slower)
         const spread = 5 * (Math.PI / 180);
         const finalAngle = player.angle + rand(-spread, spread);
-        bullets.push({ x: player.x + Math.cos(player.angle) * player.r * 1.6, y: player.y + Math.sin(player.angle) * player.r * 1.6, vx: Math.cos(finalAngle) * 350, vy: Math.sin(finalAngle) * 350, r: 12, life: 3, dmg: 60, color: "#FF6347" });
+        bullets.push({ x: player.x + Math.cos(player.angle) * player.r * 1.6, y: player.y + Math.sin(player.angle) * player.r * 1.6, vx: Math.cos(finalAngle) * 350, vy: Math.sin(finalAngle) * 350, r: 12, life: 3, dmg: matchPotionDamage(60), color: "#FF6347" });
         spawnParticles(player.x + Math.cos(player.angle) * player.r * 1.6, player.y + Math.sin(player.angle) * player.r * 1.6, "#FF6347", 6);
         if (partyActive) { broadcastPartyBullets(bullets.slice(-1).map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, color: b.color, life: b.life }))); }
       }
@@ -161,6 +164,11 @@ export const DodgeballMode = ({ username, onBack, adminAbuseEvents = [], touchsc
 
     const loop = (now: number) => {
       const dt = Math.min(0.033, (now - last) / 1000); last = now; time += dt;
+      if (player.lives !== potionLives) { potionLives = player.lives; potionPlayer.hp = player.lives * 100; }
+      potionPlayer.x = player.x; potionPlayer.y = player.y;
+      tickMatchPotions(potionPlayer);
+      const restoredLives = Math.min(3, Math.floor((potionPlayer.hp + 1e-6) / 100));
+      if (restoredLives > player.lives) { player.lives = restoredLives; potionLives = restoredLives; setHealth(restoredLives); }
 
       if (player.lives <= 0 && !adminStateRef.current.godMode) {
         if (!gameOver) { setGameOver(true); saveProgress(scoreRef.current); }
@@ -203,7 +211,7 @@ export const DodgeballMode = ({ username, onBack, adminAbuseEvents = [], touchsc
           enemyBalls.splice(i, 1); continue;
         }
         if ((b.x - player.x) ** 2 + (b.y - player.y) ** 2 <= (b.r + player.r) ** 2) {
-          if (!adminStateRef.current.godMode && !spawnImmunityRef.current && player.invincibleTimer <= 0) {
+          if (!adminStateRef.current.godMode && !spawnImmunityRef.current && player.invincibleTimer <= 0 && !matchPotionActive("invisibility")) {
             player.lives--; setHealth(player.lives);
             player.invincibleTimer = 1.5; // Brief invincibility after hit
             spawnParticles(player.x, player.y, "#FF0000", 15);
@@ -216,6 +224,7 @@ export const DodgeballMode = ({ username, onBack, adminAbuseEvents = [], touchsc
       // Enemies throw balls
       for (const e of enemies) {
         if (e.stun > 0) { e.stun -= dt; continue; }
+        if (matchPotionActive("invisibility")) { wanderEnemy(e, dt); e.x = Math.max(W / 2 + 20, Math.min(W - 20, e.x)); e.y = Math.max(20, Math.min(H - 20, e.y)); continue; }
         // Slight vertical movement
         e.y += Math.sin(time * 2 + e.x) * 20 * dt;
         e.y = Math.max(30, Math.min(H - 30, e.y));

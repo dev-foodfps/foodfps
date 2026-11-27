@@ -1,3 +1,4 @@
+import { matchPotionActive, matchPotionDamage, wanderEnemyInBounds } from "@/lib/matchPotions";
 import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { useWallLayer } from "@/hooks/useWallLayer";
@@ -209,7 +210,7 @@ export const PayloadMode = ({ username, onBack, adminAbuseEvents = [], touchscre
           for (let i = enemies.length - 1; i >= 0; i--) {
             const e = enemies[i], dx = e.x - player.x, dy = e.y - player.y, dist = Math.hypot(dx, dy);
             if (dist <= 50 && Math.abs(Math.atan2(dy, dx) - player.angle) < 0.5) {
-              e.hp -= weapon.damage; e.stun = 0.6; spawnParticles(e.x, e.y, weapon.color, 12);
+              e.hp -= matchPotionDamage(weapon.damage); e.stun = 0.6; spawnParticles(e.x, e.y, weapon.color, 12);
               if (e.hp <= 0) { spawnParticles(e.x, e.y, e.color, 20); setScore(p => { const ns = p + 10; player.score = ns; return ns; }); setKills(p => p + 1); if (Math.random() < 0.35) pickups.push({ x: e.x, y: e.y, r: 10, amt: 3, ttl: 18 }); enemies.splice(i, 1); }
             }
           }
@@ -226,7 +227,7 @@ export const PayloadMode = ({ username, onBack, adminAbuseEvents = [], touchscre
         for (let i = 0; i < count; i++) {
           const spread = weapon.spread * (Math.PI / 180);
           const ang = player.angle + rand(-spread, spread);
-          bullets.push({ x: player.x + Math.cos(player.angle) * player.r * 1.6, y: player.y + Math.sin(player.angle) * player.r * 1.6, vx: Math.cos(ang) * weapon.bulletSpeed, vy: Math.sin(ang) * weapon.bulletSpeed, r: player.weapon === "sniper" ? 6 : 8, life: 2.5, dmg: weapon.damage, color: weapon.color });
+          bullets.push({ x: player.x + Math.cos(player.angle) * player.r * 1.6, y: player.y + Math.sin(player.angle) * player.r * 1.6, vx: Math.cos(ang) * weapon.bulletSpeed, vy: Math.sin(ang) * weapon.bulletSpeed, r: player.weapon === "sniper" ? 6 : 8, life: 2.5, dmg: matchPotionDamage(weapon.damage), color: weapon.color });
         }
         if (partyActive) { broadcastPartyBullets(bullets.slice(-1).map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, color: b.color, life: b.life }))); }
         spawnParticles(player.x + Math.cos(player.angle) * player.r * 1.6, player.y + Math.sin(player.angle) * player.r * 1.6, weapon.color, 6);
@@ -278,7 +279,7 @@ export const PayloadMode = ({ username, onBack, adminAbuseEvents = [], touchscre
       let dx = 0, dy = 0;
       if (touchscreenMode) { dx = touchMoveRef.current.x; dy = touchMoveRef.current.y; mouse.x = touchAimRef.current.x; mouse.y = touchAimRef.current.y; mouse.down = touchShootingRef.current && !wall.buildModeRef.current; }
       else { if (keys["w"] || keys["arrowup"]) dy -= 1; if (keys["s"] || keys["arrowdown"]) dy += 1; if (keys["a"] || keys["arrowleft"]) dx -= 1; if (keys["d"] || keys["arrowright"]) dx += 1; }
-      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, enemies, enemyBullets);
+      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, enemies, enemyBullets, setHealth);
 
       // Sync state to party members
       if (partyActive) {
@@ -316,7 +317,7 @@ export const PayloadMode = ({ username, onBack, adminAbuseEvents = [], touchscre
         const b = enemyBullets[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
         if (b.life <= 0 || b.x < -50 || b.x > W + 50 || b.y < -50 || b.y > H + 50) { enemyBullets.splice(i, 1); continue; }
         if ((b.x - player.x) ** 2 + (b.y - player.y) ** 2 <= (b.r + player.r) ** 2) {
-          if (!adminStateRef.current.godMode && !isImmune) { player.hp -= b.dmg; setHealth(Math.max(0, player.hp)); spawnParticles(b.x, b.y, "#FF6B6B", 8); }
+          if (!adminStateRef.current.godMode && !isImmune && !matchPotionActive("invisibility")) { player.hp -= b.dmg; setHealth(Math.max(0, player.hp)); spawnParticles(b.x, b.y, "#FF6B6B", 8); }
           enemyBullets.splice(i, 1);
         }
       }
@@ -325,6 +326,7 @@ export const PayloadMode = ({ username, onBack, adminAbuseEvents = [], touchscre
       for (let i = enemies.length - 1; i >= 0; i--) {
         const e = enemies[i];
         if (e.stun > 0) { e.stun -= dt; continue; }
+        if (matchPotionActive("invisibility")) { wanderEnemyInBounds(e, dt, W, H); continue; }
         // 60% target payload, 40% target player
         const targetX = (i % 5 < 3) ? payloadX : player.x;
         const targetY = (i % 5 < 3) ? payloadY : player.y;
@@ -332,7 +334,7 @@ export const PayloadMode = ({ username, onBack, adminAbuseEvents = [], touchscre
         if (d > 0) { e.x += (vx / d) * e.speed * dt; e.y += (vy / d) * e.speed * dt; }
         // Damage player on contact
         const dpPlayer = Math.hypot(player.x - e.x, player.y - e.y);
-        if (dpPlayer < player.r + e.r && !adminStateRef.current.godMode && !isImmune) { player.hp -= 5 * dt; setHealth(Math.max(0, player.hp)); }
+        if (dpPlayer < player.r + e.r && !adminStateRef.current.godMode && !isImmune && !matchPotionActive("invisibility")) { player.hp -= 5 * dt; setHealth(Math.max(0, player.hp)); }
         // Damage payload on contact
         const dpPayload = Math.hypot(payloadX - e.x, payloadY - e.y);
         if (dpPayload < 25 + e.r) { payloadHp -= 8 * dt; }

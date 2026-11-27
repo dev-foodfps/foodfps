@@ -1,4 +1,5 @@
 import { withRegistryFallback } from "@/utils/weaponRegistry";
+import { tickMatchPotions, matchPotionActive, matchPotionDamage, wanderEnemy } from "@/lib/matchPotions";
 import React, { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useWallLayer } from "@/hooks/useWallLayer";
@@ -814,7 +815,7 @@ const GameScene = ({ gs, onStateChange, theme, mode, wall }: {
           const angleToEnemy = Math.atan2(e.x - p.x, e.z - p.z);
           const angleDiff = Math.abs(((angleToEnemy - p.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
           if (d <= meleeRange && angleDiff < 0.5) {
-            e.hp -= weapon.damage;
+            e.hp -= matchPotionDamage(weapon.damage);
             e.stun = 0.6;
             if (e.hp <= 0) {
               p.score += 10;
@@ -865,7 +866,7 @@ const GameScene = ({ gs, onStateChange, theme, mode, wall }: {
             vx: Math.sin(finalAngle) * speed,
             vz: Math.cos(finalAngle) * speed,
             r: effectiveRadius, life: 2.5,
-            dmg: effectiveDamage * (piercing ? PIERCE_DAMAGE_MULTIPLIER : 1),
+            dmg: matchPotionDamage(effectiveDamage * (piercing ? PIERCE_DAMAGE_MULTIPLIER : 1)),
             color: effectiveColor,
             piercesRemaining: piercing ? PIERCE_MAX_ENEMIES : 1,
             hitEnemyIds: piercing ? new Set<string>() : undefined,
@@ -926,6 +927,7 @@ const GameScene = ({ gs, onStateChange, theme, mode, wall }: {
     }
 
     // Walls: push player/enemies out, enemy bullets and touching enemies damage walls.
+    tickMatchPotions(p, () => onStateChange());
     wall.tick3D(WALL_SCALE_3D, p, g.enemies, g.enemyBullets);
 
     // ── Update enemy bullets ──
@@ -934,7 +936,7 @@ const GameScene = ({ gs, onStateChange, theme, mode, wall }: {
       b.x += b.vx * dt; b.z += b.vz * dt; b.life -= dt;
       if (b.life <= 0 || Math.abs(b.x) > ARENA_W || Math.abs(b.z) > ARENA_H) { g.enemyBullets.splice(i, 1); continue; }
       if (Math.hypot(b.x - p.x, b.z - p.z) < p.r + b.r) {
-        if (!g.godMode && !g.spawnImmune) { p.hp -= b.dmg; onStateChange(); }
+        if (!g.godMode && !g.spawnImmune && !matchPotionActive("invisibility")) { p.hp -= b.dmg; onStateChange(); }
         g.enemyBullets.splice(i, 1);
       }
     }
@@ -942,6 +944,7 @@ const GameScene = ({ gs, onStateChange, theme, mode, wall }: {
     // ── Update enemies ──
     for (const e of g.enemies) {
       if (e.stun > 0) { e.stun -= dt; continue; }
+      if (matchPotionActive("invisibility")) { wanderEnemy(e, dt); e.x = Math.max(-ARENA_W / 2 + e.r, Math.min(ARENA_W / 2 - e.r, e.x)); e.z = Math.max(-ARENA_H / 2 + e.r, Math.min(ARENA_H / 2 - e.r, e.z)); continue; }
       const vx = p.x - e.x, vz = p.z - e.z;
       const d = Math.hypot(vx, vz);
       if (d > 0) { e.x += (vx / d) * e.speed * dt; e.z += (vz / d) * e.speed * dt; }

@@ -1,4 +1,6 @@
 import { useMemo, useRef, useState, useEffect } from "react";
+import { matchPotionActive, matchPotionDamage, wanderEnemy } from "@/lib/matchPotions";
+import { pushOutOfWalls3D } from "@/lib/wallRegistry3d";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { Bullet } from "./Bullet";
@@ -109,12 +111,21 @@ const Target = ({
   const strafePhase = useRef(Math.random() * Math.PI * 2);
   const baseX = useRef(position[0]);
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     if (!groupRef.current || health <= 0) return;
 
     const playerPos = state.camera.position;
     const enemyPos = groupRef.current.position;
     const currentTime = state.clock.getElapsedTime();
+
+    if (!spectatorMode && matchPotionActive("invisibility")) {
+      wanderEnemy(enemyPos, delta / 20);
+      enemyPos.x = Math.max(-40, Math.min(40, enemyPos.x));
+      enemyPos.z = Math.max(-40, Math.min(40, enemyPos.z));
+      pushOutOfWalls3D(enemyPos);
+      onPositionUpdate(id, [enemyPos.x, enemyPos.y, enemyPos.z]);
+      return;
+    }
 
     if (!spectatorMode) {
       const strafeOffset = Math.sin(currentTime * 1.2 + strafePhase.current) * STRAFE_RANGE;
@@ -329,7 +340,7 @@ export const Scene = ({
         position: [position.x, position.y, position.z],
         direction: [direction.x, direction.y, direction.z],
         isEnemy: false,
-        damage: weaponDamage,
+        damage: isPVPMode ? weaponDamage : matchPotionDamage(weaponDamage),
         gunId: pvpGunId,
       },
     ]);

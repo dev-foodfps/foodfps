@@ -1,3 +1,4 @@
+import { matchPotionActive, matchPotionDamage, wanderEnemyInBounds } from "@/lib/matchPotions";
 import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { useWallLayer } from "@/hooks/useWallLayer";
@@ -563,7 +564,7 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
         if (keys["d"] || keys["arrowright"]) dx += 1;
       }
       
-      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, [boss as any], bossBullets);
+      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, [boss as any], bossBullets, setHealth);
 
       // Sync state to party members
       if (partyActive) {
@@ -603,7 +604,7 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
             vy: Math.sin(finalAngle) * weapon.bulletSpeed,
             r: 8,
             life: 2.5,
-            dmg: weapon.damage * (specialPowerRef.current === "double_damage" ? 2 : 1),
+            dmg: matchPotionDamage(weapon.damage) * (specialPowerRef.current === "double_damage" ? 2 : 1),
             color: weapon.color,
           });
         }
@@ -631,14 +632,16 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
         }
       }
 
+      const potionInvisible = matchPotionActive("invisibility");
       // Boss AI
       const bossSpeedMult = diffConf.speedMult;
-      boss.x += Math.sin(time * 2 * bossSpeedMult) * 100 * bossSpeedMult * dt;
+      if (potionInvisible) wanderEnemyInBounds(boss, dt, W, H);
+      else boss.x += Math.sin(time * 2 * bossSpeedMult) * 100 * bossSpeedMult * dt;
       boss.x = Math.max(boss.r, Math.min(W - boss.r, boss.x));
       
       // Boss shooting - difficulty adjusted
       const shootInterval = Math.max(0.6, 2.0 - bossLevel * 0.1) * diffConf.shootMult;
-      if (time - boss.lastShot >= shootInterval) {
+      if (!potionInvisible && time - boss.lastShot >= shootInterval) {
         boss.lastShot = time;
         const bulletCount = Math.min(8, 3 + Math.floor(bossLevel / 3));
         for (let i = 0; i < bulletCount; i++) {
@@ -673,7 +676,7 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
 
       // === BOSS SPECIAL ABILITIES ===
       const specialCooldown = bossLevel >= 8 ? 4 : bossLevel >= 5 ? 6 : 8;
-      if (bossLevel >= 3 && time - lastSpecialAbility >= specialCooldown) {
+      if (!potionInvisible && bossLevel >= 3 && time - lastSpecialAbility >= specialCooldown) {
         lastSpecialAbility = time;
         const abilities: string[] = [];
         if (bossLevel >= 3) abilities.push("shockwave");
@@ -746,12 +749,13 @@ export const BossMode = ({ username, onBack, playerSkin = "#FFF3D6", adminAbuseE
       // Update minions
       for (let i = minions.length - 1; i >= 0; i--) {
         const m = minions[i];
+        if (potionInvisible) { wanderEnemyInBounds(m, dt, W, H); }
         const toPlayerAngle = Math.atan2(player.y - m.y, player.x - m.x);
-        m.x += Math.cos(toPlayerAngle) * m.speed * dt;
-        m.y += Math.sin(toPlayerAngle) * m.speed * dt;
+        if (!potionInvisible) m.x += Math.cos(toPlayerAngle) * m.speed * dt;
+        if (!potionInvisible) m.y += Math.sin(toPlayerAngle) * m.speed * dt;
         
         // Minion shooting
-        if (time - m.lastShot >= 2.0) {
+        if (!potionInvisible && time - m.lastShot >= 2.0) {
           m.lastShot = time;
           bossBullets.push({
             x: m.x, y: m.y,

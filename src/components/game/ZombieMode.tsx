@@ -1,3 +1,4 @@
+import { matchPotionActive, matchPotionDamage, wanderEnemyInBounds } from "@/lib/matchPotions";
 import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { useWallLayer } from "@/hooks/useWallLayer";
@@ -210,7 +211,7 @@ export const ZombieMode = ({ username, onBack, adminAbuseEvents = [], touchscree
             const e = enemies[i];
             const dx = e.x - player.x, dy = e.y - player.y;
             if (Math.hypot(dx, dy) <= meleeRange && Math.abs(Math.atan2(dy, dx) - player.angle) < 0.5) {
-              e.hp -= weapon.damage; e.stun = 0.6; spawnParticles(e.x, e.y, weapon.color, 12);
+              e.hp -= matchPotionDamage(weapon.damage); e.stun = 0.6; spawnParticles(e.x, e.y, weapon.color, 12);
               if (e.hp <= 0) { spawnParticles(e.x, e.y, "#4CAF50", 20); setScore(prev => prev + 10); setKills(prev => prev + 1); if (Math.random() < 0.3) pickups.push({ x: e.x, y: e.y, r: 10, amt: 3, ttl: 18 }); enemies.splice(i, 1); }
             }
           }
@@ -226,7 +227,7 @@ export const ZombieMode = ({ username, onBack, adminAbuseEvents = [], touchscree
         for (let i = 0; i < count; i++) {
           const spread = weapon.spread * (Math.PI / 180);
           const fa = player.angle + rand(-spread, spread);
-          bullets.push({ x: player.x + Math.cos(player.angle) * player.r * 1.6, y: player.y + Math.sin(player.angle) * player.r * 1.6, vx: Math.cos(fa) * weapon.bulletSpeed, vy: Math.sin(fa) * weapon.bulletSpeed, r: 8, life: 2.5, dmg: weapon.damage, color: weapon.color });
+          bullets.push({ x: player.x + Math.cos(player.angle) * player.r * 1.6, y: player.y + Math.sin(player.angle) * player.r * 1.6, vx: Math.cos(fa) * weapon.bulletSpeed, vy: Math.sin(fa) * weapon.bulletSpeed, r: 8, life: 2.5, dmg: matchPotionDamage(weapon.damage), color: weapon.color });
         }
         if (partyActive) { broadcastPartyBullets(bullets.slice(-1).map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, color: b.color, life: b.life }))); }
         spawnParticles(player.x + Math.cos(player.angle) * player.r * 1.6, player.y + Math.sin(player.angle) * player.r * 1.6, weapon.color, 6);
@@ -277,7 +278,7 @@ export const ZombieMode = ({ username, onBack, adminAbuseEvents = [], touchscree
       let dx = 0, dy = 0;
       if (touchscreenMode) { dx = touchMoveRef.current.x; dy = touchMoveRef.current.y; mouse.x = touchAimRef.current.x; mouse.y = touchAimRef.current.y; mouse.down = touchShootingRef.current && !wall.buildModeRef.current; }
       else { if (keys["w"]) dy -= 1; if (keys["s"]) dy += 1; if (keys["a"]) dx -= 1; if (keys["d"]) dx += 1; }
-      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, enemies, null);
+      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, enemies, null, setHealth);
 
       // Sync state to party members
       if (partyActive) {
@@ -305,9 +306,10 @@ export const ZombieMode = ({ username, onBack, adminAbuseEvents = [], touchscree
       const isImmune = spawnImmunityRef.current;
       for (const e of enemies) {
         if (e.stun > 0) { e.stun -= dt; continue; }
+        if (matchPotionActive("invisibility")) { wanderEnemyInBounds(e, dt, W, H); continue; }
         const vx = player.x - e.x, vy = player.y - e.y, d = Math.hypot(vx, vy);
         if (d > 0) { e.x += (vx / d) * e.speed * dt; e.y += (vy / d) * e.speed * dt; }
-        if (d < player.r + e.r && !adminStateRef.current.godMode && !isImmune) {
+        if (d < player.r + e.r && !adminStateRef.current.godMode && !isImmune && !matchPotionActive("invisibility")) {
           const dmg = e.type === "tank" ? 8 : e.type === "runner" ? 3 : 5;
           player.hp -= dmg * dt; setHealth(Math.max(0, player.hp));
         }

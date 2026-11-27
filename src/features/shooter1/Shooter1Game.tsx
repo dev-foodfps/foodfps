@@ -36,10 +36,28 @@ import { Button } from "@/components/ui/button";
 import { advanceQuest, getInventory, getSkinColors, getWalletCoins } from "./localStore";
 import { useWallLayer } from "@/hooks/useWallLayer";
 import { Walls3D } from "@/components/game/Walls3D";
+import { MatchPotionBelt } from "@/components/game/MatchPotionBelt";
+import { tickMatchPotions, matchPotionActive } from "@/lib/matchPotions";
 import { active3DWalls } from "@/lib/wallRegistry3d";
 import { useFrame as useWallFrame, useThree as useWallThree } from "@react-three/fiber";
 
 const S1_WALL_SCALE = 20;
+const Shooter1PotionTick = ({ health, onHealth, active }: { health: number; onHealth: (hp: number) => void; active: boolean }) => {
+  const { camera } = useWallThree();
+  const player = useRef({ x: 0, z: 0, hp: health, maxHp: 100 });
+  const previousHealth = useRef(health);
+  const lastHealed = useRef(health);
+  useWallFrame(() => {
+    if (health !== previousHealth.current) {
+      if (health !== lastHealed.current) player.current.hp = health;
+      previousHealth.current = health;
+    }
+    if (!active && health > 0) return;
+    player.current.x = camera.position.x; player.current.z = camera.position.z;
+    tickMatchPotions(player.current, () => { lastHealed.current = player.current.hp; onHealth(player.current.hp); });
+  });
+  return null;
+};
 /** Tracks the player for wall placement and draws walls; aim comes from the camera direction. */
 const Shooter1Walls = ({ wall, thirdPerson, tpPosRef }: { wall: ReturnType<typeof useWallLayer>; thirdPerson: boolean; tpPosRef: React.MutableRefObject<THREE.Vector3> }) => {
   const { camera } = useWallThree();
@@ -891,6 +909,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   };
 
   const handlePlayerHit = () => {
+    if (wallsEnabled && matchPotionActive("invisibility")) return;
     // Shield absorbs damage first
     if (shieldHealth > 0) {
       const damage = 10;
@@ -1433,6 +1452,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
 
   return (
     <div className="relative w-full h-screen overflow-hidden bg-background" style={{ touchAction: touchMode ? 'none' : 'auto' }}>
+      {wallsEnabled && <MatchPotionBelt mode={`shooter1-${mode}`} />}
 
       {!locked && !pauseMenuOpen && !shopOpen && (
         <div 
@@ -1484,7 +1504,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
       {wall.layer}
       <Canvas gl={recordingWebGLContextOptions} camera={{ fov: 75, position: [0, 1.6, 0] }} shadows={!touchMode} dpr={touchMode ? [0.5, 1] : [1, 2]}>
         <Suspense fallback={null}>
-          {wallsEnabled && <Shooter1Walls wall={wall} thirdPerson={perspective === 3} tpPosRef={thirdPersonPlayerPosRef} />}
+          {wallsEnabled && <><Shooter1Walls wall={wall} thirdPerson={perspective === 3} tpPosRef={thirdPersonPlayerPosRef} /><Shooter1PotionTick health={playerHealth} onHealth={setPlayerHealth} active={gameStarted && locked && !pauseMenuOpen && !shopOpen && !managementOpen} /></>}
           <Sky sunPosition={[100, 20, 100]} turbidity={touchMode ? 4 : 8} rayleigh={0.5} />
           
           {/* Enhanced Lighting - reduced in touch mode */}

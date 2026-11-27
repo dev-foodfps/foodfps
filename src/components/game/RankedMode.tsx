@@ -1,3 +1,4 @@
+import { matchPotionActive, matchPotionDamage, wanderEnemyInBounds } from "@/lib/matchPotions";
 import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { useWallLayer } from "@/hooks/useWallLayer";
@@ -672,7 +673,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
       const enemies = enemiesRef.current;
       const bullets = bulletsRef.current;
       const enemyBullets = enemyBulletsRef.current;
-      wall.tick(player, enemies, enemyBullets);
+      wall.tick(player, enemies, enemyBullets, setHealth);
       const pickups = pickupsRef.current;
       const particles = particlesRef.current;
 
@@ -750,7 +751,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
             
             if (dist <= meleeRange && angleDiff < 0.5) {
               const damageMultiplier = specialPowerRef.current === "double_damage" ? 2 : 1;
-              e.hp -= weapon.damage * damageMultiplier;
+              e.hp -= matchPotionDamage(weapon.damage) * damageMultiplier;
               e.stun = 0.6;
               spawnParticles(e.x, e.y, weapon.color, 12);
               if (e.hp <= 0) {
@@ -789,7 +790,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
               vy: Math.sin(finalAngle) * weapon.bulletSpeed,
               r: 8,
               life: 2.5,
-              dmg: weapon.damage * dmgMult,
+              dmg: matchPotionDamage(weapon.damage) * dmgMult,
               color: weapon.color,
             });
           }
@@ -844,7 +845,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
 
         const bx = b.x - player.x, by = b.y - player.y;
         if (bx * bx + by * by <= (b.r + player.r) * (b.r + player.r)) {
-          if (!adminStateRef.current.godMode && !isImmune) {
+          if (!adminStateRef.current.godMode && !isImmune && !matchPotionActive("invisibility")) {
             player.hp -= b.dmg;
             setHealth(Math.max(0, player.hp));
             spawnParticles(b.x, b.y, "#FF6B6B", 8);
@@ -860,6 +861,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
           e.stun = Math.max(0, e.stun - dt);
           continue;
         }
+        if (matchPotionActive("invisibility")) { wanderEnemyInBounds(e, dt, W, H); continue; }
         const vx = player.x - e.x, vy = player.y - e.y;
         const d = Math.hypot(vx, vy);
         
@@ -876,7 +878,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
 
         // Enemy collision damage
         if (d < player.r + e.r) {
-          if (!adminStateRef.current.godMode && !isImmune) {
+          if (!adminStateRef.current.godMode && !isImmune && !matchPotionActive("invisibility")) {
             player.hp -= 5 * dt;
             setHealth(Math.max(0, player.hp));
           }

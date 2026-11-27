@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FlaskConical, Play, ShoppingCart, Hammer, RotateCcw } from "lucide-react";
+import { FlaskConical, ShoppingCart, Hammer, RotateCcw } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -7,13 +7,9 @@ import { MATERIALS, POTIONS, canCraftPotion, potionIngredients } from "@/lib/pot
 import { usePotions } from "@/hooks/usePotions";
 import { supabase } from "@/integrations/supabase/client";
 
-function Workshop({ onPlay }: { onPlay: () => void }) {
+function Workshop() {
   const { stock, busy, error, run, refresh } = usePotions();
   return <div className="space-y-4">
-    <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
-      <Button className="w-full gap-2" onClick={onPlay}><Play className="h-4 w-4" />Play Potions</Button>
-      <p className="mt-2 text-center text-xs text-muted-foreground">Drink with the potion buttons or keys 6 / 7 / 8 during a match.</p>
-    </div>
     {error ? <div className="space-y-2"><p className="text-sm text-destructive">{error}</p><Button variant="outline" onClick={() => void refresh()}>Retry</Button></div> : !stock ? <p className="text-muted-foreground">Loading materials…</p> : <>
       <div className="grid grid-cols-3 gap-2" aria-label="Material inventory">
         {MATERIALS.map(m => <div key={m.id} className="rounded-md border border-border bg-muted/30 px-2 py-3 text-center"><span className="block text-xl" aria-hidden="true">{m.icon}</span><span className="block truncate text-xs text-muted-foreground">{m.name}</span><strong className="text-lg">{stock.materials[m.id]}</strong></div>)}
@@ -48,7 +44,7 @@ function Workshop({ onPlay }: { onPlay: () => void }) {
   </div>;
 }
 
-export function PotionsArea({ open, onClose, onPlay }: { open: boolean; onClose: () => void; onPlay: () => void }) {
+export function PotionsArea({ open, onClose }: { open: boolean; onClose: () => void; onPlay?: () => void }) {
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [accessError, setAccessError] = useState("");
   const [accessAttempt, setAccessAttempt] = useState(0);
@@ -67,7 +63,7 @@ export function PotionsArea({ open, onClose, onPlay }: { open: boolean; onClose:
   return <Dialog modal={false} open={open} onOpenChange={next => { if (!next) onClose(); }}>
     <DialogContent className="max-h-[85dvh] max-w-xl overflow-y-auto">
       <DialogHeader><DialogTitle className="flex items-center gap-2"><FlaskConical className="h-6 w-6 text-primary" />Potions <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">NEW</span></DialogTitle></DialogHeader>
-      {accessError ? <div className="space-y-3 text-center"><p className="text-sm text-destructive">The workshop could not be loaded. {accessError}</p><Button variant="outline" className="gap-2" onClick={() => setAccessAttempt(v => v + 1)}><RotateCcw className="h-4 w-4" />Try again</Button></div> : allowed === null ? <p className="text-muted-foreground">Checking access…</p> : allowed ? <Workshop onPlay={onPlay} /> : <p className="text-center text-lg font-semibold">Sign in to play Potions.</p>}
+      {accessError ? <div className="space-y-3 text-center"><p className="text-sm text-destructive">The workshop could not be loaded. {accessError}</p><Button variant="outline" className="gap-2" onClick={() => setAccessAttempt(v => v + 1)}><RotateCcw className="h-4 w-4" />Try again</Button></div> : allowed === null ? <p className="text-muted-foreground">Checking access…</p> : allowed ? <Workshop /> : <p className="text-center text-lg font-semibold">Sign in to craft Potions.</p>}
     </DialogContent>
   </Dialog>;
 }

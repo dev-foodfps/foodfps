@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
+import { tickMatchPotions, matchPotionActive, matchPotionDamage, wanderEnemy } from "@/lib/matchPotions";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { Button } from "@/components/ui/button";
@@ -948,7 +949,7 @@ const PlayerController = ({
         const angle = Math.acos(Math.max(-1, Math.min(1, dot)));
         if (angle > MELEE_ARC) continue;
         // Hit!
-        e.hp -= MELEE_DAMAGE;
+        e.hp -= matchPotionDamage(MELEE_DAMAGE);
         e.hitFlash = 0.18;
         // Knockback away from player along (dx, dz)
         const nx = dx / (dist || 1);
@@ -1014,7 +1015,7 @@ const PlayerController = ({
       const endZ = s.pz + fZ * bestT;
       onShoot(s.px, s.pz, endX, endZ);
       if (bestEnemy) {
-        bestEnemy.hp -= GUN_DAMAGE;
+        bestEnemy.hp -= matchPotionDamage(GUN_DAMAGE);
         bestEnemy.hitFlash = 0.18;
         const dx = bestEnemy.x - s.px;
         const dz = bestEnemy.z - s.pz;
@@ -1059,6 +1060,14 @@ const PlayerController = ({
       }
 
       // Enemy shoot AI: when player is in line of sight & range
+      if (matchPotionActive("invisibility")) {
+        const oldX = e.x, oldZ = e.z;
+        wanderEnemy(e, dt / 20);
+        if (obstacles.some(o => o.alive !== false && Math.hypot(e.x - o.x, e.z - o.z) < o.radius + 0.5)) { e.x = oldX; e.z = oldZ; }
+        const lim = WORLD_SIZE - 1;
+        e.x = Math.max(-lim, Math.min(lim, e.x)); e.z = Math.max(-lim, Math.min(lim, e.z));
+        continue;
+      }
       e.shootCooldown -= dt;
       const dxp = s.px - e.x;
       const dzp = s.pz - e.z;
@@ -1332,15 +1341,21 @@ const CompassStrip = ({
 // ─── Main component ────────────────────────────────────────────────────────
 // Wall building in Open World: forward is (-sin yaw, -cos yaw), so the shared 3D angle is yaw + PI.
 const OW_WALL_SCALE = 20;
-const OpenWorldWalls = ({ wall, state, enemies, bullets, onBulletsChanged }: {
+const OpenWorldWalls = ({ wall, state, enemies, bullets, onBulletsChanged, hpRef, onHealth }: {
   wall: ReturnType<typeof useWallLayer>;
   state: React.MutableRefObject<OpenWorldState>;
   enemies: React.MutableRefObject<Enemy[]>;
   bullets: React.MutableRefObject<EnemyBullet[]>;
   onBulletsChanged: () => void;
+  hpRef: React.MutableRefObject<number>;
+  onHealth: (hp: number) => void;
 }) => {
+  const potionPlayer = useRef({ x: 0, z: 0, hp: PLAYER_MAX_HP, maxHp: PLAYER_MAX_HP });
   useFrame(() => {
     const s = state.current;
+    Object.assign(potionPlayer.current, { x: s.px, z: s.pz, hp: hpRef.current });
+    tickMatchPotions(potionPlayer.current, onHealth);
+    hpRef.current = potionPlayer.current.hp;
     const p = { x: s.px, z: s.pz, r: PLAYER_RADIUS, angle: s.yaw + Math.PI, hp: 1 };
     const E = enemies.current.filter((e) => e.alive).map((e) => ({ x: e.x, z: e.z, r: 0.8, src: e }));
     const B = bullets.current.map((b) => ({ x: b.x, z: b.z, r: 0.25, src: b }));
@@ -1566,10 +1581,13 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
 
   // ─ Player hit by enemy bullet ─
   const handlePlayerHit = useCallback((dmg: number) => {
+    if (matchPotionActive("invisibility")) return;
     playerHpRef.current = Math.max(0, playerHpRef.current - dmg);
     setPlayerHp(playerHpRef.current);
     setEnemyBulletsVersion(v => v + 1);
     if (playerHpRef.current <= 0) {
+      const p = { hp: 0 };
+      tickMatchPotions(p);
       toast.error("You died! Respawning…");
       // Respawn at spawn clearing with full HP
       stateRef.current.px = 0;
@@ -1783,7 +1801,7 @@ export const OpenWorldMode = ({ username, onBack, playerSkin }: OpenWorldModePro
           <TraderNPC />
           <Tracers tracers={tracersRef} version={tracersVersion} />
           <EnemyBullets bullets={enemyBulletsRef} version={enemyBulletsVersion} />
-          <OpenWorldWalls wall={wall} state={stateRef} enemies={enemiesRef} bullets={enemyBulletsRef} onBulletsChanged={() => setEnemyBulletsVersion(v => v + 1)} />
+          <OpenWorldWalls wall={wall} state={stateRef} enemies={enemiesRef} bullets={enemyBulletsRef} onBulletsChanged={() => setEnemyBulletsVersion(v => v + 1)} hpRef={playerHpRef} onHealth={setPlayerHp} />
           <PlayerController
             state={stateRef}
             obstacles={obstaclesRef.current}

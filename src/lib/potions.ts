@@ -4,7 +4,7 @@ export const MATERIALS = [
   { id: "ember", name: "Ember Dust", icon: "🔥", coins: 80 },
 ] as const;
 export const POTIONS = [
-  { id: "invisibility", name: "Invisibility", duration: 12, hotkey: "6", effect: "Untargetable · 12s", description: "Enemies stop tracking, shooting, and colliding with you.", recipe: { herb: 2, crystal: 1, ember: 0 }, className: "potions-invisibility", fillClassName: "potions-fill-invisibility" },
+  { id: "invisibility", name: "Invisibility", duration: 12, hotkey: "6", effect: "Untargetable · 12s", description: "Enemies wander randomly instead of tracking or attacking you.", recipe: { herb: 2, crystal: 1, ember: 0 }, className: "potions-invisibility", fillClassName: "potions-fill-invisibility" },
   { id: "strength", name: "Strength", duration: 15, hotkey: "7", effect: "3× damage · 15s", description: "Every newly fired shot deals triple damage.", recipe: { herb: 0, crystal: 1, ember: 2 }, className: "potions-strength", fillClassName: "potions-fill-strength" },
   { id: "regeneration", name: "Regeneration", duration: 20, hotkey: "8", effect: "+5 HP/s · 20s", description: "Restore health over time, up to your maximum health.", recipe: { herb: 3, crystal: 0, ember: 1 }, className: "potions-regeneration", fillClassName: "potions-fill-regeneration" },
 ] as const;

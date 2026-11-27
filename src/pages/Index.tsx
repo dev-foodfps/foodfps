@@ -1,5 +1,7 @@
 import { liveEffects } from "@/lib/liveEvents";
 import { AutoClickerDetector } from "@/lib/autoClicker";
+import { useSusTelemetry } from "@/hooks/useSusTelemetry";
+import { MatchPotionBelt } from "@/components/game/MatchPotionBelt";
 import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -464,6 +466,8 @@ const Index = () => {
   }, [user, loading, navigate]);
 
 
+  useSusTelemetry(gameMode, user?.id);
+
   // Anti-cheat: auto-clicker detection during matches. Each detection is an anti-cheat
   // offend (macros), so the server's offend rules decide the ban (owners are exempt server-side).
   useEffect(() => {
@@ -925,6 +929,7 @@ const Index = () => {
       )}
 
       <AnimeEventRuntime />
+      {gameMode && !["potions", "shooter1", "og", "offline", "arena"].includes(gameMode) && <MatchPotionBelt key={`potions-${gameMode}`} mode={gameMode} />}
       {showAdminPanel && isFakeAdmin ? <FakeAdminPanel onClose={() => setShowAdminPanel(false)} /> :
         (isAdmin || isOwner) && <AdminPanel open={showAdminPanel} onClose={() => setShowAdminPanel(false)} />}
       {showOwnerPanel && isFakeOwner && <FakeAdminPanel variant="owner" onClose={() => setShowOwnerPanel(false)} />}

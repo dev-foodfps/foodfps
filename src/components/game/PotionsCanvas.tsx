@@ -1,4 +1,5 @@
 import { PotionBar } from "./PotionBar";
+import { wanderEnemy } from "@/lib/matchPotions";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { useWallLayer } from "@/hooks/useWallLayer";
 import { POTIONS, emptyPotionTimers, potionActive, potionDamage, potionForHotkey, potionHeal, type PotionId } from "@/lib/potions";
@@ -1852,6 +1853,10 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
         // Freeze enemies during ALL HAIL OWNER
         if (ownerHailActiveRef.current) {
           // Enemies don't move during hail
+        } else if (!playerNoticed && dbgHostile) {
+          wanderEnemy(e, dt);
+          e.x = Math.max(e.r, Math.min(W - e.r, e.x));
+          e.y = Math.max(e.r, Math.min(H - e.r, e.y));
         } else if (d > 0 && dbgHostile && playerNoticed) {
           e.x += (vx / d) * e.speed * enemySpeedMult * dt;
           e.y += (vy / d) * e.speed * enemySpeedMult * dt;

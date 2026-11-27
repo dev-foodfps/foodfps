@@ -27,3 +27,5 @@
 - 2D game modes register player/canvas with useMaterialSpotTracker (src/lib/materialSpot.ts) so one shared overlay places material pickups; modes with a moving camera or 3D view must not register (coordinates would be wrong) and keep the collect button.
 - Wall building uses src/lib/buildWalls.ts (rules) and src/hooks/useWallBuilder.tsx (Q/1-3 input, saved materials); materials change only via award_kill_materials/spend_wall_material RPCs so kills can't be farmed and walls can't be free. Each mode wires wallsRef into its own loop (block shooting in build mode, enemy bullets damage walls, push entities out).
 - Shooter1 walls are solo-only (off in PvP/multiplayer/spectator because walls are not synced); its bullets/movement read src/lib/wallRegistry3d.ts and Q builds instead of toggling the pointer.
+- Combat modes use the shared matchPotions timers with atomic potion consumption; damage is captured at emission, and multiplayer effects must not bypass host authority.
+- Sus treats client input and AI inference as advisory reports; only server-verified evidence can authorize its service-only ban RPC, preventing false bans from forged telemetry.

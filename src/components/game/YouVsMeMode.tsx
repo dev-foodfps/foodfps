@@ -1,3 +1,4 @@
+import { matchPotionActive, matchPotionDamage, wanderEnemyInBounds } from "@/lib/matchPotions";
 import { bindShootingRelease } from "@/lib/releaseShooting";
 import { useMaterialSpotTracker } from "@/lib/materialSpot";
 import { useWallLayer } from "@/hooks/useWallLayer";
@@ -304,7 +305,7 @@ export const YouVsMeMode = ({ username, onBack, touchscreenMode = false, playerS
 
       const playerBullets = playerBulletsRef.current;
       const botBullets = botBulletsRef.current;
-      wall.tick(player, [bot], botBullets);
+      wall.tick(player, [bot], botBullets, setHealth);
       const particles = particlesRef.current;
 
       // Check game over
@@ -362,7 +363,7 @@ export const YouVsMeMode = ({ username, onBack, touchscreenMode = false, playerS
               vy: Math.sin(finalAngle) * weapon.bulletSpeed,
               r: 8,
               life: 2.5,
-              dmg: weapon.damage,
+              dmg: matchPotionDamage(weapon.damage),
               color: weapon.color,
             });
           }
@@ -381,7 +382,7 @@ export const YouVsMeMode = ({ username, onBack, touchscreenMode = false, playerS
           const angleDiff = Math.abs(angleToBot - player.angle);
           
           if (dist <= meleeRange && angleDiff < 0.5) {
-            bot.hp -= weapon.damage;
+            bot.hp -= matchPotionDamage(weapon.damage);
             setBotHealth(Math.max(0, bot.hp));
             spawnParticles(bot.x, bot.y, weapon.color, 12);
           }
@@ -405,6 +406,8 @@ export const YouVsMeMode = ({ username, onBack, touchscreenMode = false, playerS
         }
       }
 
+      const botWeapon = WEAPONS[bot.weapon as Weapon];
+      if (matchPotionActive("invisibility")) { wanderEnemyInBounds(bot, dt, W, H); } else {
       // Bot movement - strafe and approach/retreat
       if (time - bot.strafeDirTime > 1.5) {
         bot.strafeDirTime = time;
@@ -436,7 +439,6 @@ export const YouVsMeMode = ({ username, onBack, touchscreenMode = false, playerS
       }
 
       // Bot shooting
-      const botWeapon = WEAPONS[bot.weapon as Weapon];
       if (!botWeapon.isMelee) {
         if (time - bot.lastShot >= botWeapon.fireRate) {
           bot.lastShot = time;
@@ -469,6 +471,7 @@ export const YouVsMeMode = ({ username, onBack, touchscreenMode = false, playerS
         }
       }
 
+      }
       // Update player bullets - check collision with bot
       for (let i = playerBullets.length - 1; i >= 0; i--) {
         const b = playerBullets[i];
@@ -503,7 +506,7 @@ export const YouVsMeMode = ({ username, onBack, touchscreenMode = false, playerS
 
         const bdx = b.x - player.x, bdy = b.y - player.y;
         if (bdx * bdx + bdy * bdy <= (b.r + player.r) * (b.r + player.r)) {
-          if (!isImmune) {
+          if (!isImmune && !matchPotionActive("invisibility")) {
             player.hp -= b.dmg;
             setHealth(Math.max(0, player.hp));
             spawnParticles(b.x, b.y, "#FF6B6B", 8);
