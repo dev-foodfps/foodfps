@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Eye } from "lucide-react";
+import { isProtectedImpersonationTarget } from "../../../supabase/functions/_shared/impersonationPolicy";
 
 /** Owner Panel tab: signs the owner in as another player (server checks admin/owner rank). */
 export const ImpersonationPanel = () => {
@@ -14,6 +15,7 @@ export const ImpersonationPanel = () => {
   const impersonate = async () => {
     const target = username.trim();
     if (!target) { toast.error("Enter a username"); return; }
+    if (isProtectedImpersonationTarget(target)) { toast.error("The ADMIN account cannot be impersonated"); return; }
     if (!window.confirm(`Sign in as ${target}? You will be signed out of your own account.`)) return;
     setBusy(true);
     try {

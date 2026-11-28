@@ -1,4 +1,6 @@
 # Requested work
+- [ ] Block impersonation of the account named ADMIN, including direct requests.
+- [ ] Auto-clicker: above 15 CPS with near-constant timing, no warning, immediate 14-day ban. Detection/reporting updated; automatic enforcement requires an independent server-verified evidence source, which current browser telemetry cannot supply.
 - [ ] Basketball potions: Strength speeds throws; Regeneration restores sprint stamina; Invisibility makes the opponent wander.
 - [ ] Make lobby Potions crafting-only and extend effects to game modes without bypassing multiplayer authority.
 - [ ] Invisibility makes enemies wander randomly instead of tracking the player.

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { inputFlags, canSusAutoBan } from "./susRules.ts";
-test("25 clicks within one second create a flag, not proof", () => {
+test("constant fast clicks create a flag, not proof", () => {
   assert.equal(inputFlags(Array.from({length:25},(_,i)=>({kind:"click",t:i*30}))).length,1);
 });
 test("OS key repeat is not a macro input stream", () => {

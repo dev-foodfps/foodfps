@@ -1,10 +1,9 @@
+import { hasAutoClickRhythm } from "../../supabase/functions/_shared/autoClicker";
 export type SusEvent = { t: number; kind: "click" | "key" | "move"; key?: string; x?: number; y?: number };
 export function inputFlags(events: SusEvent[]) {
   const clicks = events.filter(e => e.kind === "click").map(e => e.t);
   const flags: string[] = [];
-  for (let i = 24; i < clicks.length; i++) {
-    if (clicks[i] - clicks[i - 24] < 1000) { flags.push("autoclicker: 25 clicks within one second"); break; }
-  }
+  if (hasAutoClickRhythm(clicks)) flags.push("autoclicker: above 15 CPS with at most 5% timing variation over 20 intervals");
   for (const key of new Set(events.filter(e => e.kind === "key").map(e => e.key))) {
     const times = events.filter(e => e.kind === "key" && e.key === key).map(e => e.t);
     if (times.length < 31) continue;

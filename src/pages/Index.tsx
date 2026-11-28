@@ -1,5 +1,4 @@
 import { liveEffects } from "@/lib/liveEvents";
-import { AutoClickerDetector } from "@/lib/autoClicker";
 import { useSusTelemetry } from "@/hooks/useSusTelemetry";
 import { MatchPotionBelt } from "@/components/game/MatchPotionBelt";
 import { useState, useEffect } from "react";
@@ -468,25 +467,7 @@ const Index = () => {
 
   useSusTelemetry(gameMode, user?.id);
 
-  // Anti-cheat: auto-clicker detection during matches. Each detection is an anti-cheat
-  // offend (macros), so the server's offend rules decide the ban (owners are exempt server-side).
-  useEffect(() => {
-    if (!gameMode || !user) return;
-    const detector = new AutoClickerDetector();
-    const onDown = (e: PointerEvent) => {
-      if (!e.isTrusted || e.button !== 0) return;
-      const verdict = detector.click(e.timeStamp);
-      if (!verdict) return;
-      supabase.rpc("record_anti_cheat_offend", { _reason: `macros: auto clicker (${verdict})` }).then(({ data }) => {
-        const res = data as { banned?: boolean; skipped?: boolean } | null;
-        if (!res || res.skipped) return;
-        if (res.banned) toast.error("Banned for using an auto clicker.");
-        else toast.warning("Auto clicker detected. One more detection will get you banned.");
-      });
-    };
-    window.addEventListener("pointerdown", onDown, true);
-    return () => window.removeEventListener("pointerdown", onDown, true);
-  }, [gameMode, user]);
+  // Sus reports input patterns without warnings; only verified evidence authorizes bans.
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);

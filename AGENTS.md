@@ -29,3 +29,5 @@
 - Shooter1 walls are solo-only (off in PvP/multiplayer/spectator because walls are not synced); its bullets/movement read src/lib/wallRegistry3d.ts and Q builds instead of toggling the pointer.
 - Combat modes use the shared matchPotions timers with atomic potion consumption; damage is captured at emission, and multiplayer effects must not bypass host authority.
 - Sus treats client input and AI inference as advisory reports; only server-verified evidence can authorize its service-only ban RPC, preventing false bans from forged telemetry.
+- Auto-click rhythm rules live in the deployment-safe shared helper used by browser and Sus; one detector reports game-canvas input without warning strikes, while verified-evidence ban authorization remains server-only.
+- Impersonation checks the protected account's stable ID and saved username before auth lookup or token creation; the shared client guard is convenience only, so direct requests cannot bypass protection.

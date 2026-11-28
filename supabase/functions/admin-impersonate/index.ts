@@ -1,10 +1,9 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-};
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { z } from "npm:zod@3";
+import { isProtectedImpersonationTarget } from "../_shared/impersonationPolicy.ts";
+const Body = z.object({ targetUsername: z.string().trim().min(1).max(100) });
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -12,17 +11,18 @@ serve(async (req) => {
   }
 
   try {
-    const { targetUsername } = await req.json();
-
-    if (!targetUsername) {
+    const parsed = Body.safeParse(await req.json());
+    if (!parsed.success) {
       return new Response(
         JSON.stringify({ error: "Missing target username" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const { targetUsername } = parsed.data;
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!supabaseUrl || !serviceRoleKey) throw new Error("Impersonation unavailable");
 
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
 
@@ -61,11 +61,16 @@ serve(async (req) => {
       );
     }
 
+    if (isProtectedImpersonationTarget(targetUsername)) {
+      return new Response(JSON.stringify({ error: "The ADMIN account cannot be impersonated" }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     // Find target user by username
     const { data: targetProfile } = await adminClient
       .from("profiles")
       .select("user_id, username")
-      .ilike("username", targetUsername)
+      .ilike("username", targetUsername.replace(/[\\%_]/g, "\\$&"))
       .maybeSingle();
 
     if (!targetProfile) {
@@ -73,6 +78,12 @@ serve(async (req) => {
         JSON.stringify({ error: "Target user not found" }),
         { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
+    }
+
+    // Enforce again on the saved account before retrieving auth data or issuing a token.
+    if (isProtectedImpersonationTarget(targetProfile.username, targetProfile.user_id)) {
+      return new Response(JSON.stringify({ error: "The ADMIN account cannot be impersonated" }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     // Get target user's email
