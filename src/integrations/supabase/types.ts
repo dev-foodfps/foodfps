@@ -3001,8 +3001,12 @@ export type Database = {
           reasoning: string | null
           source: string
           status: string
+          supporting_review_id: string | null
           user_id: string
           verdict: string | null
+          verification_notes: string | null
+          verified_at: string | null
+          verified_by: string | null
         }
         Insert: {
           banned_at?: string | null
@@ -3017,8 +3021,12 @@ export type Database = {
           reasoning?: string | null
           source?: string
           status?: string
+          supporting_review_id?: string | null
           user_id: string
           verdict?: string | null
+          verification_notes?: string | null
+          verified_at?: string | null
+          verified_by?: string | null
         }
         Update: {
           banned_at?: string | null
@@ -3033,10 +3041,21 @@ export type Database = {
           reasoning?: string | null
           source?: string
           status?: string
+          supporting_review_id?: string | null
           user_id?: string
           verdict?: string | null
+          verification_notes?: string | null
+          verified_at?: string | null
+          verified_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "sus_evidence_supporting_review_id_fkey"
+            columns: ["supporting_review_id"]
+            isOneToOne: false
+            referencedRelation: "recording_reviews"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "sus_evidence_user_id_fkey"
             columns: ["user_id"]
@@ -3484,6 +3503,10 @@ export type Database = {
         Returns: undefined
       }
       sus_status: { Args: never; Returns: boolean }
+      sus_verify_evidence: {
+        Args: { _evidence_id: string; _notes: string; _review_id: string }
+        Returns: boolean
+      }
       sync_infinite_currency: { Args: never; Returns: boolean }
       track_login_reward: { Args: never; Returns: Json }
       try_claim_dragon: { Args: never; Returns: boolean }

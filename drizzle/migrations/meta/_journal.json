@@ -239,6 +239,13 @@
       "when": 1795748327103,
       "tag": "0033_consume_potions_in_online_modes",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795931583125,
+      "tag": "0034_sus_owner_evidence_verification",
+      "breakpoints": true
     }
   ]
 }

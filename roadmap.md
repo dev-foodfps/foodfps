@@ -1,4 +1,6 @@
 # Requested work
+- [ ] Complete Sus evidence details, AI review retry and owner-verified immediate 14-day bans; reject untrusted evidence.
+- [ ] Fix Global Chat whole-word filtering and test ordinary greetings without warnings.
 - [x] Block ADMIN impersonation, including owners, case/whitespace variants and renamed account IDs; live signed-in requests returned 403, wildcard lookup returned 404, four policy tests passed.
 - [ ] Auto-clicker: above 15 CPS with near-constant timing, no warning, immediate 14-day ban. Shared browser/server detection and immediate reports deployed, warning-strike flow removed, 21 detector/authorization tests passed. Automatic enforcement remains blocked on independent server-verified evidence; current browser telemetry is not proof.
 - [ ] Basketball potions: Strength speeds throws; Regeneration restores sprint stamina; Invisibility makes the opponent wander.

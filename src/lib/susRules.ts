@@ -14,6 +14,6 @@ export function inputFlags(events: SusEvent[]) {
   }
   return flags;
 }
-export function canSusAutoBan(e: { source: string; verdict: string | null; confidence: number | null; reasoning: string | null; flags: unknown[]; owner: boolean }) {
-  return !e.owner && e.source === "server_verified" && e.verdict === "cheating" && (e.confidence ?? 0) >= 99 && (e.reasoning?.length ?? 0) >= 30 && e.flags.length > 0;
+export function canSusAutoBan(e: { source: string; flags: unknown[]; owner: boolean; status: string; verifiedByOwner: boolean; verifiedAt: string | null; verificationNotes: string | null; samePlayerModeReview: boolean }) {
+  return !e.owner && e.source === "server_verified" && e.status === "reviewed" && e.verifiedByOwner && Boolean(e.verifiedAt) && (e.verificationNotes?.trim().length ?? 0) >= 30 && e.samePlayerModeReview && e.flags.length > 0;
 }

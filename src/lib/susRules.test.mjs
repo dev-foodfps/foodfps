@@ -10,9 +10,11 @@ test("OS key repeat is not a macro input stream", () => {
 test("repeated fast key actions flag macros", () => {
   assert.match(inputFlags(Array.from({length:31},(_,i)=>({kind:"key",key:"r",t:i*80})))[0], /macro/);
 });
-const proof={source:"server_verified",verdict:"cheating",confidence:99,reasoning:"Verified input automation and independent match evidence.",flags:["macro"],owner:false};
+const proof={source:"server_verified",status:"reviewed",verifiedByOwner:true,verifiedAt:"2026-11-29T00:00:00Z",verificationNotes:"Verified input automation and independent match evidence.",samePlayerModeReview:true,flags:["macro"],owner:false};
 test("verified reasoned evidence permits immediate ban",()=>assert.equal(canSusAutoBan(proof),true));
 test("client reports cannot authorize bans even with AI confidence",()=>assert.equal(canSusAutoBan({...proof,source:"client_report"}),false));
 test("owners remain protected",()=>assert.equal(canSusAutoBan({...proof,owner:true}),false));
-test("missing AI verdict or confidence never authorizes a ban",()=>{assert.equal(canSusAutoBan({...proof,verdict:null}),false);assert.equal(canSusAutoBan({...proof,confidence:null}),false);});
-test("reasoning and flags are both required",()=>{assert.equal(canSusAutoBan({...proof,reasoning:""}),false);assert.equal(canSusAutoBan({...proof,flags:[]}),false);});
+test("missing owner verification never authorizes a ban",()=>{assert.equal(canSusAutoBan({...proof,verifiedByOwner:false}),false);assert.equal(canSusAutoBan({...proof,verifiedAt:null}),false);});
+test("verification notes and flags are both required",()=>{assert.equal(canSusAutoBan({...proof,verificationNotes:""}),false);assert.equal(canSusAutoBan({...proof,flags:[]}),false);});
+test("another player's or mode's review cannot authorize a ban",()=>assert.equal(canSusAutoBan({...proof,samePlayerModeReview:false}),false));
+test("unreviewed evidence cannot authorize a ban",()=>assert.equal(canSusAutoBan({...proof,status:"pending"}),false));
