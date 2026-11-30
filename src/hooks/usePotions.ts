@@ -10,8 +10,8 @@ export function usePotions() {
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [error, setError] = useState("");
-  const action = useCallback(async (kind: string, item?: string) => {
-    const { data, error } = await supabase.rpc("potion_action", { _action: kind, _item: item ?? null });
+  const action = useCallback(async (kind: string, item?: string, quantity = 1) => {
+    const { data, error } = await supabase.rpc("potion_action", { _action: kind, _item: item ?? null, _quantity: quantity });
     if (error) throw new Error(error.message);
     const next = data as unknown as PotionStock;
     setStock(next);
@@ -32,16 +32,16 @@ export function usePotions() {
     window.addEventListener("potions-updated", update);
     return () => window.removeEventListener("potions-updated", update);
   }, [refresh]);
-  const run = useCallback(async (kind: string, item?: string) => {
+  const run = useCallback(async (kind: string, item?: string, quantity = 1) => {
     if (busyRef.current) return null;
     busyRef.current = true;
     setBusy(true);
     try {
       const collectedMaterial = kind === "collect" ? MATERIALS.find(m => m.id === stockRef.current?.next_material) : undefined;
-      const next = await action(kind, item);
+      const next = await action(kind, item, quantity);
       if (kind === "buy") {
         const material = MATERIALS.find(m => m.id === item);
-        if (material) toast.success(`${material.icon} ${material.name} added to your workshop`);
+        if (material) toast.success(`${material.icon} ${quantity} ${material.name} added to your workshop`);
       } else if (kind === "craft") {
         const potion = POTIONS.find(p => p.id === item);
         if (potion) toast.success(`${potion.name} potion crafted`);
