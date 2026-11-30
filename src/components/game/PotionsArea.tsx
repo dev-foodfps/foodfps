@@ -9,6 +9,13 @@ import { supabase } from "@/integrations/supabase/client";
 
 function Workshop() {
   const { stock, busy, error, run, refresh } = usePotions();
+  const [quantity, setQuantity] = useState(10);
+  const [canBuyThousand, setCanBuyThousand] = useState(false);
+  useEffect(() => {
+    void supabase.from("player_currencies").select("coins,gems,gold").maybeSingle().then(({ data }) => {
+      setCanBuyThousand(!!data && data.coins >= 1_000_000 && data.gems >= 1_000_000 && data.gold >= 1_000_000);
+    });
+  }, []);
   return <div className="space-y-4">
     {error ? <div className="space-y-2"><p className="text-sm text-destructive">{error}</p><Button variant="outline" onClick={() => void refresh()}>Retry</Button></div> : !stock ? <p className="text-muted-foreground">Loading materials…</p> : <>
       <div className="grid grid-cols-3 gap-2" aria-label="Material inventory">
@@ -37,6 +44,12 @@ function Workshop() {
           })}
         </TabsContent>
         <TabsContent value="buy" className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-muted-foreground">Buy amount:</span>
+            {[1, 10].map(amount => <Button key={amount} type="button" size="sm" variant={quantity === amount ? "default" : "outline"} aria-pressed={quantity === amount} onClick={() => setQuantity(amount)}>{amount}</Button>)}
+            <Button type="button" size="sm" variant={quantity === 1000 ? "default" : "outline"} aria-pressed={quantity === 1000} disabled={!canBuyThousand} onClick={() => setQuantity(1000)}>1,000</Button>
+            {!canBuyThousand && <span className="text-xs text-muted-foreground">1,000 requires 1M coins, gems, and gold.</span>}
+          </div>
           {MATERIALS.map(m => <div key={m.id} className="flex items-center gap-3 rounded-lg border border-border p-3"><span className="text-2xl" aria-hidden="true">{m.icon}</span><div className="min-w-0 flex-1"><h3 className="font-semibold">{m.name} <span className="text-xs font-normal text-muted-foreground">Owned ×{stock.materials[m.id]}</span></h3><p className="text-sm text-muted-foreground">{m.coins * quantity} coins for {quantity} ({m.coins} each)</p></div><Button size="sm" variant="secondary" disabled={busy} onClick={() => void run("buy", m.id, quantity)} aria-label={`Buy ${quantity} ${m.name}`}><ShoppingCart className="mr-1 h-4 w-4" />Buy {quantity}</Button></div>)}
         </TabsContent>
       </Tabs>
