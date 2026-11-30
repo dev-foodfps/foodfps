@@ -3463,7 +3463,7 @@ export type Database = {
       join_class: { Args: { _code: string }; Returns: Json }
       open_mystery_drop: { Args: { _tier: string }; Returns: Json }
       potion_action: {
-        Args: { _action: string; _item?: string }
+        Args: { _action: string; _item?: string; _quantity?: number }
         Returns: Json
       }
       purchase_economy_item: {
