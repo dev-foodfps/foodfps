@@ -37,7 +37,7 @@ function Workshop() {
           })}
         </TabsContent>
         <TabsContent value="buy" className="space-y-3">
-          {MATERIALS.map(m => <div key={m.id} className="flex items-center gap-3 rounded-lg border border-border p-3"><span className="text-2xl" aria-hidden="true">{m.icon}</span><div className="min-w-0 flex-1"><h3 className="font-semibold">{m.name} <span className="text-xs font-normal text-muted-foreground">Owned ×{stock.materials[m.id]}</span></h3><p className="text-sm text-muted-foreground">{m.coins} coins each</p></div><Button size="sm" variant="secondary" disabled={busy} onClick={() => void run("buy", m.id)} aria-label={`Buy ${m.name}`}><ShoppingCart className="mr-1 h-4 w-4" />Buy</Button></div>)}
+          {MATERIALS.map(m => <div key={m.id} className="flex items-center gap-3 rounded-lg border border-border p-3"><span className="text-2xl" aria-hidden="true">{m.icon}</span><div className="min-w-0 flex-1"><h3 className="font-semibold">{m.name} <span className="text-xs font-normal text-muted-foreground">Owned ×{stock.materials[m.id]}</span></h3><p className="text-sm text-muted-foreground">{m.coins * quantity} coins for {quantity} ({m.coins} each)</p></div><Button size="sm" variant="secondary" disabled={busy} onClick={() => void run("buy", m.id, quantity)} aria-label={`Buy ${quantity} ${m.name}`}><ShoppingCart className="mr-1 h-4 w-4" />Buy {quantity}</Button></div>)}
         </TabsContent>
       </Tabs>
     </>}
