@@ -32,16 +32,16 @@ export function usePotions() {
     window.addEventListener("potions-updated", update);
     return () => window.removeEventListener("potions-updated", update);
   }, [refresh]);
-  const run = useCallback(async (kind: string, item?: string) => {
+  const run = useCallback(async (kind: string, item?: string, quantity = 1) => {
     if (busyRef.current) return null;
     busyRef.current = true;
     setBusy(true);
     try {
       const collectedMaterial = kind === "collect" ? MATERIALS.find(m => m.id === stockRef.current?.next_material) : undefined;
-      const next = await action(kind, item);
+      const next = await action(kind, item, quantity);
       if (kind === "buy") {
         const material = MATERIALS.find(m => m.id === item);
-        if (material) toast.success(`${material.icon} ${material.name} added to your workshop`);
+        if (material) toast.success(`${material.icon} ${quantity} ${material.name} added to your workshop`);
       } else if (kind === "craft") {
         const potion = POTIONS.find(p => p.id === item);
         if (potion) toast.success(`${potion.name} potion crafted`);
