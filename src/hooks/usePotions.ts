@@ -10,8 +10,8 @@ export function usePotions() {
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [error, setError] = useState("");
-  const action = useCallback(async (kind: string, item?: string) => {
-    const { data, error } = await supabase.rpc("potion_action", { _action: kind, _item: item ?? null });
+  const action = useCallback(async (kind: string, item?: string, quantity = 1) => {
+    const { data, error } = await supabase.rpc("potion_action", { _action: kind, _item: item ?? null, _quantity: quantity });
     if (error) throw new Error(error.message);
     const next = data as unknown as PotionStock;
     setStock(next);
