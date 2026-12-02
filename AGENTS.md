@@ -1,4 +1,6 @@
 # Integration rules
+- Hidden blank-tab launchers embed the same-origin app without copying tokens; normal auth and permissions remain in force.
+- UI account identity comes from shared useAuth, not repeated getUser calls; server checks remain authoritative.
 - Match reviews require a single verified recording owner and scope every read, review update and raw deletion to that owner; mixed-owner match identifiers are refused to prevent cross-player evidence loss.
 - Food Media posts start pending under database policies; the moderation function reads the saved author's post and alone applies the AI decision, so client approval flags cannot publish content.
 - Shooter1, Basketball and Potions checkpoint cumulative earned score through the shared score helpers before exit or round reset; serialized delta saves prevent duplicate rewards after deaths and retries, while profile writes retain existing database guards.

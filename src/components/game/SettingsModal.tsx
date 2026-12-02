@@ -1,11 +1,13 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Settings, Smartphone, Volume2, Palette, Check, Box, MousePointer, Bell, KeyRound } from "lucide-react";
+import { Settings, Smartphone, Volume2, Palette, Check, Box, MousePointer, Bell, KeyRound, ExternalLink } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { openFoodFpsBlankTab } from "@/lib/blankLauncher";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -14,7 +16,6 @@ interface SettingsModalProps {
   onOpenChange: (open: boolean) => void;
   touchscreenMode: boolean;
   onTouchscreenModeChange: (enabled: boolean) => void;
-  onOpenServicePanel?: () => void;
   threeDMode?: boolean;
   onThreeDModeChange?: (enabled: boolean) => void;
 }
@@ -149,15 +150,15 @@ export const SettingsModal = ({
   onOpenChange, 
   touchscreenMode, 
   onTouchscreenModeChange,
-  onOpenServicePanel,
   threeDMode: threeDModeProp = false,
   onThreeDModeChange
 }: SettingsModalProps) => {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [selectedTheme, setSelectedTheme] = useState("default");
   const [threeDModeLocal, setThreeDModeLocal] = useState(threeDModeProp);
-  const [tapCount, setTapCount] = useState(0);
-  const [tapTimer, setTapTimer] = useState<ReturnType<typeof setTimeout> | null>(null);
+  const titleTaps = useRef({ count: 0, lastAt: 0 });
+  const [showBlankLauncher, setShowBlankLauncher] = useState(false);
+  const { user } = useAuth();
   const [cursorColor, setCursorColor] = useState("default");
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [notifPermission, setNotifPermission] = useState<NotificationPermission>("default");
@@ -203,20 +204,20 @@ export const SettingsModal = ({
       setNotificationsEnabled(Notification.permission === "granted");
     }
 
-    // Load forgot password disabled setting
-    const loadForgotPwSetting = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { data } = await supabase
-          .from("profiles")
-          .select("forgot_password_disabled")
-          .eq("user_id", user.id)
-          .single();
-        if (data) setForgotPasswordDisabled((data as any).forgot_password_disabled || false);
-      }
-    };
-    loadForgotPwSetting();
   }, []);
+
+  // Settings is mounted throughout gameplay; read this preference only when opened.
+  useEffect(() => {
+    titleTaps.current = { count: 0, lastAt: 0 };
+    if (!open) setShowBlankLauncher(false);
+    if (!open || !user) return;
+    let cancelled = false;
+    void supabase.from("profiles").select("forgot_password_disabled")
+      .eq("user_id", user.id).single().then(({ data }) => {
+        if (!cancelled && data) setForgotPasswordDisabled(data.forgot_password_disabled ?? false);
+      });
+    return () => { cancelled = true; };
+  }, [open, user?.id]);
 
   const handleSoundChange = (enabled: boolean) => {
     setSoundEnabled(enabled);
@@ -239,7 +240,6 @@ export const SettingsModal = ({
       if (permission === "granted") {
         setNotificationsEnabled(true);
         // Save preference to database
-        const { data: { user } } = await supabase.auth.getUser();
         if (user) {
           await supabase.from("notification_preferences").upsert({
             user_id: user.id,
@@ -254,7 +254,6 @@ export const SettingsModal = ({
       }
     } else {
       setNotificationsEnabled(false);
-      const { data: { user } } = await supabase.auth.getUser();
       if (user) {
         await supabase.from("notification_preferences").upsert({
           user_id: user.id,
@@ -293,15 +292,12 @@ export const SettingsModal = ({
   };
 
   const handleTitleClick = () => {
-    const newCount = tapCount + 1;
-    setTapCount(newCount);
-    if (tapTimer) clearTimeout(tapTimer);
-    const timer = setTimeout(() => setTapCount(0), 2000);
-    setTapTimer(timer);
-    if (newCount >= 5 && onOpenServicePanel) {
-      setTapCount(0);
-      onOpenChange(false);
-      onOpenServicePanel();
+    const now = Date.now();
+    const count = now - titleTaps.current.lastAt > 2000 ? 1 : titleTaps.current.count + 1;
+    titleTaps.current = { count, lastAt: now };
+    if (count >= 5) {
+      titleTaps.current.count = 0;
+      setShowBlankLauncher(true);
     }
   };
 
@@ -320,6 +316,14 @@ export const SettingsModal = ({
 
         <ScrollArea className="h-[60vh]">
         <div className="space-y-4 py-4">
+          {showBlankLauncher && (
+            <Button className="w-full" variant="outline" onClick={() => {
+              if (!openFoodFpsBlankTab()) toast.error("Allow pop-ups to open FoodFPS.");
+            }}>
+              <ExternalLink className="w-4 h-4 mr-2" />
+              Open FoodFPS in about:blank
+            </Button>
+          )}
           {/* Touchscreen Mode */}
           <Card className="p-4">
             <div className="flex items-center justify-between">
@@ -417,7 +421,6 @@ export const SettingsModal = ({
                 checked={forgotPasswordDisabled} 
                 onCheckedChange={async (enabled) => {
                   setForgotPasswordDisabled(enabled);
-                  const { data: { user } } = await supabase.auth.getUser();
                   if (user) {
                     await supabase
                       .from("profiles")

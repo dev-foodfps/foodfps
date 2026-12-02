@@ -13,6 +13,7 @@ import { isRetryableAuthError, RETRYABLE_AUTH_MESSAGE, withAuthRetry, withTimeou
 import { GraduationCap, User, KeyRound } from "lucide-react";
 import { ForgotPasswordModal } from "@/components/game/ForgotPasswordModal";
 import { AuthEventBanner } from "@/components/AuthEventBanner";
+import { useAuth } from "@/hooks/useAuth";
 
 
 const RECAPTCHA_SITE_KEY = "6LfO4tUsAAAAAJMxr8foxpvQ4lLi9T063kQIZxvf";
@@ -38,16 +39,11 @@ export const Auth = () => {
   const [authMode, setAuthMode] = useState<"regular" | "class">("regular");
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
   const navigate = useNavigate();
+  const { session, loading: sessionLoading } = useAuth();
 
   useEffect(() => {
-    withAuthRetry(() => withTimeout(supabase.auth.getSession(), 4000, "Auth session"), 2)
-      .then(({ data: { session } }) => {
-        if (session) navigate("/");
-      })
-      .catch((error) => {
-        if (!isRetryableAuthError(error)) console.error("Failed to load auth session:", error);
-      });
-  }, [navigate]);
+    if (!sessionLoading && session) navigate("/", { replace: true });
+  }, [session, sessionLoading, navigate]);
 
   const getRecentAttempts = () => {
     const now = Date.now();

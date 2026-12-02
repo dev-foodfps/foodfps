@@ -1,4 +1,6 @@
 # Requested work
+- [x] Remove duplicate Auth session initialization and Settings getUser calls; defer Settings preference reads until opened. Browser verified zero preference reads before opening and signed-in /auth redirect. Credit savings unmeasured; instance unchanged.
+- [x] Replace five-tap Settings Service shortcut with an about:blank FoodFPS launcher. Two tests pass; test-player lobby and Solo visibly loaded inside blank tab; four taps stay hidden, fifth reveals, closing resets it. Online app, not offline.
 - [ ] Complete Sus evidence details, AI review retry and owner-verified immediate 14-day bans; reject untrusted evidence.
 - [ ] Fix Global Chat whole-word filtering and test ordinary greetings without warnings.
 - [x] Block ADMIN impersonation, including owners, case/whitespace variants and renamed account IDs; live signed-in requests returned 403, wildcard lookup returned 404, four policy tests passed.
