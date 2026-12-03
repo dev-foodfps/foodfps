@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { getMatchTransport } from "@/lib/gameServers";
 import { toast } from "sonner";
 
 interface PlayerData {
@@ -222,9 +223,10 @@ export const useMultiplayer = (mode: string, roomCode: string, username: string)
 
     fetchPlayers();
 
-    // Create channel for realtime
-    const channel = supabase
-      .channel(`game-room-${state.roomId}`)
+    // Membership changes stay on main; high-frequency gameplay uses the
+    // room's pinned transport. Never subscribe to main tables externally.
+    const membershipChannel = supabase
+      .channel(`game-room-members-${state.roomId}`)
       .on(
         "postgres_changes",
         {
@@ -237,6 +239,14 @@ export const useMultiplayer = (mode: string, roomCode: string, username: string)
           fetchPlayers();
         }
       )
+      .subscribe();
+    let cancelled = false;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let transportClient: Awaited<ReturnType<typeof getMatchTransport>>["client"] | null = null;
+    getMatchTransport(`coop:${state.roomId}`).then(({ client }) => {
+      if (cancelled) return;
+      transportClient = client;
+      channel = client.channel(`game-room-${state.roomId}`)
       .on('broadcast', { event: 'player_move' }, ({ payload }) => {
         // Update player position in real-time (skip self)
         if (payload.playerId === playerIdRef.current || payload.username === username) return;
@@ -311,10 +321,13 @@ export const useMultiplayer = (mode: string, roomCode: string, username: string)
       .subscribe();
 
     channelRef.current = channel;
+    }).catch(error => { if (!cancelled) toast.error(error instanceof Error ? error.message : "Match connection failed"); });
 
     return () => {
-      supabase.removeChannel(channel);
-      channelRef.current = null;
+      cancelled = true;
+      supabase.removeChannel(membershipChannel);
+      if (channel) transportClient?.removeChannel(channel);
+      if (channelRef.current === channel) channelRef.current = null;
     };
   }, [state.roomId, username]);
 

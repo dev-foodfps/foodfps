@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Timer, Trophy, Swords, ArrowLeft } from "lucide-react";
 import { TouchControls } from "./TouchControls";
 import { supabase } from "@/integrations/supabase/client";
+import { getMatchTransport } from "@/lib/gameServers";
 import { toast } from "sonner";
 import { useMultiplayer } from "@/hooks/useMultiplayer";
 import { getAdminGunProfile } from "@/utils/adminGun";
@@ -102,14 +103,10 @@ export const TimedGameCanvas = ({
     setGameOver(true);
     
     // Broadcast final score
-    const channel = supabase.channel(`timed-game-${roomCode}`);
-    await channel.subscribe();
-    
-    channel.send({
-      type: 'broadcast',
-      event: 'final_score',
-      payload: { username, kills: killsRef.current, score: scoreRef.current }
-    });
+    let transport: Awaited<ReturnType<typeof getMatchTransport>>;
+    try { transport = await getMatchTransport(`party:${roomCode}`); }
+    catch { toast.error("Could not connect to the match server"); return; }
+    const channel = transport.client.channel(`timed-game-${roomCode}`);
 
     // Wait for other players' scores
     const allResults: GameResult[] = [{ username, kills: killsRef.current, score: scoreRef.current, isWinner: false }];
@@ -119,6 +116,17 @@ export const TimedGameCanvas = ({
         allResults.push({ ...payload.payload, isWinner: false });
       }
     });
+
+    const connected = await new Promise<boolean>(resolve => {
+      const timer = setTimeout(() => resolve(false), 5000);
+      channel.subscribe(status => {
+        if (status === "SUBSCRIBED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          clearTimeout(timer); resolve(status === "SUBSCRIBED");
+        }
+      });
+    });
+    if (!connected) { transport.client.removeChannel(channel); toast.error("Match server disconnected"); return; }
+    channel.send({ type: "broadcast", event: "final_score", payload: { username, kills: killsRef.current, score: scoreRef.current } });
 
     // Wait 3 seconds for all scores
     await new Promise(resolve => setTimeout(resolve, 3000));
@@ -155,7 +163,7 @@ export const TimedGameCanvas = ({
       }
     }
     
-    supabase.removeChannel(channel);
+    transport.client.removeChannel(channel);
   };
 
   // Game initialization

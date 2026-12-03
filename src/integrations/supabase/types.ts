@@ -1768,6 +1768,25 @@ export type Database = {
         }
         Relationships: []
       }
+      live_game_routes: {
+        Row: {
+          created_at: string
+          room_key: string
+          server_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          room_key: string
+          server_id: string
+        }
+        Update: {
+          created_at?: string
+          room_key?: string
+          server_id?: string
+        }
+        Relationships: []
+      }
       login_streaks: {
         Row: {
           created_at: string
@@ -3583,6 +3602,10 @@ export type Database = {
       }
       record_anti_cheat_offend: { Args: { _reason: string }; Returns: Json }
       redeem_reward_code: { Args: { _code: string }; Returns: Json }
+      resolve_live_game_server: {
+        Args: { _preferred_server?: string; _room_key: string }
+        Returns: string
+      }
       respond_friend_request: {
         Args: { _accept: boolean; _id: string }
         Returns: boolean

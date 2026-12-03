@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { getShooterRealtime } from "./realtimeClient";
+import { getMatchTransport } from "@/lib/gameServers";
 import { applyMove, applyShot, newPlayer, respawn, type NetPlayer } from "./authority";
 
 import { rosterFromPresence, type Meta } from "./roster";
@@ -135,8 +135,7 @@ export function useShooterRoom(code: string | null, me: { id: string; username: 
 
   useEffect(() => {
     if (!code || !isValidRoomCode(code)) return;
-    const rt = getShooterRealtime();
-    if (!rt) { setStatus("error"); return; }
+    let rt: Awaited<ReturnType<typeof getMatchTransport>>["client"] | null = null;
     let cancelled = false;
     readyRef.current = false;
     setStatus("connecting"); setPlayers([]); setHostId(null);
@@ -144,11 +143,14 @@ export function useShooterRoom(code: string | null, me: { id: string; username: 
     lastSeqRef.current = new Map(); pubKeysRef.current = new Map();
     let tick: ReturnType<typeof setInterval> | null = null;
     (async () => {
+      const transport = await getMatchTransport(`shooter1:${code}`);
+      if (cancelled) return;
+      rt = transport.client;
       const kp = await crypto.subtle.generateKey(ALG, true, ["sign", "verify"]);
       if (cancelled) return;
       keyRef.current = kp;
       const pub = b64(await crypto.subtle.exportKey("raw", kp.publicKey));
-      const ch = rt.channel(`shooter1-pvp-${code}`, { config: { presence: { key: me.id }, broadcast: { self: false } } });
+      const ch = transport.client.channel(`shooter1-pvp-${code}`, { config: { presence: { key: me.id }, broadcast: { self: false } } });
       channelRef.current = ch;
       ch.on("presence", { event: "sync" }, () => { syncRoster(); });
       ch.on("broadcast", { event: "move" }, async ({ payload }) => {
@@ -198,7 +200,7 @@ export function useShooterRoom(code: string | null, me: { id: string; username: 
       if (tick) clearInterval(tick);
       const ch = channelRef.current;
       channelRef.current = null;
-      if (ch) { ch.untrack().catch(() => {}); rt.removeChannel(ch); }
+      if (ch) { ch.untrack().catch(() => {}); rt?.removeChannel(ch); }
     };
   }, [code, me.id, me.username, syncRoster, verify, sign, hostMove, hostShot, hostRespawn]);
 

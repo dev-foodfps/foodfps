@@ -7,6 +7,7 @@ import { ArrowLeft, MessageSquare, Shield } from "lucide-react";
 import { AdminChat } from "./AdminChat";
 import { TouchControls } from "./TouchControls";
 import { supabase } from "@/integrations/supabase/client";
+import { getMatchTransport } from "@/lib/gameServers";
 import { toast } from "sonner";
 import { getAdminGunProfile } from "@/utils/adminGun";
 import { useAdminGunUnlock } from "@/hooks/useAdminGunUnlock";
@@ -143,16 +144,22 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
     let queueTimeout: ReturnType<typeof setTimeout> | null = null;
     let queueTicker: ReturnType<typeof setInterval> | null = null;
     const queueChannel = supabase.channel("arena-pvp-queue");
+    let matchClient: Awaited<ReturnType<typeof getMatchTransport>>["client"] | null = null;
 
-    const startMatch = (opId: string, opUsername: string, mId: string) => {
+    const startMatch = async (opId: string, opUsername: string, mId: string) => {
       if (!active || matchIdRef.current) return;
       matchIdRef.current = mId;
+      let transport: Awaited<ReturnType<typeof getMatchTransport>>;
+      try { transport = await getMatchTransport(`arena:${mId}`); }
+      catch { if (active) toast.error("Could not connect to the match server"); return; }
+      if (!active) return;
+      matchClient = transport.client;
       opponentIdRef.current = opId;
       setOpponentName(opUsername);
       setIsQueueing(false);
 
       // Set up match channel for game sync
-      const channel = supabase.channel(`arena-match-${mId}`)
+      const channel = transport.client.channel(`arena-match-${mId}`)
         .on("broadcast", { event: "player_state" }, ({ payload }) => {
           if (payload.id === localPlayerIdRef.current) return;
           remotePlayerRef.current = {
@@ -313,7 +320,7 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
       if (queueTicker) clearInterval(queueTicker);
       supabase.removeChannel(queueChannel);
       if (matchChannelRef.current) {
-        supabase.removeChannel(matchChannelRef.current);
+        matchClient?.removeChannel(matchChannelRef.current);
         matchChannelRef.current = null;
       }
     };

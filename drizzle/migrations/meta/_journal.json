@@ -246,6 +246,13 @@
       "when": 1795931583125,
       "tag": "0034_sus_owner_evidence_verification",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796273794439,
+      "tag": "0035_pin_live_game_servers",
+      "breakpoints": true
     }
   ]
 }

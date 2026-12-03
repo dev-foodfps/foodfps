@@ -1,5 +1,6 @@
 import { useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { getMatchTransport } from "@/lib/gameServers";
 
 const SYNC_INTERVAL_MS = 50;
 
@@ -51,8 +52,15 @@ export const usePartySync = (
   useEffect(() => {
     if (!partyCode || !localPlayerId) return;
 
+    let cancelled = false;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let transportClient: Awaited<ReturnType<typeof getMatchTransport>>["client"] | null = null;
+    let interval: ReturnType<typeof setInterval> | null = null;
+    getMatchTransport(`party:${partyCode}`).then(({ client }) => {
+    if (cancelled) return;
+    transportClient = client;
     const channelName = `party-game-${partyCode}-${gameMode}`;
-    const channel = supabase.channel(channelName, {
+    channel = client.channel(channelName, {
       config: { broadcast: { self: false } },
     });
 
@@ -102,7 +110,7 @@ export const usePartySync = (
     channelRef.current = channel;
 
     // Send local state at fixed interval
-    syncIntervalRef.current = setInterval(() => {
+    interval = setInterval(() => {
       if (localStateRef.current && channelRef.current) {
         channelRef.current.send({
           type: "broadcast",
@@ -115,21 +123,26 @@ export const usePartySync = (
         });
       }
     }, SYNC_INTERVAL_MS);
+    syncIntervalRef.current = interval;
+    }).catch(error => { if (!cancelled) console.error("Match connection failed", error); });
 
     return () => {
-      if (channelRef.current) {
-        channelRef.current.send({
+      cancelled = true;
+      if (channel) {
+        const leavingChannel = channel;
+        const leavingClient = transportClient;
+        leavingChannel.send({
           type: "broadcast",
           event: "party_player_left",
           payload: { id: localPlayerId },
         });
         setTimeout(() => {
-          channelRef.current?.unsubscribe();
-          channelRef.current = null;
+          leavingClient?.removeChannel(leavingChannel);
         }, 100);
+        if (channelRef.current === leavingChannel) channelRef.current = null;
       }
-      if (syncIntervalRef.current) {
-        clearInterval(syncIntervalRef.current);
+      if (interval) {
+        clearInterval(interval);
         syncIntervalRef.current = null;
       }
       remotePlayersRef.current.clear();
