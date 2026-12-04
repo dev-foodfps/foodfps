@@ -1,4 +1,6 @@
 # Requested work
+- [ ] Temporary play and US 1 score staging/reconciliation: blocked on verified identity and independently validated results; username-only transfer would let anyone alter another account.
+- [ ] Add cached auth outage detection, Slack outage alerts, normal-login blocking and protected manual controls in Owner Panel and requested status URL.
 - [ ] Route live match broadcasts/presence to fastest reachable US 1/US 2/main; pin each room on main, preserve main accounts and authoritative checks, test both external servers and room joins.
 - [x] Remove duplicate Auth session initialization and Settings getUser calls; defer Settings preference reads until opened. Browser verified zero preference reads before opening and signed-in /auth redirect. Credit savings unmeasured; instance unchanged.
 - [x] Replace five-tap Settings Service shortcut with an about:blank FoodFPS launcher. Two tests pass; test-player lobby and Solo visibly loaded inside blank tab; four taps stay hidden, fifth reveals, closing resets it. Online app, not offline.

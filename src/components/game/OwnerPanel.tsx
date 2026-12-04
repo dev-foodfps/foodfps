@@ -30,6 +30,7 @@ import { ImpersonationPanel } from "./ImpersonationPanel";
 import { StaffTalk } from "./StaffTalk";
 import { FakeRankAssignments } from "./FakeRankAssignments";
 import { ServicePanel } from "./ServicePanel";
+import { AuthOutageControls } from "./AuthOutageControls";
 import { Shooter1StaffPanel } from "@/features/shooter1/Shooter1StaffPanel";
 import { DEFAULT_SHOOTER_SETTINGS, type ShooterSettings } from "@/features/shooter1/Shooter1Controls";
 
@@ -1198,6 +1199,7 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
             <TabsTrigger value="stafftalk" className="gap-1 text-xs">Staff Talk</TabsTrigger>
             <TabsTrigger value="impersonate" className="gap-1 text-xs"><Eye className="w-3 h-3" />Impersonate</TabsTrigger>
             <TabsTrigger value="service" className="gap-1 text-xs"><Settings className="w-3 h-3" />Service</TabsTrigger>
+            <TabsTrigger value="auth-status" className="gap-1 text-xs">Sign-in Status</TabsTrigger>
             <TabsTrigger value="shooter1" className="gap-1 text-xs"><Crosshair className="w-3 h-3" />Shooter1</TabsTrigger>
             <TabsTrigger value="ads" className="gap-1 text-xs">
               <Megaphone className="w-3 h-3" /> Ads
@@ -1280,6 +1282,7 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
             <TabsContent value="stafftalk" className="mt-0"><StaffTalk /></TabsContent>
             <TabsContent value="impersonate" className="mt-0"><ImpersonationPanel /></TabsContent>
             <TabsContent value="service" className="mt-0"><ServicePanel open onOpenChange={() => {}} embedded /></TabsContent>
+            <TabsContent value="auth-status" className="mt-0"><AuthOutageControls /></TabsContent>
             <TabsContent value="shooter1" className="mt-0"><Shooter1StaffPanel role="owner" userId={userId} username="" settings={shooterSettings} onSettingsChange={next => onShooterSettingsChange?.(next)} onLaunch={() => { onSetGameMode?.("shooter1"); onClose(); }} /></TabsContent>
             {/* Ads Tab */}
             <TabsContent value="ads" className="mt-0 space-y-4">

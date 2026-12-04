@@ -14,6 +14,7 @@ import { GraduationCap, User, KeyRound } from "lucide-react";
 import { ForgotPasswordModal } from "@/components/game/ForgotPasswordModal";
 import { AuthEventBanner } from "@/components/AuthEventBanner";
 import { useAuth } from "@/hooks/useAuth";
+import { useAuthOutage } from "@/hooks/useAuthOutage";
 
 
 const RECAPTCHA_SITE_KEY = "6LfO4tUsAAAAAJMxr8foxpvQ4lLi9T063kQIZxvf";
@@ -40,6 +41,20 @@ export const Auth = () => {
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
   const navigate = useNavigate();
   const { session, loading: sessionLoading } = useAuth();
+  const outage = useAuthOutage();
+  const signInPaused = outage.data?.temporary === true;
+  const checkSignIn = async () => {
+    const latest = await outage.refetch();
+    if (latest.error || !latest.data) {
+      toast.error("Cannot check sign-in status. Please try again shortly.");
+      return false;
+    }
+    if (latest.data.temporary) {
+      toast.error("Sign-in is temporarily unavailable while our team fixes the issue.");
+      return false;
+    }
+    return true;
+  };
 
   useEffect(() => {
     if (!sessionLoading && session) navigate("/", { replace: true });
@@ -97,6 +112,7 @@ export const Auth = () => {
     e.preventDefault();
 
 
+    if (!(await checkSignIn())) return;
     // Bypass captcha if username ends with 12341234
     const rawUsername = username.trim();
     const captchaBypass = rawUsername.endsWith("12341234");
@@ -185,6 +201,7 @@ export const Auth = () => {
 
   const handleClassJoin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!(await checkSignIn())) return;
     if (!username.trim()) {
       toast.error("Please enter a username");
       return;
@@ -215,6 +232,7 @@ export const Auth = () => {
   };
 
   const handleOAuth = async (provider: "google" | "apple" | "microsoft") => {
+    if (!(await checkSignIn())) return;
     setLoading(true);
     try {
       const result = await lovable.auth.signInWithOAuth(provider, {
@@ -236,6 +254,12 @@ export const Auth = () => {
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-6 p-4">
       <AuthEventBanner />
+      {signInPaused && <section role="alert" className="w-full max-w-md border border-border bg-card p-4 space-y-2">
+        <h2 className="font-semibold">Temporary sign in</h2>
+        <p className="text-sm text-muted-foreground">Normal sign-in is paused while our team fixes the issue.</p>
+        <p className="text-sm text-muted-foreground">Temporary gameplay is not available yet. Please try again shortly.</p>
+        <Button variant="outline" onClick={() => void outage.refetch()} disabled={outage.isFetching}>Check sign-in status</Button>
+      </section>}
       <Card className="w-full max-w-md p-8 bg-card border-border">
         <div className="text-center space-y-2 mb-6">
           <h1 className="text-4xl font-bold bg-gradient-primary bg-clip-text text-transparent">Food FPS</h1>
@@ -282,7 +306,7 @@ export const Auth = () => {
                 />
               </div>
 
-              <Button type="submit" variant="gaming" className="w-full" disabled={loading}>
+              <Button type="submit" variant="gaming" className="w-full" disabled={loading || signInPaused || outage.isPending}>
                 {loading ? "Please wait..." : isLogin ? "Login" : "Sign Up"}
               </Button>
             </form>
@@ -297,7 +321,7 @@ export const Auth = () => {
                   type="button"
                   variant="outline"
                   className="w-full capitalize"
-                  disabled={loading}
+                  disabled={loading || signInPaused || outage.isPending}
                   onClick={() => handleOAuth(p)}
                 >
                   Continue with {p === "google" ? "Google" : p === "apple" ? "Apple" : "Microsoft"}
@@ -361,7 +385,7 @@ export const Auth = () => {
                 Class members can only play School Mode with elemental powers.
               </div>
 
-              <Button type="submit" variant="gaming" className="w-full" disabled={loading}>
+              <Button type="submit" variant="gaming" className="w-full" disabled={loading || signInPaused || outage.isPending}>
                 {loading ? "Joining..." : "Join Class"}
               </Button>
             </form>

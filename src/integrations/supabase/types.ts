@@ -433,6 +433,43 @@ export type Database = {
         }
         Relationships: []
       }
+      auth_outage_status: {
+        Row: {
+          alert_claimed_at: string | null
+          alert_sent: boolean
+          auth_down: boolean
+          checked_at: string | null
+          consecutive_failures: number
+          forced_temporary: boolean
+          id: boolean
+          outage_started_at: string | null
+          probe_started_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          alert_claimed_at?: string | null
+          alert_sent?: boolean
+          auth_down?: boolean
+          checked_at?: string | null
+          consecutive_failures?: number
+          forced_temporary?: boolean
+          id?: boolean
+          outage_started_at?: string | null
+          probe_started_at?: string | null
+        }
+        Update: {
+          alert_claimed_at?: string | null
+          alert_sent?: boolean
+          auth_down?: boolean
+          checked_at?: string | null
+          consecutive_failures?: number
+          forced_temporary?: boolean
+          id?: boolean
+          outage_started_at?: string | null
+          probe_started_at?: string | null
+        }
+        Relationships: []
+      }
       ban_reason_durations: {
         Row: {
           hours: number
@@ -3478,10 +3515,22 @@ export type Database = {
         Args: { _action_type: string; _user_id: string }
         Returns: boolean
       }
+      claim_auth_health_probe: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      claim_auth_outage_alert: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       claim_daily_reward: { Args: { _skip?: boolean }; Returns: Json }
       claim_food_pass: { Args: { _tier?: number }; Returns: Json }
       claim_quest_reward: { Args: { _player_quest_id: string }; Returns: Json }
       claim_ranked_reward: { Args: { _rank: string }; Returns: boolean }
+      complete_auth_health_probe: {
+        Args: { _healthy: boolean }
+        Returns: undefined
+      }
       consume_health_pack: { Args: { _item_id: string }; Returns: boolean }
       credit_validated_currency: {
         Args: {

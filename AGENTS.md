@@ -1,4 +1,5 @@
 # Integration rules
+- Auth outage health checks are globally reserved once per minute and confirmed after two failures; control writes require a server-verified Owner or server-only status password, never a guessed username or client flag.
 - Hidden blank-tab launchers embed the same-origin app without copying tokens; normal auth and permissions remain in force.
 - UI account identity comes from shared useAuth, not repeated getUser calls; server checks remain authoritative.
 - Match reviews require a single verified recording owner and scope every read, review update and raw deletion to that owner; mixed-owner match identifiers are refused to prevent cross-player evidence loss.
