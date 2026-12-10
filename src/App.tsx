@@ -17,6 +17,7 @@ import Support from "./pages/Support";
 import BetaTesting from "./pages/BetaTesting";
 import Dashboard from "./pages/Dashboard";
 import Wiki from "./pages/Wiki";
+import TemporaryPlay from "./pages/TemporaryPlay";
 import { BanCheck } from "./components/BanCheck";
 import { SEOHead, StructuredData } from "./components/SEOHead";
 import { toast } from "sonner";
@@ -31,7 +32,7 @@ import { startListening as startToAllListening, stopListening as stopToAllListen
 import { PotionsLaunch } from "./components/game/PotionsLaunch";
 
 // Warm the weapon registry at module load so game modes see overrides on mount.
-void initWeaponRegistry();
+if (window.location.pathname !== "/temporary") void initWeaponRegistry();
 
 const SessionRecorder = () => {
   const { user } = useAuth();
@@ -145,16 +146,21 @@ const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
   return <>{children}</>;
 };
 
-const App = () => (
-  <QueryClientProvider client={queryClient}>
+const App = () => {
+  const temporaryPath = window.location.pathname === "/temporary";
+  return <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <GlobalErrorHandler>
         <LovableBadgeRemover />
-        <SessionRecorder />
-        <RecoveryQuestionCheck />
+        {!temporaryPath && <><SessionRecorder /><RecoveryQuestionCheck /></>}
         <Toaster />
         <Sonner />
-        <BanCheck>
+        {temporaryPath ? <BrowserRouter>
+          <Routes>
+            <Route path="/temporary" element={<TemporaryPlay />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </BrowserRouter> : <BanCheck>
           <BrowserRouter>
             <SEOHead />
             <StructuredData />
@@ -179,16 +185,14 @@ const App = () => (
               </main>
               <footer className="border-t border-border/60 bg-background/95 px-4 py-3 text-center text-xs text-muted-foreground sm:text-sm">
                 For support email{" "}
-                <a className="font-medium text-foreground underline" href="mailto:support@foodfps.com">
-                  support@foodfps.com
-                </a>
+                <a className="font-medium text-foreground underline" href="mailto:support@foodfps.com">support@foodfps.com</a>
               </footer>
             </div>
           </BrowserRouter>
-        </BanCheck>
+        </BanCheck>}
       </GlobalErrorHandler>
     </TooltipProvider>
-  </QueryClientProvider>
-);
+  </QueryClientProvider>;
+};
 
 export default App;

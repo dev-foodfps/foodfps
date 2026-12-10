@@ -1,74 +1,127 @@
 import { useCallback, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, Play, RefreshCw, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
-import { ArrowLeft, Play, WifiOff } from 'lucide-react';
-import { TemporaryCanvas } from '@/features/temporary/TemporaryCanvas';
-import { useAuthOutage } from '@/hooks/useAuthOutage';
-import { readTemporaryMatches, saveTemporaryMatch, TEMP_NAME_KEY, type TemporaryMatch } from '@/lib/temporaryScores';
+import { TemporaryGame } from '@/features/temporary/TemporaryGame';
+import { TemporaryScoreSync } from '@/components/TemporaryScoreSync';
+import { pendingTemporaryMatches, readTemporaryMatches, saveTemporaryMatch, TEMP_MODES, TEMP_NAME_KEY, type TemporaryMatch, type TemporaryMode } from '@/lib/temporaryScores';
+import { flushTemporarySlackReports } from '@/lib/temporarySlack';
+import { modeScore } from '@/lib/modeScore';
 import { toast } from 'sonner';
 
-const modes = [
-  { id: 'solo', label: 'Solo', emoji: '🍔' }, { id: 'survival', label: 'Survival', emoji: '🛡️' },
-  { id: 'zombie', label: 'Zombie', emoji: '🧟' }, { id: 'arena', label: 'Arena', emoji: '⚔️' },
-  { id: 'ctf', label: 'Capture the Flag', emoji: '🚩' },
-] as const;
+const modeDetails: Record<TemporaryMode, { label: string; description: string }> = {
+  solo: { label: 'Solo', description: 'Endless waves' }, boss: { label: 'Boss', description: 'Fight bosses' },
+  ranked: { label: 'Ranked', description: '7 waves, local results' }, payload: { label: 'Payload', description: 'Escort cargo' },
+  sniper: { label: 'Sniper Elite', description: 'Sniper challenges' }, tag: { label: 'Tag', description: "Don't be IT" },
+  bounty: { label: 'Bounty', description: 'Hunt targets' }, demolition: { label: 'Demolition', description: 'Plant bombs' },
+  medic: { label: 'Medic', description: 'Save allies' }, youvsme: { label: 'You vs Me', description: '1v1 AI duel' },
+  school: { label: 'School', description: 'Elemental powers' }, survival: { label: 'Survival', description: 'Wave-based' },
+  zombie: { label: 'Zombie', description: 'Horde mode' }, arena: { label: 'Arena', description: '25-kill win' },
+  infection: { label: 'Infection', description: 'Survive infected' }, ctf: { label: 'Capture the Flag', description: 'Capture 3 flags' },
+  koth: { label: 'King of the Hill', description: 'Hold the zone' }, gungame: { label: 'Gun Game', description: 'Cycle weapons' },
+  vip: { label: 'Protect the VIP', description: 'Guard the VIP' }, lms: { label: 'Last Man Standing', description: 'No respawns' },
+  dodgeball: { label: 'Dodgeball', description: 'Dodge and throw' }, basketball: { label: 'Basketball', description: 'Shoot hoops' },
+  blitz: { label: 'Blitz Rush', description: 'Fast short bursts' }, juggernaut: { label: 'Juggernaut', description: 'Tank survival' },
+  stealth: { label: 'Stealth Ops', description: 'Hard hits, low profile' }, mirror: { label: 'Mirror Match', description: 'Mirrored controls' },
+  lowgrav: { label: 'Low Gravity', description: 'Floaty movement' }, chaos: { label: 'Chaos Lab', description: 'Unpredictable waves' },
+  headhunter: { label: 'Headhunter', description: 'Precision bonus' }, vampire: { label: 'Vampire', description: 'Drain health on kills' },
+  frostbite: { label: 'Frostbite', description: 'Slow enemies' }, titan: { label: 'Titan Arena', description: 'Big units, big hits' },
+  quickplay: { label: 'Quick Play', description: 'Team vs team bots' }, freezetag: { label: 'Freeze Tag', description: 'Freeze enemies' },
+  battleroyale: { label: 'Battle Royale', description: 'Last one alive vs bots' }, openworld: { label: 'Open World', description: 'Explore and discover' },
+  tournament: { label: 'Tournament', description: 'Local 50-player FFA bots' }, survivalnight: { label: 'Survival Night', description: 'Darkness and waves' },
+  potions: { label: 'Potions', description: '3× score and potion effects' }, shooter1: { label: 'Shooter1', description: 'Solo 3D, Hazard, Spectator' },
+};
 
 export default function TemporaryPlay() {
-  const navigate = useNavigate();
-  const status = useAuthOutage();
   const [name, setName] = useState(() => { try { return sessionStorage.getItem(TEMP_NAME_KEY) || ''; } catch { return ''; } });
   const [entered, setEntered] = useState(false);
   const [touch, setTouch] = useState(() => navigator.maxTouchPoints > 0);
   const [match, setMatch] = useState<TemporaryMatch | null>(null);
-  const [saved, setSaved] = useState(() => readTemporaryMatches().length);
+  const matchRef = useRef<TemporaryMatch | null>(null);
+  const [, setQueueVersion] = useState(0);
+  const [sending, setSending] = useState(false);
   const lastError = useRef(false);
-  const checkpoint = useCallback((score: number, kills: number, deaths: number) => {
-    if (!match) return;
+  const refreshQueue = useCallback(() => setQueueVersion(version => version + 1), []);
+
+  const persist = useCallback((next: TemporaryMatch) => {
+    matchRef.current = next;
     try {
-      saveTemporaryMatch({ ...match, score: Math.min(100000, Math.max(0, Math.round(score))), kills, deaths, finished_at: new Date().toISOString() });
+      saveTemporaryMatch(next);
       lastError.current = false;
     } catch (error) {
-      if (!lastError.current) toast.error(error instanceof Error ? error.message : 'Cannot save temporary score on this device');
+      if (!lastError.current) toast.error(error instanceof Error ? error.message : 'Cannot save this report on the device');
       lastError.current = true;
     }
-  }, [match]);
+  }, []);
+
+  const checkpoint = useCallback((rawScore: number, kills: number, deaths: number) => {
+    const current = matchRef.current;
+    if (!current) return;
+    const score = current.mode === 'potions' ? modeScore(Math.max(0, Math.round(rawScore)), 'potions') : Math.max(0, Math.round(rawScore));
+    persist({ ...current, score: Math.min(100000, score), kills: Math.min(10000, Math.max(0, Math.round(kills))), deaths: Math.min(10000, Math.max(0, Math.round(deaths))), finished_at: new Date().toISOString(), report_ready: false });
+  }, [persist]);
+
+  const start = (mode: TemporaryMode) => {
+    const now = new Date().toISOString();
+    const next: TemporaryMatch = { id: crypto.randomUUID(), username: name, mode, score: 0, kills: 0, deaths: 0, started_at: now, finished_at: now, report_ready: false };
+    persist(next);
+    setMatch(next);
+  };
+
+  const finish = useCallback(() => {
+    const current = matchRef.current;
+    if (current) persist({ ...current, finished_at: new Date().toISOString(), report_ready: true });
+    matchRef.current = null;
+    setMatch(null);
+    refreshQueue();
+    window.setTimeout(() => void flushTemporarySlackReports().then(refreshQueue), 0);
+  }, [persist, refreshQueue]);
+
+  const retry = async () => {
+    setSending(true);
+    const result = await flushTemporarySlackReports(50);
+    if (result.sent) toast.success(`${result.sent} temporary score report${result.sent === 1 ? '' : 's'} sent to Slack`);
+    if (result.error) toast.error(result.error);
+    if (!result.sent && !result.error) toast.info('No finished reports are waiting');
+    refreshQueue();
+    setSending(false);
+  };
+
+  const matches = readTemporaryMatches();
+  const pending = pendingTemporaryMatches().length;
+  const sent = matches.filter(match => match.reported_at).length;
 
   return <div className="min-h-screen bg-background px-4 py-6 sm:px-6">
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    {!match && <TemporaryScoreSync onUpdate={refreshQueue} />}
+    <div className="mx-auto w-full max-w-6xl space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-        <h1 className="flex items-center gap-2 text-2xl font-bold"><WifiOff className="h-6 w-6 text-primary" />FoodFPS · Temporary play</h1>
-        <Button variant="outline" onClick={() => navigate('/auth')}><ArrowLeft className="mr-2 h-4 w-4" />Normal sign-in</Button>
+        <div><h1 className="flex items-center gap-2 text-2xl font-bold"><WifiOff className="h-6 w-6 text-primary" />FoodFPS · Temporary play</h1><p className="text-sm text-muted-foreground">All weapons · local solo play · no multiplayer</p></div>
+        <Button variant="outline" onClick={() => window.location.assign('/auth')}><ArrowLeft className="mr-2 h-4 w-4" />Normal sign-in</Button>
       </header>
-      {status.data?.temporary === false && <p role="status" className="text-primary">Sign-in is back. Sign in to your account to submit saved matches for score verification.</p>}
-      {!entered ? <form className="mx-auto max-w-md space-y-5 py-8" onSubmit={e => {
-        e.preventDefault();
+      {!entered ? <form className="mx-auto max-w-md space-y-5 py-8" onSubmit={event => {
+        event.preventDefault();
         const username = name.trim();
         if (!username || username.length > 32) return;
-        try { sessionStorage.setItem(TEMP_NAME_KEY, username); } catch { /* The game still works without session storage. */ }
-        setName(username); setEntered(true);
+        try { sessionStorage.setItem(TEMP_NAME_KEY, username); } catch { /* Gameplay still works without session storage. */ }
+        setName(username);
+        setEntered(true);
       }}>
         <h2 className="text-xl font-semibold">Temporary sign in</h2>
-        <Label htmlFor="temporary-username">Username</Label>
-        <Input id="temporary-username" value={name} onChange={e => setName(e.target.value)} maxLength={32} required autoComplete="username" />
-        <p className="text-sm text-muted-foreground">This name does not sign you into an account. Scores stay on this device until you sign in and their results are verified.</p>
+        <Label htmlFor="temporary-username">Display name for Slack reports</Label>
+        <Input id="temporary-username" value={name} onChange={event => setName(event.target.value)} maxLength={32} required autoComplete="off" />
+        <p className="text-sm text-muted-foreground">No account is accessed. Finished scores go to Slack #general as unverified reports for staff to add manually.</p>
         <Button className="w-full" type="submit"><Play className="mr-2 h-4 w-4" />Enter temporary menu</Button>
-      </form> : match ? <TemporaryCanvas key={match.id} mode={match.mode} username={name} roomCode="" touchscreenMode={touch}
-        onCheckpoint={checkpoint} onBack={() => { setMatch(null); setSaved(readTemporaryMatches().length); }} /> : <>
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div><h2 className="text-xl font-semibold">{name}</h2><p className="text-sm text-muted-foreground">{saved} saved temporary matches · awaiting verified sign-in and review</p></div>
-          <div className="flex items-center gap-2"><Label htmlFor="temporary-touch">Touch controls</Label><Switch id="temporary-touch" checked={touch} onCheckedChange={setTouch} /></div>
-        </div>
+      </form> : match ? <TemporaryGame key={match.id} mode={match.mode} username={name} touch={touch} onCheckpoint={checkpoint} onBack={finish} /> : <>
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-card p-4">
+          <div><h2 className="text-xl font-semibold">{name}</h2><p className="text-sm text-muted-foreground">{pending} waiting for Slack · {sent} delivered · scores are never changed automatically</p></div>
+          <div className="flex flex-wrap items-center gap-3"><div className="flex items-center gap-2"><Label htmlFor="temporary-touch">Touch controls</Label><Switch id="temporary-touch" checked={touch} onCheckedChange={setTouch} /></div><Button variant="outline" disabled={sending} onClick={() => void retry()}><RefreshCw className={`mr-2 h-4 w-4 ${sending ? 'animate-spin' : ''}`} />Retry Slack reports</Button></div>
+        </section>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {modes.map(mode => <article key={mode.id} className="space-y-4 rounded-lg border border-border bg-card p-5">
-            <div className="text-4xl" aria-hidden="true">{mode.emoji}</div><h3 className="text-lg font-semibold">{mode.label}</h3>
-            <Button className="w-full" aria-label={`Play ${mode.label}`} onClick={() => {
-              const now = new Date().toISOString();
-              const next: TemporaryMatch = { id: crypto.randomUUID(), username: name, mode: mode.id, score: 0, kills: 0, deaths: 0, started_at: now, finished_at: now };
-              try { saveTemporaryMatch(next); setMatch(next); } catch (error) { toast.error(error instanceof Error ? error.message : 'Cannot save temporary matches'); }
-            }}><Play className="mr-2 h-4 w-4" />Play</Button>
+          {TEMP_MODES.map(mode => <article key={mode} className="flex flex-col justify-between space-y-4 rounded-lg border border-border bg-card p-5">
+            <div><h3 className="text-lg font-semibold">{modeDetails[mode].label}</h3><p className="text-sm text-muted-foreground">{modeDetails[mode].description}</p></div>
+            <Button className="w-full" aria-label={`Play ${modeDetails[mode].label}`} onClick={() => start(mode)}><Play className="mr-2 h-4 w-4" />Play</Button>
           </article>)}
         </div>
       </>}

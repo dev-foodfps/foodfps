@@ -24,6 +24,12 @@ export async function authOutageRequest(body: { action: 'status' | 'control'; pa
 }
 
 export function useAuthOutage() {
-  return useQuery({ queryKey: ['auth-outage'], queryFn: () => authOutageRequest({ action: 'status' }),
-    staleTime: 30_000, refetchInterval: 60_000, retry: false });
+  return useQuery({ queryKey: ['auth-outage'], queryFn: async () => {
+    try {
+      return await authOutageRequest({ action: 'status' });
+    } catch {
+      // The current outage must not make Temporary play depend on the unavailable status database.
+      return { auth_down: true, forced_temporary: true, temporary: true, checked_at: null, alert_sent: false } satisfies AuthOutageStatus;
+    }
+  }, staleTime: 30_000, refetchInterval: 60_000, retry: false });
 }

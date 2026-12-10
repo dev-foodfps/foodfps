@@ -27,7 +27,7 @@ export function AuthOutageControls({ password }: { password?: string }) {
       <Label htmlFor="temporary-mode">Temporary mode</Label>
       <Switch id="temporary-mode" checked={status.data?.forced_temporary ?? false} disabled={saving || !status.data || Boolean(status.error)} onCheckedChange={change} />
     </div>
-    {status.data?.temporary && <p className="text-sm text-muted-foreground">Normal sign-in is paused. Temporary gameplay and score transfers are not available yet.</p>}
+    {status.data?.temporary && <p className="text-sm text-muted-foreground">Normal sign-in is paused. Temporary play is available with all weapons and no multiplayer; finished scores go to Slack for manual review.</p>}
     <p className="text-sm text-muted-foreground">{status.data?.alert_sent ? 'Slack outage alert delivered to #general.' : 'No outage alert delivered for the current status.'}</p>
     <Button variant="outline" disabled={status.isFetching} onClick={() => void status.refetch()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button>
   </section>;

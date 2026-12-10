@@ -1,7 +1,7 @@
 // Canonical GameCanvas copy: isolated account adapters and temporary checkpoint/HUD only.
 import { anyDebugFlag, getDebugFlags } from "./localAdapters";
 import { tickMatchPotions, matchPotionActive, matchPotionDamage, wanderEnemy } from "./localAdapters";
-import { useMaterialSpotTracker } from "@/lib/materialSpot";
+import { useMaterialSpotTracker } from "./localAdapters";
 import { withRegistryFallback } from "@/utils/weaponRegistry";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
@@ -16,16 +16,16 @@ import type { GameMode } from "@/pages/Index";
 import { supabase } from "./localClient";
 import { toast } from "sonner";
 import { useMultiplayer } from "./localAdapters";
-import { usePartySync } from "@/hooks/usePartySync";
+import { usePartySync } from "./localAdapters";
 import { getAdminGunProfile } from "@/utils/adminGun";
 import { emitQuestEvent } from "./localAdapters";
 import { useAdminGunUnlock } from "./localAdapters";
-import { getWeapon, isWeaponEnabled, canEquipWeapon } from "@/utils/weaponRegistry";
+import { getWeapon, getCustomWeaponIds } from "@/utils/weaponRegistry";
 import { applyScoreEvent } from "@/lib/scoreEvent";
 import { liveEffects, subscribeLiveEvents } from "./localAdapters";
-import { enemyScale } from "@/lib/liveEvents";
+import { enemyScale } from "./localAdapters";
 import { temporaryStorage } from "./localClient";
-import { useWallBuilder, WallBuildHud, WallBuildTouch } from "@/hooks/useWallBuilder";
+import { useWallBuilder, WallBuildHud, WallBuildTouch } from "./useTemporaryWallBuilder";
 import { drawWalls, drawWallPreview, hitWall, pushOutOfWalls, removeBroken, circleHitsWall } from "@/lib/buildWalls";
 
 // Live events (anniversary chaos, sugar rush, wacky sizes, confetti...) are read once per match
@@ -92,6 +92,7 @@ const WEAPONS: Record<Weapon, WeaponConfig> = withRegistryFallback({
 });
 
 const WEAPON_ORDER: Weapon[] = ["pistol", "shotgun", "sword", "rifle", "sniper", "smg", "knife", "rpg", "axe", "flamethrower", "minigun", "railgun", "crossbow", "laser_pistol", "grenade_launcher", "katana", "dual_pistols", "plasma_rifle", "boomerang", "whip", "freeze_ray", "harpoon_gun"];
+const TEMP_WEAPON_ORDER = [...WEAPON_ORDER, "admin_gun" as Weapon, ...getCustomWeaponIds() as Weapon[]];
 const weaponOf = (key: string) => getWeapon(key);
 
 // Default anti-cheat config - overridden by DB settings
@@ -171,7 +172,7 @@ export const TemporaryCanvas = ({ mode, username, roomCode, onBack, adminAbuseEv
   const [currentWeapon, setCurrentWeapon] = useState<Weapon>("pistol");
   const [health, setHealth] = useState(100);
   const [maxHealth] = useState(100);
-  const [unlockedWeapons, setUnlockedWeapons] = useState<Weapon[]>(["pistol"]);
+  const [unlockedWeapons, setUnlockedWeapons] = useState<Weapon[]>([...TEMP_WEAPON_ORDER]);
   useAdminGunUnlock(unlockedWeapons as any, setUnlockedWeapons as any);
   const [spawnImmunity, setSpawnImmunity] = useState(true);
   const [gameOver, setGameOver] = useState(false);
@@ -390,7 +391,7 @@ export const TemporaryCanvas = ({ mode, username, roomCode, onBack, adminAbuseEv
   onBackRef.current = onBack;
   const gameSavedRef = useRef(false);
   // Wall building (Q): shared across modes; materials saved on the account.
-  const wb = useWallBuilder(kills, false);
+  const wb = useWallBuilder(kills, true);
   const playerPosRef = useRef({ x: 0, y: 0, r: 14, angle: 0 });
   const deathsRef = useRef(deaths);
   deathsRef.current = deaths;
@@ -733,63 +734,9 @@ export const TemporaryCanvas = ({ mode, username, roomCode, onBack, adminAbuseEv
   }, [mode, updatePlayerPosition]);
 
   const loadUserProgress = async () => {
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        setUnlockedWeapons(["pistol"]);
-        return;
-      }
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("total_score")
-        .eq("user_id", user.id)
-        .single();
-
-      setTotalScore(profile?.total_score || 0);
-
-      const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
-      const weaponRole = roles?.some(row => row.role === "owner") ? "owner" : "user";
-
-      // Load equipped loadout from database
-      const { data: loadout } = await supabase
-        .from("equipped_loadout")
-        .select("*")
-        .eq("user_id", user.id)
-        .maybeSingle();
-
-      if (loadout) {
-        // Get weapons from slots
-        const equippedWeapons = [
-          loadout.slot_1,
-          loadout.slot_2,
-          loadout.slot_3,
-          loadout.slot_4,
-          loadout.slot_5,
-        ].filter(Boolean) as Weapon[];
-
-        // Filter out disabled weapons; if everything is disabled, fall back to pistol.
-        const enabledEquipped = equippedWeapons.filter(w => isWeaponEnabled(w) && canEquipWeapon(w, weaponRole));
-        setUnlockedWeapons(enabledEquipped.length > 0 ? enabledEquipped : ["pistol"]);
-        console.log("Loaded equipped weapons:", enabledEquipped);
-      } else {
-        // Fallback to localStorage or pistol only
-        const savedWeapons = temporaryStorage.getItem("equippedWeapons");
-        if (savedWeapons) {
-          try {
-            const parsed = (JSON.parse(savedWeapons) as Weapon[]).filter(w => isWeaponEnabled(w) && canEquipWeapon(w, weaponRole));
-            setUnlockedWeapons(parsed.length > 0 ? parsed : ["pistol"]);
-          } catch {
-            setUnlockedWeapons(["pistol"]);
-          }
-        } else {
-          setUnlockedWeapons(["pistol"]);
-        }
-      }
-    } catch (error) {
-      console.error("Error loading user progress:", error);
-      setUnlockedWeapons(["pistol"]);
-    }
+    // Temporary play never reads an account loadout: every weapon is available locally.
+    setTotalScore(0);
+    setUnlockedWeapons([...TEMP_WEAPON_ORDER]);
   };
 
   const saveProgress = async (_newScore: number) => {};

@@ -254,11 +254,14 @@ export const Auth = () => {
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-6 p-4">
       <AuthEventBanner />
-      {signInPaused && <section role="alert" className="w-full max-w-md border border-border bg-card p-4 space-y-2">
-        <h2 className="font-semibold">Temporary sign in</h2>
-        <p className="text-sm text-muted-foreground">Normal sign-in is paused while our team fixes the issue.</p>
-        <p className="text-sm text-muted-foreground">Temporary gameplay is not available yet. Please try again shortly.</p>
-        <Button variant="outline" onClick={() => void outage.refetch()} disabled={outage.isFetching}>Check sign-in status</Button>
+      {signInPaused && <section role="alert" className="w-full max-w-md space-y-3 border border-border bg-card p-4">
+        <h2 className="font-semibold">Temporary play is on</h2>
+        <p className="text-sm text-muted-foreground">Normal sign-in is paused. Play every mode locally with all weapons and no multiplayer.</p>
+        <p className="text-sm text-muted-foreground">Finished scores are sent to Slack for manual review instead of being added to accounts.</p>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => window.location.assign('/temporary')}>Play Temporary mode</Button>
+          <Button variant="outline" onClick={() => void outage.refetch()} disabled={outage.isFetching}>Check sign-in status</Button>
+        </div>
       </section>}
       <Card className="w-full max-w-md p-8 bg-card border-border">
         <div className="text-center space-y-2 mb-6">

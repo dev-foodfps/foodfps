@@ -1,0 +1,324 @@
+import { matchPotionActive, matchPotionDamage, wanderEnemyInBounds } from "@/lib/matchPotions";
+import { bindShootingRelease } from "@/lib/releaseShooting";
+import { useMaterialSpotTracker } from "@/features/temporary/localAdapters";
+import { useWallLayer } from "@/features/temporary/useTemporaryWallLayer";
+import { useEffect, useRef, useState, useCallback } from "react";
+import { Button } from "@/components/ui/button";
+import { ArrowLeft, MessageSquare, Shield } from "lucide-react";
+import { AdminChat } from "@/features/temporary/localUi";
+import { TouchControls } from "@/components/game/TouchControls";
+import { supabase } from "@/features/temporary/localClient";
+import { toast } from "sonner";
+import { usePartySync } from "@/features/temporary/localAdapters";
+import { getAdminGunProfile } from "@/utils/adminGun";
+import { getWeapon, isWeaponEnabled } from "@/utils/weaponRegistry";
+import { applyScoreEvent } from "@/lib/scoreEvent";
+
+interface GunGameModeProps {
+  onTemporaryCheckpoint?: (score: number, kills: number, deaths: number) => void;
+  username: string;
+  onBack: () => void;
+  adminAbuseEvents?: { event_type: string; expires_at: string }[];
+  touchscreenMode?: boolean;
+  playerSkin?: string;
+  partyCode?: string | null;
+}
+
+type Weapon = "pistol" | "shotgun" | "minigun" | "sniper" | "sword" | "knife" | "axe" | "rifle" | "smg" | "rpg" | "flamethrower" | "railgun" | "crossbow" | "laser_pistol" | "grenade_launcher" | "katana" | "dual_pistols" | "plasma_rifle" | "boomerang" | "whip" | "freeze_ray" | "harpoon_gun"|"admin_gun";
+interface WeaponConfig { name: string; fireRate: number; damage: number; ammo: number; maxAmmo: number; spread: number; bulletSpeed: number; color: string; isMelee: boolean; unlockScore: number; }
+
+// Weapon stats are loaded from the registry (hardcoded defaults + DB overrides).
+// Synchronous lookup that returns the current stats with maxAmmo populated.
+const getStats = (key: Weapon) => {
+  const s = getWeapon(key);
+  return { ...s, maxAmmo: s.maxAmmo ?? s.ammo };
+};
+// WEAPONS-shaped Proxy so existing call sites (`WEAPONS[player.weapon]`) keep working.
+const WEAPONS = new Proxy({} as Record<Weapon, ReturnType<typeof getStats>>, {
+  get: (_t, prop: string) => getStats(prop as Weapon),
+});
+
+// Gun Game weapon cycle order (full ordered list — disabled entries are filtered at runtime)
+const GUN_GAME_ORDER_FULL: Weapon[] = ["pistol", "shotgun", "smg", "rifle", "sniper", "crossbow", "dual_pistols", "plasma_rifle", "rpg", "minigun", "flamethrower", "railgun", "laser_pistol", "grenade_launcher", "harpoon_gun", "freeze_ray", "sword", "knife", "katana", "axe", "boomerang", "whip"];
+const buildGunGameOrder = (): Weapon[] => {
+  const filtered = GUN_GAME_ORDER_FULL.filter(w => isWeaponEnabled(w));
+  return filtered.length > 0 ? filtered : ["pistol"];
+};
+const GUN_GAME_ORDER: Weapon[] = buildGunGameOrder();
+
+export const GunGameMode = ({ username, onBack, adminAbuseEvents = [], touchscreenMode = false, playerSkin = "#FFF3D6", partyCode = null , onTemporaryCheckpoint } : GunGameModeProps) => {
+  const temporaryCheckpointRef = useRef(onTemporaryCheckpoint);
+  temporaryCheckpointRef.current = onTemporaryCheckpoint;
+
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [score, setScore] = useState(0);
+  const scoreRef = useRef(score);
+  scoreRef.current = score;
+  const [ammo, setAmmo] = useState(10);
+  const [maxAmmo, setMaxAmmo] = useState(10);
+  const [currentWeapon, setCurrentWeapon] = useState<Weapon>("pistol");
+  const [health, setHealth] = useState(100);
+  const [maxHealth] = useState(100);
+  const [spawnImmunity, setSpawnImmunity] = useState(true);
+  const [gameOver, setGameOver] = useState(false);
+  const [kills, setKills] = useState(0);
+  useEffect(() => {
+    temporaryCheckpointRef.current?.(score, kills, 0);
+  }, [score, kills]);
+  const [gunLevel, setGunLevel] = useState(0);
+  const [hasPermission, setHasPermission] = useState(false);
+
+  const adminGunActiveRef = useRef(false);
+  const adminStateRef = useRef({ active: false, godMode: false, speedMultiplier: 1, infiniteAmmo: false });
+  const gameStateRef = useRef<any>({ enemies: [], pickups: [], W: 960, H: 640 });
+  const playerRef = useRef<any>(null);
+  useMaterialSpotTracker(playerRef, canvasRef);
+  const wall = useWallLayer(playerRef, canvasRef, kills, touchscreenMode);
+  const localPartyIdRef = useRef(`party_${crypto.randomUUID()}`);
+  const { updateLocalState: updatePartyState, broadcastBullets: broadcastPartyBullets, drawRemotePlayers: drawPartyPlayers, isActive: partyActive } = usePartySync(partyCode, localPartyIdRef.current, username, "gungamemode");
+  const spawnImmunityRef = useRef(true);
+  const gameLoopRef = useRef<number | null>(null);
+  const touchMoveRef = useRef({ x: 0, y: 0 });
+  const touchAimRef = useRef({ x: 480, y: 320 });
+  const touchShootingRef = useRef(false);
+
+  useEffect(() => { checkPermissions(); }, []);
+  useEffect(() => { const now = new Date(); for (const event of adminAbuseEvents) { if (new Date(event.expires_at) > now) { if (event.event_type === "godmode") adminStateRef.current.godMode = true; } } }, [adminAbuseEvents]);
+
+  const checkPermissions = async () => { const { data: { user } } = await supabase.auth.getUser(); if (!user) return; const { data: roleData } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").single(); if (roleData) { setHasPermission(true); adminStateRef.current.active = true; return; } const { data: permData } = await supabase.from("chat_permissions").select("can_use_commands").eq("user_id", user.id).single(); if (permData?.can_use_commands) { setHasPermission(true); adminStateRef.current.active = true; } };
+
+  const saveProgress = async (newScore: number) => { try { const { data: { user } } = await supabase.auth.getUser(); if (!user || newScore <= 0) return; const { data: cp } = await supabase.from("profiles").select("total_score").eq("user_id", user.id).single(); await supabase.from("profiles").update({ total_score: (cp?.total_score || 0) + applyScoreEvent(newScore, adminAbuseEvents) }).eq("user_id", user.id); } catch (e) { console.error(e); } };
+
+  const revivePlayer = useCallback(() => { if (playerRef.current) { playerRef.current.hp = 100; setHealth(100); setGameOver(false); spawnImmunityRef.current = true; setSpawnImmunity(true); setTimeout(() => { spawnImmunityRef.current = false; setSpawnImmunity(false); }, 5000); toast.success("Player revived!"); } }, []);
+  const handleCommand = useCallback((cmd: string) => { if (!hasPermission && !adminStateRef.current.active) return; if (cmd.startsWith("/godmode")) { adminStateRef.current.godMode = !adminStateRef.current.godMode; if (adminStateRef.current.godMode && playerRef.current) { playerRef.current.hp = 100; playerRef.current.ammo = 999; setHealth(100); setAmmo(999); setMaxAmmo(999); } } else if (cmd.startsWith("/nuke")) { gameStateRef.current.enemies.length = 0; } else if (cmd.startsWith("/revive")) { revivePlayer(); } else if (cmd.startsWith("/heal")) { if (playerRef.current) { playerRef.current.hp = Math.min(100, playerRef.current.hp + 100); setHealth(playerRef.current.hp); } } else if (cmd.startsWith("/infiniteammo")) { adminStateRef.current.infiniteAmmo = !adminStateRef.current.infiniteAmmo; } }, [hasPermission, revivePlayer]);
+
+  const handleTouchMove = useCallback((dx: number, dy: number) => { touchMoveRef.current = { x: dx, y: dy }; }, []);
+  const handleTouchAim = useCallback((x: number, y: number) => { touchAimRef.current = { x, y }; }, []);
+  const handleTouchShoot = useCallback((shooting: boolean) => { touchShootingRef.current = shooting; }, []);
+  const handleTouchReload = useCallback(() => { if (playerRef.current) { const wc = WEAPONS[playerRef.current.weapon as Weapon]; playerRef.current.ammo = wc.maxAmmo; setAmmo(wc.maxAmmo); } }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current; if (!canvas) return;
+    const ctx = canvas.getContext("2d"); if (!ctx) return;
+    const W = canvas.width, H = canvas.height;
+    gameStateRef.current.W = W; gameStateRef.current.H = H;
+    spawnImmunityRef.current = true; setSpawnImmunity(true);
+    setTimeout(() => { spawnImmunityRef.current = false; setSpawnImmunity(false); }, 5000);
+
+    let keys: Record<string, boolean> = {};
+    let mouse = { x: W / 2, y: H / 2, down: false };
+    const startWeapon = GUN_GAME_ORDER[0];
+    const wc = WEAPONS[startWeapon];
+    const player = { x: W / 2, y: H / 2, r: 14, speed: 180, angle: 0, weapon: startWeapon, lastShot: -1, lastMelee: -1, hp: 100, maxHp: 100, score: 0, ammo: wc.ammo, maxAmmo: wc.maxAmmo };
+    playerRef.current = player;
+
+    let bullets: any[] = [], enemyBullets: any[] = [], enemies: any[] = [], pickups: any[] = [], particles: any[] = [];
+    let time = 0, lastSpawn = 0, last = performance.now();
+    let currentGunLevel = 0;
+
+    gameStateRef.current.enemies = enemies; gameStateRef.current.pickups = pickups;
+    const rand = (min: number, max: number) => Math.random() * (max - min) + min;
+
+    const spawnEnemy = () => {
+      const side = Math.floor(rand(0, 4));
+      let x, y;
+      if (side === 0) { x = rand(50, W - 50); y = -30; } else if (side === 1) { x = rand(50, W - 50); y = H + 30; } else if (side === 2) { x = -30; y = rand(50, H - 50); } else { x = W + 30; y = rand(50, H - 50); }
+      enemies.push({ id: `e_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`, x, y, r: 16, speed: rand(50, 100), hp: 70, maxHp: 70, color: "#FF6B9D", stun: 0, lastShot: -1 });
+    };
+
+    const spawnParticles = (x: number, y: number, color: string, count = 10) => { for (let i = 0; i < count; i++) particles.push({ x, y, vx: rand(-120, 120), vy: rand(-120, 120), life: rand(0.3, 0.9), color }); };
+
+    const advanceWeapon = () => {
+      currentGunLevel++;
+      if (currentGunLevel >= GUN_GAME_ORDER.length) {
+        // Won gun game!
+        toast.success("🏆 GUN GAME COMPLETE! You cycled through all weapons!");
+        currentGunLevel = 0;
+      }
+      const newWeapon = GUN_GAME_ORDER[currentGunLevel];
+      const newWc = WEAPONS[newWeapon];
+      player.weapon = newWeapon;
+      player.ammo = newWc.ammo;
+      player.maxAmmo = newWc.maxAmmo;
+      setCurrentWeapon(newWeapon);
+      setAmmo(newWc.ammo);
+      setMaxAmmo(newWc.maxAmmo);
+      setGunLevel(currentGunLevel);
+      toast.info(`🔫 Weapon upgraded: ${newWc.name}!`);
+    };
+
+    const tryShoot = (t: number) => {
+      // Admin Gun: cycling profiles + godmode + infinite ammo
+      const isAdminGun = player.weapon === "admin_gun";
+      if (isAdminGun) {
+        adminGunActiveRef.current = true;
+        adminStateRef.current.godMode = true;
+        adminStateRef.current.infiniteAmmo = true;
+      } else if (adminGunActiveRef.current) {
+        adminGunActiveRef.current = false;
+        adminStateRef.current.godMode = false;
+        adminStateRef.current.infiniteAmmo = false;
+      }
+      const weapon = WEAPONS[player.weapon];
+      if (weapon.isMelee) {
+        if (mouse.down && t - player.lastMelee >= weapon.fireRate) {
+          player.lastMelee = t; const meleeRange = 50;
+          spawnParticles(player.x + Math.cos(player.angle) * meleeRange, player.y + Math.sin(player.angle) * meleeRange, weapon.color, 10);
+          for (let i = enemies.length - 1; i >= 0; i--) { const e = enemies[i]; const dx = e.x - player.x, dy = e.y - player.y; const dist = Math.hypot(dx, dy); const angleDiff = Math.abs(Math.atan2(dy, dx) - player.angle); if (dist <= meleeRange && angleDiff < 0.5) { e.hp -= matchPotionDamage(weapon.damage); e.stun = 0.6; spawnParticles(e.x, e.y, weapon.color, 12); if (e.hp <= 0) { spawnParticles(e.x, e.y, "#FF6B9D", 20); setScore(prev => { const ns = prev + 15; player.score = ns; return ns; }); setKills(prev => prev + 1); advanceWeapon(); enemies.splice(i, 1); } } }
+        }
+        return;
+      }
+      const fireRate = adminStateRef.current.godMode ? 0 : weapon.fireRate;
+      const hasInfinite = adminStateRef.current.godMode || adminStateRef.current.infiniteAmmo;
+      if (mouse.down && t - player.lastShot >= fireRate && (hasInfinite || player.ammo > 0)) {
+        player.lastShot = t; if (!hasInfinite) { player.ammo--; setAmmo(player.ammo); }
+        const adminProfile = isAdminGun ? getAdminGunProfile(t) : null;
+        const bulletsToFire = isAdminGun ? (adminProfile?.count || 1) : Math.max(1, Math.floor(weapon.bulletsPerShot ?? (player.weapon === "shotgun" ? 5 : 1)));
+        for (let i = 0; i < bulletsToFire; i++) { const spread = weapon.spread * (Math.PI / 180); const finalAngle = player.angle + rand(-spread, spread); bullets.push({ x: player.x + Math.cos(player.angle) * player.r * 1.6, y: player.y + Math.sin(player.angle) * player.r * 1.6, vx: Math.cos(finalAngle) * weapon.bulletSpeed, vy: Math.sin(finalAngle) * weapon.bulletSpeed, r: player.weapon === "sniper" ? 6 : 8, life: 2.5, dmg: matchPotionDamage(weapon.damage), color: weapon.color }); }
+        spawnParticles(player.x + Math.cos(player.angle) * player.r * 1.6, player.y + Math.sin(player.angle) * player.r * 1.6, weapon.color, 6);
+        if (partyActive) { broadcastPartyBullets(bullets.slice(-bulletsToFire || -1).map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, dmg: b.dmg, color: b.color, life: b.life }))); }
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => { keys[e.key.toLowerCase()] = true; if (e.key.toLowerCase() === "r" && player.ammo < player.maxAmmo && !WEAPONS[player.weapon].isMelee) { player.ammo = player.maxAmmo; setAmmo(player.ammo); } };
+    const handleKeyUp = (e: KeyboardEvent) => { keys[e.key.toLowerCase()] = false; };
+    const handleMouseMove = (e: MouseEvent) => { const rect = canvas.getBoundingClientRect(); mouse.x = (e.clientX - rect.left) * (canvas.width / rect.width); mouse.y = (e.clientY - rect.top) * (canvas.height / rect.height); };
+    const handleMouseDown = (e: MouseEvent) => { if (e.button === 0) mouse.down = true; };
+    const handleMouseUp = (e: MouseEvent) => { if (e.button === 0) mouse.down = false; };
+
+    window.addEventListener("keydown", handleKeyDown); window.addEventListener("keyup", handleKeyUp);
+    canvas.addEventListener("mousemove", handleMouseMove); canvas.addEventListener("mousedown", handleMouseDown); canvas.addEventListener("mouseup", handleMouseUp);
+    const cleanupShootingRelease = bindShootingRelease(() => handleMouseUp({ button: 0 } as MouseEvent));
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    for (let i = 0; i < 5; i++) spawnEnemy();
+
+    const loop = (now: number) => {
+      const dt = Math.min(0.033, (now - last) / 1000); last = now; time += dt;
+
+      if (player.hp <= 0 && !adminStateRef.current.godMode) {
+        if (!gameOver) { setGameOver(true); saveProgress(scoreRef.current); }
+        ctx.save(); ctx.fillStyle = "rgba(0,0,0,0.85)"; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = "#FF6B9D"; ctx.font = "bold 48px sans-serif"; ctx.textAlign = "center"; ctx.fillText("GUN GAME OVER", W / 2, H / 2 - 30);
+        ctx.fillStyle = "#fff"; ctx.font = "24px sans-serif"; ctx.fillText(`Level ${currentGunLevel + 1}/${GUN_GAME_ORDER.length} • Kills: ${kills}`, W / 2, H / 2 + 20);
+        ctx.font = "14px sans-serif"; ctx.fillStyle = "#aaa"; ctx.fillText("Use /revive or press Back to Menu", W / 2, H / 2 + 60);
+        ctx.restore(); // Draw party members
+      if (partyActive) {
+        drawPartyPlayers(ctx, player.r, WEAPONS as any);
+      }
+
+      gameLoopRef.current = requestAnimationFrame(loop); return;
+      }
+
+      let dx = 0, dy = 0;
+      if (touchscreenMode) { dx = touchMoveRef.current.x; dy = touchMoveRef.current.y; mouse.x = touchAimRef.current.x; mouse.y = touchAimRef.current.y; mouse.down = touchShootingRef.current && !wall.buildModeRef.current; }
+      else { if (keys["w"] || keys["arrowup"]) dy -= 1; if (keys["s"] || keys["arrowdown"]) dy += 1; if (keys["a"] || keys["arrowleft"]) dx -= 1; if (keys["d"] || keys["arrowright"]) dx += 1; }
+      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x); wall.tick(player, enemies, enemyBullets, setHealth);
+
+      // Sync state to party members
+      if (partyActive) {
+        updatePartyState({ x: player.x, y: player.y, angle: player.angle, hp: player.hp, weapon: player.weapon, skin: playerSkin || "#FFF3D6", score: player.score || 0 });
+      }
+      if (dx !== 0 || dy !== 0) { const len = Math.hypot(dx, dy); dx /= len; dy /= len; const spd = player.speed * adminStateRef.current.speedMultiplier; player.x = Math.max(20, Math.min(W - 20, player.x + dx * spd * dt)); player.y = Math.max(20, Math.min(H - 20, player.y + dy * spd * dt)); }
+
+      tryShoot(time);
+
+      for (let i = bullets.length - 1; i >= 0; i--) { const b = bullets[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (b.life <= 0 || b.x < -50 || b.x > W + 50 || b.y < -50 || b.y > H + 50) { bullets.splice(i, 1); continue; } for (let j = enemies.length - 1; j >= 0; j--) { const e = enemies[j]; if ((b.x - e.x) ** 2 + (b.y - e.y) ** 2 <= (b.r + e.r) ** 2) { e.hp -= b.dmg; e.stun = 0.6; spawnParticles(b.x, b.y, "#FFF3D6", 8); if (e.hp <= 0) { spawnParticles(e.x, e.y, "#FF6B9D", 16); setScore(prev => { const ns = prev + 15; player.score = ns; return ns; }); setKills(prev => prev + 1); advanceWeapon(); enemies.splice(j, 1); } bullets.splice(i, 1); break; } } }
+
+      const isImmune = spawnImmunityRef.current;
+      for (let i = enemyBullets.length - 1; i >= 0; i--) { const b = enemyBullets[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (b.life <= 0 || b.x < -50 || b.x > W + 50 || b.y < -50 || b.y > H + 50) { enemyBullets.splice(i, 1); continue; } if ((b.x - player.x) ** 2 + (b.y - player.y) ** 2 <= (b.r + player.r) ** 2) { if (!adminStateRef.current.godMode && !isImmune && !matchPotionActive("invisibility")) { player.hp -= b.dmg; setHealth(Math.max(0, player.hp)); spawnParticles(b.x, b.y, "#FF6B6B", 8); } enemyBullets.splice(i, 1); } }
+
+      for (const e of enemies) { if (e.stun > 0) { e.stun -= dt; continue; } if (matchPotionActive("invisibility")) { wanderEnemyInBounds(e, dt, W, H); continue; }
+        const vx = player.x - e.x, vy = player.y - e.y; const d = Math.hypot(vx, vy); if (d > 0) { e.x += (vx / d) * e.speed * dt; e.y += (vy / d) * e.speed * dt; } if (d < player.r + e.r && !adminStateRef.current.godMode && !isImmune && !matchPotionActive("invisibility")) { player.hp -= 5 * dt; setHealth(Math.max(0, player.hp)); } if (d < 350 && time - e.lastShot >= 3.0) { e.lastShot = time; const ang = Math.atan2(player.y - e.y, player.x - e.x); enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(ang) * 200, vy: Math.sin(ang) * 200, r: 6, life: 3, dmg: 10, color: "#FF8844" }); } }
+
+      if (time - lastSpawn > 3 && enemies.length < 8) { lastSpawn = time; spawnEnemy(); }
+
+      // Ammo pickups spawn
+      if (Math.random() < 0.003) pickups.push({ x: rand(80, W - 80), y: rand(80, H - 80), r: 10, amt: 5, ttl: 15 });
+      for (let i = pickups.length - 1; i >= 0; i--) { const p = pickups[i]; p.ttl -= dt; if (p.ttl <= 0) { pickups.splice(i, 1); continue; } if ((player.x - p.x) ** 2 + (player.y - p.y) ** 2 <= (player.r + p.r) ** 2) { if (!WEAPONS[player.weapon].isMelee) { player.ammo = Math.min(player.maxAmmo, player.ammo + p.amt); setAmmo(player.ammo); } spawnParticles(p.x, p.y, "#A6FFB3", 10); pickups.splice(i, 1); } }
+
+      for (let i = particles.length - 1; i >= 0; i--) { const p = particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.98; p.vy *= 0.98; p.life -= dt; if (p.life <= 0) particles.splice(i, 1); }
+
+      // DRAW
+      ctx.clearRect(0, 0, W, H);
+      // Purple/pink themed background
+      ctx.fillStyle = "#100818"; ctx.fillRect(0, 0, W, H);
+      ctx.save(); ctx.globalAlpha = 0.06; ctx.strokeStyle = "#FF6B9D";
+      for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      ctx.restore();
+
+      // Gun level progress bar at top
+      ctx.save();
+      ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(W / 2 - 150, 8, 300, 30);
+      ctx.fillStyle = "#333"; ctx.fillRect(W / 2 - 145, 13, 290, 20);
+      const progress = (currentGunLevel / GUN_GAME_ORDER.length) * 290;
+      const gradient = ctx.createLinearGradient(W / 2 - 145, 0, W / 2 - 145 + 290, 0);
+      gradient.addColorStop(0, "#FF6B9D"); gradient.addColorStop(1, "#FF1493");
+      ctx.fillStyle = gradient; ctx.fillRect(W / 2 - 145, 13, progress, 20);
+      ctx.fillStyle = "#fff"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(`🔫 Level ${currentGunLevel + 1}/${GUN_GAME_ORDER.length}: ${WEAPONS[GUN_GAME_ORDER[currentGunLevel]].name}`, W / 2, 27);
+      ctx.restore();
+
+      for (const p of pickups) { ctx.save(); ctx.translate(p.x, p.y); ctx.fillStyle = "#A6FFB3"; ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#073"; ctx.font = "10px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("+" + p.amt, 0, 0); ctx.restore(); }
+      for (const b of bullets) { ctx.save(); ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+      for (const b of enemyBullets) { ctx.save(); ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+
+      for (const e of enemies) { ctx.save(); ctx.translate(e.x, e.y); ctx.fillStyle = e.color; ctx.beginPath(); ctx.arc(0, 0, e.r, 0, Math.PI * 2); ctx.fill(); const hpW = 28; ctx.fillStyle = "#333"; ctx.fillRect(-hpW / 2, -e.r - 12, hpW, 6); ctx.fillStyle = "#FF6B9D"; ctx.fillRect(-hpW / 2, -e.r - 12, hpW * Math.max(0, e.hp / e.maxHp), 6); ctx.restore(); }
+
+      ctx.save(); ctx.fillStyle = "rgba(0,0,0,0.3)"; ctx.beginPath(); ctx.ellipse(player.x, player.y + player.r * 0.8, player.r * 1.1, player.r * 0.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      ctx.save(); ctx.translate(player.x, player.y); ctx.rotate(player.angle);
+      if (isImmune) { ctx.strokeStyle = "#FF6B9D"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, player.r + 5, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.fillStyle = playerSkin; ctx.beginPath(); ctx.arc(0, 0, player.r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#2b2b2b"; ctx.beginPath(); ctx.arc(player.r * 0.45, -4, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = WEAPONS[player.weapon].color;
+      if (WEAPONS[player.weapon].isMelee) ctx.fillRect(player.r - 2, -3, 25, 6); else ctx.fillRect(player.r - 2, -6, 18, 12);
+      ctx.restore();
+
+      for (const p of particles) { ctx.save(); ctx.globalAlpha = Math.max(0, p.life / 0.9); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); ctx.restore(); }
+      ctx.save(); ctx.strokeStyle = "#FF6B9D"; ctx.globalAlpha = 0.9; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(mouse.x - 10, mouse.y); ctx.lineTo(mouse.x + 10, mouse.y); ctx.moveTo(mouse.x, mouse.y - 10); ctx.lineTo(mouse.x, mouse.y + 10); ctx.stroke(); ctx.restore();
+
+      // Draw party members during active gameplay
+      if (partyActive) { drawPartyPlayers(ctx, player.r, WEAPONS as any); }
+
+      gameLoopRef.current = requestAnimationFrame(loop);
+    };
+
+    gameLoopRef.current = requestAnimationFrame(loop);
+    return () => { window.removeEventListener("keydown", handleKeyDown); window.removeEventListener("keyup", handleKeyUp); canvas.removeEventListener("mousemove", handleMouseMove); canvas.removeEventListener("mousedown", handleMouseDown); cleanupShootingRelease(); canvas.removeEventListener("mouseup", handleMouseUp); if (gameLoopRef.current) cancelAnimationFrame(gameLoopRef.current); };
+  }, [playerSkin, touchscreenMode]);
+
+  return (
+    <div className="relative">
+      <div className="fixed left-4 top-4 bg-card/80 backdrop-blur-sm border border-border rounded-lg p-4 space-y-2">
+        <div className="font-bold text-lg text-pink-400">🔫 Gun Game</div>
+        <div className="text-sm text-muted-foreground space-y-1">
+          <div><span className="text-pink-400 font-mono">WASD</span> move</div>
+          <div><span className="text-pink-400 font-mono">Mouse</span> aim</div>
+          <div><span className="text-pink-400 font-mono">LMB</span> shoot</div>
+          {!WEAPONS[currentWeapon].isMelee && <div><span className="text-pink-400 font-mono">R</span> reload</div>}
+          <div className="text-xs text-pink-300">Kill = next weapon!</div>
+        </div>
+      </div>
+      <div className="fixed right-4 top-4 bg-card/80 backdrop-blur-sm border border-pink-500/30 rounded-lg p-4 space-y-3 min-w-[180px]">
+        <div className="text-center text-pink-400 font-bold">🔫 Gun Game</div>
+        <div className="text-center text-sm font-bold" style={{ color: WEAPONS[currentWeapon].color }}>{WEAPONS[currentWeapon].name}</div>
+        <div className="text-center text-xs text-muted-foreground">Level {gunLevel + 1} / {GUN_GAME_ORDER.length}</div>
+        <div className="flex justify-between items-center"><span className="text-sm text-muted-foreground">Health</span><span className="font-bold text-lg">{Math.round(health)}</span></div>
+        <div className="w-full bg-secondary rounded-full h-3 overflow-hidden"><div className="bg-gradient-to-r from-pink-600 to-pink-400 h-full transition-all duration-300" style={{ width: `${(health / maxHealth) * 100}%` }} /></div>
+        {spawnImmunity && <div className="flex items-center gap-2 text-pink-400 text-sm"><Shield className="w-4 h-4" /><span>Spawn Protection</span></div>}
+        {!WEAPONS[currentWeapon].isMelee && (<><div className="flex justify-between items-center"><span className="text-sm text-muted-foreground">Ammo</span><span className="font-bold text-lg">{ammo}/{maxAmmo}</span></div><div className="w-full bg-secondary rounded-full h-2"><div className="bg-pink-400 h-full rounded-full transition-all duration-300" style={{ width: `${(ammo / maxAmmo) * 100}%` }} /></div></>)}
+        <div className="pt-2 border-t border-pink-500/20"><div className="flex justify-between"><span className="text-sm text-muted-foreground">Score</span><span className="font-bold text-lg text-pink-400">{score}</span></div><div className="flex justify-between text-xs text-muted-foreground"><span>Kills: {kills}</span></div></div>
+      </div>
+      <canvas ref={canvasRef} width={960} height={640} className="border-2 border-pink-500/30 rounded-lg shadow-2xl" />
+      {wall.layer}
+      <div className="mt-4 flex gap-2">
+        <Button variant="outline" onClick={() => { if (score > 0) saveProgress(scoreRef.current); onBack(); }}><ArrowLeft className="w-4 h-4 mr-2" />Back to Menu</Button>
+        <Button variant="outline" onClick={() => setChatOpen(!chatOpen)}><MessageSquare className="w-4 h-4 mr-2" />Console</Button>
+      </div>
+      <AdminChat open={chatOpen} onOpenChange={setChatOpen} onCommand={handleCommand} onShowOnlinePlayers={() => {}} />
+      {touchscreenMode && <TouchControls onMove={handleTouchMove} onAim={handleTouchAim} onShoot={handleTouchShoot} onReload={handleTouchReload} canvasWidth={960} canvasHeight={640} />}
+    </div>
+  );
+};
