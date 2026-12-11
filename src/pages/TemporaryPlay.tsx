@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Download, FileSpreadsheet, Play, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,7 +6,8 @@ import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { TemporaryGame } from '@/features/temporary/TemporaryGame';
 import { readTemporaryMatches, saveTemporaryMatch, TEMP_MODES, TEMP_NAME_KEY, type TemporaryMatch, type TemporaryMode } from '@/lib/temporaryScores';
-import { dailyTemporaryReports, temporaryMatchesCsv, type TemporaryDailyReport } from '@/lib/temporaryCsv';
+import { readTemporaryCsvFiles, saveTemporaryCsvFiles, temporaryCsvPath, type TemporaryCsvFile } from '@/lib/temporaryCsv';
+import { deliverFile } from '@/lib/deviceDownloads';
 import { modeScore } from '@/lib/modeScore';
 import { toast } from 'sonner';
 
@@ -43,6 +44,11 @@ export default function TemporaryPlay() {
   const lastError = useRef(false);
   const refreshQueue = useCallback(() => setQueueVersion(version => version + 1), []);
 
+  useEffect(() => {
+    saveTemporaryCsvFiles(readTemporaryMatches());
+    refreshQueue();
+  }, [refreshQueue]);
+
   const persist = useCallback((next: TemporaryMatch) => {
     matchRef.current = next;
     try {
@@ -71,27 +77,20 @@ export default function TemporaryPlay() {
   const finish = useCallback(() => {
     const current = matchRef.current;
     if (current) persist({ ...current, finished_at: new Date().toISOString(), report_ready: true });
+    saveTemporaryCsvFiles(readTemporaryMatches());
     matchRef.current = null;
     setMatch(null);
     refreshQueue();
   }, [persist, refreshQueue]);
 
-  const downloadReport = (report: TemporaryDailyReport) => {
-    const blob = new Blob([temporaryMatchesCsv(report.matches)], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = report.filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 0);
-    toast.success(`${report.filename} downloaded`);
+  const saveReport = async (file: TemporaryCsvFile) => {
+    await deliverFile(new Blob([file.csv], { type: 'text/csv;charset=utf-8' }), file.filename);
+    toast.success(`${file.filename} saved`);
   };
 
   const matches = readTemporaryMatches();
   const finished = matches.filter(match => match.report_ready !== false).length;
-  const reports = dailyTemporaryReports(matches);
+  const reports = readTemporaryCsvFiles();
 
   return <div className="min-h-screen bg-background px-4 py-6 sm:px-6">
     <div className="mx-auto w-full max-w-6xl space-y-6">
@@ -114,18 +113,18 @@ export default function TemporaryPlay() {
         <Button className="w-full" type="submit"><Play className="mr-2 h-4 w-4" />Enter temporary menu</Button>
       </form> : match ? <TemporaryGame key={match.id} mode={match.mode} username={name} touch={touch} onCheckpoint={checkpoint} onBack={finish} /> : <>
         <section className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-card p-4">
-          <div><h2 className="text-xl font-semibold">{name}</h2><p className="text-sm text-muted-foreground">{finished} finished match{finished === 1 ? '' : 'es'} on this device · scores are never changed automatically</p></div>
+          <div><div className="flex flex-wrap items-center gap-2"><h2 className="text-xl font-semibold">{name}</h2><Button variant="ghost" size="sm" onClick={() => setEntered(false)}>Change name</Button></div><p className="text-sm text-muted-foreground">{finished} finished match{finished === 1 ? '' : 'es'} on this device · scores are never changed automatically</p></div>
           <div className="flex items-center gap-2"><Label htmlFor="temporary-touch">Touch controls</Label><Switch id="temporary-touch" checked={touch} onCheckedChange={setTouch} /></div>
         </section>
         <section aria-labelledby="temporary-csv-heading" className="space-y-3 rounded-lg border border-border bg-card p-4">
           <div className="flex items-start gap-3">
             <FileSpreadsheet className="mt-1 h-5 w-5 shrink-0 text-primary" />
-            <div><h2 id="temporary-csv-heading" className="text-lg font-semibold">Daily CSV reports</h2><p className="text-sm text-muted-foreground">One download per UTC day. Files stay on this device until you download them for manual review.</p></div>
+            <div><h2 id="temporary-csv-heading" className="text-lg font-semibold">Saved player CSV files</h2><p className="text-sm text-muted-foreground">One saved file per player and UTC day. Open any direct link or save the CSV to this device for manual review.</p></div>
           </div>
           <div className="space-y-2">
-            {reports.map(report => <article key={report.date} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-background p-3">
-              <div><h3 className="font-mono text-sm font-medium">{report.filename}</h3><p className="text-xs text-muted-foreground">{report.matches.length} finished match{report.matches.length === 1 ? '' : 'es'} · {report.matches.reduce((total, item) => total + item.score, 0)} total score</p></div>
-              <Button variant="outline" size="sm" aria-label={`Download ${report.filename}`} onClick={() => downloadReport(report)}><Download className="mr-2 h-4 w-4" />Download CSV</Button>
+            {reports.length === 0 ? <p className="rounded-md border border-border bg-background p-3 text-sm text-muted-foreground">Finish a match to save its player CSV here.</p> : reports.map(file => <article key={`${file.date}-${file.username}`} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-background p-3">
+              <div className="min-w-0"><a className="break-words font-mono text-sm font-medium underline underline-offset-4" href={temporaryCsvPath(file.date, file.username)}>{file.filename}</a><p className="text-xs text-muted-foreground">{file.match_count} finished match{file.match_count === 1 ? '' : 'es'} · {file.total_score} total score</p></div>
+              <Button variant="outline" size="sm" aria-label={`Save ${file.filename}`} onClick={() => void saveReport(file)}><Download className="mr-2 h-4 w-4" />Save CSV</Button>
             </article>)}
           </div>
         </section>

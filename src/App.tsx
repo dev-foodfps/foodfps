@@ -18,6 +18,8 @@ import BetaTesting from "./pages/BetaTesting";
 import Dashboard from "./pages/Dashboard";
 import Wiki from "./pages/Wiki";
 import TemporaryPlay from "./pages/TemporaryPlay";
+import TemporaryCsvFilePage from "./pages/TemporaryCsvFile";
+import { isTemporaryCsvPath } from "./lib/temporaryCsv";
 import { BanCheck } from "./components/BanCheck";
 import { SEOHead, StructuredData } from "./components/SEOHead";
 import { toast } from "sonner";
@@ -32,7 +34,7 @@ import { startListening as startToAllListening, stopListening as stopToAllListen
 import { PotionsLaunch } from "./components/game/PotionsLaunch";
 
 // Warm the weapon registry at module load so game modes see overrides on mount.
-if (window.location.pathname !== "/temporary") void initWeaponRegistry();
+if (window.location.pathname !== "/temporary" && !isTemporaryCsvPath(window.location.pathname)) void initWeaponRegistry();
 
 const SessionRecorder = () => {
   const { user } = useAuth();
@@ -147,7 +149,7 @@ const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
 };
 
 const App = () => {
-  const temporaryPath = window.location.pathname === "/temporary";
+  const temporaryPath = window.location.pathname === "/temporary" || isTemporaryCsvPath(window.location.pathname);
   return <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <GlobalErrorHandler>
@@ -158,7 +160,7 @@ const App = () => {
         {temporaryPath ? <BrowserRouter>
           <Routes>
             <Route path="/temporary" element={<TemporaryPlay />} />
-            <Route path="*" element={<NotFound />} />
+            <Route path="*" element={<TemporaryCsvFilePage />} />
           </Routes>
         </BrowserRouter> : <BanCheck>
           <BrowserRouter>
