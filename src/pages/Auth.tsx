@@ -257,7 +257,6 @@ export const Auth = () => {
       {signInPaused && <section role="alert" className="w-full max-w-md space-y-3 border border-border bg-card p-4">
         <h2 className="font-semibold">Temporary play is on</h2>
         <p className="text-sm text-muted-foreground">Normal sign-in is paused. Play every mode locally with all weapons and no multiplayer.</p>
-        <p className="text-sm text-muted-foreground">Finished scores are sent to Slack for manual review instead of being added to accounts.</p>
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => window.location.assign('/temporary')}>Play Temporary mode</Button>
           <Button variant="outline" onClick={() => void outage.refetch()} disabled={outage.isFetching}>Check sign-in status</Button>
