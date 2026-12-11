@@ -5,7 +5,7 @@ import { Switch } from "@/components/ui/switch";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Settings, Smartphone, Volume2, Palette, Check, Box, MousePointer, Bell, KeyRound, ExternalLink } from "lucide-react";
+import { Settings, Smartphone, Volume2, Palette, Check, Box, MousePointer, Bell, ExternalLink } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { openFoodFpsBlankTab } from "@/lib/blankLauncher";
 import { supabase } from "@/integrations/supabase/client";
@@ -162,7 +162,6 @@ export const SettingsModal = ({
   const [cursorColor, setCursorColor] = useState("default");
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [notifPermission, setNotifPermission] = useState<NotificationPermission>("default");
-  const [forgotPasswordDisabled, setForgotPasswordDisabled] = useState(false);
 
 
   useEffect(() => {
@@ -206,18 +205,10 @@ export const SettingsModal = ({
 
   }, []);
 
-  // Settings is mounted throughout gameplay; read this preference only when opened.
   useEffect(() => {
     titleTaps.current = { count: 0, lastAt: 0 };
     if (!open) setShowBlankLauncher(false);
-    if (!open || !user) return;
-    let cancelled = false;
-    void supabase.from("profiles").select("forgot_password_disabled")
-      .eq("user_id", user.id).single().then(({ data }) => {
-        if (!cancelled && data) setForgotPasswordDisabled(data.forgot_password_disabled ?? false);
-      });
-    return () => { cancelled = true; };
-  }, [open, user?.id]);
+  }, [open]);
 
   const handleSoundChange = (enabled: boolean) => {
     setSoundEnabled(enabled);
@@ -405,33 +396,6 @@ export const SettingsModal = ({
             </div>
           </Card>
 
-          {/* Disable Forgot Password */}
-          <Card className="p-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <KeyRound className="w-5 h-5 text-primary" />
-                <div>
-                  <Label className="font-medium">Disable Forgot Password</Label>
-                  <p className="text-xs text-muted-foreground">
-                    Prevent password recovery on this account
-                  </p>
-                </div>
-              </div>
-              <Switch 
-                checked={forgotPasswordDisabled} 
-                onCheckedChange={async (enabled) => {
-                  setForgotPasswordDisabled(enabled);
-                  if (user) {
-                    await supabase
-                      .from("profiles")
-                      .update({ forgot_password_disabled: enabled } as any)
-                      .eq("user_id", user.id);
-                    toast.success(enabled ? "Forgot password disabled" : "Forgot password enabled");
-                  }
-                }}
-              />
-            </div>
-          </Card>
 
           {/* Cursor Color */}
           <Card className="p-4">

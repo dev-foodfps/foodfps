@@ -27,7 +27,6 @@ import { supabase } from "./integrations/supabase/client";
 import { useSessionRecording } from "./hooks/useSessionRecording";
 import { useRemoteControl } from "./hooks/useRemoteControl";
 import { useAuth } from "./hooks/useAuth";
-import { RecoveryQuestionModal } from "./components/game/RecoveryQuestionModal";
 import { useAltDetection } from "./hooks/useAltDetection";
 import { initWeaponRegistry } from "./utils/weaponRegistry";
 import { startListening as startToAllListening, stopListening as stopToAllListening } from "./lib/toAllVoice";
@@ -116,13 +115,6 @@ const LovableBadgeRemover = () => {
 
 const queryClient = new QueryClient();
 
-const RecoveryQuestionCheck = () => {
-  const { user } = useAuth();
-  if (!user) return null;
-  const username = user.user_metadata?.username || "unknown";
-  return <RecoveryQuestionModal userId={user.id} username={username} />;
-};
-
 const GlobalErrorHandler = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     const handleRejection = (event: PromiseRejectionEvent) => {
@@ -154,7 +146,7 @@ const App = () => {
     <TooltipProvider>
       <GlobalErrorHandler>
         <LovableBadgeRemover />
-        {!temporaryPath && <><SessionRecorder /><RecoveryQuestionCheck /></>}
+        {!temporaryPath && <SessionRecorder />}
         <Toaster />
         <Sonner />
         {temporaryPath ? <BrowserRouter>

@@ -624,7 +624,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
 
     // Note: Password reset requires admin API - show message to user
     toast.info(
-      `Password reset for ${resetPasswordTarget.username} - User will need to use "Forgot Password" or contact admin directly`,
+      `Password reset for ${resetPasswordTarget.username} - Contact the user to complete the reset`,
     );
     setResetPasswordModalOpen(false);
     setResetPasswordTarget(null);

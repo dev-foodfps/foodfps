@@ -426,7 +426,7 @@ const SECTIONS: WikiSection[] = [
     content: (
       <p className="text-sm">
         8 UI theme presets (Ocean, Forest, Cyberpunk, etc.), custom cursor color picker,
-        notification preferences, and a toggle to disable the Forgot Password flow on your account.
+        notification preferences.
       </p>
     ),
   },

@@ -10,8 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { toUserErrorMessage } from "@/lib/errorMessage";
 import { isRetryableAuthError, RETRYABLE_AUTH_MESSAGE, withAuthRetry, withTimeout } from "@/lib/authErrors";
-import { GraduationCap, User, KeyRound } from "lucide-react";
-import { ForgotPasswordModal } from "@/components/game/ForgotPasswordModal";
+import { GraduationCap, User } from "lucide-react";
 import { AuthEventBanner } from "@/components/AuthEventBanner";
 import { useAuth } from "@/hooks/useAuth";
 import { useAuthOutage } from "@/hooks/useAuthOutage";
@@ -38,7 +37,6 @@ export const Auth = () => {
   const [classCode, setClassCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [authMode, setAuthMode] = useState<"regular" | "class">("regular");
-  const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
   const navigate = useNavigate();
   const { session, loading: sessionLoading } = useAuth();
   const outage = useAuthOutage();
@@ -339,16 +337,6 @@ export const Auth = () => {
               >
                 {isLogin ? "Don't have an account? Sign up" : "Already have an account? Login"}
               </button>
-              {isLogin && (
-                <button
-                  onClick={() => setForgotPasswordOpen(true)}
-                  className="text-sm text-muted-foreground hover:text-primary hover:underline flex items-center justify-center gap-1 w-full"
-                  disabled={loading}
-                >
-                  <KeyRound className="w-3 h-3" />
-                  Forgot Password?
-                </button>
-              )}
             </div>
           </TabsContent>
 
@@ -403,7 +391,6 @@ export const Auth = () => {
         </p>
       </Card>
 
-      <ForgotPasswordModal open={forgotPasswordOpen} onOpenChange={setForgotPasswordOpen} />
     </div>
   );
 };
