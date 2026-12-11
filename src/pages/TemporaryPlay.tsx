@@ -109,7 +109,7 @@ export default function TemporaryPlay() {
         <h2 className="text-xl font-semibold">Temporary sign in</h2>
         <Label htmlFor="temporary-username">Display name for daily CSV reports</Label>
         <Input id="temporary-username" value={name} onChange={event => setName(event.target.value)} maxLength={32} required autoComplete="off" />
-        <p className="text-sm text-muted-foreground">No account is accessed. Download a daily CSV so staff can review and manually add its scores later.</p>
+        <p className="text-sm text-muted-foreground">This is temporary our team is woking on s fix while we fix it you can use temp mode.</p>
         <Button className="w-full" type="submit"><Play className="mr-2 h-4 w-4" />Enter temporary menu</Button>
       </form> : match ? <TemporaryGame key={match.id} mode={match.mode} username={name} touch={touch} onCheckpoint={checkpoint} onBack={finish} /> : <>
         <section className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-card p-4">
@@ -119,8 +119,6 @@ export default function TemporaryPlay() {
         <section aria-labelledby="temporary-csv-heading" className="space-y-3 rounded-lg border border-border bg-card p-4">
           <div className="flex items-start gap-3">
             <FileSpreadsheet className="mt-1 h-5 w-5 shrink-0 text-primary" />
-            <div><h2 id="temporary-csv-heading" className="text-lg font-semibold">Saved player CSV files</h2><p className="text-sm text-muted-foreground">One saved file per player and UTC day. Open any direct link or save the CSV to this device for manual review.</p></div>
-          </div>
           <div className="space-y-2">
             {reports.length === 0 ? <p className="rounded-md border border-border bg-background p-3 text-sm text-muted-foreground">Finish a match to save its player CSV here.</p> : reports.map(file => <article key={`${file.date}-${file.username}`} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-background p-3">
               <div className="min-w-0"><a className="break-words font-mono text-sm font-medium underline underline-offset-4" href={temporaryCsvPath(file.date, file.username)}>{file.filename}</a><p className="text-xs text-muted-foreground">{file.match_count} finished match{file.match_count === 1 ? '' : 'es'} · {file.total_score} total score</p></div>
