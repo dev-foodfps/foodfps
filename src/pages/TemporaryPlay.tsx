@@ -1,13 +1,12 @@
 import { useCallback, useRef, useState } from 'react';
-import { ArrowLeft, Play, RefreshCw, WifiOff } from 'lucide-react';
+import { ArrowLeft, Download, FileSpreadsheet, Play, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { TemporaryGame } from '@/features/temporary/TemporaryGame';
-import { TemporaryScoreSync } from '@/components/TemporaryScoreSync';
-import { pendingTemporaryMatches, readTemporaryMatches, saveTemporaryMatch, TEMP_MODES, TEMP_NAME_KEY, type TemporaryMatch, type TemporaryMode } from '@/lib/temporaryScores';
-import { flushTemporarySlackReports } from '@/lib/temporarySlack';
+import { readTemporaryMatches, saveTemporaryMatch, TEMP_MODES, TEMP_NAME_KEY, type TemporaryMatch, type TemporaryMode } from '@/lib/temporaryScores';
+import { dailyTemporaryReports, temporaryMatchesCsv, type TemporaryDailyReport } from '@/lib/temporaryCsv';
 import { modeScore } from '@/lib/modeScore';
 import { toast } from 'sonner';
 
@@ -41,7 +40,6 @@ export default function TemporaryPlay() {
   const [match, setMatch] = useState<TemporaryMatch | null>(null);
   const matchRef = useRef<TemporaryMatch | null>(null);
   const [, setQueueVersion] = useState(0);
-  const [sending, setSending] = useState(false);
   const lastError = useRef(false);
   const refreshQueue = useCallback(() => setQueueVersion(version => version + 1), []);
 
@@ -76,25 +74,26 @@ export default function TemporaryPlay() {
     matchRef.current = null;
     setMatch(null);
     refreshQueue();
-    window.setTimeout(() => void flushTemporarySlackReports().then(refreshQueue), 0);
   }, [persist, refreshQueue]);
 
-  const retry = async () => {
-    setSending(true);
-    const result = await flushTemporarySlackReports(50);
-    if (result.sent) toast.success(`${result.sent} temporary score report${result.sent === 1 ? '' : 's'} sent to Slack`);
-    if (result.error) toast.error(result.error);
-    if (!result.sent && !result.error) toast.info('No finished reports are waiting');
-    refreshQueue();
-    setSending(false);
+  const downloadReport = (report: TemporaryDailyReport) => {
+    const blob = new Blob([temporaryMatchesCsv(report.matches)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = report.filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    toast.success(`${report.filename} downloaded`);
   };
 
   const matches = readTemporaryMatches();
-  const pending = pendingTemporaryMatches().length;
-  const sent = matches.filter(match => match.reported_at).length;
+  const finished = matches.filter(match => match.report_ready !== false).length;
+  const reports = dailyTemporaryReports(matches);
 
   return <div className="min-h-screen bg-background px-4 py-6 sm:px-6">
-    {!match && <TemporaryScoreSync onUpdate={refreshQueue} />}
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div><h1 className="flex items-center gap-2 text-2xl font-bold"><WifiOff className="h-6 w-6 text-primary" />FoodFPS · Temporary play</h1><p className="text-sm text-muted-foreground">All weapons · local solo play · no multiplayer</p></div>
@@ -109,14 +108,26 @@ export default function TemporaryPlay() {
         setEntered(true);
       }}>
         <h2 className="text-xl font-semibold">Temporary sign in</h2>
-        <Label htmlFor="temporary-username">Display name for Slack reports</Label>
+        <Label htmlFor="temporary-username">Display name for daily CSV reports</Label>
         <Input id="temporary-username" value={name} onChange={event => setName(event.target.value)} maxLength={32} required autoComplete="off" />
-        <p className="text-sm text-muted-foreground">No account is accessed. Finished scores go to Slack #general as unverified reports for staff to add manually.</p>
+        <p className="text-sm text-muted-foreground">No account is accessed. Download a daily CSV so staff can review and manually add its scores later.</p>
         <Button className="w-full" type="submit"><Play className="mr-2 h-4 w-4" />Enter temporary menu</Button>
       </form> : match ? <TemporaryGame key={match.id} mode={match.mode} username={name} touch={touch} onCheckpoint={checkpoint} onBack={finish} /> : <>
         <section className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-card p-4">
-          <div><h2 className="text-xl font-semibold">{name}</h2><p className="text-sm text-muted-foreground">{pending} waiting for Slack · {sent} delivered · scores are never changed automatically</p></div>
-          <div className="flex flex-wrap items-center gap-3"><div className="flex items-center gap-2"><Label htmlFor="temporary-touch">Touch controls</Label><Switch id="temporary-touch" checked={touch} onCheckedChange={setTouch} /></div><Button variant="outline" disabled={sending} onClick={() => void retry()}><RefreshCw className={`mr-2 h-4 w-4 ${sending ? 'animate-spin' : ''}`} />Retry Slack reports</Button></div>
+          <div><h2 className="text-xl font-semibold">{name}</h2><p className="text-sm text-muted-foreground">{finished} finished match{finished === 1 ? '' : 'es'} on this device · scores are never changed automatically</p></div>
+          <div className="flex items-center gap-2"><Label htmlFor="temporary-touch">Touch controls</Label><Switch id="temporary-touch" checked={touch} onCheckedChange={setTouch} /></div>
+        </section>
+        <section aria-labelledby="temporary-csv-heading" className="space-y-3 rounded-lg border border-border bg-card p-4">
+          <div className="flex items-start gap-3">
+            <FileSpreadsheet className="mt-1 h-5 w-5 shrink-0 text-primary" />
+            <div><h2 id="temporary-csv-heading" className="text-lg font-semibold">Daily CSV reports</h2><p className="text-sm text-muted-foreground">One download per UTC day. Files stay on this device until you download them for manual review.</p></div>
+          </div>
+          <div className="space-y-2">
+            {reports.map(report => <article key={report.date} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-background p-3">
+              <div><h3 className="font-mono text-sm font-medium">{report.filename}</h3><p className="text-xs text-muted-foreground">{report.matches.length} finished match{report.matches.length === 1 ? '' : 'es'} · {report.matches.reduce((total, item) => total + item.score, 0)} total score</p></div>
+              <Button variant="outline" size="sm" aria-label={`Download ${report.filename}`} onClick={() => downloadReport(report)}><Download className="mr-2 h-4 w-4" />Download CSV</Button>
+            </article>)}
+          </div>
         </section>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {TEMP_MODES.map(mode => <article key={mode} className="flex flex-col justify-between space-y-4 rounded-lg border border-border bg-card p-5">

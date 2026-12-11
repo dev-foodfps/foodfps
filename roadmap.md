@@ -1,6 +1,7 @@
 # Requested work
-- [ ] Temporary mode: 40-mode local menu, all weapons, no multiplayer and durable Slack-only queue implemented; Solo browser flow and six new tests passed. Live Slack deployment/testing remains blocked by the paused hosted backend and exhausted workspace credits; no account scores are changed.
-- [ ] Finish temporary login/play, protected Owner toggle, recoverable score staging and verified-account reconciliation; superseded for scores by the latest Slack-only manual-review request.
+- [x] Temporary mode: 40-mode local menu, all weapons and no multiplayer; Solo browser flow passed and no account scores are changed.
+- [x] Daily device-local CSV reports named YYYY-MM-DD-tempmode.csv; finished scores, kills, deaths and match times included. Four CSV tests and real preview download passed; no Slack request is made.
+- [ ] Finish temporary login/play, protected Owner toggle, recoverable score staging and verified-account reconciliation; superseded for scores by the latest daily-CSV manual-review request.
 - [ ] Add cached auth outage detection, Slack outage alerts, normal-login blocking and protected manual controls in Owner Panel and requested status URL.
 - [ ] Route live match broadcasts/presence to fastest reachable US 1/US 2/main; pin each room on main, preserve main accounts and authoritative checks, test both external servers and room joins.
 - [x] Remove duplicate Auth session initialization and Settings getUser calls; defer Settings preference reads until opened. Browser verified zero preference reads before opening and signed-in /auth redirect. Credit savings unmeasured; instance unchanged.
