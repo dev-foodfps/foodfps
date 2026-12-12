@@ -11,6 +11,8 @@ const temporaryCsvFileSchema = z.object({
   match_count: z.number().int().min(0).max(500),
   total_score: z.number().int().min(0).max(50_000_000),
   updated_at: z.string().datetime(),
+  started_at: z.string().datetime().optional(),
+  finished_at: z.string().datetime().optional(),
 }).strict();
 
 export type TemporaryCsvFile = z.infer<typeof temporaryCsvFileSchema>;
@@ -62,7 +64,18 @@ export function parseTemporaryCsvPath(pathname: string): { date: string; usernam
 }
 
 export function isTemporaryCsvPath(pathname: string): boolean {
-  return parseTemporaryCsvPath(pathname) !== null;
+  return pathname === '/tempmode.csv' || parseTemporaryCsvPath(pathname) !== null;
+}
+
+/** An index of device-local reports, not a server-wide player directory. */
+export function temporaryCsvIndex(files: TemporaryCsvFile[], origin = 'https://foodfps.com'): string {
+  const headers = ['filename', 'location', 'username', 'date_utc', 'started_at_utc', 'finished_at_utc', 'updated_at_utc', 'match_count', 'total_score', 'review_status', 'storage_scope'];
+  const rows = [...files].sort((a, b) => b.date.localeCompare(a.date) || a.username.localeCompare(b.username)).map(file => [
+    file.filename, `${origin.replace(/\/$/, '')}${temporaryCsvPath(file.date, file.username)}`,
+    file.username, file.date, file.started_at ?? '', file.finished_at ?? '', file.updated_at,
+    file.match_count, file.total_score, 'unverified_manual_review', 'this_browser_only',
+  ].map(csvCell).join(','));
+  return [headers.map(csvCell).join(','), ...rows].join('\r\n') + '\r\n';
 }
 
 function csvCell(value: string | number): string {
@@ -117,6 +130,8 @@ export function buildTemporaryCsvFiles(matches: TemporaryMatch[], now = new Date
         match_count: daily.length,
         total_score: daily.reduce((total, match) => total + match.score, 0),
         updated_at: now.toISOString(),
+        started_at: daily.map(match => match.started_at).sort()[0],
+        finished_at: daily[daily.length - 1]?.finished_at,
       };
     });
 }
@@ -136,7 +151,11 @@ export function saveTemporaryCsvFiles(
   storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage,
   now = new Date(),
 ): TemporaryCsvFile[] {
-  const files = buildTemporaryCsvFiles(matches, now);
+  const existing = readTemporaryCsvFiles(storage);
+  const files = buildTemporaryCsvFiles(matches, now).map(file => {
+    const previous = existing.find(saved => saved.date === file.date && saved.username === file.username);
+    return previous?.csv === file.csv ? { ...file, updated_at: previous.updated_at } : file;
+  });
   storage.setItem(TEMP_CSV_FILES_KEY, JSON.stringify(files));
   return files;
 }

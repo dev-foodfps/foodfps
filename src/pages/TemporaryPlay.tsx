@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Download, FileSpreadsheet, Play, WifiOff } from 'lucide-react';
+import { ArrowLeft, Play, Search, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { TemporaryGame } from '@/features/temporary/TemporaryGame';
 import { readTemporaryMatches, saveTemporaryMatch, TEMP_MODES, TEMP_NAME_KEY, type TemporaryMatch, type TemporaryMode } from '@/lib/temporaryScores';
-import { readTemporaryCsvFiles, saveTemporaryCsvFiles, temporaryCsvPath, type TemporaryCsvFile } from '@/lib/temporaryCsv';
-import { deliverFile } from '@/lib/deviceDownloads';
+import { readTemporaryCsvFiles, saveTemporaryCsvFiles } from '@/lib/temporaryCsv';
+import { TemporaryReports } from '@/features/temporary/TemporaryReports';
 import { modeScore } from '@/lib/modeScore';
 import { toast } from 'sonner';
 
@@ -37,6 +37,7 @@ const modeDetails: Record<TemporaryMode, { label: string; description: string }>
 export default function TemporaryPlay() {
   const [name, setName] = useState(() => { try { return sessionStorage.getItem(TEMP_NAME_KEY) || ''; } catch { return ''; } });
   const [entered, setEntered] = useState(false);
+  const [modeQuery, setModeQuery] = useState('');
   const [touch, setTouch] = useState(() => navigator.maxTouchPoints > 0);
   const [match, setMatch] = useState<TemporaryMatch | null>(null);
   const matchRef = useRef<TemporaryMatch | null>(null);
@@ -83,11 +84,6 @@ export default function TemporaryPlay() {
     refreshQueue();
   }, [persist, refreshQueue]);
 
-  const saveReport = async (file: TemporaryCsvFile) => {
-    await deliverFile(new Blob([file.csv], { type: 'text/csv;charset=utf-8' }), file.filename);
-    toast.success(`${file.filename} saved`);
-  };
-
   const matches = readTemporaryMatches();
   const finished = matches.filter(match => match.report_ready !== false).length;
   const reports = readTemporaryCsvFiles();
@@ -112,28 +108,19 @@ export default function TemporaryPlay() {
         <p className="text-sm text-muted-foreground">No account is accessed. Download a daily CSV so staff can review and manually add its scores later.</p>
         <Button className="w-full" type="submit"><Play className="mr-2 h-4 w-4" />Enter temporary menu</Button>
       </form> : match ? <TemporaryGame key={match.id} mode={match.mode} username={name} touch={touch} onCheckpoint={checkpoint} onBack={finish} /> : <>
-        <section className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-card p-4">
+        <section className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
           <div><div className="flex flex-wrap items-center gap-2"><h2 className="text-xl font-semibold">{name}</h2><Button variant="ghost" size="sm" onClick={() => setEntered(false)}>Change name</Button></div><p className="text-sm text-muted-foreground">{finished} finished match{finished === 1 ? '' : 'es'} on this device · scores are never changed automatically</p></div>
           <div className="flex items-center gap-2"><Label htmlFor="temporary-touch">Touch controls</Label><Switch id="temporary-touch" checked={touch} onCheckedChange={setTouch} /></div>
         </section>
-        <section aria-labelledby="temporary-csv-heading" className="space-y-3 rounded-lg border border-border bg-card p-4">
-          <div className="flex items-start gap-3">
-            <FileSpreadsheet className="mt-1 h-5 w-5 shrink-0 text-primary" />
-            <div><h2 id="temporary-csv-heading" className="text-lg font-semibold">Saved player CSV files</h2><p className="text-sm text-muted-foreground">One saved file per player and UTC day. Open any direct link or save the CSV to this device for manual review.</p></div>
-          </div>
-          <div className="space-y-2">
-            {reports.length === 0 ? <p className="rounded-md border border-border bg-background p-3 text-sm text-muted-foreground">Finish a match to save its player CSV here.</p> : reports.map(file => <article key={`${file.date}-${file.username}`} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-background p-3">
-              <div className="min-w-0"><a className="break-words font-mono text-sm font-medium underline underline-offset-4" href={temporaryCsvPath(file.date, file.username)}>{file.filename}</a><p className="text-xs text-muted-foreground">{file.match_count} finished match{file.match_count === 1 ? '' : 'es'} · {file.total_score} total score</p></div>
-              <Button variant="outline" size="sm" aria-label={`Save ${file.filename}`} onClick={() => void saveReport(file)}><Download className="mr-2 h-4 w-4" />Save CSV</Button>
-            </article>)}
-          </div>
-        </section>
+        <TemporaryReports files={reports} />
+        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Game modes</h2><div className="relative w-full sm:w-72"><Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="Search game modes" placeholder="Search game modes" className="pl-9" value={modeQuery} onChange={event => setModeQuery(event.target.value)} /></div></div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {TEMP_MODES.map(mode => <article key={mode} className="flex flex-col justify-between space-y-4 rounded-lg border border-border bg-card p-5">
+          {TEMP_MODES.filter(mode => `${modeDetails[mode].label} ${modeDetails[mode].description}`.toLowerCase().includes(modeQuery.trim().toLowerCase())).map(mode => <article key={mode} className="flex flex-col justify-between space-y-4 rounded-lg border border-border bg-card p-5">
             <div><h3 className="text-lg font-semibold">{modeDetails[mode].label}</h3><p className="text-sm text-muted-foreground">{modeDetails[mode].description}</p></div>
             <Button className="w-full" aria-label={`Play ${modeDetails[mode].label}`} onClick={() => start(mode)}><Play className="mr-2 h-4 w-4" />Play</Button>
           </article>)}
         </div>
+        {!TEMP_MODES.some(mode => `${modeDetails[mode].label} ${modeDetails[mode].description}`.toLowerCase().includes(modeQuery.trim().toLowerCase())) && <p className="text-sm text-muted-foreground">No game modes match your search.</p>}
       </>}
     </div>
   </div>;

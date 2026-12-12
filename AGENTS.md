@@ -36,3 +36,4 @@
 - Impersonation checks the protected account's stable ID and saved username before auth lookup or token creation; the shared client guard is convenience only, so direct requests cannot bypass protection.
 
 - Global Chat profanity checks preserve word boundaries in the shared chatProfanity helper so substrings inside ordinary words cannot issue warnings.
+- Temporary report routes bypass account-dependent wrappers; the shared CSV helper builds both per-player files and the device-local index so outage downloads need no account service.

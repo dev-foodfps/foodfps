@@ -20,6 +20,8 @@ const {
   temporaryCsvPath,
   temporaryMatchesCsv,
   temporaryPlayerCsvFilename,
+  temporaryCsvIndex,
+  isTemporaryCsvPath,
 } = moduleUnderTest.exports;
 
 const storage = () => {
@@ -83,4 +85,24 @@ test('CSV quotes multiline names and neutralizes spreadsheet formulas', () => {
   const csv = temporaryMatchesCsv([{ ...finished, username: '=HYPERLINK("bad")\r\nNext, "Player"' }]);
   assert.ok(csv.includes('"\'=HYPERLINK(""bad"")\r\nNext, ""Player"""'));
   assert.ok(!csv.includes('"=HYPERLINK'));
+});
+
+test('/tempmode.csv indexes every saved player with location, UTC dates, times and totals', () => {
+  const files = buildTemporaryCsvFiles([finished, { ...finished, username: 'Other Player', score: 40 }], new Date('2026-12-12T06:41:00.000Z'));
+  const csv = temporaryCsvIndex(files);
+  assert.equal(isTemporaryCsvPath('/tempmode.csv'), true);
+  assert.equal(csv.trimEnd().split('\r\n').length, 3);
+  assert.ok(csv.includes('"https://foodfps.com/2026-12-11-tempmode-Other%20Player.csv"'));
+  assert.ok(csv.includes('"2026-12-11","2026-12-11T01:00:00.000Z","2026-12-11T01:05:00.000Z","2026-12-12T06:41:00.000Z","1","40"'));
+  assert.ok(csv.includes('"unverified_manual_review","this_browser_only"'));
+  assert.equal(temporaryCsvIndex([]).trimEnd().split('\r\n').length, 1);
+});
+
+test('viewing reports preserves their last update time until match data changes', () => {
+  const local = storage();
+  saveTemporaryCsvFiles([finished], local, new Date('2026-12-11T02:00:00.000Z'));
+  const unchanged = saveTemporaryCsvFiles([finished], local, new Date('2026-12-12T06:41:00.000Z'));
+  assert.equal(unchanged[0].updated_at, '2026-12-11T02:00:00.000Z');
+  const changed = saveTemporaryCsvFiles([{ ...finished, score: 30 }], local, new Date('2026-12-12T06:42:00.000Z'));
+  assert.equal(changed[0].updated_at, '2026-12-12T06:42:00.000Z');
 });

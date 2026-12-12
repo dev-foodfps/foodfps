@@ -2,15 +2,17 @@ import { useState } from 'react';
 import { ArrowLeft, Download, FileSpreadsheet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { deliverFile } from '@/lib/deviceDownloads';
-import { getTemporaryCsvFile, parseTemporaryCsvPath, saveTemporaryCsvFiles } from '@/lib/temporaryCsv';
+import { getTemporaryCsvFile, parseTemporaryCsvPath, readTemporaryCsvFiles, saveTemporaryCsvFiles, temporaryCsvIndex } from '@/lib/temporaryCsv';
+import { TemporaryReports } from '@/features/temporary/TemporaryReports';
 import { readTemporaryMatches } from '@/lib/temporaryScores';
 import { toast } from 'sonner';
 
 export default function TemporaryCsvFilePage() {
+  const isIndex = window.location.pathname === '/tempmode.csv';
   const [file] = useState(() => {
+    saveTemporaryCsvFiles(readTemporaryMatches());
     const parsed = parseTemporaryCsvPath(window.location.pathname);
     if (!parsed) return null;
-    saveTemporaryCsvFiles(readTemporaryMatches());
     return getTemporaryCsvFile(parsed.date, parsed.username);
   });
   const parsed = parseTemporaryCsvPath(window.location.pathname);
@@ -24,7 +26,7 @@ export default function TemporaryCsvFilePage() {
   return <main className="min-h-screen bg-background px-4 py-6 text-foreground sm:px-6">
     <div className="mx-auto max-w-5xl space-y-5">
       <Button variant="outline" onClick={() => window.location.assign('/temporary')}><ArrowLeft className="mr-2 h-4 w-4" />Temporary play</Button>
-      {!file || !parsed ? <section className="space-y-3 rounded-lg border border-border bg-card p-6">
+      {isIndex ? <><h1 className="text-2xl font-semibold">Temporary mode · Report index</h1><TemporaryReports files={readTemporaryCsvFiles()} /><pre className="max-h-[45vh] overflow-auto rounded-md border border-border p-4 text-xs">{temporaryCsvIndex(readTemporaryCsvFiles())}</pre></> : !file || !parsed ? <section className="space-y-3 rounded-lg border border-border bg-card p-6">
         <h1 className="text-xl font-semibold">No saved CSV on this device</h1>
         <p className="text-sm text-muted-foreground">This browser has no finished Temporary matches for that player and UTC day.</p>
       </section> : <>
