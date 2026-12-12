@@ -32,6 +32,7 @@ import { useAltDetection } from "./hooks/useAltDetection";
 import { initWeaponRegistry } from "./utils/weaponRegistry";
 import { startListening as startToAllListening, stopListening as stopToAllListening } from "./lib/toAllVoice";
 import { PotionsLaunch } from "./components/game/PotionsLaunch";
+import { LiveTemporaryModeNotice, TemporaryModeNotice } from "./components/TemporaryModeNotice";
 
 // Warm the weapon registry at module load so game modes see overrides on mount.
 if (window.location.pathname !== "/temporary" && !isTemporaryCsvPath(window.location.pathname)) void initWeaponRegistry();
@@ -154,6 +155,7 @@ const App = () => {
     <TooltipProvider>
       <GlobalErrorHandler>
         <LovableBadgeRemover />
+        {temporaryPath ? <TemporaryModeNotice /> : <LiveTemporaryModeNotice />}
         {!temporaryPath && <><SessionRecorder /><RecoveryQuestionCheck /></>}
         <Toaster />
         <Sonner />
