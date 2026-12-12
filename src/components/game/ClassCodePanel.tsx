@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Users, Copy, Trash2, Clock, Plus, GraduationCap, UserX } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { generateClassJoinCode } from "@/lib/classJoinCode";
 
 interface ClassCode {
   id: string;
@@ -83,15 +84,6 @@ export const ClassCodePanel = () => {
     }
   };
 
-  const generateCode = () => {
-    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    let code = "";
-    for (let i = 0; i < 6; i++) {
-      code += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return code;
-  };
-
   const createClassCode = async () => {
     if (!newClassName.trim()) {
       toast.error("Please enter a class name");
@@ -102,7 +94,7 @@ export const ClassCodePanel = () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      const code = generateCode();
+      const code = generateClassJoinCode();
 
       const { error } = await supabase.from("class_codes").insert({
         code,

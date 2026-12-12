@@ -1,4 +1,6 @@
 # Requested work
+- [x] Selected security review: harden class-code randomness with two tests; mark one fixed and nine intentional public catalogs/statistics/artwork policies not applicable. Unselected findings untouched.
+- [ ] Selected security fixes: debug password verification, automatic-ban duration, material-award proof, private class/ban lookups, moderator self-unban, false alt reports, IP checks and private recordings. Blocked by paused Cloud; do not resume without permission. Reward validation and recovery redesign also need approval before changing existing player behavior.
 - [x] Add /tempmode.csv device-local report index with locations and UTC timestamps; add player/date filters, totals and mode search. Eleven tests passed; real Solo match, reload, index/player downloads and mobile/desktop layouts verified without account requests.
 - [x] Temporary mode: 40-mode local menu, all weapons and no multiplayer; Solo browser flow passed and no account scores are changed.
 - [x] Persistent per-player device CSVs named YYYY-MM-DD-tempmode-username.csv, with direct same-device links for every saved player. Five CSV tests plus two-player preview navigation, reload persistence and download passed; no account scores change.
