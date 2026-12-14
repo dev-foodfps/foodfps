@@ -13,6 +13,7 @@ import { ArrowLeft, MessageSquare, Shield } from "lucide-react";
 import { TouchControls } from "@/components/game/TouchControls";
 
 import type { GameMode } from "@/pages/Index";
+import type { TemporaryOnlyMode } from "@/lib/temporaryScores";
 import { supabase } from "./localClient";
 import { toast } from "sonner";
 import { useMultiplayer } from "./localAdapters";
@@ -33,7 +34,7 @@ import { drawWalls, drawWallPreview, hitWall, pushOutOfWalls, removeBroken, circ
 const CONFETTI_COLORS = ["#FFD700", "#FF6B6B", "#4ECDC4", "#A78BFA", "#F472B6", "#34D399"];
 
 interface GameCanvasProps {
-  mode: Exclude<GameMode, null | "boss">;
+  mode: Exclude<GameMode, null | "boss"> | TemporaryOnlyMode;
   username: string;
   roomCode: string;
   onBack: () => void;
@@ -109,7 +110,7 @@ const DEFAULT_ANTI_CHEAT = {
 } as const;
 
 
-type CustomSoloMode = "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "survivalnight";
+type CustomSoloMode = "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "survivalnight" | TemporaryOnlyMode;
 
 interface SoloVariantConfig {
   label: string;
@@ -146,6 +147,14 @@ const SOLO_MODE_VARIANTS: Record<CustomSoloMode, SoloVariantConfig> = {
   frostbite: { label: "FROSTBITE", enemyColor: "#93C5FD", bgTop: "#071322", bgBottom: "#1b4365", playerSpeedMult: 0.95, enemySpeedMult: 0.8, enemyHpMult: 1.18, spawnInterval: 2.1, playerRadius: 14, enemyRadius: 17, scoreMult: 1.3, pickupChance: 0.38, bulletSpeedMult: 0.95, enemyBulletSlow: true },
   titan: { label: "TITAN ARENA", enemyColor: "#94A3B8", bgTop: "#0f1115", bgBottom: "#27313d", playerSpeedMult: 0.86, enemySpeedMult: 0.88, enemyHpMult: 1.65, spawnInterval: 2.45, playerRadius: 20, enemyRadius: 22, scoreMult: 1.8, pickupChance: 0.45, bulletSpeedMult: 0.9 },
   survivalnight: { label: "SURVIVAL NIGHT", enemyColor: "#F87171", bgTop: "#05060c", bgBottom: "#0c1020", playerSpeedMult: 1, enemySpeedMult: 1, enemyHpMult: 1, spawnInterval: 2.2, playerRadius: 14, enemyRadius: 16, scoreMult: 1.5, pickupChance: 0.4, bulletSpeedMult: 1, lightRadius: 150, waveSeconds: 30 },
+  // Temporary-only modes: parameter sets for the same local solo loop.
+  swarm: { label: "SWARM", enemyColor: "#84CC16", bgTop: "#0a1405", bgBottom: "#1f3a0d", playerSpeedMult: 1.1, enemySpeedMult: 1.15, enemyHpMult: 0.45, spawnInterval: 0.6, playerRadius: 13, enemyRadius: 10, scoreMult: 1.2, pickupChance: 0.3, bulletSpeedMult: 1.15 },
+  hyperspeed: { label: "HYPERSPEED", enemyColor: "#FACC15", bgTop: "#141203", bgBottom: "#3d3608", playerSpeedMult: 1.5, enemySpeedMult: 1.45, enemyHpMult: 0.9, spawnInterval: 1.3, playerRadius: 12, enemyRadius: 14, scoreMult: 1.6, pickupChance: 0.4, bulletSpeedMult: 1.7 },
+  giants: { label: "GIANTS", enemyColor: "#F97316", bgTop: "#170b04", bgBottom: "#45210a", playerSpeedMult: 1.05, enemySpeedMult: 0.7, enemyHpMult: 2.6, spawnInterval: 3, playerRadius: 12, enemyRadius: 30, scoreMult: 2.2, pickupChance: 0.55, bulletSpeedMult: 1 },
+  blackout: { label: "BLACKOUT", enemyColor: "#E5E7EB", bgTop: "#030305", bgBottom: "#0a0a12", playerSpeedMult: 1.05, enemySpeedMult: 1.1, enemyHpMult: 0.9, spawnInterval: 1.8, playerRadius: 13, enemyRadius: 16, scoreMult: 1.9, pickupChance: 0.45, bulletSpeedMult: 1.1, lightRadius: 105, waveSeconds: 45 },
+  bloodmoon: { label: "BLOOD MOON", enemyColor: "#DC2626", bgTop: "#140303", bgBottom: "#3a0808", playerSpeedMult: 1.05, enemySpeedMult: 1.05, enemyHpMult: 1.1, spawnInterval: 1.9, playerRadius: 14, enemyRadius: 17, scoreMult: 1.7, pickupChance: 0.35, bulletSpeedMult: 1.05, lifeSteal: 6, lightRadius: 210, waveSeconds: 20 },
+  onslaught: { label: "ONSLAUGHT", enemyColor: "#FB923C", bgTop: "#120a05", bgBottom: "#33190a", playerSpeedMult: 1.05, enemySpeedMult: 1, enemyHpMult: 1, spawnInterval: 1.8, playerRadius: 14, enemyRadius: 16, scoreMult: 1.6, pickupChance: 0.4, bulletSpeedMult: 1.05, waveSeconds: 15 },
+  topsyturvy: { label: "TOPSY TURVY", enemyColor: "#2DD4BF", bgTop: "#03131a", bgBottom: "#0b3b40", playerSpeedMult: 1.2, enemySpeedMult: 1, enemyHpMult: 1, spawnInterval: 1.7, playerRadius: 13, enemyRadius: 16, scoreMult: 1.55, pickupChance: 0.4, bulletSpeedMult: 1.1, reverseControls: true, enemyBulletSlow: true },
 };
 
 const getDeviceProfile = () => {
@@ -2166,7 +2175,7 @@ export const TemporaryCanvas = ({ mode, username, roomCode, onBack, adminAbuseEv
         ctx.fillStyle = "#fff";
         ctx.font = "bold 14px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(`${soloVariant.label} • K ${kills} • x${(soloVariant.scoreMult).toFixed(1)}`, W / 2, 30);
+        ctx.fillText(soloVariant.waveSeconds && !soloVariant.lightRadius ? `${soloVariant.label} • Wave ${getNightWave()} • K ${kills}` : `${soloVariant.label} • K ${kills} • x${(soloVariant.scoreMult).toFixed(1)}`, W / 2, 30);
         ctx.restore();
       }
 
@@ -2493,7 +2502,7 @@ export const TemporaryCanvas = ({ mode, username, roomCode, onBack, adminAbuseEv
         ctx.fillStyle = "#fde68a";
         ctx.font = "bold 14px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(`🌙 SURVIVAL NIGHT • Wave ${getNightWave()} • K ${kills}`, W / 2, 30);
+        ctx.fillText(`🌙 ${soloVariant.label} • Wave ${getNightWave()} • K ${kills}`, W / 2, 30);
         ctx.restore();
       }
 

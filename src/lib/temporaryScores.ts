@@ -2,13 +2,42 @@ import { z } from 'zod';
 
 export const TEMP_SCORE_KEY = 'foodfps_temporary_matches_v1';
 export const TEMP_NAME_KEY = 'foodfps_temporary_name_v1';
-export const TEMP_MODES = [
-  'solo', 'boss', 'ranked', 'payload', 'sniper', 'tag', 'bounty', 'demolition', 'medic',
-  'youvsme', 'school', 'survival', 'zombie', 'arena', 'infection', 'ctf', 'koth', 'gungame',
-  'vip', 'lms', 'dodgeball', 'basketball', 'blitz', 'juggernaut', 'stealth', 'mirror',
-  'lowgrav', 'chaos', 'headhunter', 'vampire', 'frostbite', 'titan', 'quickplay', 'freezetag',
-  'battleroyale', 'openworld', 'tournament', 'survivalnight', 'potions', 'shooter1',
-] as const;
+type TemporaryModeDetail = { label: string; description: string; isNew?: boolean };
+/** One catalog for the Temporary menu and for saved-match validation. Keep every existing id: saved matches and CSV reports reference them. */
+export const TEMP_MODE_DETAILS = {
+  solo: { label: 'Solo', description: 'Endless waves' }, boss: { label: 'Boss', description: 'Fight bosses' },
+  ranked: { label: 'Ranked', description: '7 waves, local results' }, payload: { label: 'Payload', description: 'Escort cargo' },
+  sniper: { label: 'Sniper Elite', description: 'Sniper challenges' }, tag: { label: 'Tag', description: "Don't be IT" },
+  bounty: { label: 'Bounty', description: 'Hunt targets' }, demolition: { label: 'Demolition', description: 'Plant bombs' },
+  medic: { label: 'Medic', description: 'Save allies' }, youvsme: { label: 'You vs Me', description: '1v1 AI duel' },
+  school: { label: 'School', description: 'Elemental powers' }, survival: { label: 'Survival', description: 'Wave-based' },
+  zombie: { label: 'Zombie', description: 'Horde mode' }, arena: { label: 'Arena', description: '25-kill win' },
+  infection: { label: 'Infection', description: 'Survive infected' }, ctf: { label: 'Capture the Flag', description: 'Capture 3 flags' },
+  koth: { label: 'King of the Hill', description: 'Hold the zone' }, gungame: { label: 'Gun Game', description: 'Cycle weapons' },
+  vip: { label: 'Protect the VIP', description: 'Guard the VIP' }, lms: { label: 'Last Man Standing', description: 'No respawns' },
+  dodgeball: { label: 'Dodgeball', description: 'Dodge and throw' }, basketball: { label: 'Basketball', description: 'Shoot hoops' },
+  blitz: { label: 'Blitz Rush', description: 'Fast short bursts' }, juggernaut: { label: 'Juggernaut', description: 'Tank survival' },
+  stealth: { label: 'Stealth Ops', description: 'Hard hits, low profile' }, mirror: { label: 'Mirror Match', description: 'Mirrored controls' },
+  lowgrav: { label: 'Low Gravity', description: 'Floaty movement' }, chaos: { label: 'Chaos Lab', description: 'Unpredictable waves' },
+  headhunter: { label: 'Headhunter', description: 'Precision bonus' }, vampire: { label: 'Vampire', description: 'Drain health on kills' },
+  frostbite: { label: 'Frostbite', description: 'Slow enemies' }, titan: { label: 'Titan Arena', description: 'Big units, big hits' },
+  quickplay: { label: 'Quick Play', description: 'Team vs team bots' }, freezetag: { label: 'Freeze Tag', description: 'Freeze enemies' },
+  battleroyale: { label: 'Battle Royale', description: 'Last one alive vs bots' }, openworld: { label: 'Open World', description: 'Explore and discover' },
+  tournament: { label: 'Tournament', description: 'Local 50-player FFA bots' }, survivalnight: { label: 'Survival Night', description: 'Darkness and waves' },
+  potions: { label: 'Potions', description: '3× score and potion effects' }, shooter1: { label: 'Shooter1', description: 'Solo 3D, Hazard, Spectator' },
+  swarm: { label: 'Swarm', description: 'Tiny weak enemies, nonstop', isNew: true },
+  hyperspeed: { label: 'Hyperspeed', description: 'Everything moves faster', isNew: true },
+  giants: { label: 'Giants', description: 'Huge slow enemies, big points', isNew: true },
+  blackout: { label: 'Blackout', description: 'Tiny light, rising waves', isNew: true },
+  bloodmoon: { label: 'Blood Moon', description: 'Dark waves, heal on kills', isNew: true },
+  onslaught: { label: 'Onslaught', description: 'Tougher wave every 15 seconds', isNew: true },
+  topsyturvy: { label: 'Topsy Turvy', description: 'Reversed controls, slow enemy shots', isNew: true },
+} as const satisfies Record<string, TemporaryModeDetail>;
+
+type TemporaryModeId = keyof typeof TEMP_MODE_DETAILS;
+export const TEMP_MODES = Object.keys(TEMP_MODE_DETAILS) as [TemporaryModeId, ...TemporaryModeId[]];
+/** Modes that exist only in Temporary play; the normal game has no matching mode. */
+export type TemporaryOnlyMode = 'swarm' | 'hyperspeed' | 'giants' | 'blackout' | 'bloodmoon' | 'onslaught' | 'topsyturvy';
 
 export const temporaryMatchSchema = z.object({
   id: z.string().uuid(),

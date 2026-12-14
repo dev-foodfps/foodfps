@@ -22,7 +22,7 @@ const match = mode => {
 };
 
 test('every temporary menu mode validates, while multiplayer routes are excluded', () => {
-  assert.equal(scores.TEMP_MODES.length, 40);
+  assert.equal(scores.TEMP_MODES.length, 47);
   for (const mode of scores.TEMP_MODES) assert.equal(scores.temporaryMatchSchema.parse(match(mode)).mode, mode);
   for (const mode of ['pvp', 'host', 'join', 'timed-host', 'timed-join']) assert.equal(scores.TEMP_MODES.includes(mode), false);
   assert.throws(() => scores.temporaryMatchSchema.parse(match('pvp')));

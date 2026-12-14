@@ -1,43 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Play, Search, WifiOff } from 'lucide-react';
+import { ArrowLeft, Play, Search, Shuffle, Star, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { TemporaryGame } from '@/features/temporary/TemporaryGame';
-import { readTemporaryMatches, saveTemporaryMatch, TEMP_MODES, TEMP_NAME_KEY, type TemporaryMatch, type TemporaryMode } from '@/lib/temporaryScores';
+import { readTemporaryMatches, saveTemporaryMatch, TEMP_MODE_DETAILS, TEMP_MODES, TEMP_NAME_KEY, type TemporaryMatch, type TemporaryMode } from '@/lib/temporaryScores';
 import { readTemporaryCsvFiles, saveTemporaryCsvFiles } from '@/lib/temporaryCsv';
 import { TemporaryReports } from '@/features/temporary/TemporaryReports';
+import { TemporaryStats } from '@/features/temporary/TemporaryStats';
+import { readTemporaryFavorites, temporaryModeBests, toggleTemporaryFavorite } from '@/lib/temporaryStats';
 import { modeScore } from '@/lib/modeScore';
 import { toast } from 'sonner';
 
-const modeDetails: Record<TemporaryMode, { label: string; description: string }> = {
-  solo: { label: 'Solo', description: 'Endless waves' }, boss: { label: 'Boss', description: 'Fight bosses' },
-  ranked: { label: 'Ranked', description: '7 waves, local results' }, payload: { label: 'Payload', description: 'Escort cargo' },
-  sniper: { label: 'Sniper Elite', description: 'Sniper challenges' }, tag: { label: 'Tag', description: "Don't be IT" },
-  bounty: { label: 'Bounty', description: 'Hunt targets' }, demolition: { label: 'Demolition', description: 'Plant bombs' },
-  medic: { label: 'Medic', description: 'Save allies' }, youvsme: { label: 'You vs Me', description: '1v1 AI duel' },
-  school: { label: 'School', description: 'Elemental powers' }, survival: { label: 'Survival', description: 'Wave-based' },
-  zombie: { label: 'Zombie', description: 'Horde mode' }, arena: { label: 'Arena', description: '25-kill win' },
-  infection: { label: 'Infection', description: 'Survive infected' }, ctf: { label: 'Capture the Flag', description: 'Capture 3 flags' },
-  koth: { label: 'King of the Hill', description: 'Hold the zone' }, gungame: { label: 'Gun Game', description: 'Cycle weapons' },
-  vip: { label: 'Protect the VIP', description: 'Guard the VIP' }, lms: { label: 'Last Man Standing', description: 'No respawns' },
-  dodgeball: { label: 'Dodgeball', description: 'Dodge and throw' }, basketball: { label: 'Basketball', description: 'Shoot hoops' },
-  blitz: { label: 'Blitz Rush', description: 'Fast short bursts' }, juggernaut: { label: 'Juggernaut', description: 'Tank survival' },
-  stealth: { label: 'Stealth Ops', description: 'Hard hits, low profile' }, mirror: { label: 'Mirror Match', description: 'Mirrored controls' },
-  lowgrav: { label: 'Low Gravity', description: 'Floaty movement' }, chaos: { label: 'Chaos Lab', description: 'Unpredictable waves' },
-  headhunter: { label: 'Headhunter', description: 'Precision bonus' }, vampire: { label: 'Vampire', description: 'Drain health on kills' },
-  frostbite: { label: 'Frostbite', description: 'Slow enemies' }, titan: { label: 'Titan Arena', description: 'Big units, big hits' },
-  quickplay: { label: 'Quick Play', description: 'Team vs team bots' }, freezetag: { label: 'Freeze Tag', description: 'Freeze enemies' },
-  battleroyale: { label: 'Battle Royale', description: 'Last one alive vs bots' }, openworld: { label: 'Open World', description: 'Explore and discover' },
-  tournament: { label: 'Tournament', description: 'Local 50-player FFA bots' }, survivalnight: { label: 'Survival Night', description: 'Darkness and waves' },
-  potions: { label: 'Potions', description: '3× score and potion effects' }, shooter1: { label: 'Shooter1', description: 'Solo 3D, Hazard, Spectator' },
-};
+const modeDetails: Record<TemporaryMode, { label: string; description: string; isNew?: boolean }> = TEMP_MODE_DETAILS;
 
 export default function TemporaryPlay() {
   const [name, setName] = useState(() => { try { return sessionStorage.getItem(TEMP_NAME_KEY) || ''; } catch { return ''; } });
   const [entered, setEntered] = useState(false);
   const [modeQuery, setModeQuery] = useState('');
+  const [favorites, setFavorites] = useState<TemporaryMode[]>(() => readTemporaryFavorites(TEMP_MODES));
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [touch, setTouch] = useState(() => navigator.maxTouchPoints > 0);
   const [match, setMatch] = useState<TemporaryMatch | null>(null);
   const matchRef = useRef<TemporaryMatch | null>(null);
@@ -77,7 +60,14 @@ export default function TemporaryPlay() {
 
   const finish = useCallback(() => {
     const current = matchRef.current;
-    if (current) persist({ ...current, finished_at: new Date().toISOString(), report_ready: true });
+    if (current) {
+      const previousBest = temporaryModeBests(readTemporaryMatches().filter(saved => saved.id !== current.id), current.username)[current.mode];
+      persist({ ...current, finished_at: new Date().toISOString(), report_ready: true });
+      if (!lastError.current) {
+        const best = current.score > 0 && current.score > (previousBest?.best ?? 0);
+        toast.success(`${TEMP_MODE_DETAILS[current.mode].label} saved · ${current.score.toLocaleString()} score${best ? ' · New personal best' : ''}`);
+      }
+    }
     saveTemporaryCsvFiles(readTemporaryMatches());
     matchRef.current = null;
     setMatch(null);
@@ -87,6 +77,13 @@ export default function TemporaryPlay() {
   const matches = readTemporaryMatches();
   const finished = matches.filter(match => match.report_ready !== false).length;
   const reports = readTemporaryCsvFiles();
+  const bests = temporaryModeBests(matches, name);
+  const search = modeQuery.trim().toLowerCase();
+  const visibleModes = TEMP_MODES.filter(mode => (!favoritesOnly || favorites.includes(mode)) && `${modeDetails[mode].label} ${modeDetails[mode].description}`.toLowerCase().includes(search));
+  const toggleFavorite = (mode: TemporaryMode) => {
+    try { setFavorites(toggleTemporaryFavorite(mode, TEMP_MODES)); }
+    catch { toast.error('Cannot save favorites on this device'); }
+  };
 
   return <div className="min-h-screen bg-background px-4 py-6 sm:px-6">
     <div className="mx-auto w-full max-w-6xl space-y-6">
@@ -112,15 +109,29 @@ export default function TemporaryPlay() {
           <div><div className="flex flex-wrap items-center gap-2"><h2 className="text-xl font-semibold">{name}</h2><Button variant="ghost" size="sm" onClick={() => setEntered(false)}>Change name</Button></div><p className="text-sm text-muted-foreground">{finished} finished match{finished === 1 ? '' : 'es'} on this device · scores are never changed automatically</p></div>
           <div className="flex items-center gap-2"><Label htmlFor="temporary-touch">Touch controls</Label><Switch id="temporary-touch" checked={touch} onCheckedChange={setTouch} /></div>
         </section>
+        <TemporaryStats matches={matches} username={name} onPlay={start} />
         <TemporaryReports files={reports} />
-        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Game modes</h2><div className="relative w-full sm:w-72"><Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="Search game modes" placeholder="Search game modes" className="pl-9" value={modeQuery} onChange={event => setModeQuery(event.target.value)} /></div></div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {TEMP_MODES.filter(mode => `${modeDetails[mode].label} ${modeDetails[mode].description}`.toLowerCase().includes(modeQuery.trim().toLowerCase())).map(mode => <article key={mode} className="flex flex-col justify-between space-y-4 rounded-lg border border-border bg-card p-5">
-            <div><h3 className="text-lg font-semibold">{modeDetails[mode].label}</h3><p className="text-sm text-muted-foreground">{modeDetails[mode].description}</p></div>
-            <Button className="w-full" aria-label={`Play ${modeDetails[mode].label}`} onClick={() => start(mode)}><Play className="mr-2 h-4 w-4" />Play</Button>
-          </article>)}
+        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Game modes <span className="text-sm font-normal text-muted-foreground tabular-nums">{visibleModes.length} of {TEMP_MODES.length}</span></h2><div className="relative w-full sm:w-72"><Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="Search game modes" placeholder="Search game modes" className="pl-9" value={modeQuery} onChange={event => setModeQuery(event.target.value)} /></div></div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant={favoritesOnly ? 'default' : 'outline'} size="sm" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(only => !only)}><Star className="mr-2 h-4 w-4" />Favorites only ({favorites.length})</Button>
+          <Button variant="outline" size="sm" disabled={visibleModes.length === 0} onClick={() => start(visibleModes[Math.floor(Math.random() * visibleModes.length)])}><Shuffle className="mr-2 h-4 w-4" />Play a random mode</Button>
         </div>
-        {!TEMP_MODES.some(mode => `${modeDetails[mode].label} ${modeDetails[mode].description}`.toLowerCase().includes(modeQuery.trim().toLowerCase())) && <p className="text-sm text-muted-foreground">No game modes match your search.</p>}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {visibleModes.map(mode => {
+            const { label, description, isNew } = modeDetails[mode];
+            const favorite = favorites.includes(mode);
+            const best = bests[mode];
+            return <article key={mode} className="flex flex-col justify-between space-y-4 rounded-lg border border-border bg-card p-5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0"><h3 className="text-lg font-semibold">{label}{isNew && <span className="ml-2 rounded-full bg-primary px-2 py-0.5 align-middle text-xs font-semibold text-primary-foreground">New</span>}</h3><p className="text-sm text-muted-foreground">{description}</p>
+                  <p className="mt-1 text-xs text-muted-foreground tabular-nums">{best ? `Best ${best.best.toLocaleString()} · played ${best.plays}` : 'Not played yet'}</p></div>
+                <Button variant="ghost" size="icon" className="shrink-0" aria-pressed={favorite} aria-label={favorite ? `Remove ${label} from favorites` : `Add ${label} to favorites`} onClick={() => toggleFavorite(mode)}><Star className={favorite ? 'h-5 w-5 fill-primary text-primary' : 'h-5 w-5 text-muted-foreground'} /></Button>
+              </div>
+              <Button className="w-full" aria-label={`Play ${label}`} onClick={() => start(mode)}><Play className="mr-2 h-4 w-4" />Play</Button>
+            </article>;
+          })}
+        </div>
+        {visibleModes.length === 0 && <p className="text-sm text-muted-foreground">{favoritesOnly && !search ? 'No favorites yet. Tap the star on a game mode to add it.' : 'No game modes match your search.'}</p>}
       </>}
     </div>
   </div>;
