@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { generateChatCompletion, type GeminiChatMessage } from "npm:@lovable.dev/ai-gateway";
-import { moderationDecision } from "../_shared/postModeration.ts";
+import { moderationDecision, moderationImageUrl } from "../_shared/postModeration.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -35,7 +35,12 @@ serve(async (req) => {
     if (!post.is_pending || post.is_approved) {
       return new Response(JSON.stringify({ error: "Post already reviewed" }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    const { content, image_url } = post;
+    const { content } = post;
+    const image_url = moderationImageUrl(post.image_url);
+    // A saved image that is not an embedded picture or a public https link is never sent to the model.
+    if (post.image_url && !image_url) {
+      return new Response(JSON.stringify({ decision: "pending", reason: null }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
 
     const messages: GeminiChatMessage[] = [
       {

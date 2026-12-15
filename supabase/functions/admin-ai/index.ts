@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { DB_TABLES, filterValue, guardDelete, guardInsert, guardRead, guardRpc, guardUpdate, type ToolFilter } from "./toolGuards.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -64,8 +65,12 @@ serve(async (req) => {
 
     // adminId is now derived from the verified JWT, never from the body
     const adminId = callerId;
+    const callerIsOwner = roleRows.some((row: { role: string }) => row.role === "owner");
 
-    console.log("Admin AI request:", { message, action, hasHistory: !!conversationHistory?.length, adminId });
+    if (action === undefined && (typeof message !== "string" || message.length === 0 || message.length > 8000)) {
+      return new Response(JSON.stringify({ error: "Invalid message" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    console.log("Admin AI request:", { action, hasHistory: !!conversationHistory?.length, adminId });
 
     // Helper function to get game context
     const getGameContext = async () => {
@@ -129,20 +134,6 @@ serve(async (req) => {
     // ═══════════════════════════════════════════════════
 
     const gameContext = await getGameContext();
-
-    const DB_TABLES = [
-      "profiles", "bans", "user_roles", "player_currencies", "player_progress",
-      "game_settings", "game_updates", "game_rooms", "room_players", "active_players",
-      "broadcasts", "global_chat", "messages", "feedback_messages", "social_posts",
-      "beta_testers", "beta_tasks", "chat_permissions", "chat_warnings",
-      "admin_abuse_events", "admin_abuse_schedule", "abuse_requests",
-      "redeem_codes", "redeemed_codes", "custom_gamemodes", "custom_skins",
-      "player_skins", "player_owned_skins", "player_custom_skins", "player_inventory",
-      "equipped_loadout", "shop_items", "food_pass_tiers", "food_pass_progress",
-      "daily_rewards", "login_streaks", "kill_stats", "game_recordings",
-      "ads", "ad_signups", "ad_exemptions", "class_codes", "class_members",
-      "class_math_problems", "ip_bans", "rate_limit_log", "ai_conversations"
-    ];
 
     const tools = [
       {
@@ -271,73 +262,54 @@ serve(async (req) => {
       }
     ];
 
-    // Execute a tool call
-    const executeTool = async (name: string, args: any): Promise<string> => {
+    // Execute a tool call. Arguments come from the model, so each is checked against
+    // the table, column, operator and function lists before the privileged client runs.
+    const applyFilters = (query: any, filters: ToolFilter[]) => {
+      for (const f of filters) query = query[f.operator](f.column, filterValue(f));
+      return query;
+    };
+    const executeTool = async (name: string, rawArgs: unknown): Promise<string> => {
       try {
         if (name === "db_read") {
-          let query = supabase.from(args.table).select(args.select || "*");
-          if (args.filters) {
-            for (const f of args.filters) {
-              let val: any = f.value;
-              if (f.operator === "is") {
-                val = f.value === "null" ? null : f.value === "true" ? true : f.value === "false" ? false : f.value;
-              }
-              if (f.operator === "in") {
-                val = f.value.split(",").map((v: string) => v.trim());
-              }
-              (query as any) = (query as any)[f.operator](f.column, val);
-            }
-          }
-          if (args.order_by) {
-            query = query.order(args.order_by, { ascending: args.ascending ?? true });
-          }
-          query = query.limit(Math.min(args.limit || 50, 200));
-          
-          if (args.single) {
-            const { data, error } = await query.maybeSingle();
-            if (error) return `Error: ${error.message}`;
-            return JSON.stringify(data, null, 2);
-          }
-          
-          const { data, error } = await query;
+          const checked = guardRead(rawArgs);
+          if (!checked.ok) return `Refused: ${checked.error}`;
+          const args = checked.args;
+          let query: any = applyFilters(supabase.from(args.table).select(args.select), args.filters);
+          if (args.order_by) query = query.order(args.order_by, { ascending: args.ascending });
+          query = query.limit(args.limit);
+          const { data, error } = args.single ? await query.maybeSingle() : await query;
           if (error) return `Error: ${error.message}`;
           return JSON.stringify(data, null, 2);
         }
 
         if (name === "db_insert") {
-          const { data, error } = await supabase.from(args.table).insert(args.rows).select();
+          const checked = guardInsert(rawArgs, callerIsOwner);
+          if (!checked.ok) return `Refused: ${checked.error}`;
+          const { data, error } = await supabase.from(checked.args.table).insert(checked.args.rows).select();
           if (error) return `Error: ${error.message}`;
           return `Inserted ${data?.length || 0} row(s): ${JSON.stringify(data, null, 2)}`;
         }
 
         if (name === "db_update") {
-          let query = supabase.from(args.table).update(args.values);
-          for (const f of args.filters) {
-            let val: any = f.value;
-            if (f.operator === "is") val = f.value === "null" ? null : f.value === "true" ? true : f.value === "false" ? false : f.value;
-            if (f.operator === "in") val = f.value.split(",").map((v: string) => v.trim());
-            (query as any) = (query as any)[f.operator](f.column, val);
-          }
-          const { data, error } = await query.select();
+          const checked = guardUpdate(rawArgs, callerIsOwner);
+          if (!checked.ok) return `Refused: ${checked.error}`;
+          const { data, error } = await applyFilters(supabase.from(checked.args.table).update(checked.args.values), checked.args.filters).select();
           if (error) return `Error: ${error.message}`;
           return `Updated ${data?.length || 0} row(s): ${JSON.stringify(data, null, 2)}`;
         }
 
         if (name === "db_delete") {
-          let query = supabase.from(args.table).delete();
-          for (const f of args.filters) {
-            let val: any = f.value;
-            if (f.operator === "is") val = f.value === "null" ? null : f.value === "true" ? true : f.value === "false" ? false : f.value;
-            if (f.operator === "in") val = f.value.split(",").map((v: string) => v.trim());
-            (query as any) = (query as any)[f.operator](f.column, val);
-          }
-          const { data, error } = await query.select();
+          const checked = guardDelete(rawArgs);
+          if (!checked.ok) return `Refused: ${checked.error}`;
+          const { data, error } = await applyFilters(supabase.from(checked.args.table).delete(), checked.args.filters).select();
           if (error) return `Error: ${error.message}`;
           return `Deleted ${data?.length || 0} row(s)`;
         }
 
         if (name === "db_rpc") {
-          const { data, error } = await supabase.rpc(args.function_name, args.args || {});
+          const checked = guardRpc(rawArgs);
+          if (!checked.ok) return `Refused: ${checked.error}`;
+          const { data, error } = await supabase.rpc(checked.args.function_name, checked.args.args);
           if (error) return `Error: ${error.message}`;
           return JSON.stringify(data, null, 2);
         }
@@ -473,9 +445,9 @@ PERSONALITY:
             toolArgs = {};
           }
 
-          console.log(`Executing tool: ${toolName}`, JSON.stringify(toolArgs).slice(0, 200));
+          // Tool arguments and results can hold player data such as network addresses; keep them out of logs.
+          console.log(`Executing tool: ${toolName}`);
           const result = await executeTool(toolName, toolArgs);
-          console.log(`Tool result (truncated):`, result.slice(0, 300));
 
           // Add tool result to messages
           currentMessages.push({

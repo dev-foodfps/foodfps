@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { generateRedeemCode } from "@/lib/redeemCode";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -63,12 +64,7 @@ export const RedeemCodesPanel = () => {
   };
 
   const generateRandomCode = () => {
-    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    let code = "";
-    for (let i = 0; i < 8; i++) {
-      code += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    setNewCode(code);
+    setNewCode(generateRedeemCode());
   };
 
   const createCode = async () => {
