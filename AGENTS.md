@@ -39,3 +39,4 @@
 - Temporary report routes bypass account-dependent wrappers; the shared CSV helper builds both per-player files and the device-local index so outage downloads need no account service.
 - Render the Temporary apology outside account checks; normal pages share the cached outage query while local Temporary pages show it without network checks.
 - Reward and class invitation codes come from the crypto rejection-sampling helpers in src/lib, never Math.random; keep each code's existing length and alphabet.
+- Never read a password from a VITE_ variable: the Debug Panel compares a salted slow hash (src/lib/debugPassword.ts) and Service tools open only inside the Owner Panel, because anything in the browser build is readable.

@@ -6,8 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Bug, X } from "lucide-react";
 import { toast } from "sonner";
 import { DEBUG_FLAG_LIST, clearDebugFlags, debugAccess, getDebugFlags, setDebugFlag, subscribeDebugFlags } from "@/lib/debugFlags";
-
-const DEBUG_PASSWORD = import.meta.env.VITE_DEBUG_PANEL_PASSWORD || "";
+import { isDebugPassword } from "@/lib/debugPassword";
 
 /** Standalone Debug Panel: owners open directly; Beta Tester / Moderator / Teacher / Admin need the password. */
 export const DebugPanel = ({ role }: { role: string }) => {
@@ -15,6 +14,7 @@ export const DebugPanel = ({ role }: { role: string }) => {
   const [open, setOpen] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
   const [password, setPassword] = useState("");
+  const [checking, setChecking] = useState(false);
   const [flags, setFlags] = useState(getDebugFlags());
 
   useEffect(() => subscribeDebugFlags(() => setFlags(getDebugFlags())), []);
@@ -24,10 +24,16 @@ export const DebugPanel = ({ role }: { role: string }) => {
   if (access === "none") return null;
   const canUse = access === "open" || unlocked;
 
-  const tryUnlock = () => {
-    if (DEBUG_PASSWORD && password === DEBUG_PASSWORD) { setUnlocked(true); toast.success("Debug panel unlocked"); }
-    else toast.error("Wrong password");
+  const tryUnlock = async () => {
+    if (checking) return;
+    const entered = password;
     setPassword("");
+    setChecking(true);
+    let ok = false;
+    try { ok = await isDebugPassword(entered); } catch { ok = false; }
+    setChecking(false);
+    if (ok) { setUnlocked(true); toast.success("Debug panel unlocked"); }
+    else toast.error("Wrong password");
   };
 
   if (!open) {
@@ -53,7 +59,7 @@ export const DebugPanel = ({ role }: { role: string }) => {
         <div className="space-y-2">
           <p className="text-xs text-muted-foreground">Enter the debug password.</p>
           <Input type="password" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === "Enter" && tryUnlock()} autoFocus />
-          <Button className="w-full" onClick={tryUnlock}>Unlock</Button>
+          <Button className="w-full" onClick={tryUnlock} disabled={checking}>{checking ? "Checking..." : "Unlock"}</Button>
         </div>
       ) : (
         <div className="space-y-2">

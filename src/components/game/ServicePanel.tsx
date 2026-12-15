@@ -11,18 +11,16 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Wrench, Search, Ban, Power, MessageSquare, Trophy, Gamepad2, Globe } from "lucide-react";
 
-const SERVICE_PANEL_PASSWORD = import.meta.env.VITE_SERVICE_PANEL_PASSWORD || "";
-
 interface ServicePanelProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Rendered inside the Owner Panel: no dialog, no password (owner rank already verified). */
+  /** Rendered inside the Owner Panel (owner rank already verified). The tools open only this way. */
   embedded?: boolean;
 }
 
 export const ServicePanel = ({ open, onOpenChange, embedded = false }: ServicePanelProps) => {
-  const [authenticated, setAuthenticated] = useState(embedded);
-  const [password, setPassword] = useState("");
+  // No browser-side password: the tools are available only inside the Owner Panel.
+  const authenticated = embedded;
   const [searchUsername, setSearchUsername] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -39,21 +37,9 @@ export const ServicePanel = ({ open, onOpenChange, embedded = false }: ServicePa
 
   useEffect(() => {
     if (!open) {
-      setAuthenticated(false);
-      setPassword("");
       setTargetProfile(null);
     }
   }, [open]);
-
-  const handleLogin = () => {
-    if (password === SERVICE_PANEL_PASSWORD) {
-      setAuthenticated(true);
-      toast.success("Service panel unlocked");
-    } else {
-      toast.error("Invalid password");
-    }
-    setPassword("");
-  };
 
   const searchUser = async () => {
     if (!searchUsername.trim()) return;
@@ -164,18 +150,7 @@ export const ServicePanel = ({ open, onOpenChange, embedded = false }: ServicePa
         {!authenticated ? (
           <div className="flex-1 flex items-center justify-center">
             <div className="space-y-4 w-64">
-              <p className="text-sm text-muted-foreground text-center">Enter service password</p>
-              <Input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleLogin()}
-                placeholder="Password..."
-                autoFocus
-              />
-              <Button className="w-full" onClick={handleLogin}>
-                Unlock
-              </Button>
+              <p className="text-sm text-muted-foreground text-center">Open the Service tools from the Owner Panel.</p>
             </div>
           </div>
         ) : !targetProfile ? (
