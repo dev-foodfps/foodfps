@@ -1003,7 +1003,7 @@ const ModeOverlay = ({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search modes..."
-              className="px-3 py-1.5 rounded-lg bg-secondary border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+              className="px-3 py-1.5 rounded-lg bg-secondary border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary"
             />
             <button
               onClick={() => {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@/lib/router-compat";
 import { toast } from "sonner";
 import { ArrowLeft, KeyRound, Lock, Shield, UserRound } from "lucide-react";
 

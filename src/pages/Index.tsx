@@ -3,7 +3,7 @@ import { useSusTelemetry } from "@/hooks/useSusTelemetry";
 import { MatchPotionBelt } from "@/components/game/MatchPotionBelt";
 import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "@/lib/router-compat";
 import { UsernameModal } from "@/components/game/UsernameModal";
 import { GameModeSelector } from "@/components/game/GameModeSelector";
 import { GameCanvas } from "@/components/game/GameCanvas";

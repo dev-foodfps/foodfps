@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@/lib/router-compat";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -352,7 +352,7 @@ const BetaTesting = () => {
                 onChange={e => setRequestDescription(e.target.value)}
                 maxLength={1000}
                 rows={5}
-                className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
+                className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary resize-none"
               />
               <Button variant="gaming" onClick={submitRequest} disabled={submitting} className="w-full">
                 <Send className="w-4 h-4 mr-2" /> {submitting ? "Sending..." : "Send Request to Owners"}
@@ -391,7 +391,7 @@ const TaskCard = ({ task, onSubmitFeedback }: { task: BetaTask; onSubmitFeedback
                 onChange={e => setFeedback(e.target.value)}
                 maxLength={500}
                 rows={3}
-                className="w-full rounded-md border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
+                className="w-full rounded-md border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary resize-none"
               />
               <Button
                 size="sm"

@@ -1,0 +1,184 @@
+/*
+ * Tailwind v4 entry: config lives here, with no tailwind.config.js or PostCSS plugin.
+ * - Keep every @import in this top block, above @theme and the rest of the file. Install an
+ *   npm package before @importing its CSS. Never @import a remote URL (web fonts, CDN CSS): the
+ *   build resolves @import from the filesystem. Load those with a <link> in the head() of
+ *   src/routes/__root.tsx and name the family in a --font-* token in @theme inline below.
+ */
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design system definition.
+ *
+ * The design lives in this file: oklch color tokens on the shadcn variables
+ * (--background, --foreground, --primary, --secondary, --muted, --accent, ...) plus
+ * new tokens as needed, font tokens, and custom styles and animations.
+ *
+ * The @theme inline block maps CSS custom properties to Tailwind utility
+ * classes (e.g. --color-primary -> bg-primary, text-primary).
+ *
+ * The :root block defines the color values as HSL triplets (hue saturation lightness),
+ * read through hsl(var(--token)). All colors MUST stay HSL triplets.
+ *
+ * To add a new semantic color:
+ * 1. Add the variable to :root (light value) and .dark (dark value)
+ * 2. Register it in @theme inline as --color-<name>: var(--<name>)
+ */
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-primary-glow: hsl(var(--primary-glow));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-accent-glow: hsl(var(--accent-glow));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-ring-offset-background: hsl(var(--background));
+  --background-image-gradient-primary: var(--gradient-primary);
+  --background-image-gradient-accent: var(--gradient-accent);
+  --background-image-gradient-danger: var(--gradient-danger);
+}
+
+/* FoodFPS design tokens, carried over unchanged from the previous stylesheet (HSL triplets). */
+:root {
+  --background: 222 47% 13%;
+  --foreground: 40 100% 97%;
+
+  --card: 222 40% 18%;
+  --card-foreground: 40 100% 97%;
+
+  --popover: 222 40% 18%;
+  --popover-foreground: 40 100% 97%;
+
+  --primary: 35 100% 65%;
+  --primary-foreground: 220 15% 8%;
+  --primary-glow: 35 100% 75%;
+
+  --secondary: 222 32% 24%;
+  --secondary-foreground: 40 100% 97%;
+
+  --muted: 222 24% 28%;
+  --muted-foreground: 40 20% 65%;
+
+  --accent: 140 70% 60%;
+  --accent-foreground: 220 15% 8%;
+  --accent-glow: 140 80% 70%;
+
+  --destructive: 0 70% 60%;
+  --destructive-foreground: 40 100% 97%;
+
+  --border: 222 26% 31%;
+  --input: 222 32% 24%;
+  --ring: 35 100% 65%;
+
+  --radius: 0.5rem;
+  --potion-invisibility: 185 80% 64%;
+  --potion-strength: 350 85% 68%;
+  --potion-regeneration: 140 70% 60%;
+  --potion-player: 0 0% 4%;
+
+  --gradient-primary: linear-gradient(135deg, hsl(35 100% 65%), hsl(35 100% 75%));
+  --gradient-accent: linear-gradient(135deg, hsl(140 70% 60%), hsl(140 80% 70%));
+  --gradient-danger: linear-gradient(135deg, hsl(0 70% 60%), hsl(0 80% 70%));
+
+  --shadow-glow: 0 0 40px hsl(35 100% 65% / 0.3);
+  --shadow-glow-accent: 0 0 40px hsl(140 70% 60% / 0.3);
+  --shadow-glow-danger: 0 0 40px hsl(0 70% 60% / 0.3);
+
+  --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.potions-announcement { background: hsl(var(--card)); }
+.potions-invisibility { color: hsl(var(--potion-invisibility)); }
+.potions-strength { color: hsl(var(--potion-strength)); }
+.potions-regeneration { color: hsl(var(--potion-regeneration)); }
+.potions-fill-invisibility { background: hsl(var(--potion-invisibility)); }
+.potions-fill-strength { background: hsl(var(--potion-strength)); }
+.potions-fill-regeneration { background: hsl(var(--potion-regeneration)); }
+.potions-player { background: hsl(var(--potion-player)); }
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    background-image: radial-gradient(circle at top, hsl(222 60% 20%), hsl(var(--background)) 55%);
+    background-attachment: fixed;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+}
+
+@utility glow-primary {
+  box-shadow: var(--shadow-glow);
+}
+
+@utility glow-accent {
+  box-shadow: var(--shadow-glow-accent);
+}
+
+@utility glow-danger {
+  box-shadow: var(--shadow-glow-danger);
+}
+
+@utility animate-pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    box-shadow: 0 0 20px hsl(35 100% 65% / 0.3);
+  }
+  50% {
+    box-shadow: 0 0 40px hsl(35 100% 65% / 0.6);
+  }
+}
+
+/* Anime event theme — applied by AnimeEventRuntime when game_settings.event_theme === "anime" */
+body.event-anime {
+  --primary: 320 90% 65%;
+  --primary-foreground: 320 10% 10%;
+  --accent: 275 90% 70%;
+}
+body.event-anime canvas {
+  filter: hue-rotate(-25deg) saturate(1.25) contrast(1.05);
+}
+.anime-dash-flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9998;
+  background: radial-gradient(ellipse at center, rgba(255,105,180,0.35) 0%, rgba(147,51,234,0.15) 40%, transparent 70%);
+  animation: anime-dash-fade 500ms ease-out forwards;
+}
+@keyframes anime-dash-fade {
+  0% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.05); }
+}
