@@ -810,7 +810,7 @@ const GameScene = ({ gs, onStateChange, theme, mode, wall }: {
         p.lastMelee = g.time;
         const meleeRange = 2.5;
         for (let i = g.enemies.length - 1; i >= 0; i--) {
-          const e = g.enemies[i];
+          const e = g.enemies[i]!;
           const d = Math.hypot(e.x - p.x, e.z - p.z);
           const angleToEnemy = Math.atan2(e.x - p.x, e.z - p.z);
           const angleDiff = Math.abs(((angleToEnemy - p.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
@@ -878,11 +878,11 @@ const GameScene = ({ gs, onStateChange, theme, mode, wall }: {
 
     // ── Update bullets ──
     for (let i = g.bullets.length - 1; i >= 0; i--) {
-      const b = g.bullets[i];
+      const b = g.bullets[i]!;
       b.x += b.vx * dt; b.z += b.vz * dt; b.life -= dt;
       if (b.life <= 0 || Math.abs(b.x) > ARENA_W || Math.abs(b.z) > ARENA_H) { g.bullets.splice(i, 1); continue; }
       for (let j = g.enemies.length - 1; j >= 0; j--) {
-        const e = g.enemies[j];
+        const e = g.enemies[j]!;
         if (!b.hitEnemyIds?.has(e.id) && Math.hypot(b.x - e.x, b.z - e.z) < e.r + b.r) {
           // Sniper mode: 2x damage
           const dmgMult = mode === "sniper" ? 2 : 1;
@@ -901,7 +901,7 @@ const GameScene = ({ gs, onStateChange, theme, mode, wall }: {
             if (mode === "demolition") {
               for (let k = g.enemies.length - 1; k >= 0; k--) {
                 if (k === j) continue;
-                const e2 = g.enemies[k];
+                const e2 = g.enemies[k]!;
                 if (Math.hypot(e2.x - e.x, e2.z - e.z) < 5) {
                   e2.hp -= 50;
                   for (let m = 0; m < 8; m++) {
@@ -932,7 +932,7 @@ const GameScene = ({ gs, onStateChange, theme, mode, wall }: {
 
     // ── Update enemy bullets ──
     for (let i = g.enemyBullets.length - 1; i >= 0; i--) {
-      const b = g.enemyBullets[i];
+      const b = g.enemyBullets[i]!;
       b.x += b.vx * dt; b.z += b.vz * dt; b.life -= dt;
       if (b.life <= 0 || Math.abs(b.x) > ARENA_W || Math.abs(b.z) > ARENA_H) { g.enemyBullets.splice(i, 1); continue; }
       if (Math.hypot(b.x - p.x, b.z - p.z) < p.r + b.r) {
@@ -959,7 +959,7 @@ const GameScene = ({ gs, onStateChange, theme, mode, wall }: {
 
     // ── Update pickups ──
     for (let i = g.pickups.length - 1; i >= 0; i--) {
-      const pk = g.pickups[i];
+      const pk = g.pickups[i]!;
       pk.ttl -= dt;
       if (pk.ttl <= 0) { g.pickups.splice(i, 1); continue; }
       if (Math.hypot(pk.x - p.x, pk.z - p.z) < p.r + pk.r) {
@@ -971,7 +971,7 @@ const GameScene = ({ gs, onStateChange, theme, mode, wall }: {
 
     // ── Update particles ──
     for (let i = g.particles.length - 1; i >= 0; i--) {
-      const pt = g.particles[i];
+      const pt = g.particles[i]!;
       pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.z += pt.vz * dt;
       pt.vy -= 9.8 * dt;
       pt.life -= dt;
@@ -1025,7 +1025,7 @@ const GameScene = ({ gs, onStateChange, theme, mode, wall }: {
       }
       // Take damage from enemy bullets
       for (let i = g.enemyBullets.length - 1; i >= 0; i--) {
-        const b = g.enemyBullets[i];
+        const b = g.enemyBullets[i]!;
         if (Math.hypot(b.x - ally.x, b.z - ally.z) < ally.r + b.r) {
           ally.hp -= b.dmg;
           g.enemyBullets.splice(i, 1);

@@ -87,7 +87,7 @@ export const Auth = () => {
       script.src = `https://www.google.com/recaptcha/api.js?render=${RECAPTCHA_SITE_KEY}`;
       script.async = true;
       script.defer = true;
-      script.dataset.recaptcha = "true";
+      script.dataset["recaptcha"] = "true";
       script.onload = () => resolve();
       script.onerror = () => reject(new Error("reCAPTCHA failed to load"));
       document.head.appendChild(script);

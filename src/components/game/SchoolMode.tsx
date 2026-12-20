@@ -519,7 +519,7 @@ export const SchoolMode = ({
         }
 
         for (let j = enemies.length - 1; j >= 0; j--) {
-          const e = enemies[j];
+          const e = enemies[j]!;
           const dist = Math.hypot(p.x - e.x, p.y - e.y);
           if (dist < p.r + e.r) {
             e.hp -= p.dmg;
@@ -528,7 +528,7 @@ export const SchoolMode = ({
 
             if (p.element === "earth") {
               for (let k = enemies.length - 1; k >= 0; k--) {
-                const nearbyE = enemies[k];
+                const nearbyE = enemies[k]!;
                 if (Math.hypot(p.x - nearbyE.x, p.y - nearbyE.y) < 60) {
                   nearbyE.hp -= p.dmg * 0.5;
                   spawnParticles(nearbyE.x, nearbyE.y, p.color, 5);
@@ -556,7 +556,7 @@ export const SchoolMode = ({
 
       // Update enemies
       for (let i = enemies.length - 1; i >= 0; i--) {
-        const e = enemies[i];
+        const e = enemies[i]!;
         
         if (matchPotionActive("invisibility")) { wanderEnemyInBounds(e, dt, W, H); continue; }
         if (e.stun > 0) {

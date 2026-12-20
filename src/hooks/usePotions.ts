@@ -3,6 +3,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { MATERIALS, POTIONS, type PotionStock } from "@/lib/potions";
 import { toast } from "sonner";
 
+// The generated types predate potion_action's nullable _item and _quantity arguments.
+const potionArgs = (args: { _action: string; _item: string | null; _quantity?: number }) =>
+  args as unknown as { _action: string; _item?: string };
+
 export function usePotions() {
   const [stock, setStock] = useState<PotionStock | null>(null);
   const stockRef = useRef<PotionStock | null>(null);
@@ -11,7 +15,7 @@ export function usePotions() {
   const busyRef = useRef(false);
   const [error, setError] = useState("");
   const action = useCallback(async (kind: string, item?: string, quantity = 1) => {
-    const { data, error } = await supabase.rpc("potion_action", { _action: kind, _item: item ?? null, _quantity: quantity });
+    const { data, error } = await supabase.rpc("potion_action", potionArgs({ _action: kind, _item: item ?? null, _quantity: quantity }));
     if (error) throw new Error(error.message);
     const next = data as unknown as PotionStock;
     setStock(next);
@@ -21,7 +25,7 @@ export function usePotions() {
     return next;
   }, []);
   const refresh = useCallback(async () => {
-    const { data, error } = await supabase.rpc("potion_action", { _action: "status", _item: null });
+    const { data, error } = await supabase.rpc("potion_action", potionArgs({ _action: "status", _item: null }));
     if (error) { setError(error.message); return; }
     setError("");
     setStock(data as unknown as PotionStock);

@@ -59,7 +59,7 @@ export function temporaryRecentMatches(matches: TemporaryMatch[], username: stri
 /** The same mode for everyone on a given UTC day, chosen without any server. */
 export function temporaryDailyMode<Mode extends string>(date: Date, modes: readonly Mode[]): Mode {
   const day = Math.floor(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) / DAY_MS);
-  return modes[((day % modes.length) + modes.length) % modes.length];
+  return modes[((day % modes.length) + modes.length) % modes.length]!;
 }
 
 /** UTC days on which this display name finished that day's daily mode. */

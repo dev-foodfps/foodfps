@@ -140,7 +140,7 @@ export function generateFoodPassTiers(totalTiers = 600): GeneratedTier[] {
 
     let powerUnlock: string | null = null;
     if (type === "power" && powerIndex < AVAILABLE_POWERS.length) {
-      powerUnlock = AVAILABLE_POWERS[powerIndex];
+      powerUnlock = AVAILABLE_POWERS[powerIndex] ?? null;
       powerIndex++;
     }
 

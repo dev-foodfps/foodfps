@@ -300,7 +300,7 @@ function Bullets({
     if (!group) return;
 
     for (let i = state.bullets.length - 1; i >= 0; i--) {
-      const b = state.bullets[i];
+      const b = state.bullets[i]!;
       b.pos.addScaledVector(b.vel, d);
       b.life -= d;
 
@@ -313,7 +313,7 @@ function Bullets({
       // Enemy hit (1.0 unit radius around enemy center)
       if (!remove) {
         for (let j = state.enemies.length - 1; j >= 0; j--) {
-          const e = state.enemies[j];
+          const e = state.enemies[j]!;
           const center = new THREE.Vector3(e.pos.x, e.pos.y + 0.3, e.pos.z);
           if (!b.hitEnemyIds.has(e.id) && b.pos.distanceToSquared(center) < 1.0) {
             e.hp -= b.damage;

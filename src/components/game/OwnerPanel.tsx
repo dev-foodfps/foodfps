@@ -922,7 +922,7 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
         switch (action) {
           case "play_game": {
             const modeKeys = Object.keys(GAME_MODE_MAP);
-            const modeKey = modeKeys[Math.floor(Math.random() * modeKeys.length)];
+            const modeKey = modeKeys[Math.floor(Math.random() * modeKeys.length)]!;
             const mode = GAME_MODE_MAP[modeKey];
             const scoreGain = Math.floor(Math.random() * 150) + 50;
             const kills = Math.floor(Math.random() * 10) + 1;
@@ -990,8 +990,8 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
           case "send_message": {
             const { data: randomUsers } = await supabase.from("profiles").select("user_id, username").neq("user_id", currentUser.id).limit(10);
             if (randomUsers && randomUsers.length > 0) {
-              const target = randomUsers[Math.floor(Math.random() * randomUsers.length)];
-              const msg = AI_MESSAGES_SUBJECTS[Math.floor(Math.random() * AI_MESSAGES_SUBJECTS.length)];
+              const target = randomUsers[Math.floor(Math.random() * randomUsers.length)]!;
+              const msg = AI_MESSAGES_SUBJECTS[Math.floor(Math.random() * AI_MESSAGES_SUBJECTS.length)]!;
               setAiCurrentAction(`💌 Messaging ${target.username}...`);
               setAiLog(prev => [...prev.slice(-40), `💌 To ${target.username}: "${msg.subject}"`]);
               onOpenMessages?.();
@@ -1010,7 +1010,7 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
           }
 
           case "buy_item": {
-            const item = AI_SHOP_ITEMS[Math.floor(Math.random() * AI_SHOP_ITEMS.length)];
+            const item = AI_SHOP_ITEMS[Math.floor(Math.random() * AI_SHOP_ITEMS.length)]!;
             setAiCurrentAction(`🛒 Buying ${item.name}...`);
             setAiLog(prev => [...prev.slice(-40), `🛒 Buying ${item.name} (${item.cost} coins)...`]);
             onOpenItemShop?.();
@@ -1104,7 +1104,7 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
             await new Promise(r => setTimeout(r, 2000));
             const { data: ownedSkins } = await supabase.from("player_owned_skins").select("skin_id").eq("user_id", currentUser.id).limit(10);
             if (ownedSkins && ownedSkins.length > 0) {
-              const chosen = ownedSkins[Math.floor(Math.random() * ownedSkins.length)];
+              const chosen = ownedSkins[Math.floor(Math.random() * ownedSkins.length)]!;
               const { data: skinInfo } = await supabase.from("player_skins").select("name, color").eq("id", chosen.skin_id).single();
               setAiLog(prev => [...prev.slice(-40), `✅ Equipped: ${skinInfo?.name || "Skin"}`]);
             } else {

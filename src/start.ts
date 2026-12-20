@@ -31,5 +31,8 @@ const csrfMiddleware = createCsrfMiddleware({
 // user-managed Supabase project is connected, no middleware here sets Authorization, and the
 // project did not intentionally replace it.
 export const startInstance = createStart(() => ({
+  // FoodFPS is a browser game: pages read the device (canvas, storage, audio) while rendering,
+  // so pages render in the browser only, as they did before; the document head is still server-rendered.
+  defaultSsr: false,
   requestMiddleware: [errorMiddleware, csrfMiddleware],
 }));

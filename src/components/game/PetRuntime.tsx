@@ -169,7 +169,7 @@ export const PetRuntime = () => {
     const onMove = (e: MouseEvent | TouchEvent) => {
       if (e instanceof TouchEvent) {
         if (e.touches.length === 0) return;
-        cursorRef.current = { sx: e.touches[0].clientX, sy: e.touches[0].clientY };
+        cursorRef.current = { sx: e.touches[0]!.clientX, sy: e.touches[0]!.clientY };
       } else {
         cursorRef.current = { sx: e.clientX, sy: e.clientY };
       }
@@ -189,8 +189,8 @@ export const PetRuntime = () => {
       let sx: number, sy: number;
       if (e instanceof TouchEvent) {
         if (e.changedTouches.length === 0) return;
-        sx = e.changedTouches[0].clientX;
-        sy = e.changedTouches[0].clientY;
+        sx = e.changedTouches[0]!.clientX;
+        sy = e.changedTouches[0]!.clientY;
       } else {
         sx = e.clientX;
         sy = e.clientY;
@@ -468,7 +468,7 @@ const animateProjectiles = (
   });
 
   for (let i = projectiles.length - 1; i >= 0; i--) {
-    const p = projectiles[i];
+    const p = projectiles[i]!;
     const t = (now - p.startedAt) / p.travelMs;
 
     if (t >= 1) {

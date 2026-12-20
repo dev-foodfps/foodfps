@@ -54,7 +54,7 @@ export const useParty = (userId: string, username: string) => {
 
     channel
       .on("broadcast", { event: "member_join" }, (payload) => {
-        const member = payload.payload as PartyMember;
+        const member = payload["payload"] as PartyMember;
         setParty((prev) => {
           if (prev.members.some((m) => m.userId === member.userId)) return prev;
           return { ...prev, members: [...prev.members, member] };
@@ -64,8 +64,8 @@ export const useParty = (userId: string, username: string) => {
         }
       })
       .on("broadcast", { event: "member_leave" }, (payload) => {
-        const leftUserId = payload.payload.userId as string;
-        const leftUsername = payload.payload.username as string;
+        const leftUserId = payload["payload"].userId as string;
+        const leftUsername = payload["payload"].username as string;
         setParty((prev) => ({
           ...prev,
           members: prev.members.filter((m) => m.userId !== leftUserId),
@@ -79,12 +79,12 @@ export const useParty = (userId: string, username: string) => {
         cleanup();
       })
       .on("broadcast", { event: "sync_members" }, (payload) => {
-        const members = payload.payload.members as PartyMember[];
+        const members = payload["payload"].members as PartyMember[];
         setParty((prev) => ({ ...prev, members }));
       })
       .on("broadcast", { event: "leader_select_mode" }, (payload) => {
-        const mode = payload.payload.mode as string;
-        const leaderName = payload.payload.leaderName as string;
+        const mode = payload["payload"].mode as string;
+        const leaderName = payload["payload"].leaderName as string;
         setParty((prev) => ({ ...prev, selectedMode: mode }));
         // Only notify non-leaders
         if (!isLeader) {
@@ -92,8 +92,8 @@ export const useParty = (userId: string, username: string) => {
         }
       })
       .on("broadcast", { event: "leader_start_game" }, (payload) => {
-        const mode = payload.payload.mode as string;
-        const leaderName = payload.payload.leaderName as string;
+        const mode = payload["payload"].mode as string;
+        const leaderName = payload["payload"].leaderName as string;
         setParty((prev) => ({ ...prev, selectedMode: mode }));
         // Trigger mode change for non-leaders
         if (!isLeader && onModeChangeRef.current) {

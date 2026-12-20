@@ -2,7 +2,7 @@ import type { SusEvent } from "./susRules";
 
 export function evidenceMetrics(events: SusEvent[]) {
   const clicks = events.filter(e => e.kind === "click");
-  const gaps = clicks.slice(1).map((e, i) => e.t - clicks[i].t);
+  const gaps = clicks.slice(1).map((e, i) => e.t - clicks[i]!.t);
   const valid = gaps.length > 0 && gaps.every(g => Number.isFinite(g) && g > 0);
   const mean = valid ? gaps.reduce((a, b) => a + b, 0) / gaps.length : 0;
   return {

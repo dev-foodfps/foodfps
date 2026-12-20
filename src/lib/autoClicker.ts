@@ -12,7 +12,7 @@ export class AutoClickerDetector {
   /** Returns a verdict when this click completes a suspicious pattern. */
   click(t: number): AutoClickVerdict {
     if (!Number.isFinite(t) || t < 0) return null;
-    if (this.times.length && t <= this.times[this.times.length - 1]) { this.times = []; return null; }
+    if (this.times.length && t <= this.times[this.times.length - 1]!) { this.times = []; return null; }
     if (t - this.lastFlag < COOLDOWN_MS) return null;
     this.times.push(t);
     if (this.times.length > RHYTHM_SAMPLES + 1) this.times.shift();

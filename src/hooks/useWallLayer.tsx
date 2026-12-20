@@ -113,7 +113,7 @@ export const useWallLayer = (playerRef: RefObject<P>, canvasRef: RefObject<HTMLC
     }
     if (enemyBullets) {
       for (let i = enemyBullets.length - 1; i >= 0; i--) {
-        const b = enemyBullets[i];
+        const b = enemyBullets[i]!;
         const w = walls.find((wl) => circleHitsWall(b.x, b.y, b.r ?? 6, wl));
         if (w) { if (hitWall(w)) broke = true; enemyBullets.splice(i, 1); }
       }
@@ -150,7 +150,7 @@ export const useWallLayer = (playerRef: RefObject<P>, canvasRef: RefObject<HTMLC
     if (E) for (const e of E) { e.src.x = e.x / S; e.src.z = e.y / S; }
     if (enemyBullets && B) {
       const keep = new Set(B.map((b) => b.src));
-      for (let i = enemyBullets.length - 1; i >= 0; i--) if (!keep.has(enemyBullets[i])) enemyBullets.splice(i, 1);
+      for (let i = enemyBullets.length - 1; i >= 0; i--) if (!keep.has(enemyBullets[i]!)) enemyBullets.splice(i, 1);
     }
   };
 

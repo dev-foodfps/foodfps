@@ -41,8 +41,8 @@ export const BanCheck = ({ children }: BanCheckProps) => {
       if (data && data.length > 0) {
         setIsBanned(true);
         setBanInfo({
-          reason: data[0].reason,
-          hoursRemaining: Math.ceil(data[0].hours_remaining),
+          reason: data[0]!.reason,
+          hoursRemaining: Math.ceil(data[0]!.hours_remaining),
         });
       }
     } catch (error) {

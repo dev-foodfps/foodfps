@@ -32,7 +32,7 @@ export const ADMIN_GUN_PROFILES: AdminGunProfile[] = [
 /** Returns the current admin gun profile based on elapsed game time. Cycles every 1 second. */
 export function getAdminGunProfile(time: number): AdminGunProfile {
   const index = Math.floor(time) % ADMIN_GUN_PROFILES.length;
-  return ADMIN_GUN_PROFILES[index];
+  return ADMIN_GUN_PROFILES[index]!;
 }
 
 /** The static WEAPONS entry for admin_gun. The actual stats are overridden at runtime by the cycling profiles. */

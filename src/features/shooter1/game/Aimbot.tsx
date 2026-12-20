@@ -35,7 +35,7 @@ export const Aimbot = ({
 
     for (let i = 0; i < positions.length; i++) {
       if ((enemyHealths[i] ?? 0) <= 0) continue;
-      const ep = positions[i];
+      const ep = positions[i]!;
       const dx = ep[0] - camPos.x;
       const dy = (ep[1] + 0.85) - camPos.y; // aim at head height
       const dz = ep[2] - camPos.z;
@@ -48,7 +48,7 @@ export const Aimbot = ({
 
     if (nearestIdx < 0) return;
 
-    const target = positions[nearestIdx];
+    const target = positions[nearestIdx]!;
     const targetPos = new THREE.Vector3(target[0], target[1] + 0.85, target[2]);
 
     // Smoothly rotate camera to look at target

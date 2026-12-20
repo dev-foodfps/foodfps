@@ -8,7 +8,7 @@ export function fastestGameServer(measurements: ServerMeasurement[]): GameServer
   for (const measurement of measurements) {
     const samples = measurement.samples.filter(n => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
     if (samples.length < 2) continue;
-    const median = samples[Math.floor(samples.length / 2)];
+    const median = samples[Math.floor(samples.length / 2)]!;
     if (median < fastest) { fastest = median; selected = measurement.id; }
   }
   return selected;

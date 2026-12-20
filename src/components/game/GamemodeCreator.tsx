@@ -121,7 +121,7 @@ export const GamemodeCreator = ({ open, onOpenChange }: GamemodeCreatorProps) =>
   const applyGraphicsPreset = (presetKey: string) => {
     setGraphicsPreset(presetKey);
     if (presetKey !== "custom") {
-      const preset = GRAPHICS_PRESETS[presetKey];
+      const preset = GRAPHICS_PRESETS[presetKey]!;
       setBgColorTop(preset.bgTop);
       setBgColorBottom(preset.bgBottom);
       setEnemyColor(preset.enemyColor);

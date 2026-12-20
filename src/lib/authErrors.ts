@@ -27,7 +27,7 @@ export const RETRYABLE_AUTH_MESSAGE =
 const delay = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
 export const withTimeout = async <T>(operation: PromiseLike<T>, timeoutMs = 8000, label = "Request"): Promise<T> => {
-  let timeoutId: ReturnType<typeof window.setTimeout> | undefined;
+  let timeoutId: number | undefined;
 
   try {
     return await Promise.race([

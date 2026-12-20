@@ -433,7 +433,7 @@ const Index = () => {
   }, [gameStatus.adminAbuseEvents]);
 
   useEffect(() => {
-    let fallbackTimer: ReturnType<typeof window.setTimeout> | undefined;
+    let fallbackTimer: number | undefined;
 
     if (loading || checkingStatus || !profileLoaded || !tutorialChecked || !termsChecked) {
       fallbackTimer = window.setTimeout(() => {

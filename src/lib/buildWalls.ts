@@ -75,7 +75,7 @@ export const canPlaceWall = (wall: Wall, player: { x: number; y: number; r: numb
 export const hitWall = (w: Wall, dmg = 1) => { w.hp -= dmg; return w.hp <= 0; };
 
 /** Remove broken walls in place. */
-export const removeBroken = (walls: Wall[]) => { for (let i = walls.length - 1; i >= 0; i--) if (walls[i].hp <= 0) walls.splice(i, 1); };
+export const removeBroken = (walls: Wall[]) => { for (let i = walls.length - 1; i >= 0; i--) if (walls[i]!.hp <= 0) walls.splice(i, 1); };
 
 export const drawWalls = (ctx: CanvasRenderingContext2D, walls: Wall[]) => {
   for (const w of walls) {

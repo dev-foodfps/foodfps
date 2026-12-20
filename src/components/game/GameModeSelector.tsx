@@ -155,7 +155,7 @@ export const GameModeSelector = ({
     onModeSelect(mode); addRecentMode(mode);
   };
   const toggleFavorite = (mode: string) => { setFavorites((current) => current.includes(mode) ? current.filter((m) => m !== mode) : [...current, mode]); };
-  const launchRandomMode = () => { const available = ALL_MODES.filter((mode) => !isModeDisabled(mode) && (!mode.ownerOnly || isOwner) && !isModeLocked(mode.mode)); if (available.length === 0) { toast.error("No modes available."); return; } const pick = available[Math.floor(Math.random() * available.length)]; toast.success(`Random mode selected: ${pick.title}`); startMode(pick.mode); };
+  const launchRandomMode = () => { const available = ALL_MODES.filter((mode) => !isModeDisabled(mode) && (!mode.ownerOnly || isOwner) && !isModeLocked(mode.mode)); if (available.length === 0) { toast.error("No modes available."); return; } const pick = available[Math.floor(Math.random() * available.length)]!; toast.success(`Random mode selected: ${pick.title}`); startMode(pick.mode); };
 
   useEffect(() => {
     const handleHotkeys = (event: KeyboardEvent) => {
@@ -163,7 +163,7 @@ export const GameModeSelector = ({
       if (!event.shiftKey) return;
       if (event.key.toLowerCase() === "r") { launchRandomMode(); return; }
       const index = Number(event.key) - 1;
-      if (index >= 0 && index < filteredModes.length) startMode(filteredModes[index].mode);
+      if (index >= 0 && index < filteredModes.length) startMode(filteredModes[index]!.mode);
     };
     window.addEventListener("keydown", handleHotkeys); return () => window.removeEventListener("keydown", handleHotkeys);
   }, [filteredModes]);

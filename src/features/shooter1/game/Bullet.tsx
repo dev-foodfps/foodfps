@@ -115,7 +115,7 @@ export const Bullet = ({
       const hitDistSq = 1.44;
 
       for (let i = 0; i < enemyPositions.length; i++) {
-        const epos = enemyPositions[i];
+        const epos = enemyPositions[i]!;
         const ex = epos[0];
         const ey = epos[1] + 0.4;
         const ez = epos[2];

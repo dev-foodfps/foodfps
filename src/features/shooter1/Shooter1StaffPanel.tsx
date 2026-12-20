@@ -35,7 +35,7 @@ export function Shooter1StaffPanel({ role, userId, username, settings, onSetting
     const name = target.trim(); if (!name || !reason.trim()) { toast.error("Enter a username and reason"); return; }
     const { data: p } = await supabase.from("profiles").select("user_id,username").ilike("username", name).maybeSingle();
     if (!p) { toast.error("Player not found"); return; }
-    const hours = DURATIONS[duration];
+    const hours = DURATIONS[duration]!;
     const { error } = await supabase.from("shooter1_bans").insert({ user_id: p.user_id, username: p.username, reason: reason.trim(), banned_by: userId, expires_at: hours === null ? null : new Date(Date.now() + hours * 3600_000).toISOString() });
     if (error) { toast.error("Ban failed"); return; }
     toast.success(`${p.username} banned from Shooter1`); setTarget(""); setReason(""); load();

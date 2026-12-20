@@ -69,7 +69,7 @@ export const useWallBuilder = (kills: number, enabled = true) => {
       }
       if (buildModeRef.current && (k === "1" || k === "2" || k === "3")) {
         e.stopImmediatePropagation();
-        const next = WALL_KINDS[Number(k) - 1];
+        const next = WALL_KINDS[Number(k) - 1]!;
         kindRef.current = next;
         setKind(next);
       }
@@ -103,7 +103,7 @@ export const useWallBuilder = (kills: number, enabled = true) => {
   }, []);
 
   const toggleBuild = useCallback(() => { buildModeRef.current = !buildModeRef.current; setBuildMode(buildModeRef.current); }, []);
-  const cycleKind = useCallback(() => { const n = WALL_KINDS[(WALL_KINDS.indexOf(kindRef.current) + 1) % 3]; kindRef.current = n; setKind(n); }, []);
+  const cycleKind = useCallback(() => { const n = WALL_KINDS[(WALL_KINDS.indexOf(kindRef.current) + 1) % 3]!; kindRef.current = n; setKind(n); }, []);
 
   return { materials, buildMode, buildModeRef, kind, wallsRef, tryPlace, previewWall, toggleBuild, cycleKind };
 };

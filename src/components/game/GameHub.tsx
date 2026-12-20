@@ -1010,7 +1010,7 @@ const ModeOverlay = ({
                 const available = ALL_MODES.filter(
                   (m) => !(m.disabledBy === "solo" && soloDisabled) && !(m.disabledBy === "boss" && bossDisabled),
                 );
-                const pick = available[Math.floor(Math.random() * available.length)];
+                const pick = available[Math.floor(Math.random() * available.length)]!;
                 onModeSelect(pick.mode);
               }}
               className="px-3 py-1.5 rounded-lg bg-accent/20 text-accent hover:bg-accent/30 text-sm font-medium flex items-center gap-1"

@@ -54,8 +54,8 @@ export function parseTemporaryCsvPath(pathname: string): { date: string; usernam
   const match = /^\/(\d{4}-\d{2}-\d{2})-tempmode-(.+)\.csv$/.exec(pathname);
   if (!match) return null;
   try {
-    const date = match[1];
-    const username = decodeURIComponent(match[2]);
+    const date = match[1]!;
+    const username = decodeURIComponent(match[2]!);
     temporaryPlayerCsvFilename(date, username);
     return { date, username };
   } catch {

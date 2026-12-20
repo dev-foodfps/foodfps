@@ -114,7 +114,7 @@ export default function TemporaryPlay() {
         <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Game modes <span className="text-sm font-normal text-muted-foreground tabular-nums">{visibleModes.length} of {TEMP_MODES.length}</span></h2><div className="relative w-full sm:w-72"><Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="Search game modes" placeholder="Search game modes" className="pl-9" value={modeQuery} onChange={event => setModeQuery(event.target.value)} /></div></div>
         <div className="flex flex-wrap gap-2">
           <Button variant={favoritesOnly ? 'default' : 'outline'} size="sm" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(only => !only)}><Star className="mr-2 h-4 w-4" />Favorites only ({favorites.length})</Button>
-          <Button variant="outline" size="sm" disabled={visibleModes.length === 0} onClick={() => start(visibleModes[Math.floor(Math.random() * visibleModes.length)])}><Shuffle className="mr-2 h-4 w-4" />Play a random mode</Button>
+          <Button variant="outline" size="sm" disabled={visibleModes.length === 0} onClick={() => start(visibleModes[Math.floor(Math.random() * visibleModes.length)]!)}><Shuffle className="mr-2 h-4 w-4" />Play a random mode</Button>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {visibleModes.map(mode => {

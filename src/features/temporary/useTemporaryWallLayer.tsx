@@ -97,7 +97,7 @@ export const useWallLayer = (playerRef: RefObject<P>, canvasRef: RefObject<HTMLC
     }
     if (enemyBullets) {
       for (let index = enemyBullets.length - 1; index >= 0; index--) {
-        const bullet = enemyBullets[index];
+        const bullet = enemyBullets[index]!;
         const wall = walls.find(candidate => circleHitsWall(bullet.x, bullet.y, bullet.r ?? 6, candidate));
         if (wall) { if (hitWall(wall)) broke = true; enemyBullets.splice(index, 1); }
       }

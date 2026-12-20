@@ -226,7 +226,7 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
 
   const handleCommand = async (cmd: string) => {
     const parts = cmd.split(" ");
-    const command = parts[0].toLowerCase();
+    const command = parts[0]!.toLowerCase();
     const args = parts.slice(1).join(" ");
 
     switch (command) {
@@ -664,7 +664,7 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
       case "/event": {
         const eventParts = args.split(" ");
         if (eventParts.length >= 1) {
-          const eventType = eventParts[0]; // double_xp, half_damage, etc.
+          const eventType = eventParts[0]!; // double_xp, half_damage, etc.
           const eventMins = parseInt(eventParts[1]) || 10;
           const { data: { user: eventUser } } = await supabase.auth.getUser();
           if (eventUser) {
@@ -815,7 +815,7 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
           { msg: "🎰 WON 100 coins!", coins: 100, gems: 0, gold: 0 },
           { msg: "😱 Lost 5 gems!", coins: 0, gems: -5, gold: 0 },
         ];
-        const outcome = outcomes[Math.floor(Math.random() * outcomes.length)];
+        const outcome = outcomes[Math.floor(Math.random() * outcomes.length)]!;
         const { data: { user: rouletteUser } } = await supabase.auth.getUser();
         if (rouletteUser) {
           await supabase.rpc("add_player_currency", {

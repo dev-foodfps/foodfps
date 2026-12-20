@@ -326,7 +326,7 @@ export const BasketballMode = ({ username, onBack, touchscreenMode, playerSkin, 
         }
         if (!b.scored && b.vy > 0 && !over) {
           for (let i = 0; i < s.hoops.length; i++) {
-            const h = s.hoops[i];
+            const h = s.hoops[i]!;
             if (b.prevY <= h.y && b.y >= h.y) {
               const t = (h.y - b.prevY) / Math.max(0.0001, b.y - b.prevY);
               const crossX = b.prevX + (b.x - b.prevX) * t;

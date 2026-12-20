@@ -735,7 +735,7 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
 
       // ── Local bullets update (our bullets) ──
       for (let i = localBullets.length - 1; i >= 0; i--) {
-        const b = localBullets[i];
+        const b = localBullets[i]!;
         b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
         if (b.life <= 0 || b.x < -50 || b.x > W + 50 || b.y < -50 || b.y > H + 50) { localBullets.splice(i, 1); continue; }
 
@@ -770,7 +770,7 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
       // ── Remote bullets update (opponent's bullets hitting us) ──
       const isImmune = spawnImmunityRef.current;
       for (let i = remoteBulletsRef.current.length - 1; i >= 0; i--) {
-        const b = remoteBulletsRef.current[i];
+        const b = remoteBulletsRef.current[i]!;
         b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
         if (b.life <= 0 || b.x < -50 || b.x > W + 50 || b.y < -50 || b.y > H + 50) {
           remoteBulletsRef.current.splice(i, 1); continue;

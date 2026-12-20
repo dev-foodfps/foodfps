@@ -207,7 +207,7 @@ export const BattleRoyaleMode = ({ username, onBack, adminAbuseEvents = [], touc
       // Zone shrinking
       zoneShrinkTimer -= dt;
       if (zoneShrinkTimer <= 0 && zonePhase < ZONE_PHASES.length) {
-        const p = ZONE_PHASES[zonePhase];
+        const p = ZONE_PHASES[zonePhase]!;
         targetZone = { x: W / 2 + rand(-50, 50), y: H / 2 + rand(-50, 50), radius: p.radius };
         zoneShrinkTimer = p.time;
         zonePhase++;

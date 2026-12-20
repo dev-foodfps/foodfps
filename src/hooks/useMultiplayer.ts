@@ -62,14 +62,14 @@ export const useMultiplayer = (mode: string, roomCode: string, username: string)
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const playerIdRef = useRef<string | null>(null);
 
-  const createRoom = useCallback(async () => {
-    if (mode !== "host") return;
+  const createRoom = useCallback(async (): Promise<string | undefined> => {
+    if (mode !== "host") return undefined;
 
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
         toast.error("Must be logged in to host");
-        return;
+        return undefined;
       }
 
       playerIdRef.current = user.id;
@@ -126,7 +126,7 @@ export const useMultiplayer = (mode: string, roomCode: string, username: string)
       if (!existingPlayer) {
         await supabase.from("room_players").insert({
           room_id: room.id,
-          user_id: user?.id,
+          ...(user ? { user_id: user.id } : {}),
           username,
         });
       }
@@ -214,7 +214,7 @@ export const useMultiplayer = (mode: string, roomCode: string, username: string)
       const { data } = await supabase
         .from("room_players")
         .select("*")
-        .eq("room_id", state.roomId);
+        .eq("room_id", state.roomId!);
 
       if (data) {
         setState(prev => ({ ...prev, players: data as PlayerData[] }));

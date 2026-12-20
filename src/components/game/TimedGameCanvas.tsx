@@ -138,7 +138,7 @@ export const TimedGameCanvas = ({
     });
     
     if (allResults.length > 0) {
-      allResults[0].isWinner = true;
+      allResults[0]!.isWinner = true;
     }
     
     const imWinner = allResults[0]?.username === username;

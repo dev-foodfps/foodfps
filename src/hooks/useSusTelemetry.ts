@@ -32,7 +32,7 @@ export function useSusTelemetry(mode: string | null, userId: string | undefined)
     const move = window.setInterval(() => {
       if (!watched) return;
       const p = currentMaterialTracker()?.playerRef.current ?? matchPotionPlayer();
-      if (p && typeof p.x === "number") add({t:performance.now()-start,kind:"move",x:p.x,y:p.y ?? ("z" in p ? p.z : undefined)});
+      if (p && typeof p.x === "number") { const y = p.y ?? ("z" in p ? p.z : undefined); add({t:performance.now()-start,kind:"move",x:p.x,...(y !== undefined ? {y} : {})}); };
     },100);
     const flush = async () => {
       if (busy || stopped) return;

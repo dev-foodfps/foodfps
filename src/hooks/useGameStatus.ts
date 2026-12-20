@@ -105,8 +105,8 @@ export const useGameStatus = (userId: string | null) => {
       setStatus({
         websiteEnabled: settings?.website_enabled ?? true,
         isBanned,
-        banInfo,
-        activeBroadcast,
+        banInfo: banInfo ?? null,
+        activeBroadcast: activeBroadcast ?? null,
         adminAbuseEvents: [...(abuseEvents || []), ...liveAbuseEvents()],
       });
     } catch (error) {

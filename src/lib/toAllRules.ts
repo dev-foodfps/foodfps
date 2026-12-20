@@ -16,7 +16,7 @@ export const isTargeted = (targets: Targets, username: string | null | undefined
 
 /** Sliding-window limiter: returns true when a message may be sent at `now`. */
 export const allowTts = (history: number[], now: number): boolean => {
-  while (history.length && now - history[0] >= TTS_RATE_WINDOW_MS) history.shift();
+  while (history.length && now - history[0]! >= TTS_RATE_WINDOW_MS) history.shift();
   if (history.length >= TTS_RATE_LIMIT) return false;
   history.push(now);
   return true;

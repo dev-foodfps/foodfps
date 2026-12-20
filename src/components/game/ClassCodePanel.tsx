@@ -294,7 +294,7 @@ export const ClassCodePanel = () => {
                     <div className="border-t pt-3 mt-3">
                       <h5 className="text-sm font-medium mb-2">Students</h5>
                       <div className="space-y-2">
-                        {classMembers[classCode.id].map((member) => (
+                        {classMembers[classCode.id]!.map((member) => (
                           <div
                             key={member.id}
                             className="flex items-center justify-between p-2 bg-secondary/50 rounded"

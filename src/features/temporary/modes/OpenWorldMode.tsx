@@ -968,7 +968,7 @@ const PlayerController = ({
 
       // Also check for trees in melee cone
       for (let ti = 0; ti < obstacles.length; ti++) {
-        const o = obstacles[ti];
+        const o = obstacles[ti]!;
         if (o.type !== "tree" || o.alive === false) continue;
         const dx = o.x - s.px;
         const dz = o.z - s.pz;
@@ -2205,7 +2205,7 @@ const OpenWorldTouchOverlay = ({
   const onMoveStart = (e: React.TouchEvent) => {
     e.preventDefault();
     if (moveTouchId.current !== null) return;
-    const t = e.changedTouches[0];
+    const t = e.changedTouches[0]!;
     moveTouchId.current = t.identifier;
     moveStart.current = { x: t.clientX, y: t.clientY };
   };
@@ -2214,7 +2214,7 @@ const OpenWorldTouchOverlay = ({
     if (moveTouchId.current === null) return;
     let t: React.Touch | null = null;
     for (let i = 0; i < e.touches.length; i++) {
-      if (e.touches[i].identifier === moveTouchId.current) { t = e.touches[i]; break; }
+      if (e.touches[i]!.identifier === moveTouchId.current) { t = e.touches[i]; break; }
     }
     if (!t) return;
     const dx = t.clientX - moveStart.current.x;
@@ -2232,7 +2232,7 @@ const OpenWorldTouchOverlay = ({
     if (moveTouchId.current === null) return;
     let ended = false;
     for (let i = 0; i < e.changedTouches.length; i++) {
-      if (e.changedTouches[i].identifier === moveTouchId.current) { ended = true; break; }
+      if (e.changedTouches[i]!.identifier === moveTouchId.current) { ended = true; break; }
     }
     if (!ended) return;
     moveTouchId.current = null;
@@ -2243,7 +2243,7 @@ const OpenWorldTouchOverlay = ({
   // Look (camera) drag — anywhere on the right half not covered by buttons
   const onLookStart = (e: React.TouchEvent) => {
     if (lookTouchId.current !== null) return;
-    const t = e.changedTouches[0];
+    const t = e.changedTouches[0]!;
     lookTouchId.current = t.identifier;
     lookLast.current = { x: t.clientX, y: t.clientY };
     state.current.pointerLocked = true;
@@ -2252,7 +2252,7 @@ const OpenWorldTouchOverlay = ({
     if (lookTouchId.current === null) return;
     let t: React.Touch | null = null;
     for (let i = 0; i < e.touches.length; i++) {
-      if (e.touches[i].identifier === lookTouchId.current) { t = e.touches[i]; break; }
+      if (e.touches[i]!.identifier === lookTouchId.current) { t = e.touches[i]; break; }
     }
     if (!t) return;
     const dx = t.clientX - lookLast.current.x;
@@ -2267,7 +2267,7 @@ const OpenWorldTouchOverlay = ({
     if (lookTouchId.current === null) return;
     let ended = false;
     for (let i = 0; i < e.changedTouches.length; i++) {
-      if (e.changedTouches[i].identifier === lookTouchId.current) { ended = true; break; }
+      if (e.changedTouches[i]!.identifier === lookTouchId.current) { ended = true; break; }
     }
     if (ended) lookTouchId.current = null;
   };

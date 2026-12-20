@@ -434,7 +434,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
   const calculateRank = (wavesCompleted: number): { rank: string; tier: number } | null => {
     if (wavesCompleted === 0) return null;
 
-    let bestRank = RANK_THRESHOLDS[0];
+    let bestRank = RANK_THRESHOLDS[0]!;
     for (const threshold of RANK_THRESHOLDS) {
       if (wavesCompleted >= threshold.minWaves) {
         bestRank = threshold;
@@ -742,7 +742,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
           spawnParticles(player.x + Math.cos(player.angle) * meleeRange, player.y + Math.sin(player.angle) * meleeRange, weapon.color, 10);
           
           for (let i = enemies.length - 1; i >= 0; i--) {
-            const e = enemies[i];
+            const e = enemies[i]!;
             const edx = e.x - player.x;
             const edy = e.y - player.y;
             const dist = Math.hypot(edx, edy);
@@ -811,7 +811,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
         }
 
         for (let j = enemies.length - 1; j >= 0; j--) {
-          const e = enemies[j];
+          const e = enemies[j]!;
           const edx = b.x - e.x, edy = b.y - e.y;
           if (edx * edx + edy * edy <= (b.r + e.r) * (b.r + e.r)) {
             e.hp -= b.dmg;
@@ -856,7 +856,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
 
       // Update enemies
       for (let i = enemies.length - 1; i >= 0; i--) {
-        const e = enemies[i];
+        const e = enemies[i]!;
         if (e.stun > 0) {
           e.stun = Math.max(0, e.stun - dt);
           continue;
@@ -1033,7 +1033,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
           ctx.font = "8px sans-serif";
           ctx.fillStyle = "#fff";
           ctx.textAlign = "center";
-          ctx.fillText(e.type[0].toUpperCase(), 0, 4);
+          ctx.fillText(e.type[0]!.toUpperCase(), 0, 4);
         }
         ctx.restore();
       }

@@ -39,7 +39,7 @@ const LEET_MAP: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a
 const banned = new Set(BANNED_WORDS);
 export function containsProfanity(text: string): boolean {
   // Preserve word boundaries: "hello", "class" and "assessment" are not offenses.
-  const normalized = text.toLowerCase().replace(/[0134578@$]/g, ch => LEET_MAP[ch]);
+  const normalized = text.toLowerCase().replace(/[0134578@$]/g, ch => LEET_MAP[ch] ?? ch);
   const tokens = normalized.match(/[a-z]+/g) ?? [];
   const matches = (word: string) => banned.has(word) || BANNED_WORDS.some(b => word.replace(/(.)\1+/g, "$1") === b.replace(/(.)\1+/g, "$1"));
   if (tokens.some(matches)) return true;

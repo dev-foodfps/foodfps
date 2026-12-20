@@ -18,7 +18,7 @@ export const TouchControls = ({ onMove, onAim, onShoot, onReload, canvasWidth, c
 
   const findTouch = (touches: React.TouchList, id: number): React.Touch | null => {
     for (let i = 0; i < touches.length; i++) {
-      if (touches[i].identifier === id) return touches[i];
+      if (touches[i]!.identifier === id) return touches[i];
     }
     return null;
   };
@@ -27,7 +27,7 @@ export const TouchControls = ({ onMove, onAim, onShoot, onReload, canvasWidth, c
   const handleJoystickStart = useCallback((e: React.TouchEvent) => {
     e.preventDefault();
     if (joystickTouchIdRef.current !== null) return; // already tracking
-    const touch = e.changedTouches[0];
+    const touch = e.changedTouches[0]!;
     joystickTouchIdRef.current = touch.identifier;
     joystickStartRef.current = { x: touch.clientX, y: touch.clientY };
   }, []);
@@ -71,7 +71,7 @@ export const TouchControls = ({ onMove, onAim, onShoot, onReload, canvasWidth, c
   const handleAimStart = useCallback((e: React.TouchEvent) => {
     e.preventDefault();
     if (aimTouchIdRef.current !== null) return;
-    const touch = e.changedTouches[0];
+    const touch = e.changedTouches[0]!;
     aimTouchIdRef.current = touch.identifier;
 
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();

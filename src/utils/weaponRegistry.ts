@@ -22,7 +22,7 @@ import { shooterWeaponKey, toFoodWeapon } from "@/features/shooter1/weaponCompat
 
 export interface WeaponStats {
   name: string;
-  description?: string;
+  description?: string | undefined;
   fireRate: number;
   damage: number;
   ammo: number;
@@ -34,7 +34,7 @@ export interface WeaponStats {
   isMelee: boolean;
   unlockScore: number;
   reloadTime?: number;
-  ownerOnly?: boolean;
+  ownerOnly?: boolean | undefined;
 }
 
 // Canonical defaults — copied verbatim from the existing game modes so behavior
@@ -204,7 +204,7 @@ export const initWeaponRegistry = async (): Promise<void> => {
 const baseWeapon = (key: string): WeaponStats => {
   const entry = cache.get(key);
   if (entry) return { ...SHOOTER_WEAPONS[key], ...entry.stats, ownerOnly: SHOOTER_WEAPONS[key]?.ownerOnly };
-  return SHOOTER_WEAPONS[key] || DEFAULT_WEAPONS[key] || DEFAULT_WEAPONS.pistol;
+  return SHOOTER_WEAPONS[key] || DEFAULT_WEAPONS[key] || DEFAULT_WEAPONS["pistol"]!;
 };
 
 export const getWeapon = (key: string): WeaponStats => applyWeaponBuff(baseWeapon(key));

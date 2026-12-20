@@ -139,7 +139,7 @@ export const DailyRewards = ({ open, onOpenChange }: DailyRewardsProps) => {
                 onClick={() => claimReward()}
                 disabled={claiming}
               >
-                {claiming ? "Claiming..." : `Claim Day ${currentDay + 1} Reward: ${DAILY_REWARDS[currentDay].label}${upgraded ? " (2x)" : ""}`}
+                {claiming ? "Claiming..." : `Claim Day ${currentDay + 1} Reward: ${DAILY_REWARDS[currentDay]!.label}${upgraded ? " (2x)" : ""}`}
               </Button>
             ) : null}
             {canClaim && (

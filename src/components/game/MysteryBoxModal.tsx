@@ -680,7 +680,7 @@ export const MysteryBoxModal = ({ open, onOpenChange }: MysteryBoxModalProps) =>
   const [purchasing, setPurchasing] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const tier = DROP_TIERS[selectedTier];
+  const tier = DROP_TIERS[selectedTier]!;
 
   useEffect(() => {
     if (open) {

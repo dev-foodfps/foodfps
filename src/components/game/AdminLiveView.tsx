@@ -316,7 +316,7 @@ export const AdminLiveView = () => {
   // Group recordings by username
   const grouped = recordings.reduce<Record<string, RecordingRow[]>>((acc, r) => {
     if (!acc[r.username]) acc[r.username] = [];
-    acc[r.username].push(r);
+    acc[r.username]!.push(r);
     return acc;
   }, {});
 

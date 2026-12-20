@@ -65,7 +65,7 @@ const DestructionParticles = ({ position, color }: { position: [number, number, 
     timeRef.current += delta;
     
     particlesRef.current.children.forEach((child, i) => {
-      const p = particles[i];
+      const p = particles[i]!;
       child.position.x += p.velocity[0] * delta;
       child.position.y += p.velocity[1] * delta;
       child.position.z += p.velocity[2] * delta;

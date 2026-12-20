@@ -54,7 +54,7 @@ export const TouchControls = ({
 
   const handleJoystickStart = useCallback((e: React.TouchEvent) => {
     if (joystickTouchIdRef.current !== null) return;
-    const touch = e.changedTouches[0];
+    const touch = e.changedTouches[0]!;
     joystickTouchIdRef.current = touch.identifier;
     const rect = joystickRef.current?.getBoundingClientRect();
     if (rect) {
@@ -67,7 +67,7 @@ export const TouchControls = ({
 
   const handleJoystickMove = useCallback((e: React.TouchEvent) => {
     for (let i = 0; i < e.changedTouches.length; i++) {
-      const touch = e.changedTouches[i];
+      const touch = e.changedTouches[i]!;
       if (touch.identifier === joystickTouchIdRef.current) {
         const dx = touch.clientX - joystickCenterRef.current.x;
         const dy = touch.clientY - joystickCenterRef.current.y;
@@ -98,7 +98,7 @@ export const TouchControls = ({
 
   const handleJoystickEnd = useCallback((e: React.TouchEvent) => {
     for (let i = 0; i < e.changedTouches.length; i++) {
-      if (e.changedTouches[i].identifier === joystickTouchIdRef.current) {
+      if (e.changedTouches[i]!.identifier === joystickTouchIdRef.current) {
         joystickTouchIdRef.current = null;
         setJoystickPos({ x: 0, y: 0 });
         onMoveChange(false, false, false, false);
@@ -110,7 +110,7 @@ export const TouchControls = ({
   useEffect(() => {
     const handleTouchStart = (e: TouchEvent) => {
       for (let i = 0; i < e.changedTouches.length; i++) {
-        const touch = e.changedTouches[i];
+        const touch = e.changedTouches[i]!;
         // Only use touches on the right half for looking
         if (touch.clientX > window.innerWidth / 2 && lookTouchIdRef.current === null) {
           // Check it's not on a button
@@ -124,7 +124,7 @@ export const TouchControls = ({
 
     const handleTouchMove = (e: TouchEvent) => {
       for (let i = 0; i < e.changedTouches.length; i++) {
-        const touch = e.changedTouches[i];
+        const touch = e.changedTouches[i]!;
         if (touch.identifier === lookTouchIdRef.current) {
           const dx = touch.clientX - lastLookPosRef.current.x;
           const dy = touch.clientY - lastLookPosRef.current.y;
@@ -136,7 +136,7 @@ export const TouchControls = ({
 
     const handleTouchEnd = (e: TouchEvent) => {
       for (let i = 0; i < e.changedTouches.length; i++) {
-        if (e.changedTouches[i].identifier === lookTouchIdRef.current) {
+        if (e.changedTouches[i]!.identifier === lookTouchIdRef.current) {
           lookTouchIdRef.current = null;
         }
       }

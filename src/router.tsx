@@ -10,9 +10,6 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
-    // FoodFPS is a browser game: pages read the device (canvas, storage, audio) while rendering,
-    // so pages render in the browser only, as they did before; the document head is still server-rendered.
-    defaultSsr: false,
     // Lets Query own freshness; set caching defaults on the QueryClient, not the router.
     defaultPreloadStaleTime: 0,
   });

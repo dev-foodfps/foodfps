@@ -129,13 +129,13 @@ export const BanModal = ({ open, onOpenChange, banInfo }: BanModalProps) => {
       const { data: adminProfile } = await supabase
         .from("profiles")
         .select("username")
-        .eq("user_id", admins[0].user_id)
+        .eq("user_id", admins[0]!.user_id)
         .single();
 
       await supabase.from("messages").insert({
         from_user_id: user.id,
         from_username: profile?.username || "Unknown",
-        to_user_id: admins[0].user_id,
+        to_user_id: admins[0]!.user_id,
         to_username: adminProfile?.username || "Admin",
         subject: "Ban Appeal Request",
         content: `[BAN APPEAL]\n\nBan expires: ${banInfo?.expires_at ? new Date(banInfo.expires_at).toLocaleString() : "Unknown"}\nReason: ${banInfo?.reason || "No reason given"}\n\nAppeal:\n${appealMessage}`,

@@ -20,7 +20,7 @@ export async function reportTemporaryMatch(match: TemporaryMatch): Promise<void>
   markTemporaryMatchReported(match.id);
 }
 
-let flushPromise: Promise<{ sent: number; pending: number; error?: string }> | null = null;
+let flushPromise: Promise<{ sent: number; pending: number; error?: string | undefined }> | null = null;
 
 export function flushTemporarySlackReports(limit = 10) {
   if (flushPromise) return flushPromise;

@@ -879,7 +879,7 @@ export const TemporaryCanvas = ({ mode, username, roomCode, onBack, adminAbuseEv
       if (playerRef.current) {
         const match = cmd.match(/\/size\s+(small|big)/i);
         if (match) {
-          const size = match[1].toLowerCase();
+          const size = match[1]!.toLowerCase();
           playerRef.current.r = size === "small" ? 8 : size === "big" ? 24 : 14;
           toast.success(`Size set to ${size}`);
         } else {

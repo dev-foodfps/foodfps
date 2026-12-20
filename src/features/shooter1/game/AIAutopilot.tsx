@@ -133,7 +133,7 @@ export const AIAutopilot = ({
     if (positions && positions.length > 0) {
       for (let i = 0; i < positions.length; i++) {
         if ((enemyHealths[i] ?? 0) <= 0) continue;
-        const ep = positions[i];
+        const ep = positions[i]!;
         const dx = ep[0] - camPos.x;
         const dz = ep[2] - camPos.z;
         const dist = Math.sqrt(dx * dx + dz * dz);
@@ -227,7 +227,7 @@ export const AIAutopilot = ({
 
       case 'chase': {
         if (nearestIdx < 0) break;
-        const target = positions![nearestIdx];
+        const target = positions![nearestIdx]!;
         const targetPos = new THREE.Vector3(target[0], target[1] + 0.85, target[2]);
         const direction = new THREE.Vector3().subVectors(targetPos, camPos).normalize();
         const targetQuat = new THREE.Quaternion().setFromUnitVectors(
@@ -255,7 +255,7 @@ export const AIAutopilot = ({
 
       case 'strafe': {
         if (nearestIdx < 0) break;
-        const target = positions![nearestIdx];
+        const target = positions![nearestIdx]!;
         const targetPos = new THREE.Vector3(target[0], target[1] + 0.85, target[2]);
         const direction = new THREE.Vector3().subVectors(targetPos, camPos).normalize();
         const targetQuat = new THREE.Quaternion().setFromUnitVectors(
