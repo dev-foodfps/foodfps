@@ -373,9 +373,9 @@ export const Scene = ({
     const enemyPos = enemyPositionsRef.current[enemyIndex];
     
     setEnemyHealths((prev) => {
-      if (prev[enemyIndex] <= 0) return prev;
+      if (prev[enemyIndex]! <= 0) return prev;
       const next = [...prev];
-      const newHealth = Math.max(0, next[enemyIndex] - damage);
+      const newHealth = Math.max(0, next[enemyIndex]! - damage);
       const isKill = newHealth === 0;
       next[enemyIndex] = newHealth;
       

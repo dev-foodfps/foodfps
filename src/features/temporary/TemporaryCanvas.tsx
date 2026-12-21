@@ -385,11 +385,11 @@ export const TemporaryCanvas = ({ mode, username, roomCode, onBack, adminAbuseEv
     const skinId = parts[1];
     const imageData = parts.slice(2).join(":");
     const cache = customSkinImageCacheRef.current;
-    const cached = cache.get(skinId);
+    const cached = cache.get(skinId!);
     if (cached) return cached;
     const image = new Image();
     image.src = imageData;
-    cache.set(skinId, image);
+    cache.set(skinId!, image);
     return image;
   };
   const scoreRef = useRef(score);
@@ -788,7 +788,7 @@ export const TemporaryCanvas = ({ mode, username, roomCode, onBack, adminAbuseEv
     } else if (cmd.startsWith("/speed")) {
       const match = cmd.match(/\/speed\s+(\d+(?:\.\d+)?)/);
       if (match) {
-        adminStateRef.current.speedMultiplier = parseFloat(match[1]);
+        adminStateRef.current.speedMultiplier = parseFloat(match[1]!);
         toast.success(`Speed set to ${match[1]}x`);
       }
     } else if (cmd.startsWith("/nuke")) {
@@ -809,7 +809,7 @@ export const TemporaryCanvas = ({ mode, username, roomCode, onBack, adminAbuseEv
       toast.success("All weapons unlocked!");
     } else if (cmd.startsWith("/heal")) {
       const match = cmd.match(/\/heal\s+(\d+)/);
-      const amount = match ? parseInt(match[1]) : 100;
+      const amount = match ? parseInt(match[1]!) : 100;
       if (playerRef.current) {
         playerRef.current.hp = Math.min(100, playerRef.current.hp + amount);
         setHealth(playerRef.current.hp);
@@ -817,7 +817,7 @@ export const TemporaryCanvas = ({ mode, username, roomCode, onBack, adminAbuseEv
       }
     } else if (cmd.startsWith("/spawn")) {
       const match = cmd.match(/\/spawn\s+(\d+)/);
-      const count = match ? Math.min(50, parseInt(match[1])) : 5;
+      const count = match ? Math.min(50, parseInt(match[1]!)) : 5;
       const { W, H, enemies } = gameStateRef.current;
       const rand = (min: number, max: number) => Math.random() * (max - min) + min;
       for (let i = 0; i < count; i++) {
@@ -837,14 +837,14 @@ export const TemporaryCanvas = ({ mode, username, roomCode, onBack, adminAbuseEv
     } else if (cmd.startsWith("/tp")) {
       const match = cmd.match(/\/tp\s+(\d+)\s+(\d+)/);
       if (match && playerRef.current) {
-        playerRef.current.x = parseInt(match[1]);
-        playerRef.current.y = parseInt(match[2]);
+        playerRef.current.x = parseInt(match[1]!);
+        playerRef.current.y = parseInt(match[2]!);
         toast.success(`Teleported to (${match[1]}, ${match[2]})`);
       }
     } else if (cmd.startsWith("/score")) {
       const match = cmd.match(/\/score\s+(\d+)/);
       if (match) {
-        const amount = parseInt(match[1]);
+        const amount = parseInt(match[1]!);
         setScore(prev => prev + amount);
         if (playerRef.current) playerRef.current.score += amount;
         toast.success(`Added ${amount} score`);
@@ -904,21 +904,21 @@ export const TemporaryCanvas = ({ mode, username, roomCode, onBack, adminAbuseEv
     } else if (cmd.startsWith("/coins")) {
       const match = cmd.match(/\/coins\s+(\d+)/);
       if (match) {
-        const amount = parseInt(match[1]);
+        const amount = parseInt(match[1]!);
         addCurrency(amount, 0, 0);
         toast.success(`Added ${amount} coins!`);
       }
     } else if (cmd.startsWith("/gems")) {
       const match = cmd.match(/\/gems\s+(\d+)/);
       if (match) {
-        const amount = parseInt(match[1]);
+        const amount = parseInt(match[1]!);
         addCurrency(0, amount, 0);
         toast.success(`Added ${amount} gems!`);
       }
     } else if (cmd.startsWith("/gold")) {
       const match = cmd.match(/\/gold\s+(\d+)/);
       if (match) {
-        const amount = parseInt(match[1]);
+        const amount = parseInt(match[1]!);
         addCurrency(0, 0, amount);
         toast.success(`Added ${amount} gold!`);
       }
@@ -983,7 +983,7 @@ export const TemporaryCanvas = ({ mode, username, roomCode, onBack, adminAbuseEv
     } else if (cmd.startsWith("/maxhp")) {
       const match = cmd.match(/\/maxhp\s+(\d+)/);
       if (match && playerRef.current) {
-        const amount = parseInt(match[1]);
+        const amount = parseInt(match[1]!);
         playerRef.current.maxHp = amount;
         playerRef.current.hp = amount;
         setHealth(amount);
@@ -1158,7 +1158,7 @@ export const TemporaryCanvas = ({ mode, username, roomCode, onBack, adminAbuseEv
     const killBurst = (x: number, y: number, color: string, count: number) => {
       if (!LIVE_FX_REF.current.confetti) { spawnParticles(x, y, color, count); return; }
       for (let i = 0; i < count * 2; i++) {
-        spawnParticles(x, y, CONFETTI_COLORS[i % CONFETTI_COLORS.length], 1);
+        spawnParticles(x, y, CONFETTI_COLORS[i % CONFETTI_COLORS.length]!, 1);
       }
     };
 

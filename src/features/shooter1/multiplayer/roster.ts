@@ -9,7 +9,7 @@ export function rosterFromPresence(state: Record<string, Meta[]>): { roster: Met
     const valid = metas.filter(m => m && m.id === id && typeof m.pub === "string");
     if (valid.length === 0) continue;
     if (new Set(valid.map(m => m.pub)).size > 1) { duplicates.add(id); continue; }
-    list.push(valid[0]);
+    list.push(valid[0]!);
   }
   list.sort((a, b) => a.joinedAt - b.joinedAt || a.id.localeCompare(b.id));
   return { roster: list.slice(0, MAX_ROOM_PLAYERS), duplicates };

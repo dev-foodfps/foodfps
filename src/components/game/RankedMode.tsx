@@ -531,7 +531,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
       toast.success("All weapons unlocked!");
     } else if (cmd.startsWith("/heal")) {
       const match = cmd.match(/\/heal\s+(\d+)/);
-      const amount = match ? parseInt(match[1]) : 100;
+      const amount = match ? parseInt(match[1]!) : 100;
       if (playerRef.current) {
         playerRef.current.hp = Math.min(maxHealth, playerRef.current.hp + amount);
         setHealth(playerRef.current.hp);
@@ -544,7 +544,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
     } else if (cmd.startsWith("/speed")) {
       const match = cmd.match(/\/speed\s+(\d+(?:\.\d+)?)/);
       if (match) {
-        adminStateRef.current.speedMultiplier = parseFloat(match[1]);
+        adminStateRef.current.speedMultiplier = parseFloat(match[1]!);
         toast.success(`Speed set to ${match[1]}x`);
       }
     }

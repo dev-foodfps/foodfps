@@ -208,9 +208,9 @@ export const TimedGameCanvas = ({
       e.preventDefault();
       player.weaponIndex = (player.weaponIndex + (e.deltaY > 0 ? 1 : WEAPON_ORDER.length - 1)) % WEAPON_ORDER.length;
       const newWeapon = WEAPON_ORDER[player.weaponIndex];
-      player.ammo = WEAPONS[newWeapon].ammo;
-      player.maxAmmo = WEAPONS[newWeapon].maxAmmo;
-      setCurrentWeapon(newWeapon);
+      player.ammo = WEAPONS[newWeapon!].ammo;
+      player.maxAmmo = WEAPONS[newWeapon!].maxAmmo;
+      setCurrentWeapon(newWeapon!);
       setAmmo(player.ammo);
       setMaxAmmo(player.maxAmmo);
     };
@@ -272,7 +272,7 @@ export const TimedGameCanvas = ({
       }
 
       // Shooting
-      const weapon = WEAPONS[WEAPON_ORDER[player.weaponIndex]];
+      const weapon = WEAPONS[WEAPON_ORDER[player.weaponIndex]!];
       if (shooting && time - player.lastShot > weapon.fireRate * 1000 && player.ammo > 0) {
         if (weapon.isMelee) {
           // Melee attack

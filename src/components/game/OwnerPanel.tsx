@@ -933,7 +933,7 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
             setAiLog(prev => [...prev.slice(-40), `🎮 Entering ${modeKey.toUpperCase()} mode...`]);
 
             // Actually navigate to the game mode
-            onSetGameMode?.(mode);
+            onSetGameMode?.(mode!);
 
             await supabase.from("global_chat").insert({
               user_id: currentUser.id, username: ownerUsername,

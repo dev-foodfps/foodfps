@@ -159,7 +159,7 @@ export const AdminChat = ({ open, onOpenChange, onCommand, onShowOnlinePlayers }
         addMessage("system", "✓ Opening online players...");
         onShowOnlinePlayers?.();
       }
-    } else if (knownCommands.has(commandKey)) {
+    } else if (knownCommands.has(commandKey!)) {
       addMessage("system", `✓ Executed ${commandKey}`);
       onCommand?.(cmd);
     } else {

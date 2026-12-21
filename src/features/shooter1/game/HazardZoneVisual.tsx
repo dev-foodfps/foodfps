@@ -63,13 +63,13 @@ const FireZone = ({ zone }: { zone: HazardZone }) => {
     const currentRadius = zone.radius * spreadRef.current;
     
     for (let i = 0; i < particleCount; i++) {
-      positions[i * 3 + 1] += velocities[i * 3 + 1] * delta * 2;
-      positions[i * 3] += Math.sin(state.clock.elapsedTime * 2 + i) * delta * 0.3;
-      positions[i * 3 + 2] += Math.cos(state.clock.elapsedTime * 2 + i) * delta * 0.3;
+      positions[i * 3 + 1]! += velocities[i * 3 + 1]! * delta * 2;
+      positions[i * 3]! += Math.sin(state.clock.elapsedTime * 2 + i) * delta * 0.3;
+      positions[i * 3 + 2]! += Math.cos(state.clock.elapsedTime * 2 + i) * delta * 0.3;
       
       // Reset particle if too high or outside spread
-      const dist = Math.sqrt(positions[i * 3] ** 2 + positions[i * 3 + 2] ** 2);
-      if (positions[i * 3 + 1] > 4 || dist > currentRadius) {
+      const dist = Math.sqrt(positions[i * 3]! ** 2 + positions[i * 3 + 2]! ** 2);
+      if (positions[i * 3 + 1]! > 4 || dist > currentRadius) {
         const angle = Math.random() * Math.PI * 2;
         const r = Math.random() * currentRadius * 0.9;
         positions[i * 3] = Math.cos(angle) * r;
@@ -343,10 +343,10 @@ const AcidZone = ({ zone }: { zone: HazardZone }) => {
       const currentRadius = zone.radius * spreadRef.current;
       
       for (let i = 0; i < bubbleCount; i++) {
-        positions[i * 3 + 1] += velocities[i * 3 + 1] * delta;
+        positions[i * 3 + 1]! += velocities[i * 3 + 1]! * delta;
         
         // Pop and respawn bubbles
-        if (positions[i * 3 + 1] > 1) {
+        if (positions[i * 3 + 1]! > 1) {
           const angle = Math.random() * Math.PI * 2;
           const r = Math.random() * currentRadius;
           positions[i * 3] = Math.cos(angle) * r;
@@ -355,9 +355,9 @@ const AcidZone = ({ zone }: { zone: HazardZone }) => {
         }
         
         // Keep bubbles within current spread
-        const dist = Math.sqrt(positions[i * 3] ** 2 + positions[i * 3 + 2] ** 2);
+        const dist = Math.sqrt(positions[i * 3]! ** 2 + positions[i * 3 + 2]! ** 2);
         if (dist > currentRadius) {
-          const angle = Math.atan2(positions[i * 3 + 2], positions[i * 3]);
+          const angle = Math.atan2(positions[i * 3 + 2]!, positions[i * 3]);
           positions[i * 3] = Math.cos(angle) * currentRadius * 0.9;
           positions[i * 3 + 2] = Math.sin(angle) * currentRadius * 0.9;
         }

@@ -46,7 +46,7 @@ export const useWallBuilder = (kills: number, enabled = true) => {
         event.stopImmediatePropagation();
         const next = WALL_KINDS[Number(key) - 1];
         kindRef.current = next;
-        setKind(next);
+        setKind(next!);
       }
     };
     window.addEventListener('keydown', onKey, true);
@@ -73,7 +73,7 @@ export const useWallBuilder = (kills: number, enabled = true) => {
   const cycleKind = useCallback(() => {
     const next = WALL_KINDS[(WALL_KINDS.indexOf(kindRef.current) + 1) % 3];
     kindRef.current = next;
-    setKind(next);
+    setKind(next!);
   }, []);
   return { materials, buildMode, buildModeRef, kind, wallsRef, tryPlace, previewWall, toggleBuild, cycleKind };
 };

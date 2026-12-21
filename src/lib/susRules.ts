@@ -7,7 +7,7 @@ export function inputFlags(events: SusEvent[]) {
   for (const key of new Set(events.filter(e => e.kind === "key").map(e => e.key))) {
     const times = events.filter(e => e.kind === "key" && e.key === key).map(e => e.t);
     if (times.length < 31) continue;
-    const gaps = times.slice(-30).map((t,i) => t - times[times.length - 31 + i]);
+    const gaps = times.slice(-30).map((t,i) => t - times[times.length - 31 + i]!);
     const mean = gaps.reduce((a,b) => a+b,0)/gaps.length;
     const variation = Math.sqrt(gaps.reduce((a,b) => a+(b-mean)**2,0)/gaps.length)/mean;
     if (mean > 0 && mean < 150 && variation < 0.03) flags.push(`macro: repeated ${key} input with under 3% timing variation`);

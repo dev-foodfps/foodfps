@@ -1055,7 +1055,7 @@ const GameScene = ({ gs, onStateChange, theme, mode, wall }: {
       g.gunGameWeaponIndex = (g.gunGameWeaponIndex + 1) % WEAPON_ORDER.length;
       const newWeapon = WEAPON_ORDER[g.gunGameWeaponIndex];
       g.player.weapon = newWeapon;
-      const wc = WEAPONS[newWeapon];
+      const wc = WEAPONS[newWeapon!];
       g.player.ammo = wc.ammo;
       g.player.maxAmmo = wc.maxAmmo;
       onStateChange();
@@ -2045,9 +2045,9 @@ export const Game3DSoloMode = ({ mode, username, roomCode, onBack, adminAbuseEve
         const w = unlockedWeapons[num - 1];
         const p = gsRef.current.player;
         p.weapon = w;
-        const wc = WEAPONS[w];
+        const wc = WEAPONS[w!];
         p.ammo = wc.ammo; p.maxAmmo = wc.maxAmmo;
-        setCurrentWeapon(w);
+        setCurrentWeapon(w!);
         setAmmo(wc.ammo);
         setMaxAmmo(wc.maxAmmo);
       }
@@ -2156,7 +2156,7 @@ export const Game3DSoloMode = ({ mode, username, roomCode, onBack, adminAbuseEve
     else if (cmd.startsWith("/infiniteammo")) { g.infiniteAmmo = !g.infiniteAmmo; toast.info(`Infinite ammo ${g.infiniteAmmo ? "ON" : "OFF"}`); }
     else if (cmd.startsWith("/give")) { setUnlockedWeapons([...WEAPON_ORDER]); toast.success("All weapons unlocked!"); }
     else if (cmd.startsWith("/heal")) { p.hp = Math.min(p.maxHp, p.hp + 100); setHealth(p.hp); toast.success("Healed!"); }
-    else if (cmd.startsWith("/speed")) { const m = cmd.match(/\/speed\s+(\d+(?:\.\d+)?)/); if (m) { g.speedMultiplier = parseFloat(m[1]); toast.success(`Speed ${m[1]}x`); } }
+    else if (cmd.startsWith("/speed")) { const m = cmd.match(/\/speed\s+(\d+(?:\.\d+)?)/); if (m) { g.speedMultiplier = parseFloat(m[1]!); toast.success(`Speed ${m[1]}x`); } }
   }, [hasPermission]);
 
   const handleBackToMenu = async () => {

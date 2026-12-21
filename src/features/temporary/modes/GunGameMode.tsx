@@ -109,7 +109,7 @@ export const GunGameMode = ({ username, onBack, adminAbuseEvents = [], touchscre
     let keys: Record<string, boolean> = {};
     let mouse = { x: W / 2, y: H / 2, down: false };
     const startWeapon = GUN_GAME_ORDER[0];
-    const wc = WEAPONS[startWeapon];
+    const wc = WEAPONS[startWeapon!];
     const player = { x: W / 2, y: H / 2, r: 14, speed: 180, angle: 0, weapon: startWeapon, lastShot: -1, lastMelee: -1, hp: 100, maxHp: 100, score: 0, ammo: wc.ammo, maxAmmo: wc.maxAmmo };
     playerRef.current = player;
 
@@ -137,11 +137,11 @@ export const GunGameMode = ({ username, onBack, adminAbuseEvents = [], touchscre
         currentGunLevel = 0;
       }
       const newWeapon = GUN_GAME_ORDER[currentGunLevel];
-      const newWc = WEAPONS[newWeapon];
+      const newWc = WEAPONS[newWeapon!];
       player.weapon = newWeapon;
       player.ammo = newWc.ammo;
       player.maxAmmo = newWc.maxAmmo;
-      setCurrentWeapon(newWeapon);
+      setCurrentWeapon(newWeapon!);
       setAmmo(newWc.ammo);
       setMaxAmmo(newWc.maxAmmo);
       setGunLevel(currentGunLevel);
@@ -160,7 +160,7 @@ export const GunGameMode = ({ username, onBack, adminAbuseEvents = [], touchscre
         adminStateRef.current.godMode = false;
         adminStateRef.current.infiniteAmmo = false;
       }
-      const weapon = WEAPONS[player.weapon];
+      const weapon = WEAPONS[player.weapon!];
       if (weapon.isMelee) {
         if (mouse.down && t - player.lastMelee >= weapon.fireRate) {
           player.lastMelee = t; const meleeRange = 50;
@@ -181,7 +181,7 @@ export const GunGameMode = ({ username, onBack, adminAbuseEvents = [], touchscre
       }
     };
 
-    const handleKeyDown = (e: KeyboardEvent) => { keys[e.key.toLowerCase()] = true; if (e.key.toLowerCase() === "r" && player.ammo < player.maxAmmo && !WEAPONS[player.weapon].isMelee) { player.ammo = player.maxAmmo; setAmmo(player.ammo); } };
+    const handleKeyDown = (e: KeyboardEvent) => { keys[e.key.toLowerCase()] = true; if (e.key.toLowerCase() === "r" && player.ammo < player.maxAmmo && !WEAPONS[player.weapon!].isMelee) { player.ammo = player.maxAmmo; setAmmo(player.ammo); } };
     const handleKeyUp = (e: KeyboardEvent) => { keys[e.key.toLowerCase()] = false; };
     const handleMouseMove = (e: MouseEvent) => { const rect = canvas.getBoundingClientRect(); mouse.x = (e.clientX - rect.left) * (canvas.width / rect.width); mouse.y = (e.clientY - rect.top) * (canvas.height / rect.height); };
     const handleMouseDown = (e: MouseEvent) => { if (e.button === 0) mouse.down = true; };
@@ -236,7 +236,7 @@ export const GunGameMode = ({ username, onBack, adminAbuseEvents = [], touchscre
 
       // Ammo pickups spawn
       if (Math.random() < 0.003) pickups.push({ x: rand(80, W - 80), y: rand(80, H - 80), r: 10, amt: 5, ttl: 15 });
-      for (let i = pickups.length - 1; i >= 0; i--) { const p = pickups[i]; p.ttl -= dt; if (p.ttl <= 0) { pickups.splice(i, 1); continue; } if ((player.x - p.x) ** 2 + (player.y - p.y) ** 2 <= (player.r + p.r) ** 2) { if (!WEAPONS[player.weapon].isMelee) { player.ammo = Math.min(player.maxAmmo, player.ammo + p.amt); setAmmo(player.ammo); } spawnParticles(p.x, p.y, "#A6FFB3", 10); pickups.splice(i, 1); } }
+      for (let i = pickups.length - 1; i >= 0; i--) { const p = pickups[i]; p.ttl -= dt; if (p.ttl <= 0) { pickups.splice(i, 1); continue; } if ((player.x - p.x) ** 2 + (player.y - p.y) ** 2 <= (player.r + p.r) ** 2) { if (!WEAPONS[player.weapon!].isMelee) { player.ammo = Math.min(player.maxAmmo, player.ammo + p.amt); setAmmo(player.ammo); } spawnParticles(p.x, p.y, "#A6FFB3", 10); pickups.splice(i, 1); } }
 
       for (let i = particles.length - 1; i >= 0; i--) { const p = particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.98; p.vy *= 0.98; p.life -= dt; if (p.life <= 0) particles.splice(i, 1); }
 
@@ -258,7 +258,7 @@ export const GunGameMode = ({ username, onBack, adminAbuseEvents = [], touchscre
       gradient.addColorStop(0, "#FF6B9D"); gradient.addColorStop(1, "#FF1493");
       ctx.fillStyle = gradient; ctx.fillRect(W / 2 - 145, 13, progress, 20);
       ctx.fillStyle = "#fff"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
-      ctx.fillText(`🔫 Level ${currentGunLevel + 1}/${GUN_GAME_ORDER.length}: ${WEAPONS[GUN_GAME_ORDER[currentGunLevel]].name}`, W / 2, 27);
+      ctx.fillText(`🔫 Level ${currentGunLevel + 1}/${GUN_GAME_ORDER.length}: ${WEAPONS[GUN_GAME_ORDER[currentGunLevel]!].name}`, W / 2, 27);
       ctx.restore();
 
       for (const p of pickups) { ctx.save(); ctx.translate(p.x, p.y); ctx.fillStyle = "#A6FFB3"; ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#073"; ctx.font = "10px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("+" + p.amt, 0, 0); ctx.restore(); }
@@ -272,8 +272,8 @@ export const GunGameMode = ({ username, onBack, adminAbuseEvents = [], touchscre
       if (isImmune) { ctx.strokeStyle = "#FF6B9D"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, player.r + 5, 0, Math.PI * 2); ctx.stroke(); }
       ctx.fillStyle = playerSkin; ctx.beginPath(); ctx.arc(0, 0, player.r, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#2b2b2b"; ctx.beginPath(); ctx.arc(player.r * 0.45, -4, 3.5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = WEAPONS[player.weapon].color;
-      if (WEAPONS[player.weapon].isMelee) ctx.fillRect(player.r - 2, -3, 25, 6); else ctx.fillRect(player.r - 2, -6, 18, 12);
+      ctx.fillStyle = WEAPONS[player.weapon!].color;
+      if (WEAPONS[player.weapon!].isMelee) ctx.fillRect(player.r - 2, -3, 25, 6); else ctx.fillRect(player.r - 2, -6, 18, 12);
       ctx.restore();
 
       for (const p of particles) { ctx.save(); ctx.globalAlpha = Math.max(0, p.life / 0.9); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); ctx.restore(); }

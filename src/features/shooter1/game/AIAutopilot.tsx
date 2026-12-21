@@ -163,7 +163,7 @@ export const AIAutopilot = ({
           pool = [...ROAM_MESSAGES, ...GENERAL_MESSAGES];
         }
         const msg = pool[Math.floor(Math.random() * pool.length)];
-        onSendMessage(msg);
+        onSendMessage(msg!);
       }
     }
 
@@ -174,12 +174,12 @@ export const AIAutopilot = ({
       if (!hasAK47 && coins >= 500 && onBuyAK47) {
         onBuyAK47();
         if (onSendMessage) {
-          onSendMessage(BUY_MESSAGES[3]); // arsenal upgrade
+          onSendMessage(BUY_MESSAGES[3]!); // arsenal upgrade
         }
       } else if (coins >= 50 && onBuyMinion) {
         onBuyMinion();
         if (onSendMessage) {
-          onSendMessage(BUY_MESSAGES[2]); // minion
+          onSendMessage(BUY_MESSAGES[2]!); // minion
         }
       }
     }

@@ -334,7 +334,7 @@ function Bullets({
     }
 
     // Sync meshes
-    while (group.children.length > state.bullets.length) group.remove(group.children[0]);
+    while (group.children.length > state.bullets.length) group.remove(group.children[0]!);
     state.bullets.forEach((b, i) => {
       let mesh = group.children[i] as THREE.Mesh | undefined;
       if (!mesh) {

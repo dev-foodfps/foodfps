@@ -390,9 +390,9 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
         const giftParts = args.split(" ");
         if (giftParts.length >= 2) {
           const targetUsername = giftParts[0];
-          const coins = parseInt(giftParts[1]) || 0;
-          const gems = parseInt(giftParts[2]) || 0;
-          const gold = parseInt(giftParts[3]) || 0;
+          const coins = parseInt(giftParts[1]!) || 0;
+          const gems = parseInt(giftParts[2]!) || 0;
+          const gold = parseInt(giftParts[3]!) || 0;
           
           const { data: success } = await supabase.rpc("gift_currency", {
             _target_username: targetUsername,
@@ -420,7 +420,7 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
         const banParts = args.split(" ");
         if (banParts.length >= 2) {
           const banUsername = banParts[0];
-          const banHours = parseInt(banParts[1]) || 24;
+          const banHours = parseInt(banParts[1]!) || 24;
           
           const { data: banProfile } = await supabase
             .from("profiles")
@@ -665,7 +665,7 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
         const eventParts = args.split(" ");
         if (eventParts.length >= 1) {
           const eventType = eventParts[0]!; // double_xp, half_damage, etc.
-          const eventMins = parseInt(eventParts[1]) || 10;
+          const eventMins = parseInt(eventParts[1]!) || 10;
           const { data: { user: eventUser } } = await supabase.auth.getUser();
           if (eventUser) {
             const eventExpires = new Date();
@@ -796,7 +796,7 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
 
       case "/countdown": {
         const countdownParts = args.split(" ");
-        const countSecs = parseInt(countdownParts[0]) || 10;
+        const countSecs = parseInt(countdownParts[0]!) || 10;
         const countMsg = countdownParts.slice(1).join(" ") || "Something is happening!";
         await supabase.from("global_chat").insert({
           user_id: userId, username: "⏱️ COUNTDOWN",
@@ -880,8 +880,8 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
 
       case "/speed": {
         const speedParts = args.split(" ");
-        const speedMult = parseFloat(speedParts[0]) || 2;
-        const speedMins = parseInt(speedParts[1]) || 5;
+        const speedMult = parseFloat(speedParts[0]!) || 2;
+        const speedMins = parseInt(speedParts[1]!) || 5;
         const { data: { user: speedUser } } = await supabase.auth.getUser();
         if (speedUser) {
           const speedExpires = new Date();

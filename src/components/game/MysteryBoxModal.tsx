@@ -217,7 +217,7 @@ function StarConfetti({ active, color, burst }: { active: boolean; color: string
       dummy.current.updateMatrix();
       meshRef.current.setMatrixAt(i, dummy.current.matrix);
       if (starColors.current[i]) {
-        meshRef.current.setColorAt(i, starColors.current[i]);
+        meshRef.current.setColorAt(i, starColors.current[i]!);
       }
     }
     meshRef.current.instanceMatrix.needsUpdate = true;

@@ -290,7 +290,7 @@ export const ClassCodePanel = () => {
                   </div>
 
                   {/* Students */}
-                  {classMembers[classCode.id]?.length > 0 && (
+                  {classMembers[classCode.id]?.length! > 0 && (
                     <div className="border-t pt-3 mt-3">
                       <h5 className="text-sm font-medium mb-2">Students</h5>
                       <div className="space-y-2">

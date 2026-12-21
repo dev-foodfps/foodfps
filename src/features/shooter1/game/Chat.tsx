@@ -153,7 +153,7 @@ export const Chat = ({
       // Check for /spawn command with number argument
       const spawnMatch = command.match(/^\/spawn\s+(\d+)$/);
       if (spawnMatch) {
-        const count = parseInt(spawnMatch[1], 10);
+        const count = parseInt(spawnMatch[1]!, 10);
         if (count >= 10 && count <= 100) {
           onSpawnEnemies?.(count);
           setMessages(prev => [...prev, newMessage, addSystemMessage(

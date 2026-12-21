@@ -410,19 +410,19 @@ export const GamemodeCreator = ({ open, onOpenChange }: GamemodeCreatorProps) =>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <Label>Player Health: {playerHealth}</Label>
-                      <Slider min={25} max={500} step={25} value={[playerHealth]} onValueChange={v => setPlayerHealth(v[0])} />
+                      <Slider min={25} max={500} step={25} value={[playerHealth]} onValueChange={v => setPlayerHealth(v[0]!)} />
                     </div>
                     <div>
                       <Label>Enemy Health: {enemyHealth}</Label>
-                      <Slider min={10} max={500} step={10} value={[enemyHealth]} onValueChange={v => setEnemyHealth(v[0])} />
+                      <Slider min={10} max={500} step={10} value={[enemyHealth]} onValueChange={v => setEnemyHealth(v[0]!)} />
                     </div>
                     <div>
                       <Label>Damage Multiplier: {damageMult.toFixed(1)}x</Label>
-                      <Slider min={0.1} max={5.0} step={0.1} value={[damageMult]} onValueChange={v => setDamageMult(v[0])} />
+                      <Slider min={0.1} max={5.0} step={0.1} value={[damageMult]} onValueChange={v => setDamageMult(v[0]!)} />
                     </div>
                     <div>
                       <Label>Lives (0 = infinite): {lives}</Label>
-                      <Slider min={0} max={10} step={1} value={[lives]} onValueChange={v => setLives(v[0])} />
+                      <Slider min={0} max={10} step={1} value={[lives]} onValueChange={v => setLives(v[0]!)} />
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
@@ -433,7 +433,7 @@ export const GamemodeCreator = ({ open, onOpenChange }: GamemodeCreatorProps) =>
                     {autoHeal && (
                       <div>
                         <Label>Heal Rate: {autoHealRate.toFixed(1)} HP/s</Label>
-                        <Slider min={0.5} max={10} step={0.5} value={[autoHealRate]} onValueChange={v => setAutoHealRate(v[0])} />
+                        <Slider min={0.5} max={10} step={0.5} value={[autoHealRate]} onValueChange={v => setAutoHealRate(v[0]!)} />
                       </div>
                     )}
                     <div className="flex items-center justify-between">
@@ -443,7 +443,7 @@ export const GamemodeCreator = ({ open, onOpenChange }: GamemodeCreatorProps) =>
                     {shieldOnSpawn && (
                       <div>
                         <Label>Shield Duration: {shieldDuration.toFixed(1)}s</Label>
-                        <Slider min={1} max={15} step={0.5} value={[shieldDuration]} onValueChange={v => setShieldDuration(v[0])} />
+                        <Slider min={1} max={15} step={0.5} value={[shieldDuration]} onValueChange={v => setShieldDuration(v[0]!)} />
                       </div>
                     )}
                     <div className="flex items-center justify-between">
@@ -463,39 +463,39 @@ export const GamemodeCreator = ({ open, onOpenChange }: GamemodeCreatorProps) =>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <Label>Player Speed: {playerSpeedMult.toFixed(2)}x</Label>
-                      <Slider min={0.5} max={3.0} step={0.05} value={[playerSpeedMult]} onValueChange={v => setPlayerSpeedMult(v[0])} />
+                      <Slider min={0.5} max={3.0} step={0.05} value={[playerSpeedMult]} onValueChange={v => setPlayerSpeedMult(v[0]!)} />
                     </div>
                     <div>
                       <Label>Enemy Speed: {enemySpeedMult.toFixed(2)}x</Label>
-                      <Slider min={0.3} max={3.0} step={0.05} value={[enemySpeedMult]} onValueChange={v => setEnemySpeedMult(v[0])} />
+                      <Slider min={0.3} max={3.0} step={0.05} value={[enemySpeedMult]} onValueChange={v => setEnemySpeedMult(v[0]!)} />
                     </div>
                     <div>
                       <Label>Spawn Interval: {spawnInterval.toFixed(1)}s</Label>
-                      <Slider min={0.3} max={5.0} step={0.1} value={[spawnInterval]} onValueChange={v => setSpawnInterval(v[0])} />
+                      <Slider min={0.3} max={5.0} step={0.1} value={[spawnInterval]} onValueChange={v => setSpawnInterval(v[0]!)} />
                     </div>
                     <div>
                       <Label>Max Enemies: {maxEnemies}</Label>
-                      <Slider min={3} max={50} step={1} value={[maxEnemies]} onValueChange={v => setMaxEnemies(v[0])} />
+                      <Slider min={3} max={50} step={1} value={[maxEnemies]} onValueChange={v => setMaxEnemies(v[0]!)} />
                     </div>
                     <div>
                       <Label>Score Multiplier: {scoreMultiplier.toFixed(1)}x</Label>
-                      <Slider min={0.5} max={5.0} step={0.1} value={[scoreMultiplier]} onValueChange={v => setScoreMultiplier(v[0])} />
+                      <Slider min={0.5} max={5.0} step={0.1} value={[scoreMultiplier]} onValueChange={v => setScoreMultiplier(v[0]!)} />
                     </div>
                     <div>
                       <Label>Pickup Chance: {(pickupChance * 100).toFixed(0)}%</Label>
-                      <Slider min={0} max={1} step={0.05} value={[pickupChance]} onValueChange={v => setPickupChance(v[0])} />
+                      <Slider min={0} max={1} step={0.05} value={[pickupChance]} onValueChange={v => setPickupChance(v[0]!)} />
                     </div>
                     <div>
                       <Label>Gravity: {gravityMult.toFixed(1)}x</Label>
-                      <Slider min={0.1} max={3.0} step={0.1} value={[gravityMult]} onValueChange={v => setGravityMult(v[0])} />
+                      <Slider min={0.1} max={3.0} step={0.1} value={[gravityMult]} onValueChange={v => setGravityMult(v[0]!)} />
                     </div>
                     <div>
                       <Label>Time Limit (0 = none): {timeLimit === 0 ? "None" : `${timeLimit}s`}</Label>
-                      <Slider min={0} max={600} step={30} value={[timeLimit]} onValueChange={v => setTimeLimit(v[0])} />
+                      <Slider min={0} max={600} step={30} value={[timeLimit]} onValueChange={v => setTimeLimit(v[0]!)} />
                     </div>
                     <div>
                       <Label>Difficulty Ramp: {difficultyRamp.toFixed(1)}x</Label>
-                      <Slider min={0.5} max={3.0} step={0.1} value={[difficultyRamp]} onValueChange={v => setDifficultyRamp(v[0])} />
+                      <Slider min={0.5} max={3.0} step={0.1} value={[difficultyRamp]} onValueChange={v => setDifficultyRamp(v[0]!)} />
                     </div>
                   </div>
                 </Card>
@@ -506,11 +506,11 @@ export const GamemodeCreator = ({ open, onOpenChange }: GamemodeCreatorProps) =>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <Label>Enemy Size: {enemySizeMult.toFixed(1)}x</Label>
-                      <Slider min={0.3} max={3.0} step={0.1} value={[enemySizeMult]} onValueChange={v => setEnemySizeMult(v[0])} />
+                      <Slider min={0.3} max={3.0} step={0.1} value={[enemySizeMult]} onValueChange={v => setEnemySizeMult(v[0]!)} />
                     </div>
                     <div>
                       <Label>Player Size: {playerSizeMult.toFixed(1)}x</Label>
-                      <Slider min={0.5} max={2.0} step={0.1} value={[playerSizeMult]} onValueChange={v => setPlayerSizeMult(v[0])} />
+                      <Slider min={0.5} max={2.0} step={0.1} value={[playerSizeMult]} onValueChange={v => setPlayerSizeMult(v[0]!)} />
                     </div>
                   </div>
                   <div className="flex items-center justify-between">
@@ -520,7 +520,7 @@ export const GamemodeCreator = ({ open, onOpenChange }: GamemodeCreatorProps) =>
                   {waveMode && (
                     <div>
                       <Label>Enemies Per Wave: {enemiesPerWave}</Label>
-                      <Slider min={3} max={30} step={1} value={[enemiesPerWave]} onValueChange={v => setEnemiesPerWave(v[0])} />
+                      <Slider min={3} max={30} step={1} value={[enemiesPerWave]} onValueChange={v => setEnemiesPerWave(v[0]!)} />
                     </div>
                   )}
                 </Card>
@@ -604,7 +604,7 @@ export const GamemodeCreator = ({ open, onOpenChange }: GamemodeCreatorProps) =>
                   {fogEnabled && (
                     <div>
                       <Label>Fog Density: {(fogDensity * 100).toFixed(0)}%</Label>
-                      <Slider min={0.1} max={1.0} step={0.1} value={[fogDensity]} onValueChange={v => setFogDensity(v[0])} />
+                      <Slider min={0.1} max={1.0} step={0.1} value={[fogDensity]} onValueChange={v => setFogDensity(v[0]!)} />
                     </div>
                   )}
 

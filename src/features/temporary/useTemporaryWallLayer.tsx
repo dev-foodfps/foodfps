@@ -124,7 +124,7 @@ export const useWallLayer = (playerRef: RefObject<P>, canvasRef: RefObject<HTMLC
     if (mappedEnemies) for (const enemy of mappedEnemies) { enemy.src.x = enemy.x / scale; enemy.src.z = enemy.y / scale; }
     if (enemyBullets && mappedBullets) {
       const keep = new Set(mappedBullets.map(bullet => bullet.src));
-      for (let index = enemyBullets.length - 1; index >= 0; index--) if (!keep.has(enemyBullets[index])) enemyBullets.splice(index, 1);
+      for (let index = enemyBullets.length - 1; index >= 0; index--) if (!keep.has(enemyBullets[index]!)) enemyBullets.splice(index, 1);
     }
   };
   return { tick, tick3D, layer, buildModeRef: wb.buildModeRef, wallsRef: wb.wallsRef };

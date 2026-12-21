@@ -107,15 +107,15 @@ export const checkEnvironmentCollision = (
     
     // Check if inside the collider bounds
     if (
-      Math.abs(dx) < halfSize[0] &&
-      Math.abs(dy) < halfSize[1] &&
-      Math.abs(dz) < halfSize[2]
+      Math.abs(dx) < halfSize[0]! &&
+      Math.abs(dy) < halfSize[1]! &&
+      Math.abs(dz) < halfSize[2]!
     ) {
       collides = true;
       
       // Calculate push-out vector (push player out of the collider)
-      const overlapX = halfSize[0] - Math.abs(dx);
-      const overlapZ = halfSize[2] - Math.abs(dz);
+      const overlapX = halfSize[0]! - Math.abs(dx);
+      const overlapZ = halfSize[2]! - Math.abs(dz);
       
       // Push in the direction of least overlap
       if (overlapX < overlapZ) {
