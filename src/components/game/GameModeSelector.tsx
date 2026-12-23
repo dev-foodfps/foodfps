@@ -125,7 +125,7 @@ export const GameModeSelector = ({
 
   const dailySpotlight = useMemo(() => {
     const day = new Date().getDate();
-    return ALL_MODES[day % ALL_MODES.length];
+    return ALL_MODES[day % ALL_MODES.length]!;
   }, []);
 
   const filteredModes = useMemo(() => {

@@ -14,12 +14,12 @@ export const SHOOTER1_PRICES: Record<string, { currency: ShooterCurrency; price:
 };
 
 /** Returns null when a gun can never be bought (owner-only / owner rarity). */
-export function shooterGunPrice(gun: { rarity: string; ownerOnly?: boolean }) {
+export function shooterGunPrice(gun: { rarity: string; ownerOnly?: boolean | undefined }) {
   if (gun.ownerOnly || gun.rarity === "owner") return null;
   return SHOOTER1_PRICES[gun.rarity] ?? null;
 }
 
-export function canAfford(wallet: Record<ShooterCurrency, number>, gun: { rarity: string; ownerOnly?: boolean }) {
+export function canAfford(wallet: Record<ShooterCurrency, number>, gun: { rarity: string; ownerOnly?: boolean | undefined }) {
   const p = shooterGunPrice(gun);
   return !!p && wallet[p.currency] >= p.price;
 }

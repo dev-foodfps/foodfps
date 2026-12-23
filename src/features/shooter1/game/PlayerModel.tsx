@@ -22,13 +22,13 @@ const SKIN_COLORS: Record<string, { body: string; head: string; vest: string; be
 interface PlayerModelProps {
   controlsRef: MutableRefObject<any>;
   isMoving: boolean;
-  currentWeapon?: 'rifle' | 'pistol' | 'ak47';
-  playerPositionRef?: MutableRefObject<THREE.Vector3>;
-  playerRotationRef?: MutableRefObject<number>;
-  isThirdPerson?: boolean;
-  skinId?: string;
-  customColors?: CustomSkinColors | null;
-  isOwnerSkin?: boolean; // Show crown for owner skins
+  currentWeapon?: 'rifle' | 'pistol' | 'ak47' | undefined;
+  playerPositionRef?: MutableRefObject<THREE.Vector3> | undefined;
+  playerRotationRef?: MutableRefObject<number> | undefined;
+  isThirdPerson?: boolean | undefined;
+  skinId?: string | undefined;
+  customColors?: CustomSkinColors | null | undefined;
+  isOwnerSkin?: boolean | undefined; // Show crown for owner skins
 }
 
 export const PlayerModel = ({ 
@@ -52,7 +52,7 @@ export const PlayerModel = ({
   // Get skin colors
   const colors = useMemo(() => {
     if (skinId === 'custom' && customColors) return customColors;
-    return SKIN_COLORS[skinId] || SKIN_COLORS.gray;
+    return SKIN_COLORS[skinId] || SKIN_COLORS["gray"]!;
   }, [skinId, customColors]);
 
   useFrame((state, delta) => {

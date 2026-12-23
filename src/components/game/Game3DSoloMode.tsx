@@ -560,7 +560,7 @@ interface Enemy3D {
 interface Bullet3D {
   x: number; z: number; vx: number; vz: number; r: number;
   life: number; dmg: number; color: string;
-  piercesRemaining?: number; hitEnemyIds?: Set<string>;
+  piercesRemaining?: number; hitEnemyIds?: Set<string> | undefined;
 }
 interface Pickup3D {
   x: number; z: number; r: number; amt: number; ttl: number;
@@ -1054,7 +1054,7 @@ const GameScene = ({ gs, onStateChange, theme, mode, wall }: {
     if (g.gunGameKills % 5 === 0) {
       g.gunGameWeaponIndex = (g.gunGameWeaponIndex + 1) % WEAPON_ORDER.length;
       const newWeapon = WEAPON_ORDER[g.gunGameWeaponIndex];
-      g.player.weapon = newWeapon;
+      g.player.weapon = newWeapon!;
       const wc = WEAPONS[newWeapon!];
       g.player.ammo = wc.ammo;
       g.player.maxAmmo = wc.maxAmmo;
@@ -1121,7 +1121,7 @@ const StarField = () => {
   return (
     <points>
       <bufferGeometry>
-        <bufferAttribute attach="attributes-position" count={200} array={positions} itemSize={3} />
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} count={200} array={positions} itemSize={3} />
       </bufferGeometry>
       <pointsMaterial color="#ffffff" size={0.4} sizeAttenuation transparent opacity={0.7} />
     </points>
@@ -2044,7 +2044,7 @@ export const Game3DSoloMode = ({ mode, username, roomCode, onBack, adminAbuseEve
       if (num >= 1 && num <= unlockedWeapons.length) {
         const w = unlockedWeapons[num - 1];
         const p = gsRef.current.player;
-        p.weapon = w;
+        p.weapon = w!;
         const wc = WEAPONS[w!];
         p.ammo = wc.ammo; p.maxAmmo = wc.maxAmmo;
         setCurrentWeapon(w!);
@@ -2101,7 +2101,7 @@ export const Game3DSoloMode = ({ mode, username, roomCode, onBack, adminAbuseEve
       for (let i = 0; i < 3; i++) {
         g.allyBots.push({
           id: `ally_${i}`, x: -5 + i * 5, z: -3, r: 0.7, speed: 6,
-          hp: 80, maxHp: 80, color: ALLY_COLORS[i], lastShot: -1, targetId: null,
+          hp: 80, maxHp: 80, color: ALLY_COLORS[i]!, lastShot: -1, targetId: null,
         });
       }
     }

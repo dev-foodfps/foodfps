@@ -46,7 +46,7 @@ export const TeacherPanel = ({ open, onClose }: TeacherPanelProps) => {
     setLoading(true);
     const { error } = await supabase
       .from("game_settings")
-      .update({ [setting]: value, updated_at: new Date().toISOString() })
+      .update({ [setting]: value, updated_at: new Date().toISOString() } as { updated_at: string })
       .eq("id", "00000000-0000-0000-0000-000000000001");
     
     if (error) {

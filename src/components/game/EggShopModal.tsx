@@ -126,7 +126,7 @@ const SpinningWheel = ({ finalPet, onDone }: WheelProps) => {
     let stopped = false;
 
     const TOTAL_MS = 2600; // total spin duration
-    const tick = () => {
+    const tick = (): void | (() => void) => {
       if (stopped) return;
       const elapsed = performance.now() - startedAt.current;
       const t = Math.min(1, elapsed / TOTAL_MS);

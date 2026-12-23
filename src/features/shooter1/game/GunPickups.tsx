@@ -42,7 +42,7 @@ export const getWeightedRandomGun = (): GunDefinition => {
   }
   
   // Fallback to first common gun
-  return availableGuns.find(g => g.rarity === 'common') || availableGuns[0];
+  return availableGuns.find(g => g.rarity === 'common') || availableGuns[0]!;
 };
 
 interface GunPickupProps {
@@ -352,7 +352,7 @@ export const GunPickup = ({ gun, position, onPickup, collected }: GunPickupProps
           anchorY="middle"
           outlineWidth={0.05}
           outlineColor="#000000"
-          font={undefined}
+          
         >
           {gun.rarity === 'owner' ? '👑 ' : ''}{gun.name}
         </Text>
@@ -364,7 +364,7 @@ export const GunPickup = ({ gun, position, onPickup, collected }: GunPickupProps
           anchorY="middle"
           outlineWidth={0.03}
           outlineColor="#000000"
-          font={undefined}
+
         >
           DMG: {gun.damage} | ROF: {gun.fireRate}/s
         </Text>
@@ -376,7 +376,7 @@ export const GunPickup = ({ gun, position, onPickup, collected }: GunPickupProps
           anchorY="middle"
           outlineWidth={0.02}
           outlineColor="#000000"
-          font={undefined}
+
         >
           [{gun.rarity.toUpperCase()}]
         </Text>

@@ -218,7 +218,7 @@ export const RankedMode = ({ username, onBack, touchscreenMode = false, playerSk
   const keysRef = useRef<Record<string, boolean>>({});
   const mouseRef = useRef({ x: 480, y: 320, down: false });
   const spawnedCountRef = useRef(0);
-  const animationFrameRef = useRef<number>();
+  const animationFrameRef = useRef<number | undefined>(undefined);
   const lastSpawnTimeRef = useRef(0);
   const adminGunActiveRef = useRef(false);
   const adminStateRef = useRef<AdminState>({ active: false, godMode: false, speedMultiplier: 1, infiniteAmmo: false });

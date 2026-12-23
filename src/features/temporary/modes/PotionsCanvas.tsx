@@ -604,7 +604,7 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
 
     const channel = supabase.channel(`owner-join-${effectiveRoom}`);
     channel.on("broadcast", { event: "owner_joined" }, (payload) => {
-      const ownerName = payload.payload?.ownerName || "Owner";
+      const ownerName = payload["payload"]?.ownerName || "Owner";
       ownerHailActiveRef.current = true;
       setOwnerHailOverlay(`ALL HAIL ${ownerName.toUpperCase()}`);
       toast.success(`👑 ${ownerName} has entered the game!`, { duration: 4000 });
@@ -701,7 +701,7 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
     loadUserProgress();
   }, []);
 
-  useEffect(() => {
+  useEffect((): void | (() => void) => {
     if ((mode === "host" || mode === "join") && playerRef.current) {
       positionUpdateIntervalRef.current = setInterval(() => {
         if (playerRef.current) {
@@ -3023,7 +3023,7 @@ export const PotionsCanvas = ({ mode, username, roomCode, onBack, adminAbuseEven
             infiniteAmmo: debugOverridesRef.current.infiniteAmmo,
             scoreMultiplier: debugOverridesRef.current.scoreMultiplier,
           }}
-          onChange={(partial) => {
+          onChange={(partial: Record<string, unknown>) => {
             debugOverridesRef.current = { ...debugOverridesRef.current, ...partial, active: true };
           }}
           enemyCount={debugEnemyCount}

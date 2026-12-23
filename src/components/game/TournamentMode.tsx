@@ -203,7 +203,7 @@ export const TournamentMode = ({ username, onBack, adminAbuseEvents = [], touchs
       const n = parseInt(e.key);
       if (n >= 1 && n <= unlockedWeapons.length) {
         const w = unlockedWeapons[n - 1];
-        player.weapon = w; const wc = WEAPONS[w!];
+        player.weapon = w!; const wc = WEAPONS[w!];
         player.ammo = wc.ammo; player.maxAmmo = wc.maxAmmo;
         setCurrentWeapon(w!); setAmmo(player.ammo); setMaxAmmo(player.maxAmmo);
       }

@@ -46,7 +46,7 @@ export const MathReloadModal = ({ open, onOpenChange, classCodeId, onCorrect }: 
 
       if (data && data.length > 0) {
         const randomIndex = Math.floor(Math.random() * data.length);
-        setProblem(data[randomIndex]);
+        setProblem(data[randomIndex]!);
       } else {
         // Fallback to generated problem
         generateRandomProblem();

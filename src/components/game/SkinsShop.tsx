@@ -76,7 +76,7 @@ export const SkinsShop = ({ open, onOpenChange, onSkinSelect, currentSkin = "#FF
       .eq("user_id", user.id)
       .in("role", ["admin", "owner"]);
 
-    setIsAdmin(data && data.length > 0);
+    setIsAdmin(!!(data && data.length > 0));
   };
 
   const loadData = async () => {

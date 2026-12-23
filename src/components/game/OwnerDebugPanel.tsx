@@ -92,31 +92,31 @@ export const OwnerDebugPanel = ({ values, onChange, enemyCount, playerPos, fps }
             <div className="space-y-2">
               <div>
                 <Label className="text-xs">Enemy HP: {values.enemyHealth}</Label>
-                <Slider min={1} max={1000} step={10} value={[values.enemyHealth]} onValueChange={v => onChange({ enemyHealth: v[0] })} />
+                <Slider min={1} max={1000} step={10} value={[values.enemyHealth]} onValueChange={v => onChange({ enemyHealth: v[0]! })} />
               </div>
               <div>
                 <Label className="text-xs">Player HP: {values.playerHealth}</Label>
-                <Slider min={1} max={1000} step={10} value={[values.playerHealth]} onValueChange={v => onChange({ playerHealth: v[0] })} />
+                <Slider min={1} max={1000} step={10} value={[values.playerHealth]} onValueChange={v => onChange({ playerHealth: v[0]! })} />
               </div>
               <div>
                 <Label className="text-xs">Max Enemies: {values.maxEnemies}</Label>
-                <Slider min={1} max={50} step={1} value={[values.maxEnemies]} onValueChange={v => onChange({ maxEnemies: v[0] })} />
+                <Slider min={1} max={50} step={1} value={[values.maxEnemies]} onValueChange={v => onChange({ maxEnemies: v[0]! })} />
               </div>
               <div>
                 <Label className="text-xs">Enemy Speed: {values.enemySpeed.toFixed(2)}x</Label>
-                <Slider min={0} max={3} step={0.1} value={[values.enemySpeed]} onValueChange={v => onChange({ enemySpeed: v[0] })} />
+                <Slider min={0} max={3} step={0.1} value={[values.enemySpeed]} onValueChange={v => onChange({ enemySpeed: v[0]! })} />
               </div>
               <div>
                 <Label className="text-xs">Player Speed: {values.playerSpeed.toFixed(2)}x</Label>
-                <Slider min={0.1} max={3} step={0.1} value={[values.playerSpeed]} onValueChange={v => onChange({ playerSpeed: v[0] })} />
+                <Slider min={0.1} max={3} step={0.1} value={[values.playerSpeed]} onValueChange={v => onChange({ playerSpeed: v[0]! })} />
               </div>
               <div>
                 <Label className="text-xs">Spawn Interval: {values.spawnInterval.toFixed(1)}s</Label>
-                <Slider min={0.2} max={10} step={0.1} value={[values.spawnInterval]} onValueChange={v => onChange({ spawnInterval: v[0] })} />
+                <Slider min={0.2} max={10} step={0.1} value={[values.spawnInterval]} onValueChange={v => onChange({ spawnInterval: v[0]! })} />
               </div>
               <div>
                 <Label className="text-xs">Score Mult: {values.scoreMultiplier.toFixed(1)}x</Label>
-                <Slider min={0.1} max={10} step={0.1} value={[values.scoreMultiplier]} onValueChange={v => onChange({ scoreMultiplier: v[0] })} />
+                <Slider min={0.1} max={10} step={0.1} value={[values.scoreMultiplier]} onValueChange={v => onChange({ scoreMultiplier: v[0]! })} />
               </div>
             </div>
 

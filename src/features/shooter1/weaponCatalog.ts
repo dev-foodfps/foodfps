@@ -11,7 +11,7 @@ export interface GunDefinition {
   color: string;
   rarity: GunRarity;
   icon: string;
-  ownerOnly?: boolean; // Only owners can equip this
+  ownerOnly?: boolean | undefined; // Only owners can equip this
 }
 
 // Rarity color config

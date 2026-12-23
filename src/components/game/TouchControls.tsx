@@ -18,7 +18,7 @@ export const TouchControls = ({ onMove, onAim, onShoot, onReload, canvasWidth, c
 
   const findTouch = (touches: React.TouchList, id: number): React.Touch | null => {
     for (let i = 0; i < touches.length; i++) {
-      if (touches[i]!.identifier === id) return touches[i];
+      if (touches[i]!.identifier === id) return touches[i]!;
     }
     return null;
   };

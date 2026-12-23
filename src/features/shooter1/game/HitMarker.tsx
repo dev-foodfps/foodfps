@@ -8,7 +8,7 @@ interface HitMarkerProps {
 export const HitMarker = ({ show, onComplete }: HitMarkerProps) => {
   const [visible, setVisible] = useState(false);
 
-  useEffect(() => {
+  useEffect((): void | (() => void) => {
     if (show) {
       setVisible(true);
       const timer = setTimeout(() => {

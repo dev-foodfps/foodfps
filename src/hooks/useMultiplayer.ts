@@ -96,6 +96,7 @@ export const useMultiplayer = (mode: string, roomCode: string, username: string)
       console.error("Error creating room:", error);
       toast.error("Failed to create room");
     }
+    return undefined;
   }, [mode, username]);
 
   const joinRoom = useCallback(async (code: string) => {

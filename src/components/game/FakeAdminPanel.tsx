@@ -52,7 +52,7 @@ export const FakeAdminPanel = ({ onClose, variant = "admin" }: { onClose: () => 
                 <div className="space-y-6">
                   <div className="flex items-center justify-between gap-4"><Label htmlFor="fake-website">Website Status — {enabled ? "ENABLED" : "DISABLED"}</Label><Switch id="fake-website" checked={enabled} onCheckedChange={value => { setEnabled(value); run(value ? "Enable website" : "Disable website"); }} /></div>
                   <Label htmlFor="fake-broadcast">Broadcast Message</Label>
-                  <Input id="fake-broadcast" value={fields.Controls || ""} onChange={event => setFields(previous => ({ ...previous, Controls: event.target.value }))} />
+                  <Input id="fake-broadcast" value={fields["Controls"] || ""} onChange={event => setFields(previous => ({ ...previous, Controls: event.target.value }))} />
                   <div className="flex flex-wrap gap-2"><Button onClick={() => run("Send Broadcast")}>Send Broadcast</Button><Button variant="outline" onClick={() => run("Activate Admin Abuse")}>Activate Admin Abuse</Button></div>
                 </div>
               ) : (

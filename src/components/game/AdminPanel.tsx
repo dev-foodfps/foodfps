@@ -237,7 +237,7 @@ export const AdminPanel = ({ open, onClose }: AdminPanelProps) => {
       };
     });
 
-    setSupportTickets(parsed);
+    setSupportTickets(parsed as SupportTicketItem[]);
   };
 
   const loadCurrentUser = async () => {

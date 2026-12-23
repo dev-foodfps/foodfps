@@ -112,7 +112,7 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
       .eq("user_id", userId)
       .in("role", ["admin", "owner"]);
     
-    setIsAdminOrOwner(data && data.length > 0);
+    setIsAdminOrOwner(!!(data && data.length > 0));
   };
 
   useEffect(() => {
@@ -389,7 +389,7 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
       case "/gift":
         const giftParts = args.split(" ");
         if (giftParts.length >= 2) {
-          const targetUsername = giftParts[0];
+          const targetUsername = giftParts[0]!;
           const coins = parseInt(giftParts[1]!) || 0;
           const gems = parseInt(giftParts[2]!) || 0;
           const gold = parseInt(giftParts[3]!) || 0;
@@ -419,7 +419,7 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
       case "/ban":
         const banParts = args.split(" ");
         if (banParts.length >= 2) {
-          const banUsername = banParts[0];
+          const banUsername = banParts[0]!;
           const banHours = parseInt(banParts[1]!) || 24;
           
           const { data: banProfile } = await supabase
@@ -532,7 +532,7 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
       case "/dm":
         const dmParts = args.split(" ");
         if (dmParts.length >= 2) {
-          const dmTarget = dmParts[0];
+          const dmTarget = dmParts[0]!;
           const dmMessage = dmParts.slice(1).join(" ");
           
           const { data: dmProfile } = await supabase

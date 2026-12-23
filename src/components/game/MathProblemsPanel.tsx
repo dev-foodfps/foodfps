@@ -60,7 +60,7 @@ export const MathProblemsPanel = () => {
       .eq("class_code_id", selectedClass)
       .order("created_at", { ascending: false });
 
-    if (data) setProblems(data);
+    if (data) setProblems(data as MathProblem[]);
     setLoading(false);
   };
 

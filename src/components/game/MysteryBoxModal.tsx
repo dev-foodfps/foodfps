@@ -141,8 +141,8 @@ function pickReward(weights: Record<string, number>): BoxReward {
     }
   }
   const pool = REWARDS_BY_RARITY.filter((r) => r.rarity === chosenRarity);
-  if (pool.length === 0) return REWARDS_BY_RARITY[0];
-  return pool[Math.floor(Math.random() * pool.length)];
+  if (pool.length === 0) return REWARDS_BY_RARITY[0]!;
+  return pool[Math.floor(Math.random() * pool.length)]!;
 }
 
 /* ───── Star-shaped confetti particles ───── */
@@ -768,7 +768,7 @@ export const MysteryBoxModal = ({ open, onOpenChange }: MysteryBoxModalProps) =>
     toast.success(`You won: ${won.name}!`);
   };
 
-  const rarityColor = reward ? RARITY_COLORS[reward.rarity] : tier.glowColor;
+  const rarityColor = reward ? RARITY_COLORS[reward.rarity]! : tier.glowColor;
   const totalWeight = Object.values(tier.weights).reduce((a, b) => a + b, 0);
   const isAnimating = phase !== "idle" && phase !== "reveal";
 

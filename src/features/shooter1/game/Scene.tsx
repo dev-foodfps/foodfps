@@ -10,7 +10,7 @@ import { DestructibleStructure } from "./DestructibleStructure";
 import { PVPArena } from "./PVPArena";
 
 interface SceneProps {
-  paused?: boolean;
+  paused?: boolean | undefined;
   onHit: () => void;
   shooting: boolean;
   onPlayerHit: () => void;
@@ -21,16 +21,16 @@ interface SceneProps {
   weaponCollected: boolean;
   currentWeapon: "rifle" | "pistol" | "ak47";
   weaponDamage: number;
-  mousePosition?: { x: number; y: number };
-  canvasSize?: { width: number; height: number };
-  onDamageDealt?: (damage: number, position: [number, number, number], isKill: boolean) => void;
-  spawnedEnemyCount?: number;
-  isPVPMode?: boolean;
-  otherPlayerPositions?: { id: string; position: THREE.Vector3; userId: string }[];
-  onPVPHit?: (targetUserId: string, damage: number, gunId?: string) => void;
-  pvpGunId?: string;
-  externalEnemyPositionsRef?: React.MutableRefObject<[number, number, number][]>;
-  externalEnemyHealthsRef?: React.MutableRefObject<number[]>;
+  mousePosition?: { x: number; y: number } | undefined;
+  canvasSize?: { width: number; height: number } | undefined;
+  onDamageDealt?: ((damage: number, position: [number, number, number], isKill: boolean) => void) | undefined;
+  spawnedEnemyCount?: number | undefined;
+  isPVPMode?: boolean | undefined;
+  otherPlayerPositions?: { id: string; position: THREE.Vector3; userId: string }[] | undefined;
+  onPVPHit?: ((targetUserId: string, damage: number, gunId?: string) => void) | undefined;
+  pvpGunId?: string | undefined;
+  externalEnemyPositionsRef?: React.MutableRefObject<[number, number, number][]> | undefined;
+  externalEnemyHealthsRef?: React.MutableRefObject<number[]> | undefined;
 }
 
 interface BulletData {
@@ -38,8 +38,8 @@ interface BulletData {
   position: [number, number, number];
   direction: [number, number, number];
   isEnemy: boolean;
-  damage?: number;
-  gunId?: string;
+  damage?: number | undefined;
+  gunId?: string | undefined;
 }
 
 const STRAFE_RANGE = 3;

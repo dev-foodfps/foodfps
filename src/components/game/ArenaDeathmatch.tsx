@@ -491,7 +491,7 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
         adminStateRef.current.godMode = false;
         adminStateRef.current.infiniteAmmo = false;
       }
-      const weapon = WEAPONS[player.weapon];
+      const weapon = WEAPONS[player.weapon as Weapon];
       if (weapon.isMelee) {
         if (mouse.down && t - player.lastMelee >= weapon.fireRate) {
           player.lastMelee = t;
@@ -554,7 +554,7 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
 
     const handleKeyDown = (e: KeyboardEvent) => {
       keys[e.key.toLowerCase()] = true;
-      if (e.key.toLowerCase() === "r" && !WEAPONS[player.weapon].isMelee) { player.ammo = player.maxAmmo; setAmmo(player.ammo); }
+      if (e.key.toLowerCase() === "r" && !WEAPONS[player.weapon as Weapon].isMelee) { player.ammo = player.maxAmmo; setAmmo(player.ammo); }
       const n = parseInt(e.key);
       if (n >= 1 && n <= unlockedWeapons.length) {
         const w = unlockedWeapons[n - 1];
@@ -791,7 +791,7 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
         const p = pickups[i]; p.ttl -= dt;
         if (p.ttl <= 0) { pickups.splice(i, 1); continue; }
         if (player.hp > 0 && (player.x - p.x) ** 2 + (player.y - p.y) ** 2 <= (player.r + p.r) ** 2) {
-          if (!WEAPONS[player.weapon].isMelee) { player.ammo = Math.min(player.maxAmmo, player.ammo + p.amt); setAmmo(player.ammo); }
+          if (!WEAPONS[player.weapon as Weapon].isMelee) { player.ammo = Math.min(player.maxAmmo, player.ammo + p.amt); setAmmo(player.ammo); }
           pickups.splice(i, 1);
         }
       }
@@ -899,8 +899,8 @@ export const ArenaDeathmatch = ({ username, onBack, adminAbuseEvents = [], touch
         ctx.fillStyle = "#2b2b2b";
         ctx.beginPath(); ctx.arc(player.r * 0.45, -4, 3.5, 0, Math.PI * 2); ctx.fill();
         // Weapon
-        ctx.fillStyle = WEAPONS[player.weapon].color;
-        if (WEAPONS[player.weapon].isMelee) ctx.fillRect(player.r - 2, -3, 25, 6);
+        ctx.fillStyle = WEAPONS[player.weapon as Weapon].color;
+        if (WEAPONS[player.weapon as Weapon].isMelee) ctx.fillRect(player.r - 2, -3, 25, 6);
         else ctx.fillRect(player.r - 2, -6, 18, 12);
         ctx.restore();
 

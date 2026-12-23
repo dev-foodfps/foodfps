@@ -112,8 +112,8 @@ export const TimedGameCanvas = ({
     const allResults: GameResult[] = [{ username, kills: killsRef.current, score: scoreRef.current, isWinner: false }];
     
     channel.on('broadcast', { event: 'final_score' }, (payload) => {
-      if (payload.payload.username !== username) {
-        allResults.push({ ...payload.payload, isWinner: false });
+      if (payload["payload"].username !== username) {
+        allResults.push({ ...payload["payload"], isWinner: false });
       }
     });
 

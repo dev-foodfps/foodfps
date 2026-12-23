@@ -11,7 +11,7 @@ interface PlayerProps {
     rifle: GunDefinition | null;
     pistol: GunDefinition | null;
     ak47: GunDefinition | null;
-  };
+  } | undefined;
 }
 
 // Get color based on rarity

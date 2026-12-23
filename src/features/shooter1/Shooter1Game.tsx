@@ -113,33 +113,33 @@ const ZoomCamera = ({ isZoomed, weaponType }: { isZoomed: boolean; weaponType: s
 };
 
 interface GameProps {
-  managementOpen?: boolean;
-  managementSettings?: { unlockWeapons: boolean; fly: boolean; extraEnemies: number };
+  managementOpen?: boolean | undefined;
+  managementSettings?: { unlockWeapons: boolean; fly: boolean; extraEnemies: number } | undefined;
   mode: 'solo' | 'spectator' | 'hazard';
-  isAdmin?: boolean;
-  allUnlocked?: boolean;
-  username?: string;
-  onBackToMenu?: () => void;
-  isFullAdmin?: boolean;
-  playerLevel?: string;
-  multiplayerSession?: any;
-  multiplayerGameMode?: 'pvp' | 'normal' | 'chat' | null;
-  userId?: string;
-  profileCoins?: number;
-  onSaveCoins?: (earnedCoins: number) => void;
-  onGunPickup?: (gun: GunDefinition) => void;
-  currentSkin?: string;
+  isAdmin?: boolean | undefined;
+  allUnlocked?: boolean | undefined;
+  username?: string | undefined;
+  onBackToMenu?: (() => void) | undefined;
+  isFullAdmin?: boolean | undefined;
+  playerLevel?: string | undefined;
+  multiplayerSession?: any | undefined;
+  multiplayerGameMode?: 'pvp' | 'normal' | 'chat' | null | undefined;
+  userId?: string | undefined;
+  profileCoins?: number | undefined;
+  onSaveCoins?: ((earnedCoins: number) => void) | undefined;
+  onGunPickup?: ((gun: GunDefinition) => void) | undefined;
+  currentSkin?: string | undefined;
   loadoutWeapons?: {
     rifle: GunDefinition | null;
     pistol: GunDefinition | null;
     ak47: GunDefinition | null;
-  };
-  initialAmmo?: { rifle: number; pistol: number; ak47: number };
-  touchMode?: boolean;
-  pvp?: PvpBridge;
-  scoreMultiplier?: number;
-  onSaveScore?: (earnedScore: number) => Promise<unknown>;
-  godMode?: boolean;
+  } | undefined;
+  initialAmmo?: { rifle: number; pistol: number; ak47: number } | undefined;
+  touchMode?: boolean | undefined;
+  pvp?: PvpBridge | undefined;
+  scoreMultiplier?: number | undefined;
+  onSaveScore?: ((earnedScore: number) => Promise<unknown>) | undefined;
+  godMode?: boolean | undefined;
 }
 
 export interface PvpBridge {
@@ -1119,7 +1119,7 @@ export const Game = ({ mode, isAdmin = false, allUnlocked: initialUnlocked = fal
   const pvpTargets = useMemo(() => (pvp?.others || []).filter(o => o.alive).map(o => ({ id: o.id, userId: o.id, position: new THREE.Vector3(o.x, o.y - 1.6, o.z) })), [pvp?.others]);
 
   // Respawn when health reaches 0
-  useEffect(() => {
+  useEffect((): void | (() => void) => {
     if (playerHealth <= 0) {
       void checkpointScore(earnedScoreRef.current).catch(() => {});
       const respawnTimer = setTimeout(() => {

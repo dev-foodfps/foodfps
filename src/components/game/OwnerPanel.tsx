@@ -963,7 +963,7 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
             const chatMsgs = [`${kills} kills in ${modeKey}! 💀🔥`, `${scoreGain} score in ${modeKey}! 😤`, `GG! ${waves} waves 🏆`];
             await supabase.from("global_chat").insert({
               user_id: currentUser.id, username: ownerUsername,
-              message: chatMsgs[Math.floor(Math.random() * chatMsgs.length)],
+              message: chatMsgs[Math.floor(Math.random() * chatMsgs.length)]!,
             });
 
             onBackToMenu?.();
@@ -1045,8 +1045,8 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
               await new Promise(r => setTimeout(r, 800));
             }
 
-            await supabase.from("ranked_matches").insert({ user_id: currentUser.id, waves_completed: waves, enemies_killed: kills, victory, rank_earned: rank, tier_earned: tier });
-            await supabase.from("profiles").update({ ranked_rank: rank, ranked_tier: tier }).eq("user_id", currentUser.id);
+            await supabase.from("ranked_matches").insert({ user_id: currentUser.id, waves_completed: waves, enemies_killed: kills, victory, rank_earned: rank!, tier_earned: tier });
+            await supabase.from("profiles").update({ ranked_rank: rank!, ranked_tier: tier }).eq("user_id", currentUser.id);
 
             const scoreGain = waves * 30 + kills * 5;
             const { data: prof2 } = await supabase.from("profiles").select("total_score").eq("user_id", currentUser.id).single();
@@ -1065,7 +1065,7 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
             setAiLog(prev => [...prev.slice(-40), `✏️ Updating bio...`]);
             onOpenProfile?.();
             await new Promise(r => setTimeout(r, 2000));
-            await supabase.from("profiles").update({ bio: newBio }).eq("user_id", currentUser.id);
+            await supabase.from("profiles").update({ bio: newBio! }).eq("user_id", currentUser.id);
             setAiLog(prev => [...prev.slice(-40), `✅ Bio: "${newBio}"`]);
             await new Promise(r => setTimeout(r, 1000));
             break;
@@ -1123,10 +1123,10 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
             onOpenInventory?.();
             await new Promise(r => setTimeout(r, 2000));
             const updateField: Record<string, string> = {};
-            updateField[`slot_${slotNum}`] = weapon;
+            updateField[`slot_${slotNum}`] = weapon!;
             const { data: existingLoadout } = await supabase.from("equipped_loadout").select("id").eq("user_id", currentUser.id).maybeSingle();
             if (existingLoadout) {
-              await supabase.from("equipped_loadout").update(updateField).eq("user_id", currentUser.id);
+              await supabase.from("equipped_loadout").update(updateField as { slot_1?: string }).eq("user_id", currentUser.id);
             } else {
               await supabase.from("equipped_loadout").insert({ user_id: currentUser.id, ...updateField });
             }
@@ -2490,7 +2490,7 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
                               if (onJoinPlayer) {
                                 onJoinPlayer(playerMode, playerRoom || `owner-join-${Date.now()}`);
                                 onClose();
-                                toast.success(`Joining ${p.username}'s ${playerMode.toUpperCase()} session!`);
+                                toast.success(`Joining ${p.username}'s ${playerMode!.toUpperCase()} session!`);
                               }
                             }}
                           >

@@ -45,7 +45,7 @@ export const PopupAd = ({ userId, onSignupClick }: PopupAdProps) => {
     };
   }, [isExempt]);
 
-  useEffect(() => {
+  useEffect((): void | (() => void) => {
     if (showAd && countdown > 0) {
       const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
       return () => clearTimeout(timer);
@@ -66,7 +66,7 @@ export const PopupAd = ({ userId, onSignupClick }: PopupAdProps) => {
 
     if (data && data.length > 0) {
       const randomAd = data[Math.floor(Math.random() * data.length)];
-      setAd(randomAd);
+      setAd(randomAd!);
       setCountdown(5);
       setShowAd(true);
     }

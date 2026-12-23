@@ -37,7 +37,7 @@ export function SusPanel(){
     if(request!==generation.current)return;
     setLoading(false);
     if(watch.error||rows.error||reviewRows.error){setError(watch.error?.message??rows.error?.message??reviewRows.error?.message??"Unable to load evidence");return;}
-    setWatching(watch.data?.enabled===true);setEvidence(rows.data??[]);setReviews(reviewRows.data??[]);setError("");
+    setWatching(watch.data?.enabled===true);setEvidence(rows.data??[]);setReviews((reviewRows.data??[]) as Review[]);setError("");
   },[selected]);
   useEffect(()=>{void refresh();const t=setInterval(()=>void refresh(),30_000);return()=>{++generation.current;clearInterval(t);};},[refresh]);
   const toggle=async()=>{if(!selected||busy)return;setBusy(true);const {error}=await supabase.rpc("sus_set_watch",{_user_id:selected.user_id,_enabled:!watching});if(error)toast.error(error.message);else {setWatching(!watching);toast.success(watching?"Monitoring stopped":"Monitoring started");}setBusy(false);};

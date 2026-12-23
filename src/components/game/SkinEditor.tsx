@@ -89,7 +89,7 @@ export const SkinEditor = ({ onSave }: SkinEditorProps) => {
 
     const { x, y } = getCanvasCoords(e);
 
-    ctx.lineWidth = brushSize[0];
+    ctx.lineWidth = brushSize[0]!;
     ctx.lineCap = "round";
     ctx.strokeStyle = tool === "eraser" ? "#333" : brushColor;
 

@@ -140,7 +140,7 @@ export const AdminChat = ({ open, onOpenChange, onCommand, onShowOnlinePlayers }
       return;
     }
 
-    const commandKey = getCommandKey(cmd);
+    const commandKey = getCommandKey(cmd)!;
     const knownCommands = new Set(COMMANDS.map((entry) => entry.cmd));
 
     if (commandKey.startsWith("/ban")) {

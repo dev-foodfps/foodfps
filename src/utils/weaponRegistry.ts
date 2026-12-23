@@ -33,7 +33,7 @@ export interface WeaponStats {
   color: string;
   isMelee: boolean;
   unlockScore: number;
-  reloadTime?: number;
+  reloadTime?: number | undefined;
   ownerOnly?: boolean | undefined;
 }
 

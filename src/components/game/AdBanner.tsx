@@ -58,7 +58,7 @@ export const AdBanner = ({ userId, onSignupClick }: AdBannerProps) => {
 
     if (ads && ads.length > 0) {
       const randomAd = ads[Math.floor(Math.random() * ads.length)];
-      setCurrentAd(randomAd);
+      setCurrentAd(randomAd!);
     }
   };
 

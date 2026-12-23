@@ -59,7 +59,7 @@ const FireZone = ({ zone }: { zone: HazardZone }) => {
     
     if (!particlesRef.current) return;
     
-    const positions = particlesRef.current.geometry.attributes.position.array as Float32Array;
+    const positions = particlesRef.current.geometry.attributes["position"]!.array as Float32Array;
     const currentRadius = zone.radius * spreadRef.current;
     
     for (let i = 0; i < particleCount; i++) {
@@ -77,7 +77,7 @@ const FireZone = ({ zone }: { zone: HazardZone }) => {
         positions[i * 3 + 2] = Math.sin(angle) * r;
       }
     }
-    particlesRef.current.geometry.attributes.position.needsUpdate = true;
+    particlesRef.current.geometry.attributes["position"]!.needsUpdate = true;
 
     // Animate ring with spread
     if (ringRef.current) {
@@ -137,13 +137,13 @@ const FireZone = ({ zone }: { zone: HazardZone }) => {
       <points ref={particlesRef}>
         <bufferGeometry>
           <bufferAttribute
-            attach="attributes-position"
+            attach="attributes-position" args={[positions, 3]}
             count={particleCount}
             array={positions}
             itemSize={3}
           />
           <bufferAttribute
-            attach="attributes-color"
+            attach="attributes-color" args={[colors, 3]}
             count={particleCount}
             array={colors}
             itemSize={3}
@@ -339,7 +339,7 @@ const AcidZone = ({ zone }: { zone: HazardZone }) => {
     
     // Animate bubbles
     if (bubblesRef.current) {
-      const positions = bubblesRef.current.geometry.attributes.position.array as Float32Array;
+      const positions = bubblesRef.current.geometry.attributes["position"]!.array as Float32Array;
       const currentRadius = zone.radius * spreadRef.current;
       
       for (let i = 0; i < bubbleCount; i++) {
@@ -357,12 +357,12 @@ const AcidZone = ({ zone }: { zone: HazardZone }) => {
         // Keep bubbles within current spread
         const dist = Math.sqrt(positions[i * 3]! ** 2 + positions[i * 3 + 2]! ** 2);
         if (dist > currentRadius) {
-          const angle = Math.atan2(positions[i * 3 + 2]!, positions[i * 3]);
+          const angle = Math.atan2(positions[i * 3 + 2]!, positions[i * 3]!);
           positions[i * 3] = Math.cos(angle) * currentRadius * 0.9;
           positions[i * 3 + 2] = Math.sin(angle) * currentRadius * 0.9;
         }
       }
-      bubblesRef.current.geometry.attributes.position.needsUpdate = true;
+      bubblesRef.current.geometry.attributes["position"]!.needsUpdate = true;
     }
   });
 
@@ -409,7 +409,7 @@ const AcidZone = ({ zone }: { zone: HazardZone }) => {
       <points ref={bubblesRef}>
         <bufferGeometry>
           <bufferAttribute
-            attach="attributes-position"
+            attach="attributes-position" args={[positions, 3]}
             count={bubbleCount}
             array={positions}
             itemSize={3}

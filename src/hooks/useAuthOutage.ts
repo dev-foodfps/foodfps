@@ -10,7 +10,7 @@ export interface AuthOutageStatus {
   alert_sent: boolean;
 }
 
-export async function authOutageRequest(body: { action: 'status' | 'control'; password?: string; enabled?: boolean }): Promise<AuthOutageStatus> {
+export async function authOutageRequest(body: { action: 'status' | 'control'; password?: string | undefined; enabled?: boolean | undefined }): Promise<AuthOutageStatus> {
   const { data, error } = await supabase.functions.invoke('auth-outage', { body });
   if (error) {
     if (error instanceof FunctionsHttpError) {

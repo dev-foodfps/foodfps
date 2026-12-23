@@ -67,7 +67,7 @@ interface Obstacle {
   height: number;
   hp?: number;        // trees only: 3 hits to break
   alive?: boolean;    // trees only
-  respawnAt?: number; // performance.now() ms when tree respawns
+  respawnAt?: number | undefined; // performance.now() ms when tree respawns
 }
 
 const WORLD_SIZE = 200; // half-extent — total 400×400 units
@@ -1638,7 +1638,7 @@ export const OpenWorldMode = ({ username, onBack, playerSkin , onTemporaryCheckp
   }, []);
 
   // ─ Fishing start ─
-  const pickFishKey = (): FishKey => FISH_KEYS[Math.floor(Math.random() * FISH_KEYS.length)];
+  const pickFishKey = (): FishKey => FISH_KEYS[Math.floor(Math.random() * FISH_KEYS.length)]!;
   const handleFishStart = useCallback(() => {
     if (fishingState?.active) return;
     setFishingState({
@@ -2214,7 +2214,7 @@ const OpenWorldTouchOverlay = ({
     if (moveTouchId.current === null) return;
     let t: React.Touch | null = null;
     for (let i = 0; i < e.touches.length; i++) {
-      if (e.touches[i]!.identifier === moveTouchId.current) { t = e.touches[i]; break; }
+      if (e.touches[i]!.identifier === moveTouchId.current) { t = e.touches[i]!; break; }
     }
     if (!t) return;
     const dx = t.clientX - moveStart.current.x;
@@ -2252,7 +2252,7 @@ const OpenWorldTouchOverlay = ({
     if (lookTouchId.current === null) return;
     let t: React.Touch | null = null;
     for (let i = 0; i < e.touches.length; i++) {
-      if (e.touches[i]!.identifier === lookTouchId.current) { t = e.touches[i]; break; }
+      if (e.touches[i]!.identifier === lookTouchId.current) { t = e.touches[i]!; break; }
     }
     if (!t) return;
     const dx = t.clientX - lookLast.current.x;

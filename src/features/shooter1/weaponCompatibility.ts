@@ -2,7 +2,7 @@ import type { GunDefinition } from "./weaponCatalog";
 
 export interface CompatibleWeaponStats {
   name: string;
-  description?: string;
+  description?: string | undefined;
   fireRate: number;
   damage: number;
   ammo: number;
@@ -12,8 +12,8 @@ export interface CompatibleWeaponStats {
   color: string;
   isMelee: boolean;
   unlockScore: number;
-  reloadTime?: number;
-  ownerOnly?: boolean;
+  reloadTime?: number | undefined;
+  ownerOnly?: boolean | undefined;
 }
 
 export const shooterWeaponKey = (id: string) => `shooter1:${id}`;

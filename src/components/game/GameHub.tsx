@@ -50,19 +50,19 @@ import type { GameMode } from "@/pages/Index";
 interface GameHubProps {
   username: string;
   onModeSelect: (mode: GameMode, roomCode?: string, timedMinutes?: number) => void;
-  soloDisabled?: boolean;
-  bossDisabled?: boolean;
-  isClassMode?: boolean;
+  soloDisabled?: boolean | undefined;
+  bossDisabled?: boolean | undefined;
+  isClassMode?: boolean | undefined;
   unreadMessages: number;
   unreadUpdates: number;
   isAdmin: boolean;
-  isFakeAdmin?: boolean;
-  isFakeOwner?: boolean;
+  isFakeAdmin?: boolean | undefined;
+  isFakeOwner?: boolean | undefined;
   isOwner: boolean;
   isTeacher: boolean;
   isModerator: boolean;
   isBetaTester: boolean;
-  isCreator?: boolean;
+  isCreator?: boolean | undefined;
   onShowCreatorPanel?: () => void;
   onShowMessages: () => void;
   onShowUpdates: () => void;
@@ -92,8 +92,8 @@ interface GameHubProps {
   onShowTeacherPanel: () => void;
   onShowModPanel: () => void;
   onShowParty?: () => void;
-  partyCode?: string | null;
-  partyMemberCount?: number;
+  partyCode?: string | null | undefined;
+  partyMemberCount?: number | undefined;
   onLogout: () => void;
 }
 
@@ -299,7 +299,7 @@ export const GameHub = ({
   };
 
   const isCustomImage = lobbyBg.startsWith("http");
-  const bgStyle = isCustomImage ? "transparent" : LOBBY_BACKGROUNDS[lobbyBg] || LOBBY_BACKGROUNDS.default;
+  const bgStyle = isCustomImage ? "transparent" : LOBBY_BACKGROUNDS[lobbyBg] || LOBBY_BACKGROUNDS["default"]!;
 
   if (isClassMode) {
     return null; // Class mode uses its own selector
@@ -644,8 +644,8 @@ const HubButton = ({
   sublabel: string;
   onClick: () => void;
   className: string;
-  badge?: number;
-  locked?: boolean;
+  badge?: number | undefined;
+  locked?: boolean | undefined;
 }) => locked ? null : (
   <button
     onClick={onClick}
@@ -675,8 +675,8 @@ const SmallButton = ({
   icon: any;
   label: string;
   onClick: () => void;
-  badge?: number;
-  locked?: boolean;
+  badge?: number | undefined;
+  locked?: boolean | undefined;
 }) => locked ? null : (
   <button
     onClick={onClick}
@@ -726,8 +726,8 @@ import {
 interface ModeOverlayProps {
   onClose: () => void;
   onModeSelect: (mode: GameMode) => void;
-  soloDisabled?: boolean;
-  bossDisabled?: boolean;
+  soloDisabled?: boolean | undefined;
+  bossDisabled?: boolean | undefined;
   isLocked?: (mode: string) => boolean;
 }
 

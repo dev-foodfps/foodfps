@@ -685,7 +685,7 @@ const executeDragonMove = (
         toast.info("Fire Breather: no targets");
         return false;
       }
-      const target = enemies.sort((a, b) => a.dist - b.dist)[0];
+      const target = enemies.sort((a, b) => a.dist - b.dist)[0]!;
       // FX: fire trail from player to target
       if (canvas) {
         const ts = worldToScreen(target.x, target.y, canvas, state);

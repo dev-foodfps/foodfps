@@ -22,18 +22,18 @@ export class GameModeErrorBoundary extends React.Component<GameModeErrorBoundary
     return { hasError: true };
   }
 
-  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+  override componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error("Gamemode crashed:", error, errorInfo);
     this.props.onError?.(error, errorInfo);
   }
 
-  componentDidUpdate(prevProps: GameModeErrorBoundaryProps) {
+  override componentDidUpdate(prevProps: GameModeErrorBoundaryProps) {
     if (prevProps.modeName !== this.props.modeName && this.state.hasError) {
       this.setState({ hasError: false });
     }
   }
 
-  render() {
+  override render() {
     if (!this.state.hasError) {
       return this.props.children;
     }

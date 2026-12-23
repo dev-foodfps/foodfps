@@ -214,7 +214,7 @@ export const PreMadeUpdatesPanel = () => {
         if (!existingSkin || existingSkin.length === 0) {
           const { error: skinError } = await supabase.from("player_skins").insert({
             name: skinName,
-            color: update.skinColors[i],
+            color: update.skinColors[i]!,
             is_seasonal: true,
             season: update.season,
             price_coins: 100 * (i + 1),

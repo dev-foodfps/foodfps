@@ -59,7 +59,7 @@ export const ClassCodePanel = () => {
         .order("created_at", { ascending: false });
 
       if (data) {
-        setClassCodes(data);
+        setClassCodes(data as ClassCode[]);
         // Load members for each class
         for (const classCode of data) {
           loadClassMembers(classCode.id);
@@ -80,7 +80,7 @@ export const ClassCodePanel = () => {
       .order("joined_at", { ascending: false });
 
     if (data) {
-      setClassMembers(prev => ({ ...prev, [classCodeId]: data }));
+      setClassMembers(prev => ({ ...prev, [classCodeId]: data as ClassMember[] }));
     }
   };
 

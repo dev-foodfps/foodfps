@@ -4,19 +4,19 @@ import * as THREE from "three";
 import { enemyBulletHitsWall3D } from "@/lib/wallRegistry3d";
 
 interface BulletProps {
-  paused?: boolean;
+  paused?: boolean | undefined;
   position: [number, number, number];
   direction: [number, number, number];
-  isEnemy?: boolean;
+  isEnemy?: boolean | undefined;
   onRemove: () => void;
-  onPlayerHit?: () => void;
-  onEnemyHit?: (enemyIndex: number) => void;
-  playerPosition?: THREE.Vector3;
-  enemyPositions?: [number, number, number][];
+  onPlayerHit?: (() => void) | undefined;
+  onEnemyHit?: ((enemyIndex: number) => void) | undefined;
+  playerPosition?: THREE.Vector3 | undefined;
+  enemyPositions?: [number, number, number][] | undefined;
   // PVP: Other player positions to check for hits
-  otherPlayerPositions?: { id: string; position: THREE.Vector3; userId: string }[];
+  otherPlayerPositions?: { id: string; position: THREE.Vector3; userId: string }[] | undefined;
   // PVP: Callback when hitting another player
-  onPVPPlayerHit?: (targetUserId: string) => void;
+  onPVPPlayerHit?: ((targetUserId: string) => void) | undefined;
 }
 
 export const Bullet = ({

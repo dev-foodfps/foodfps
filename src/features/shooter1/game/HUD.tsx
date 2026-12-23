@@ -14,21 +14,21 @@ interface HUDProps {
   onOpenShop: () => void;
   hasAK47: boolean;
   maxAmmo: number;
-  onBackToMenu?: () => void;
-  cursorMode?: boolean;
-  shadowStepCooldown?: number;
-  isShadowStepping?: boolean;
+  onBackToMenu?: (() => void) | undefined;
+  cursorMode?: boolean | undefined;
+  shadowStepCooldown?: number | undefined;
+  isShadowStepping?: boolean | undefined;
   loadoutWeapons?: {
     rifle: GunDefinition | null;
     pistol: GunDefinition | null;
     ak47: GunDefinition | null;
-  };
-  onOpenControls?: () => void;
-  shootingCooldown?: number;
-  isZoomed?: boolean;
-  freeLookMode?: boolean;
-  isReloading?: boolean;
-  reloadProgress?: number;
+  } | undefined;
+  onOpenControls?: (() => void) | undefined;
+  shootingCooldown?: number | undefined;
+  isZoomed?: boolean | undefined;
+  freeLookMode?: boolean | undefined;
+  isReloading?: boolean | undefined;
+  reloadProgress?: number | undefined;
 }
 
 export const HUD = ({ 

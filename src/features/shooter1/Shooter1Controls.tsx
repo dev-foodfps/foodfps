@@ -8,7 +8,7 @@ export interface ShooterSettings { unlockWeapons: boolean; fly: boolean; extraEn
 export const DEFAULT_SHOOTER_SETTINGS: ShooterSettings = { unlockWeapons: false, fly: false, extraEnemies: 0 };
 
 export function Shooter1Controls({ role, settings, onChange, onLaunch }: {
-  role: string; settings: ShooterSettings; onChange: (settings: ShooterSettings) => void; onLaunch?: () => void;
+  role: string; settings: ShooterSettings; onChange: (settings: ShooterSettings) => void; onLaunch?: (() => void) | undefined;
 }) {
   if (!canManageShooter(role)) return null;
   return <div className="space-y-5">

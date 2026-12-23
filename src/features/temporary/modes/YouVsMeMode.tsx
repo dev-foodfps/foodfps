@@ -85,7 +85,7 @@ export const YouVsMeMode = ({ username, onBack, touchscreenMode = false, playerS
   const particlesRef = useRef<any[]>([]);
   const keysRef = useRef<Record<string, boolean>>({});
   const mouseRef = useRef({ x: 480, y: 320, down: false });
-  const animationFrameRef = useRef<number>();
+  const animationFrameRef = useRef<number | undefined>(undefined);
   const spawnImmunityRef = useRef(true);
 
   const touchMoveRef = useRef({ x: 0, y: 0 });
