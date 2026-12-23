@@ -7,7 +7,8 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  correct_password text := 'DonutSmp12!67kid';
+  -- Legacy shared-password migration: intentionally invalidated to avoid storing a credential.
+  correct_password text := NULL;
 BEGIN
   -- Verify password
   IF _password != correct_password THEN
