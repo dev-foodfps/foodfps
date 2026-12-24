@@ -43,7 +43,6 @@ jobs:
           cat << 'EOF' > render-static.mjs
           import fs from "node:fs";
 
-          // Mock browser globals just in case any module reads them on import
           const store = {};
           globalThis.localStorage = {
             getItem: (k) => (k in store ? store[k] : null),
@@ -53,12 +52,19 @@ jobs:
           };
           globalThis.sessionStorage = globalThis.localStorage;
 
-          // Load Nitro server entry and request "/"
           const serverMod = await import("./.output/server/index.mjs");
           const handler = serverMod.default?.fetch || serverMod.fetch;
 
           if (typeof handler === "function") {
-            const res = await handler(new Request("https://foodfps.com"));
+            const fakeEnv = {
+              ASSETS: {
+                fetch: () => Promise.resolve(new Response(null, { status: 404 })),
+              },
+            };
+            const res = await handler(new Request("https://foodfps.com"), fakeEnv, {
+              waitUntil: () => {},
+              passThroughOnException: () => {},
+            });
             const html = await res.text();
             console.log("Rendered status:", res.status, "HTML length:", html.length);
             fs.writeFileSync(".output/public/index.html", html);
