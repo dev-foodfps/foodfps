@@ -1,0 +1,118 @@
+{
+ "functions": [
+  {
+   "name": "verify-recaptcha",
+   "classification": "internal-only",
+   "signal": "called from src/pages/Auth.tsx; no database",
+   "outcome": "migrated"
+  },
+  {
+   "name": "admin-ai",
+   "classification": "internal-only",
+   "signal": "called from src/; uses the database, which is paused so a port cannot be verified",
+   "outcome": "left"
+  },
+  {
+   "name": "admin-impersonate",
+   "classification": "internal-only",
+   "signal": "called from src/; uses the database, which is paused so a port cannot be verified",
+   "outcome": "left"
+  },
+  {
+   "name": "admin-password-reset",
+   "classification": "internal-only",
+   "signal": "called from src/; uses the database, which is paused so a port cannot be verified",
+   "outcome": "left"
+  },
+  {
+   "name": "auth-outage",
+   "classification": "internal-only",
+   "signal": "called from src/; uses the database, which is paused so a port cannot be verified",
+   "outcome": "left"
+  },
+  {
+   "name": "generate-gamemode",
+   "classification": "internal-only",
+   "signal": "called from src/; uses the database, which is paused so a port cannot be verified",
+   "outcome": "left"
+  },
+  {
+   "name": "moderate-post",
+   "classification": "internal-only",
+   "signal": "called from src/; uses the database, which is paused so a port cannot be verified",
+   "outcome": "left"
+  },
+  {
+   "name": "secondary-store",
+   "classification": "internal-only",
+   "signal": "called from src/; uses the database, which is paused so a port cannot be verified",
+   "outcome": "left"
+  },
+  {
+   "name": "slack-notify",
+   "classification": "internal-only",
+   "signal": "called from src/; uses the database, which is paused so a port cannot be verified",
+   "outcome": "left"
+  },
+  {
+   "name": "staff-slack",
+   "classification": "internal-only",
+   "signal": "called from src/; uses the database, which is paused so a port cannot be verified",
+   "outcome": "left"
+  },
+  {
+   "name": "sus-review",
+   "classification": "internal-only",
+   "signal": "called from src/; uses the database, which is paused so a port cannot be verified",
+   "outcome": "left"
+  },
+  {
+   "name": "get-my-ip",
+   "classification": "internal-only",
+   "signal": "called from src/; must report the same address check-ip-ban sees, verifiable only once published",
+   "outcome": "left"
+  },
+  {
+   "name": "check-ip-ban",
+   "classification": "custom response",
+   "signal": "raw fetch from src/pages/Index.tsx; returns 401 for banned visitors; database paused",
+   "outcome": "left"
+  },
+  {
+   "name": "temporary-slack",
+   "classification": "internal-only",
+   "signal": "called from src/lib/temporarySlack.ts; relies on in-memory retry and rate-limit state",
+   "outcome": "left"
+  },
+  {
+   "name": "review-recordings",
+   "classification": "cron target",
+   "signal": "authenticates scheduled calls via _shared/cron-auth.ts; also called from src/",
+   "outcome": "left"
+  },
+  {
+   "name": "tournament-runner",
+   "classification": "cron target",
+   "signal": "header comment documents a weekly schedule; service-key bearer; no src/ callers",
+   "outcome": "left"
+  },
+  {
+   "name": "receive-account-sync",
+   "classification": "webhook receiver",
+   "signal": "verifies a SYNC_SECRET header from another site; no src/ callers",
+   "outcome": "left"
+  },
+  {
+   "name": "retire-class-accounts",
+   "classification": "unknown",
+   "signal": "no src/ call sites",
+   "outcome": "left"
+  },
+  {
+   "name": "support-agent",
+   "classification": "unknown",
+   "signal": "no src/ call sites",
+   "outcome": "left"
+  }
+ ]
+}

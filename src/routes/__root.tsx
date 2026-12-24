@@ -33,6 +33,7 @@ import {
 } from "@/lib/toAllVoice";
 import { PotionsLaunch } from "@/components/game/PotionsLaunch";
 import { LiveTemporaryModeNotice, TemporaryModeNotice } from "@/components/TemporaryModeNotice";
+import { TrustpilotWidget } from "@/components/TrustpilotWidget";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 
 const isTemporaryPath = (pathname: string) => pathname === "/temporary" || isTemporaryCsvPath(pathname);
@@ -223,21 +224,7 @@ function RootShell({ children }: { children: ReactNode }) {
       </head>
       <body>
         {children}
-        {/* TrustBox widget - Review Collector (ported from index.html) */}
-        <div
-          className="trustpilot-widget"
-          data-locale="en-US"
-          data-template-id="56278e9abfbbba0bdcd568bc"
-          data-businessunit-id="6a1f4f93248cdf89b0e278dd"
-          data-style-height="52px"
-          data-style-width="100%"
-          data-token="12775308-7232-4895-b38a-15a3ed6bbc67"
-          suppressHydrationWarning
-        >
-          <a href="https://www.trustpilot.com/review/foodfps.com" target="_blank" rel="noopener">
-            Trustpilot
-          </a>
-        </div>
+        <TrustpilotWidget />
         <Scripts />
       </body>
     </html>

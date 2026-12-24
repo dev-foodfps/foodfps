@@ -1,4 +1,7 @@
 # Requested work
+- [x] Upgrade to the new app framework: all 13 pages load, zero compile errors, Trustpilot start-up fault fixed, sign-in human check moved into the app and tested against Google. Signed-in pages not checked (Cloud paused).
+- [ ] Move the remaining internal backend services (14) into the app once the database is running so each can be verified; get-my-ip must match the address check-ip-ban sees.
+- [ ] iPhone and Android app for FoodFPS: now possible in this project; not started.
 - [x] Second selected security review: reward codes now use secure randomness (two tests). Eight intentional staff-tool and short-lived-link findings marked not applicable. Unselected findings untouched.
 - [ ] Admin assistant table/column/operator/function allowlists, owner-only owner grants, no player data in logs (8 tests pass) and post-image link checks (1 test passes) are written but NOT live: publishing functions is refused while Cloud is paused. Deploy admin-ai and moderate-post after Cloud resumes, verify live, then mark the ten related findings fixed.
 - [x] No-database security fixes: Debug Panel password replaced by a salted slow hash and the unused Service Panel password removed (tools stay inside Owner Panel); six tests pass and a production build contains neither password. Signed-in panel check not done (Cloud paused). Old values remain in .env and should be treated as known.

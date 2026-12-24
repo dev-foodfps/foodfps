@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "@/lib/router-compat";
+import { useServerFn } from "@tanstack/react-start";
+import { verifyRecaptcha } from "@/lib/verifyRecaptcha.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 
@@ -40,6 +42,7 @@ export const Auth = () => {
   const [authMode, setAuthMode] = useState<"regular" | "class">("regular");
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
   const navigate = useNavigate();
+  const verifyCaptcha = useServerFn(verifyRecaptcha);
   const { session, loading: sessionLoading } = useAuth();
   const outage = useAuthOutage();
   const signInPaused = outage.data?.temporary === true;
@@ -140,10 +143,10 @@ export const Auth = () => {
       }
 
       try {
-        const { data: verifyData, error: verifyError } = await supabase.functions.invoke("verify-recaptcha", {
-          body: { token: captchaToken, action: isLogin ? "login" : "signup" },
+        const verifyData = await verifyCaptcha({
+          data: { token: captchaToken, action: isLogin ? "login" : "signup" },
         });
-        if (verifyError || !verifyData?.success) {
+        if (!verifyData.success) {
           toast.error("Please wait a minute before trying again.");
           return;
         }
