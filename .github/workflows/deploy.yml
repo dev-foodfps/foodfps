@@ -30,6 +30,14 @@ jobs:
       - name: Build project
         run: bun run build
 
+      - name: Prepare static HTML for GitHub Pages
+        run: |
+          if [ -f .output/public/_shell.html ]; then
+            cp .output/public/_shell.html .output/public/index.html
+            cp .output/public/_shell.html .output/public/404.html
+          fi
+          echo "foodfps.com" > .output/public/CNAME
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
