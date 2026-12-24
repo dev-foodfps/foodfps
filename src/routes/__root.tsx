@@ -33,6 +33,7 @@ import {
 } from "@/lib/toAllVoice";
 import { PotionsLaunch } from "@/components/game/PotionsLaunch";
 import { LiveTemporaryModeNotice, TemporaryModeNotice } from "@/components/TemporaryModeNotice";
+import { HolidayEffects } from "@/components/HolidayEffects";
 import { TrustpilotWidget } from "@/components/TrustpilotWidget";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 
@@ -247,6 +248,7 @@ function RootComponent() {
       <TooltipProvider>
         <GlobalErrorHandler>
           <LovableBadgeRemover />
+          <HolidayEffects />
           {temporaryPath ? <TemporaryModeNotice /> : <LiveTemporaryModeNotice />}
           {!temporaryPath && (
             <>
