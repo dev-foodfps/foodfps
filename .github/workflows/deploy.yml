@@ -34,45 +34,44 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
 
-      - name: Prepare static HTML for GitHub Pages
+      - name: Render static index.html from Nitro server bundle
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          echo "=== Files in .output/public ==="
-          find .output/public -maxdepth 3
+          cat << 'EOF' > render-static.mjs
+          import fs from "node:fs";
 
-          if [ -f .output/public/_shell.html ] && [ ! -f .output/public/index.html ]; then
-            cp .output/public/_shell.html .output/public/index.html
-          fi
+          // Mock browser globals just in case any module reads them on import
+          const store = {};
+          globalThis.localStorage = {
+            getItem: (k) => (k in store ? store[k] : null),
+            setItem: (k, v) => { store[k] = String(v); },
+            removeItem: (k) => { delete store[k]; },
+            clear: () => { Object.keys(store).forEach((k) => delete store[k]); },
+          };
+          globalThis.sessionStorage = globalThis.localStorage;
 
-          if [ ! -f .output/public/index.html ]; then
-            MAIN_JS=$(ls .output/public/assets/*.js | grep -E 'main|client|index|entry' | head -n 1)
-            if [ -z "$MAIN_JS" ]; then
-              MAIN_JS=$(ls .output/public/assets/*.js | head -n 1)
-            fi
-            MAIN_CSS=$(ls .output/public/assets/*.css | head -n 1)
+          // Load Nitro server entry and request "/"
+          const serverMod = await import("./.output/server/index.mjs");
+          const handler = serverMod.default?.fetch || serverMod.fetch;
 
-            JS_REL=${MAIN_JS#.output/public}
-            CSS_REL=${MAIN_CSS#.output/public}
-
-            cat <<EOF > .output/public/index.html
-          <!doctype html>
-          <html lang="en">
-            <head>
-              <meta charset="UTF-8" />
-              <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-              <title>Food FPS - Free Multiplayer Shooter Game | Play Now</title>
-              <meta name="description" content="Play Food FPS, a free multiplayer shooter game right in your browser." />
-              ${CSS_REL:+<link rel="stylesheet" href="$CSS_REL" />}
-            </head>
-            <body>
-              <div id="root"></div>
-              <script type="module" src="$JS_REL"></script>
-            </body>
-          </html>
+          if (typeof handler === "function") {
+            const res = await handler(new Request("https://foodfps.com"));
+            const html = await res.text();
+            console.log("Rendered status:", res.status, "HTML length:", html.length);
+            fs.writeFileSync(".output/public/index.html", html);
+            fs.writeFileSync(".output/public/404.html", html);
+          } else {
+            console.log("Server exports:", Object.keys(serverMod), Object.keys(serverMod.default || {}));
+            process.exit(1);
+          }
           EOF
-          fi
 
-          cp .output/public/index.html .output/public/404.html
+          bun run render-static.mjs
           echo "foodfps.com" > .output/public/CNAME
+          head -n 30 .output/public/index.html
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
