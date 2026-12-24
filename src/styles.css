@@ -219,12 +219,19 @@ body.event-anime canvas {
 
 .holiday-sleigh {
   position: absolute;
-  top: 12vh;
+  top: 6vh;
   left: 0;
-  white-space: nowrap;
-  font-size: clamp(1.5rem, 4vw, 2.75rem);
+  width: clamp(19rem, 46vw, 26.25rem);
+  height: auto;
   filter: drop-shadow(0 2px 3px rgb(0 0 0 / 35%));
   animation: holiday-sleigh-glide 24s linear infinite;
+}
+
+.holiday-sleigh svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
 }
 
 @keyframes holiday-snow-fall {
@@ -248,7 +255,5 @@ body.event-anime canvas {
     opacity: 0.65;
   }
 
-  .holiday-sleigh {
-    left: 20%;
-  }
+  .holiday-sleigh { left: 20%; }
 }
