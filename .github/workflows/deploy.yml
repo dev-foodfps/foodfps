@@ -29,22 +29,31 @@ jobs:
 
       - name: Build project
         run: bun run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
 
-      - name: Generate index.html for GitHub Pages
+      - name: Prepare static HTML for GitHub Pages
         run: |
           echo "=== Files in .output/public ==="
           find .output/public -maxdepth 3
-          
-          MAIN_JS=$(ls .output/public/assets/*.js | grep -E 'main|client|index|entry' | head -n 1)
-          if [ -z "$MAIN_JS" ]; then
-            MAIN_JS=$(ls .output/public/assets/*.js | head -n 1)
+
+          if [ -f .output/public/_shell.html ] && [ ! -f .output/public/index.html ]; then
+            cp .output/public/_shell.html .output/public/index.html
           fi
-          MAIN_CSS=$(ls .output/public/assets/*.css | head -n 1)
 
-          JS_REL=${MAIN_JS#.output/public}
-          CSS_REL=${MAIN_CSS#.output/public}
+          if [ ! -f .output/public/index.html ]; then
+            MAIN_JS=$(ls .output/public/assets/*.js | grep -E 'main|client|index|entry' | head -n 1)
+            if [ -z "$MAIN_JS" ]; then
+              MAIN_JS=$(ls .output/public/assets/*.js | head -n 1)
+            fi
+            MAIN_CSS=$(ls .output/public/assets/*.css | head -n 1)
 
-          cat <<EOF > .output/public/index.html
+            JS_REL=${MAIN_JS#.output/public}
+            CSS_REL=${MAIN_CSS#.output/public}
+
+            cat <<EOF > .output/public/index.html
           <!doctype html>
           <html lang="en">
             <head>
@@ -60,6 +69,7 @@ jobs:
             </body>
           </html>
           EOF
+          fi
 
           cp .output/public/index.html .output/public/404.html
           echo "foodfps.com" > .output/public/CNAME
