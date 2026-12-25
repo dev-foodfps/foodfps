@@ -1,0 +1,31 @@
+/* Keep holiday effects within the visual viewport on mobile browsers, where the
+   browser chrome can make the layout viewport differ from the visible area. */
+@supports (height: 100dvh) {
+  @keyframes holiday-snow-fall {
+    0% {
+      transform: translate3d(0, -5dvh, 0) rotate(0deg);
+    }
+    100% {
+      transform: translate3d(var(--flake-drift), 110dvh, 0) rotate(360deg);
+    }
+  }
+}
+
+@media (max-width: 640px) {
+  .holiday-effects {
+    width: 100vw;
+    width: 100dvw;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .holiday-sleigh {
+    width: min(76vw, 19rem);
+    top: max(3.5rem, env(safe-area-inset-top));
+    animation-duration: 18s;
+  }
+
+  .holiday-snowflake {
+    font-size: min(var(--flake-size), 1rem);
+  }
+}

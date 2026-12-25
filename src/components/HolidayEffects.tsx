@@ -1,3 +1,4 @@
+import "./holiday-effects.css";
 import type { CSSProperties } from "react";
 
 const snowflakes = Array.from({ length: 36 }, (_, index) => ({
