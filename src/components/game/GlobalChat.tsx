@@ -30,6 +30,17 @@ export { containsProfanity } from "@/lib/chatProfanity";
 const censorEntireMessage = (): string => {
   return "[Message censored for inappropriate language]";
 };
+
+const sanitizeCommandInput = (input: string) =>
+  input.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 100).trim();
+
+const COMMAND_RATE_LIMITS: Record<string, { count: number; windowMs: number }> = {
+  "/ban": { count: 1, windowMs: 60_000 },
+  "/kick": { count: 1, windowMs: 60_000 },
+  "/clear": { count: 3, windowMs: 60_000 },
+};
+const commandTimestamps = new Map<string, number[]>();
+
 // Admin/Owner commands
 const ADMIN_COMMANDS = [
   { cmd: "/clear", desc: "Clear chat history" },
@@ -225,25 +236,78 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
   };
 
   const handleCommand = async (cmd: string) => {
-    const parts = cmd.split(" ");
-    const command = parts[0]!.toLowerCase();
-    const args = parts.slice(1).join(" ");
+    const [rawCommand, ...rawArgs] = cmd.trim().split(/\s+/);
+    const command = rawCommand!.toLowerCase();
+    const args = sanitizeCommandInput(rawArgs.join(" "));
+    const now = Date.now();
+    const limit = COMMAND_RATE_LIMITS[command];
+    if (limit) {
+      const key = `${userId}:${command}`;
+      const recent = (commandTimestamps.get(key) ?? []).filter(time => now - time < limit.windowMs);
+      if (recent.length >= limit.count) {
+        toast.error(`/${command.slice(1)} is rate limited. Try again later.`);
+        return;
+      }
+      const { data: loggedCommands, error: rateLimitError } = await supabase
+        .from("admin_abuse_events")
+        .select("id")
+        .eq("created_by", userId)
+        .like("event_type", `command_audit:${command}%`)
+        .gte("created_at", new Date(now - limit.windowMs).toISOString());
+      if (rateLimitError) {
+        toast.error("Command rate limit could not be verified");
+        return;
+      }
+      if ((loggedCommands?.length ?? 0) >= limit.count) {
+        toast.error(`/${command.slice(1)} is rate limited. Try again later.`);
+        return;
+      }
+      recent.push(now);
+      commandTimestamps.set(key, recent);
+    }
+
+    const auditCommand = async (target: string) => {
+      const { error } = await supabase.from("admin_abuse_events").insert({
+        event_type: `command_audit:${command}:${target.slice(0, 100)}`,
+        created_by: userId,
+        expires_at: new Date().toISOString(),
+        is_active: false,
+      });
+      if (error) {
+        toast.error("Command was not run because its audit entry could not be saved");
+        return false;
+      }
+      return true;
+    };
 
     switch (command) {
-      case "/clear":
-        // Clear all chat messages (admin only)
+      case "/clear": {
+        const { data: recentMessages, error: fetchError } = await supabase
+          .from("global_chat")
+          .select("id")
+          .order("created_at", { ascending: false })
+          .limit(100);
+        if (fetchError) {
+          toast.error("Failed to load recent chat messages");
+          break;
+        }
+        if (!recentMessages?.length) {
+          toast.info("There are no recent messages to clear");
+          break;
+        }
+        if (!window.confirm(`Delete the ${recentMessages.length} most recent chat messages? This cannot be undone.`)) break;
+        if (!(await auditCommand("last-100"))) break;
         const { error: clearError } = await supabase
           .from("global_chat")
           .delete()
-          .neq("id", "00000000-0000-0000-0000-000000000000"); // Delete all
-        
+          .in("id", recentMessages.map(message => message.id));
         if (clearError) {
           toast.error("Failed to clear chat");
           break;
         }
 
-        setMessages([]);
-        toast.success("Chat cleared");
+        await loadMessages();
+        toast.success(`Cleared ${recentMessages.length} recent chat messages`);
         // Send system message
         await supabase.from("global_chat").insert({
           user_id: userId,
@@ -251,6 +315,7 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
           message: `🛡️ Chat was cleared by ${username}`,
         });
         break;
+      }
 
       case "/announce":
         if (args) {
@@ -267,6 +332,7 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
 
       case "/broadcast":
         if (args) {
+          if (!(await auditCommand("broadcast"))) break;
           const { data: { user } } = await supabase.auth.getUser();
           if (user) {
             const expiresAt = new Date();
@@ -290,10 +356,11 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
           const { data: targetProfile } = await supabase
             .from("profiles")
             .select("user_id")
-            .ilike("username", args)
+            .eq("username", args)
             .maybeSingle();
 
           if (targetProfile) {
+            if (!(await auditCommand(`mute:${args}`))) break;
             await supabase.from("chat_warnings").upsert({
               user_id: targetProfile.user_id,
               is_chat_banned: true,
@@ -313,10 +380,11 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
           const { data: targetProfile } = await supabase
             .from("profiles")
             .select("user_id")
-            .ilike("username", args)
+            .eq("username", args)
             .maybeSingle();
 
           if (targetProfile) {
+            if (!(await auditCommand(`unmute:${args}`))) break;
             await supabase
               .from("chat_warnings")
               .update({ is_chat_banned: false, warning_count: 0 })
@@ -332,12 +400,22 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
 
       case "/kick":
         if (args) {
+          const { data: kickProfile } = await supabase
+            .from("profiles")
+            .select("username")
+            .eq("username", args)
+            .maybeSingle();
+          if (!kickProfile) {
+            toast.error("User not found");
+            break;
+          }
+          if (!(await auditCommand(kickProfile.username))) break;
           await supabase.from("global_chat").insert({
             user_id: userId,
             username: "SYSTEM",
-            message: `⚠️ ${args} was kicked from chat by ${username}`,
+            message: `⚠️ ${kickProfile.username} was kicked from chat by ${username}`,
           });
-          toast.success(`${args} kicked from chat`);
+          toast.success(`${kickProfile.username} kicked from chat`);
         } else {
           toast.error("Usage: /kick <username>");
         }
@@ -348,10 +426,11 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
           const { data: targetProfile } = await supabase
             .from("profiles")
             .select("user_id")
-            .ilike("username", args)
+            .eq("username", args)
             .maybeSingle();
 
           if (targetProfile) {
+            if (!(await auditCommand(`warn:${args}`))) break;
             const { data: existing } = await supabase
               .from("chat_warnings")
               .select("*")
@@ -390,19 +469,28 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
         const giftParts = args.split(" ");
         if (giftParts.length >= 2) {
           const targetUsername = giftParts[0]!;
-          const coins = parseInt(giftParts[1]!) || 0;
-          const gems = parseInt(giftParts[2]!) || 0;
-          const gold = parseInt(giftParts[3]!) || 0;
+          const amounts = giftParts.slice(1);
+          if (amounts.length > 3 || amounts.some(amount => !/^\d+$/.test(amount))) {
+            toast.error("Currency amounts must be positive whole numbers");
+            break;
+          }
+          const [coins = "0", gems = "0", gold = "0"] = amounts;
+          const giftAmounts = [coins, gems, gold].map(Number);
+          if (giftAmounts.some(amount => !Number.isSafeInteger(amount) || amount < 0) || giftAmounts.every(amount => amount === 0)) {
+            toast.error("Enter at least one positive whole-number currency amount");
+            break;
+          }
+          if (!(await auditCommand(`gift:${targetUsername}:${giftAmounts.join(",")}`))) break;
           
           const { data: success } = await supabase.rpc("gift_currency", {
             _target_username: targetUsername,
-            _coins: coins,
-            _gems: gems,
-            _gold: gold
+            _coins: giftAmounts[0],
+            _gems: giftAmounts[1],
+            _gold: giftAmounts[2]
           });
           
           if (success) {
-            toast.success(`Gifted ${coins} coins, ${gems} gems, ${gold} gold to ${targetUsername}`);
+            toast.success(`Gifted ${giftAmounts[0]} coins, ${giftAmounts[1]} gems, ${giftAmounts[2]} gold to ${targetUsername}`);
             await supabase.from("global_chat").insert({
               user_id: userId,
               username: "SYSTEM",
@@ -420,15 +508,20 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
         const banParts = args.split(" ");
         if (banParts.length >= 2) {
           const banUsername = banParts[0]!;
-          const banHours = parseInt(banParts[1]!) || 24;
+          const banHours = Number(banParts[1]);
+          if (!Number.isSafeInteger(banHours) || banHours <= 0 || banParts.length !== 2) {
+            toast.error("Ban duration must be a positive whole number of hours");
+            break;
+          }
           
           const { data: banProfile } = await supabase
             .from("profiles")
             .select("user_id")
-            .ilike("username", banUsername)
+            .eq("username", banUsername)
             .maybeSingle();
 
           if (banProfile) {
+            if (!(await auditCommand(`ban:${banUsername}:${banHours}`))) break;
             const { data: { user } } = await supabase.auth.getUser();
             const expiresAt = new Date();
             expiresAt.setHours(expiresAt.getHours() + banHours);
@@ -454,10 +547,11 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
           const { data: unbanProfile } = await supabase
             .from("profiles")
             .select("user_id")
-            .ilike("username", args)
+            .eq("username", args)
             .maybeSingle();
 
           if (unbanProfile) {
+            if (!(await auditCommand(`unban:${args}`))) break;
             await supabase.from("bans").delete().eq("user_id", unbanProfile.user_id);
             toast.success(`${args} has been unbanned`);
           } else {
@@ -579,10 +673,11 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
           const { data: resetProfile } = await supabase
             .from("profiles")
             .select("user_id")
-            .ilike("username", args)
+            .eq("username", args)
             .maybeSingle();
 
           if (resetProfile) {
+            if (!(await auditCommand(`reset:${args}`))) break;
             await supabase
               .from("chat_warnings")
               .update({ warning_count: 0, is_chat_banned: false })
@@ -601,10 +696,11 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
           const { data: promoteProfile } = await supabase
             .from("profiles")
             .select("user_id")
-            .ilike("username", args)
+            .eq("username", args)
             .maybeSingle();
 
           if (promoteProfile) {
+            if (!(await auditCommand(`promote:${args}`))) break;
             await supabase.from("chat_permissions").upsert({
               user_id: promoteProfile.user_id,
               can_use_commands: true,
@@ -624,10 +720,11 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
           const { data: demoteProfile } = await supabase
             .from("profiles")
             .select("user_id")
-            .ilike("username", args)
+            .eq("username", args)
             .maybeSingle();
 
           if (demoteProfile) {
+            if (!(await auditCommand(`demote:${args}`))) break;
             await supabase.from("chat_permissions")
               .delete()
               .eq("user_id", demoteProfile.user_id);
@@ -694,6 +791,7 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
       case "/maintenance": {
         const maintenanceState = args.toLowerCase();
         if (maintenanceState === "on" || maintenanceState === "off") {
+          if (!(await auditCommand(`maintenance:${maintenanceState}`))) break;
           const enabled = maintenanceState === "off"; // website_enabled = OFF means maintenance ON
           await supabase
             .from("game_settings")

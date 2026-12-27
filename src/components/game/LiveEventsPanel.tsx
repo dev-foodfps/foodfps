@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { LIVE_EVENTS, isRowActive, setLiveEventRows, type LiveEventRow } from "@/lib/liveEvents";
+import { LIVE_EVENTS, MIN_LIVE_EVENT_DURATION_MS, hasConflictingLiveEvent, isAllowedLiveEvent, isRowActive, setLiveEventRows, type LiveEventRow } from "@/lib/liveEvents";
 
 // datetime-local <-> ISO, in the viewer's local time.
 const toLocal = (iso: string | null) => {
@@ -32,9 +32,38 @@ export function LiveEventsPanel({ userId }: { userId: string }) {
   useEffect(() => { load(); }, [load]);
 
   const save = async (id: string, enabled: boolean) => {
+    if (!isAllowedLiveEvent(id)) { toast.error("Unsupported event type"); return; }
     const d = drafts[id] ?? { start: "", end: "" };
-    const starts_at = fromLocal(d.start), ends_at = fromLocal(d.end);
-    if (starts_at && ends_at && Date.parse(ends_at) <= Date.parse(starts_at)) { toast.error("End time must be after start time"); return; }
+    let starts_at: string | null, ends_at: string | null;
+    try {
+      starts_at = fromLocal(d.start);
+      ends_at = fromLocal(d.end);
+    } catch {
+      toast.error("Enter valid event times");
+      return;
+    }
+    const durationStart = starts_at ? Date.parse(starts_at) : Date.now();
+    if (enabled && ends_at && Date.parse(ends_at) - durationStart < MIN_LIVE_EVENT_DURATION_MS) {
+      toast.error("Live events must run for at least five minutes");
+      return;
+    }
+    if (enabled && (!ends_at || Date.parse(ends_at) - durationStart > 30 * 60_000) &&
+      !window.confirm(`Enable ${LIVE_EVENTS.find(event => event.id === id)?.name ?? id} for more than 30 minutes?`)) return;
+    if (enabled) {
+      const { data: existing, error: existingError } = await supabase.from("live_events").select("id,enabled,starts_at,ends_at,updated_at");
+      if (existingError) { toast.error("Could not verify event cooldowns"); return; }
+      const prior = existing?.find(event => event.id === id);
+      if (!row?.enabled && prior && Date.now() - Date.parse(prior.updated_at) < 5 * 60_000) {
+        toast.error("Wait five minutes before activating this event again");
+        return;
+      }
+      const now = Date.now();
+      const activeIds = (existing ?? []).filter(event => event.id !== id && isRowActive(event, now)).map(event => event.id);
+      if (hasConflictingLiveEvent(id, activeIds)) {
+        toast.error("A conflicting live event is already active");
+        return;
+      }
+    }
     setSaving(id);
     const { data, error } = await supabase.from("live_events")
       .upsert({ id, enabled, starts_at, ends_at, updated_by: userId, updated_at: new Date().toISOString() })
@@ -46,10 +75,25 @@ export function LiveEventsPanel({ userId }: { userId: string }) {
   };
 
   const launch = async (id: string) => {
-    // Quick launch: turn on right now for 7 days.
+    if (!isAllowedLiveEvent(id)) { toast.error("Unsupported event type"); return; }
+    if (!window.confirm(`Launch ${LIVE_EVENTS.find(event => event.id === id)?.name ?? id} for seven days?`)) return;
+    const { data: existing, error: existingError } = await supabase.from("live_events").select("id,enabled,updated_at");
+    if (existingError) { toast.error("Could not verify event cooldowns"); return; }
+    const prior = existing?.find(event => event.id === id);
+    if (!row?.enabled && prior && Date.now() - Date.parse(prior.updated_at) < 5 * 60_000) {
+      toast.error("Wait five minutes before activating this event again");
+      return;
+    }
     setSaving(id);
     const now = new Date();
     const end = new Date(now.getTime() + 7 * 24 * 3600_000);
+    const { data: activeEvents, error: conflictError } = await supabase.from("live_events").select("id,enabled,starts_at,ends_at");
+    if (conflictError) { setSaving(null); toast.error("Could not verify conflicting events"); return; }
+    if (hasConflictingLiveEvent(id, (activeEvents ?? []).filter(event => event.id !== id && isRowActive(event)).map(event => event.id))) {
+      setSaving(null);
+      toast.error("A conflicting live event is already active");
+      return;
+    }
     const { data, error } = await supabase.from("live_events")
       .upsert({ id, enabled: true, starts_at: now.toISOString(), ends_at: end.toISOString(), updated_by: userId, updated_at: now.toISOString() })
       .select("id").maybeSingle();

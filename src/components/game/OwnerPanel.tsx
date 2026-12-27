@@ -31,6 +31,7 @@ import { StaffTalk } from "./StaffTalk";
 import { FakeRankAssignments } from "./FakeRankAssignments";
 import { ServicePanel } from "./ServicePanel";
 import { AuthOutageControls } from "./AuthOutageControls";
+import { OWNER_ABUSE_EVENT_TYPES } from "@/lib/liveEvents";
 import { Shooter1StaffPanel } from "@/features/shooter1/Shooter1StaffPanel";
 import { DEFAULT_SHOOTER_SETTINGS, type ShooterSettings } from "@/features/shooter1/Shooter1Controls";
 
@@ -788,16 +789,58 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
   };
 
   const activateAbuse = async (type: string, duration: number) => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    if (!OWNER_ABUSE_EVENT_TYPES.includes(type as typeof OWNER_ABUSE_EVENT_TYPES[number])) {
+      toast.error("Unsupported event type");
+      return;
+    }
+    if (!Number.isSafeInteger(duration) || duration < 5 || duration > 24 * 60) {
+      toast.error("Event duration must be between 5 minutes and 24 hours");
+      return;
+    }
+    if (duration > 30 && !window.confirm(`Activate ${type} for ${duration} minutes?`)) return;
+    if (!userId) {
+      toast.error("Your account could not be verified");
+      return;
+    }
 
-    const expiresAt = new Date();
-    expiresAt.setMinutes(expiresAt.getMinutes() + duration);
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const { data: activeEvents, error: activeError } = await supabase
+      .from("admin_abuse_events")
+      .select("event_type")
+      .eq("event_type", type)
+      .eq("is_active", true)
+      .gt("expires_at", nowIso);
+    if (activeError) {
+      toast.error("Could not verify active events");
+      return;
+    }
+    if (activeEvents?.length) {
+      toast.error("This event is already active");
+      return;
+    }
+    const { data: recentEvents, error: cooldownError } = await supabase
+      .from("admin_abuse_events")
+      .select("id")
+      .eq("event_type", type)
+      .gt("created_at", new Date(now.getTime() - 5 * 60_000).toISOString())
+      .limit(1);
+    if (cooldownError) {
+      toast.error("Could not verify event cooldown");
+      return;
+    }
+    if (recentEvents?.length) {
+      toast.error("Wait five minutes before activating this event again");
+      return;
+    }
+
+    const expiresAt = new Date(now.getTime() + duration * 60_000);
 
     const { error } = await supabase.from("admin_abuse_events").insert({
       event_type: type,
-      created_by: user.id,
+      created_by: userId,
       expires_at: expiresAt.toISOString(),
+      is_active: true,
     });
 
     if (error) {

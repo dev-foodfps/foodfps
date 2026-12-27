@@ -6,6 +6,24 @@ export interface LiveEventRow { id: string; enabled: boolean; starts_at: string 
 
 export interface LiveEventDef { id: string; name: string; emoji: string; description: string; banner?: string }
 
+export const MIN_LIVE_EVENT_DURATION_MS = 5 * 60_000;
+const LIVE_EVENT_IDS = new Set([
+  "anniversary", "birthday_bash", "confetti_party", "sugar_rush", "wacky_sizes",
+  "giant_enemies", "tiny_enemies", "double_score", "coin_frenzy", "infinite_currency",
+  "weapon_buff", "triple_score", "infinite_ammo", "health_regen", "slow_enemies",
+  "extra_pickups", "godmode_party", "all_weapons_weekend", "thanksgiving",
+]);
+const LIVE_EVENT_CONFLICTS = [
+  new Set(["anniversary", "godmode_party"]),
+  new Set(["anniversary", "all_weapons_weekend"]),
+  new Set(["double_score", "triple_score"]),
+];
+export const OWNER_ABUSE_EVENT_TYPES = ["ultimate", "birthday", "godmode_all", "double_coins", "score_100x"] as const;
+
+export const isAllowedLiveEvent = (id: string) => LIVE_EVENT_IDS.has(id);
+export const hasConflictingLiveEvent = (id: string, activeIds: Iterable<string>) =>
+  [...activeIds].some(activeId => activeId !== id && LIVE_EVENT_CONFLICTS.some(group => group.has(id) && group.has(activeId)));
+
 export const LIVE_EVENTS: LiveEventDef[] = [
   { id: "anniversary", name: "Anniversary Chaos", emoji: "🎂", banner: "Happy 1 Year FoodFPS Anniversary!",
     description: "Godmode, all weapons, wacky enemy sizes, sugar rush speed, confetti kills, 5x Shooter1 coins." },
