@@ -834,7 +834,7 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
       return;
     }
 
-    const expiresAt = new Date(now.getTime() + duration * 60_000);
+    const expiresAt = new Date(now.getTime() + duration * 60_000 + 10_000);
 
     const { error } = await supabase.from("admin_abuse_events").insert({
       event_type: type,

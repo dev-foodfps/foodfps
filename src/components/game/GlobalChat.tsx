@@ -52,7 +52,7 @@ const commandTimestamps = new Map<string, number[]>();
 const ALLOWED_ADMIN_EVENT_TYPES = new Set([
   "godmode", "all_weapons", "ultimate", "slow_motion", "double_xp", "double_coins",
   "score_100x", "birthday", "godmode_all", "speed_boost",
-  "weather_rain", "weather_snow", "weather_storm", "weather_clear", "weather_fog", "weather_fire",
+  "weather_rain", "weather_snow", "weather_storm", "weather_clear", "weather_fog", "weather_fire", "nuke",
 ]);
 const ALLOWED_WEATHER_TYPES = new Set(["rain", "snow", "storm", "clear", "fog", "fire"]);
 
@@ -332,7 +332,7 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
       const { error } = await supabase.from("admin_abuse_events").insert({
         event_type: eventType,
         created_by: userId,
-        expires_at: new Date(Date.now() + durationMinutes * 60_000).toISOString(),
+        expires_at: new Date(Date.now() + durationMinutes * 60_000 + 10_000).toISOString(),
         is_active: true,
         ...(metadata ? { metadata } : {}),
       });
@@ -950,29 +950,7 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
           break;
         }
         if (!window.confirm("Launch the global nuke event?")) break;
-        const { data: activeNukes, error: activeNukeError } = await supabase.from("admin_abuse_events")
-          .select("id").eq("event_type", "nuke").eq("is_active", true).gt("expires_at", new Date().toISOString()).limit(1);
-        const { data: recentNukes, error: recentNukeError } = await supabase.from("admin_abuse_events")
-          .select("id").eq("event_type", "nuke").gt("created_at", new Date(Date.now() - 60_000).toISOString()).limit(1);
-        if (activeNukeError || recentNukeError) {
-          toast.error("Could not verify nuke event cooldown");
-          break;
-        }
-        if (activeNukes?.length || recentNukes?.length) {
-          toast.error("Nuke event is active or cooling down");
-          break;
-        }
-        if (!userId || !(await auditCommand("event:nuke:5-seconds"))) break;
-        const { error: nukeInsertError } = await supabase.from("admin_abuse_events").insert({
-          event_type: "nuke",
-          created_by: userId,
-          expires_at: new Date(Date.now() + 5_000).toISOString(),
-          is_active: true,
-        });
-        if (nukeInsertError) {
-          toast.error("Failed to activate nuke event");
-          break;
-        }
+          if (!(await activateAdminEvent("nuke", 5))) break;
           await supabase.from("global_chat").insert({
             user_id: userId, username: "☢️ NUKE",
             message: `${username} NUKED all enemies!`,
