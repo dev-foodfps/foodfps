@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { LIVE_EVENTS, MIN_LIVE_EVENT_DURATION_MS, hasConflictingLiveEvent, isAllowedLiveEvent, isRowActive, setLiveEventRows, type LiveEventRow } from "@/lib/liveEvents";
+import { LIVE_EVENTS, MAX_LIVE_EVENT_DURATION_MS, MIN_LIVE_EVENT_DURATION_MS, hasConflictingLiveEvent, isAllowedLiveEvent, isRowActive, setLiveEventRows, type LiveEventRow } from "@/lib/liveEvents";
 
 // datetime-local <-> ISO, in the viewer's local time.
 const toLocal = (iso: string | null) => {
@@ -43,9 +43,16 @@ export function LiveEventsPanel({ userId }: { userId: string }) {
       return;
     }
     const durationStart = starts_at ? Date.parse(starts_at) : Date.now();
-    if (enabled && ends_at && Date.parse(ends_at) - durationStart < MIN_LIVE_EVENT_DURATION_MS) {
-      toast.error("Live events must run for at least five minutes");
-      return;
+    if (enabled) {
+      if (!ends_at) {
+        toast.error("Enabled live events need an end time");
+        return;
+      }
+      const duration = Date.parse(ends_at) - durationStart;
+      if (duration < MIN_LIVE_EVENT_DURATION_MS || duration > MAX_LIVE_EVENT_DURATION_MS || Date.parse(ends_at) <= Date.now()) {
+        toast.error("Live events must run between five minutes and seven days");
+        return;
+      }
     }
     if (enabled && (!ends_at || Date.parse(ends_at) - durationStart > 30 * 60_000) &&
       !window.confirm(`Enable ${LIVE_EVENTS.find(event => event.id === id)?.name ?? id} for more than 30 minutes?`)) return;
@@ -53,7 +60,7 @@ export function LiveEventsPanel({ userId }: { userId: string }) {
       const { data: existing, error: existingError } = await supabase.from("live_events").select("id,enabled,starts_at,ends_at,updated_at");
       if (existingError) { toast.error("Could not verify event cooldowns"); return; }
       const prior = existing?.find(event => event.id === id);
-      if (!row?.enabled && prior && Date.now() - Date.parse(prior.updated_at) < 5 * 60_000) {
+      if (prior && Date.now() - Date.parse(prior.updated_at) < 5 * 60_000) {
         toast.error("Wait five minutes before activating this event again");
         return;
       }
@@ -80,7 +87,7 @@ export function LiveEventsPanel({ userId }: { userId: string }) {
     const { data: existing, error: existingError } = await supabase.from("live_events").select("id,enabled,updated_at");
     if (existingError) { toast.error("Could not verify event cooldowns"); return; }
     const prior = existing?.find(event => event.id === id);
-    if (!row?.enabled && prior && Date.now() - Date.parse(prior.updated_at) < 5 * 60_000) {
+    if (prior && Date.now() - Date.parse(prior.updated_at) < 5 * 60_000) {
       toast.error("Wait five minutes before activating this event again");
       return;
     }
@@ -105,7 +112,7 @@ export function LiveEventsPanel({ userId }: { userId: string }) {
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">Turn events on or off and set when they run. Leave a time empty for no limit. Times use your local clock. Changes reach players within seconds; effects inside a match apply from the next match.</p>
+      <p className="text-sm text-muted-foreground">Turn events on or off and set when they run. Enabled events must end within seven days; cooldowns apply to every activation. Times use your local clock. Changes reach players within seconds; effects inside a match apply from the next match.</p>
       {LIVE_EVENTS.map(e => {
         const row = rows[e.id]; const d = drafts[e.id] ?? { start: "", end: "" };
         const live = isRowActive(row);

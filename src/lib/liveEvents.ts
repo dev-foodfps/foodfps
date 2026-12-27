@@ -7,6 +7,7 @@ export interface LiveEventRow { id: string; enabled: boolean; starts_at: string 
 export interface LiveEventDef { id: string; name: string; emoji: string; description: string; banner?: string }
 
 export const MIN_LIVE_EVENT_DURATION_MS = 5 * 60_000;
+export const MAX_LIVE_EVENT_DURATION_MS = 7 * 24 * 60 * 60_000;
 const LIVE_EVENT_IDS = new Set([
   "anniversary", "birthday_bash", "confetti_party", "sugar_rush", "wacky_sizes",
   "giant_enemies", "tiny_enemies", "double_score", "coin_frenzy", "infinite_currency",

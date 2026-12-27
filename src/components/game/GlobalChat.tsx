@@ -32,7 +32,14 @@ const censorEntireMessage = (): string => {
 };
 
 const sanitizeCommandInput = (input: string) =>
-  input.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 100).trim();
+  Array.from(input)
+    .filter((character) => {
+      const codePoint = character.codePointAt(0) ?? 0;
+      return codePoint > 0x1f && (codePoint < 0x7f || codePoint > 0x9f);
+    })
+    .join("")
+    .trim()
+    .slice(0, 100);
 
 const COMMAND_RATE_LIMITS: Record<string, { count: number; windowMs: number }> = {
   "/ban": { count: 1, windowMs: 60_000 },
