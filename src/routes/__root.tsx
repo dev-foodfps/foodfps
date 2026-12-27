@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -36,6 +36,7 @@ import { LiveTemporaryModeNotice, TemporaryModeNotice } from "@/components/Tempo
 import { HolidayEffects } from "@/components/HolidayEffects";
 import { TrustpilotWidget } from "@/components/TrustpilotWidget";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
+import { getRedeemCodeFromPath } from "@/lib/redeemCodePath";
 
 const isTemporaryPath = (pathname: string) => pathname === "/temporary" || isTemporaryCsvPath(pathname);
 
@@ -234,8 +235,40 @@ function RootShell({ children }: { children: ReactNode }) {
 
 // The catch-all: Temporary report links (/tempmode.csv, /{date}-tempmode-{username}.csv) or the not-found page.
 function NotFoundComponent() {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  return isTemporaryPath(pathname) ? <TemporaryCsvFilePage /> : <NotFound />;
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
+  if (isTemporaryPath(pathname)) return <TemporaryCsvFilePage />;
+  return <UnknownRouteNotFound pathname={pathname} />;
+}
+
+function UnknownRouteNotFound({ pathname }: { pathname: string }) {
+  const { user, loading } = useAuth();
+  const attemptedCode = useRef<string | null>(null);
+
+  useEffect(() => {
+    const code = getRedeemCodeFromPath(pathname);
+    if (!code || loading || !user || attemptedCode.current === code) return;
+
+    attemptedCode.current = code;
+    void supabase
+      .rpc("redeem_reward_code", { _code: code })
+      .then(({ data, error }) => {
+        if (error) throw error;
+
+        const reward = data as { reward_type: string; reward_value: number };
+        toast.success(`Received ${reward.reward_value} ${reward.reward_type}!`);
+        window.dispatchEvent(new Event("currency-updated"));
+      })
+      .catch((error: unknown) => {
+        console.error("Error redeeming code from URL:", error);
+        toast.error(
+          "That code could not be redeemed. It may be invalid, expired, already used, or unavailable to your account.",
+        );
+      });
+  }, [loading, pathname, user]);
+
+  return <NotFound />;
 }
 
 function RootComponent() {
