@@ -1,5 +1,5 @@
 // Client-side rate limiter to prevent spam
-// Also calls server-side check_rate_limit_and_ban for auto-perm-ban on 100+ requests in 10s
+// Server-side tracking also rejects requests after 100 calls in a 10-second window.
 
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -30,7 +30,7 @@ export const checkClientRateLimit = (config: RateLimitConfig): boolean => {
   return true;
 };
 
-// Server-side rate limit check that also auto-bans on 100+ requests in 10 seconds
+// Server-side rate limit check that rejects excessive requests without banning accounts.
 export const checkServerRateLimit = async (userId: string, actionType: string): Promise<boolean> => {
   try {
     const { data, error } = await supabase.rpc("check_rate_limit_and_ban", {
@@ -44,7 +44,7 @@ export const checkServerRateLimit = async (userId: string, actionType: string): 
     }
     
     if (data === false) {
-      toast.error("You have been banned for excessive requests.");
+      toast.error("Too many requests. Please wait before trying again.");
       return false;
     }
     
@@ -66,7 +66,7 @@ export const rateLimitedAction = async (
     return false;
   }
   
-  // Server-side check (tracks across sessions, auto-bans spammers)
+  // Server-side check (tracks across sessions and rejects excessive requests)
   return checkServerRateLimit(userId, actionType);
 };
 

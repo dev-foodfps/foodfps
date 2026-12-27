@@ -1,6 +1,12 @@
 // Runtime checks for the Admin AI tools. The model's arguments are untrusted: every table,
 // column, filter operator and database function must be on these lists before the
 // service-role client is used.
+import {
+  ADMIN_ALLOWED_FILTER_OPERATORS,
+  ADMIN_ALLOWED_RPC_FUNCTIONS,
+  ADMIN_ALLOWED_TABLES,
+  isSafeFilterValue,
+} from "../../../src/lib/admin-ai-security.ts";
 
 /** Columns of each table the assistant may touch; mirrors the generated database types. */
 export const TABLE_COLUMNS: Record<string, readonly string[]> = {
@@ -53,9 +59,9 @@ export const TABLE_COLUMNS: Record<string, readonly string[]> = {
   ai_conversations: ["admin_id", "created_at", "id", "messages", "updated_at"],
 };
 
-export const DB_TABLES = Object.keys(TABLE_COLUMNS);
+export const DB_TABLES = ADMIN_ALLOWED_TABLES;
 
-export const FILTER_OPERATORS = ["eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "is", "in"] as const;
+export const FILTER_OPERATORS = ADMIN_ALLOWED_FILTER_OPERATORS;
 
 /** Database functions the assistant may call, with the only argument names each accepts. */
 export const RPC_FUNCTIONS: Record<string, readonly string[]> = {
@@ -121,8 +127,9 @@ function checkFilters(columns: readonly string[], filters: unknown, required: bo
     const { column, operator, value } = filter;
     if (typeof column !== "string" || !columns.includes(column)) return fail("Filter column is not allowed");
     if (typeof operator !== "string" || !(FILTER_OPERATORS as readonly string[]).includes(operator)) return fail("Filter operator is not allowed");
-    if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") return fail("Invalid filter value");
-    checked.push({ column, operator: operator as ToolFilter["operator"], value: String(value) });
+    if (typeof value !== "string") return fail("Filter values must be strings");
+    if (!isSafeFilterValue(value)) return fail("Filter value is too long or contains a prohibited pattern");
+    checked.push({ column, operator: operator as ToolFilter["operator"], value });
   }
   return { ok: true, args: checked };
 }
@@ -186,7 +193,9 @@ export function guardDelete(args: unknown): GuardResult<{ table: string; filters
 }
 
 export function guardRpc(args: unknown): GuardResult<{ function_name: string; args: Record<string, unknown> }> {
-  if (!isPlainObject(args) || typeof args.function_name !== "string" || !Object.prototype.hasOwnProperty.call(RPC_FUNCTIONS, args.function_name)) return fail("Function is not allowed");
+  if (!isPlainObject(args) || typeof args.function_name !== "string" ||
+    !(ADMIN_ALLOWED_RPC_FUNCTIONS as readonly string[]).includes(args.function_name) ||
+    !Object.prototype.hasOwnProperty.call(RPC_FUNCTIONS, args.function_name)) return fail("Function is not allowed");
   const allowed = RPC_FUNCTIONS[args.function_name];
   const rpcArgs = args.args === undefined || args.args === null ? {} : args.args;
   if (!isPlainObject(rpcArgs) || Object.keys(rpcArgs).some(key => !allowed.includes(key))) return fail("Function arguments are not allowed");

@@ -116,17 +116,14 @@ export const Auth = () => {
 
 
     if (!(await checkSignIn())) return;
-    // Bypass captcha if username ends with 12341234
-    const rawUsername = username.trim();
-    const captchaBypass = rawUsername.endsWith("12341234");
-    const effectiveUsername = (captchaBypass ? rawUsername.slice(0, -8) : rawUsername).toLowerCase();
+    const effectiveUsername = username.trim().toLowerCase();
 
     if (!effectiveUsername || !password || password.length < 6) {
       toast.error("Username and password (min 6 chars) required");
       return;
     }
 
-    const shouldVerifyCaptcha = !captchaBypass && recordAuthAttempt() > CAPTCHA_THRESHOLD;
+    const shouldVerifyCaptcha = recordAuthAttempt() > CAPTCHA_THRESHOLD;
 
     if (shouldVerifyCaptcha) {
       try {
