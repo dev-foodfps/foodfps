@@ -38,8 +38,23 @@ const COMMAND_RATE_LIMITS: Record<string, { count: number; windowMs: number }> =
   "/ban": { count: 1, windowMs: 60_000 },
   "/kick": { count: 1, windowMs: 60_000 },
   "/clear": { count: 3, windowMs: 60_000 },
+  "/event": { count: 1, windowMs: 60_000 },
+  "/godmode": { count: 1, windowMs: 60_000 },
+  "/allweapons": { count: 1, windowMs: 60_000 },
+  "/rainbow": { count: 1, windowMs: 60_000 },
+  "/slowmo": { count: 1, windowMs: 60_000 },
+  "/doublexp": { count: 1, windowMs: 60_000 },
+  "/weather": { count: 1, windowMs: 60_000 },
+  "/nuke": { count: 1, windowMs: 60_000 },
+  "/speed": { count: 1, windowMs: 60_000 },
 };
 const commandTimestamps = new Map<string, number[]>();
+const ALLOWED_ADMIN_EVENT_TYPES = new Set([
+  "godmode", "all_weapons", "ultimate", "slow_motion", "double_xp", "double_coins",
+  "score_100x", "birthday", "godmode_all", "speed_boost",
+  "weather_rain", "weather_snow", "weather_storm", "weather_clear", "weather_fog", "weather_fire",
+]);
+const ALLOWED_WEATHER_TYPES = new Set(["rain", "snow", "storm", "clear", "fog", "fire"]);
 
 // Admin/Owner commands
 const ADMIN_COMMANDS = [
@@ -275,6 +290,54 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
       });
       if (error) {
         toast.error("Command was not run because its audit entry could not be saved");
+        return false;
+      }
+      return true;
+    };
+    const activateAdminEvent = async (eventType: string, durationMinutes: number, metadata?: { multiplier: number }) => {
+      if (!ALLOWED_ADMIN_EVENT_TYPES.has(eventType)) {
+        toast.error("Unsupported event type");
+        return false;
+      }
+      if (!Number.isSafeInteger(durationMinutes) || durationMinutes < 5 || durationMinutes > 24 * 60) {
+        toast.error("Event duration must be between 5 minutes and 24 hours");
+        return false;
+      }
+      if (durationMinutes > 30 && !window.confirm(`Activate ${eventType} for ${durationMinutes} minutes?`)) return false;
+
+      const nowIso = new Date().toISOString();
+      const { data: activeEvents, error: activeError } = await supabase.from("admin_abuse_events")
+        .select("id").eq("event_type", eventType).eq("is_active", true).gt("expires_at", nowIso).limit(1);
+      if (activeError) {
+        toast.error("Could not verify active events");
+        return false;
+      }
+      if (activeEvents?.length) {
+        toast.error("This event is already active");
+        return false;
+      }
+      const { data: recentEvents, error: cooldownError } = await supabase.from("admin_abuse_events")
+        .select("id").eq("event_type", eventType)
+        .gt("created_at", new Date(Date.now() - 5 * 60_000).toISOString()).limit(1);
+      if (cooldownError) {
+        toast.error("Could not verify event cooldown");
+        return false;
+      }
+      if (recentEvents?.length) {
+        toast.error("Wait five minutes before activating this event again");
+        return false;
+      }
+      if (!userId || !(await auditCommand(`event:${eventType}:${durationMinutes}`))) return false;
+
+      const { error } = await supabase.from("admin_abuse_events").insert({
+        event_type: eventType,
+        created_by: userId,
+        expires_at: new Date(Date.now() + durationMinutes * 60_000).toISOString(),
+        is_active: true,
+        ...(metadata ? { metadata } : {}),
+      });
+      if (error) {
+        toast.error("Failed to activate event");
         return false;
       }
       return true;
@@ -563,54 +626,18 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
         break;
 
       case "/godmode":
-        const godMins = parseInt(args) || 5;
-        const { data: { user: godUser } } = await supabase.auth.getUser();
-        if (godUser) {
-          const godExpires = new Date();
-          godExpires.setMinutes(godExpires.getMinutes() + godMins);
-          
-          await supabase.from("admin_abuse_events").insert({
-            event_type: "godmode",
-            created_by: godUser.id,
-            expires_at: godExpires.toISOString(),
-            is_active: true,
-          });
-          toast.success(`🛡️ Godmode activated for all players for ${godMins} minutes!`);
-        }
+        const godMins = Number(args);
+        if (await activateAdminEvent("godmode", godMins)) toast.success(`🛡️ Godmode activated for all players for ${godMins} minutes!`);
         break;
 
       case "/allweapons":
-        const weaponMins = parseInt(args) || 5;
-        const { data: { user: weaponUser } } = await supabase.auth.getUser();
-        if (weaponUser) {
-          const weaponExpires = new Date();
-          weaponExpires.setMinutes(weaponExpires.getMinutes() + weaponMins);
-          
-          await supabase.from("admin_abuse_events").insert({
-            event_type: "all_weapons",
-            created_by: weaponUser.id,
-            expires_at: weaponExpires.toISOString(),
-            is_active: true,
-          });
-          toast.success(`🔫 All weapons activated for all players for ${weaponMins} minutes!`);
-        }
+        const weaponMins = Number(args);
+        if (await activateAdminEvent("all_weapons", weaponMins)) toast.success(`🔫 All weapons activated for all players for ${weaponMins} minutes!`);
         break;
 
       case "/rainbow":
-        const rainbowMins = parseInt(args) || 5;
-        const { data: { user: rainbowUser } } = await supabase.auth.getUser();
-        if (rainbowUser) {
-          const rainbowExpires = new Date();
-          rainbowExpires.setMinutes(rainbowExpires.getMinutes() + rainbowMins);
-          
-          await supabase.from("admin_abuse_events").insert({
-            event_type: "ultimate",
-            created_by: rainbowUser.id,
-            expires_at: rainbowExpires.toISOString(),
-            is_active: true,
-          });
-          toast.success(`🌈 Rainbow mode activated for ${rainbowMins} minutes!`);
-        }
+        const rainbowMins = Number(args);
+        if (await activateAdminEvent("ultimate", rainbowMins)) toast.success(`🌈 Rainbow mode activated for ${rainbowMins} minutes!`);
         break;
 
       case "/online":
@@ -760,21 +787,10 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
 
       case "/event": {
         const eventParts = args.split(" ");
-        if (eventParts.length >= 1) {
-          const eventType = eventParts[0]!; // double_xp, half_damage, etc.
-          const eventMins = parseInt(eventParts[1]!) || 10;
-          const { data: { user: eventUser } } = await supabase.auth.getUser();
-          if (eventUser) {
-            const eventExpires = new Date();
-            eventExpires.setMinutes(eventExpires.getMinutes() + eventMins);
-            
-            await supabase.from("admin_abuse_events").insert({
-              event_type: eventType,
-              created_by: eventUser.id,
-              expires_at: eventExpires.toISOString(),
-              is_active: true,
-            });
-            
+        if (eventParts.length === 2 && eventParts[0] && eventParts[1]) {
+          const eventType = eventParts[0]!.toLowerCase();
+          const eventMins = Number(eventParts[1]);
+          if (await activateAdminEvent(eventType, eventMins)) {
             await supabase.from("global_chat").insert({
               user_id: userId,
               username: "🎉 EVENT",
@@ -783,7 +799,7 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
             toast.success(`Event ${eventType} started for ${eventMins} minutes!`);
           }
         } else {
-          toast.error("Usage: /event <type> <minutes>");
+          toast.error("Usage: /event <allowed-type> <minutes>");
         }
         break;
       }
@@ -851,17 +867,8 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
       }
 
       case "/slowmo": {
-        const slowMins = parseInt(args) || 5;
-        const { data: { user: slowUser } } = await supabase.auth.getUser();
-        if (slowUser) {
-          const slowExpires = new Date();
-          slowExpires.setMinutes(slowExpires.getMinutes() + slowMins);
-          await supabase.from("admin_abuse_events").insert({
-            event_type: "slow_motion",
-            created_by: slowUser.id,
-            expires_at: slowExpires.toISOString(),
-            is_active: true,
-          });
+        const slowMins = Number(args);
+        if (await activateAdminEvent("slow_motion", slowMins)) {
           await supabase.from("global_chat").insert({
             user_id: userId, username: "🐌 EVENT",
             message: `Slow motion activated for ${slowMins} minutes!`,
@@ -872,17 +879,8 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
       }
 
       case "/doublexp": {
-        const dxpMins = parseInt(args) || 10;
-        const { data: { user: dxpUser } } = await supabase.auth.getUser();
-        if (dxpUser) {
-          const dxpExpires = new Date();
-          dxpExpires.setMinutes(dxpExpires.getMinutes() + dxpMins);
-          await supabase.from("admin_abuse_events").insert({
-            event_type: "double_xp",
-            created_by: dxpUser.id,
-            expires_at: dxpExpires.toISOString(),
-            is_active: true,
-          });
+        const dxpMins = Number(args);
+        if (await activateAdminEvent("double_xp", dxpMins)) {
           await supabase.from("global_chat").insert({
             user_id: userId, username: "⭐ EVENT",
             message: `Double XP activated for ${dxpMins} minutes!`,
@@ -931,22 +929,12 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
       }
 
       case "/weather": {
-        const weatherType = args.toLowerCase() || "clear";
-        const validWeathers = ["rain", "snow", "storm", "clear", "fog", "fire"];
-        if (!validWeathers.includes(weatherType)) {
-          toast.error(`Invalid weather. Options: ${validWeathers.join(", ")}`);
+        const weatherType = args.toLowerCase();
+        if (!ALLOWED_WEATHER_TYPES.has(weatherType)) {
+          toast.error(`Invalid weather. Options: ${[...ALLOWED_WEATHER_TYPES].join(", ")}`);
           break;
         }
-        const { data: { user: weatherUser } } = await supabase.auth.getUser();
-        if (weatherUser) {
-          const weatherExpires = new Date();
-          weatherExpires.setMinutes(weatherExpires.getMinutes() + 10);
-          await supabase.from("admin_abuse_events").insert({
-            event_type: `weather_${weatherType}`,
-            created_by: weatherUser.id,
-            expires_at: weatherExpires.toISOString(),
-            is_active: true,
-          });
+        if (await activateAdminEvent(`weather_${weatherType}`, 10)) {
           await supabase.from("global_chat").insert({
             user_id: userId, username: "🌦️ WEATHER",
             message: `Weather changed to ${weatherType}!`,
@@ -957,40 +945,52 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
       }
 
       case "/nuke": {
-        const { data: { user: nukeUser } } = await supabase.auth.getUser();
-        if (nukeUser) {
-          const nukeExpires = new Date();
-          nukeExpires.setSeconds(nukeExpires.getSeconds() + 5);
-          await supabase.from("admin_abuse_events").insert({
-            event_type: "nuke",
-            created_by: nukeUser.id,
-            expires_at: nukeExpires.toISOString(),
-            is_active: true,
-          });
+        if (args) {
+          toast.error("Usage: /nuke");
+          break;
+        }
+        if (!window.confirm("Launch the global nuke event?")) break;
+        const { data: activeNukes, error: activeNukeError } = await supabase.from("admin_abuse_events")
+          .select("id").eq("event_type", "nuke").eq("is_active", true).gt("expires_at", new Date().toISOString()).limit(1);
+        const { data: recentNukes, error: recentNukeError } = await supabase.from("admin_abuse_events")
+          .select("id").eq("event_type", "nuke").gt("created_at", new Date(Date.now() - 60_000).toISOString()).limit(1);
+        if (activeNukeError || recentNukeError) {
+          toast.error("Could not verify nuke event cooldown");
+          break;
+        }
+        if (activeNukes?.length || recentNukes?.length) {
+          toast.error("Nuke event is active or cooling down");
+          break;
+        }
+        if (!userId || !(await auditCommand("event:nuke:5-seconds"))) break;
+        const { error: nukeInsertError } = await supabase.from("admin_abuse_events").insert({
+          event_type: "nuke",
+          created_by: userId,
+          expires_at: new Date(Date.now() + 5_000).toISOString(),
+          is_active: true,
+        });
+        if (nukeInsertError) {
+          toast.error("Failed to activate nuke event");
+          break;
+        }
           await supabase.from("global_chat").insert({
             user_id: userId, username: "☢️ NUKE",
             message: `${username} NUKED all enemies!`,
           });
           toast.success("☢️ NUKE launched!");
-        }
         break;
       }
 
       case "/speed": {
         const speedParts = args.split(" ");
-        const speedMult = parseFloat(speedParts[0]!) || 2;
-        const speedMins = parseInt(speedParts[1]!) || 5;
-        const { data: { user: speedUser } } = await supabase.auth.getUser();
-        if (speedUser) {
-          const speedExpires = new Date();
-          speedExpires.setMinutes(speedExpires.getMinutes() + speedMins);
-          await supabase.from("admin_abuse_events").insert({
-            event_type: "speed_boost",
-            created_by: speedUser.id,
-            expires_at: speedExpires.toISOString(),
-            is_active: true,
-            metadata: { multiplier: speedMult },
-          });
+        const speedMult = Number(speedParts[0]);
+        const speedMins = Number(speedParts[1]);
+        if (speedParts.length !== 2 || !Number.isFinite(speedMult) || speedMult < 0.5 || speedMult > 5 ||
+          !Number.isSafeInteger(speedMins) || speedMins < 5 || speedMins > 24 * 60) {
+          toast.error("Usage: /speed <0.5-5 multiplier> <5-1440 minutes>");
+          break;
+        }
+        if (await activateAdminEvent("speed_boost", speedMins, { multiplier: speedMult })) {
           await supabase.from("global_chat").insert({
             user_id: userId, username: "💨 EVENT",
             message: `${speedMult}x speed boost for ${speedMins} minutes!`,
