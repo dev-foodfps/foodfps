@@ -24,6 +24,19 @@ const CAPTCHA_ATTEMPT_KEY = "foodfps_auth_attempts";
 const CAPTCHA_WINDOW_MS = 60_000;
 const CAPTCHA_THRESHOLD = 3;
 
+const getAuthReturnTo = (): string => {
+  const requestedPath = new URLSearchParams(window.location.search).get("redirect");
+  if (!requestedPath || !requestedPath.startsWith("/") || requestedPath.startsWith("//")) return "/";
+
+  try {
+    const target = new URL(requestedPath, window.location.origin);
+    if (target.origin !== window.location.origin) return "/";
+    return `${target.pathname}${target.search}${target.hash}`;
+  } catch {
+    return "/";
+  }
+};
+
 declare global {
   interface Window {
     grecaptcha?: {
@@ -41,7 +54,9 @@ export const Auth = () => {
   const [loading, setLoading] = useState(false);
   const [authMode, setAuthMode] = useState<"regular" | "class">("regular");
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
+  const [returnTo, setReturnTo] = useState<string | null>(null);
   const navigate = useNavigate();
+  const postAuthPath = returnTo ?? "/";
   const verifyCaptcha = useServerFn(verifyRecaptcha);
   const { session, loading: sessionLoading } = useAuth();
   const outage = useAuthOutage();
@@ -60,8 +75,14 @@ export const Auth = () => {
   };
 
   useEffect(() => {
-    if (!sessionLoading && session) navigate("/", { replace: true });
-  }, [session, sessionLoading, navigate]);
+    setReturnTo(getAuthReturnTo());
+  }, []);
+
+  useEffect(() => {
+    if (!sessionLoading && session && returnTo !== null) {
+      navigate(returnTo, { replace: true });
+    }
+  }, [session, sessionLoading, navigate, returnTo]);
 
   const getRecentAttempts = () => {
     const now = Date.now();
@@ -165,7 +186,7 @@ export const Auth = () => {
         if (error) throw error;
         clearAuthAttempts();
         toast.success("Welcome back!");
-        navigate("/");
+        navigate(postAuthPath);
       } else {
         const email = `${effectiveUsername}@foodfps.game`;
         const { error } = await withAuthRetry(async () => {
@@ -175,7 +196,7 @@ export const Auth = () => {
               password,
               options: {
                 data: { username: effectiveUsername },
-                emailRedirectTo: `${window.location.origin}/`,
+                emailRedirectTo: `${window.location.origin}${postAuthPath}`,
               },
             }),
             8000,
@@ -188,7 +209,7 @@ export const Auth = () => {
         clearAuthAttempts();
 
         toast.success("Account created! Logging you in...");
-        navigate("/");
+        navigate(postAuthPath);
       }
     } catch (error: any) {
       toast.error(
@@ -222,7 +243,7 @@ export const Auth = () => {
       localStorage.setItem("isClassMode", "true");
       localStorage.setItem("classCode", classCode.toUpperCase());
       toast.success(`Joined ${(data as { name: string }).name}! School Mode only.`);
-      navigate("/");
+      navigate(postAuthPath);
     } catch (error: any) {
       console.error("Class join error:", error);
       toast.error(isRetryableAuthError(error) ? RETRYABLE_AUTH_MESSAGE : toUserErrorMessage(error, "Failed to join class"));
@@ -236,14 +257,14 @@ export const Auth = () => {
     setLoading(true);
     try {
       const result = await lovable.auth.signInWithOAuth(provider, {
-        redirect_uri: window.location.origin,
+        redirect_uri: `${window.location.origin}${postAuthPath}`,
       });
       if (result.error) {
         toast.error(isRetryableAuthError(result.error) ? RETRYABLE_AUTH_MESSAGE : "Sign-in failed. Please try again.");
         return;
       }
       if (result.redirected) return;
-      navigate("/");
+      navigate(postAuthPath);
     } catch (error) {
       toast.error(isRetryableAuthError(error) ? RETRYABLE_AUTH_MESSAGE : "Sign-in failed. Please try again.");
     } finally {
