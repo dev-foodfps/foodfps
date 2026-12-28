@@ -86,50 +86,17 @@ function LinkDiscordAccountPage() {
           throw new Error("Your FoodFPS username could not be found. Sign out and sign in again, then retry.");
         }
 
-        const usernamePattern = decodedUsername.replace(/[_%\\]/g, (character) => `\\${character}`);
-        // This table is populated by the Discord !link command and is not yet in generated client types.
-        const linkAccounts = (supabase as any).from("link-account");
-
-        const { data: pendingLink, error: lookupError } = await linkAccounts
-          .select("username")
-          .ilike("username", usernamePattern)
-          .eq("status", "pending")
-          .maybeSingle();
-
-        if (lookupError) throw lookupError;
-
-        if (!pendingLink) {
-          setResult(
-            "error",
-            `No pending Discord link was found for @${decodedUsername}. Run !link in the FoodFPS Discord server first, then open the new link.`,
-          );
-          return;
-        }
-
-        const { data: completedLink, error: updateError } = await linkAccounts
-          .update({
-            foodfps_username: accountUsername.trim(),
-            status: "completed",
-          })
-          .eq("username", pendingLink.username)
-          .eq("status", "pending")
-          .select("username")
-          .maybeSingle();
-
-        if (updateError) throw updateError;
-
-        if (!completedLink) {
-          setResult(
-            "error",
-            "That pending link request has already been used or is no longer available. Run !link in Discord again.",
-          );
-          return;
-        }
+        const { data: rewardResult, error: rewardError } = await (supabase as any).rpc("complete_discord_link", {
+          _discord_username: decodedUsername,
+          _foodfps_username: accountUsername.trim(),
+        });
+        if (rewardError) throw rewardError;
+        if (!rewardResult?.success) throw new Error("Discord link could not be completed.");
 
         setFoodfpsUsername(accountUsername.trim());
         setResult(
           "success",
-          `Your Discord account @${decodedUsername} is now linked to your FoodFPS account @${accountUsername.trim()}.`,
+          `Your Discord account @${decodedUsername} is linked! You received the Discord skin, 15,000 coins, 15,000 gems, 15,000 gold, and the HELPER role. Helper rewards refresh every week.`,
         );
       } catch (error) {
         console.error("Discord account linking failed:", error);

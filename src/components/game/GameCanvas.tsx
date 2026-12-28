@@ -179,6 +179,24 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
   const [ctrlHeld, setCtrlHeld] = useState(false);
   const [deviceProfile, setDeviceProfile] = useState(getDeviceProfile());
   const [isOwnerUser, setIsOwnerUser] = useState(false);
+  const helperRoleCheckedRef = useRef(false);
+  const isHelperRef = useRef(false);
+  const helperPauseStartedRef = useRef(false);
+  const helperPauseUntilRef = useRef(0);
+  useEffect(() => {
+    let cancelled = false;
+    const checkHelper = async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+        const { data } = await (supabase as any).from("user_roles").select("user_id").eq("user_id", user.id).eq("role", "helper").maybeSingle();
+        if (!cancelled) isHelperRef.current = !!data;
+      } finally { if (!cancelled) helperRoleCheckedRef.current = true; }
+    };
+    void checkHelper();
+    return () => { cancelled = true; };
+  }, []);
+
   const [debugEnemyCount, setDebugEnemyCount] = useState(0);
   const [debugPlayerPos, setDebugPlayerPos] = useState({ x: 0, y: 0 });
   const [debugFps, setDebugFps] = useState(60);
@@ -1529,6 +1547,11 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
     let fpsTime = 0;
 
     const loop = (now: number) => {
+      if (helperRoleCheckedRef.current && isHelperRef.current && !helperPauseStartedRef.current) {
+        helperPauseStartedRef.current = true;
+        helperPauseUntilRef.current = now + 3000;
+      }
+      const helperThankYouActive = now < helperPauseUntilRef.current;
       const rawDeltaMs = now - last;
       const dt = Math.min(0.033, rawDeltaMs / 1000);
       last = now;
@@ -1862,6 +1885,7 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
       const dbgHostile = !debugOverridesRef.current.active || debugOverridesRef.current.enemyHostile;
       for (let i = enemies.length - 1; i >= 0; i--) {
         const e = enemies[i];
+        if (helperThankYouActive) continue;
         if (e.stun > 0) {
           e.stun = Math.max(0, e.stun - dt);
           continue;
@@ -2344,6 +2368,13 @@ export const GameCanvas = ({ mode, username, roomCode, onBack, adminAbuseEvents 
           ctx.beginPath();
           ctx.arc(0, 0, e.r, 0, Math.PI * 2);
           ctx.fill();
+        }
+        if (helperThankYouActive) {
+          ctx.fillStyle = "rgba(255,255,255,0.96)";
+          ctx.fillRect(-53, -e.r - 43, 106, 21);
+          ctx.beginPath(); ctx.moveTo(-5, -e.r - 22); ctx.lineTo(2, -e.r - 15); ctx.lineTo(8, -e.r - 22); ctx.fill();
+          ctx.fillStyle = "#202033"; ctx.font = "bold 10px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText("Thank You helper", 0, -e.r - 32);
         }
         const hpW = 28;
         ctx.fillStyle = "#333";

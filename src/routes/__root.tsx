@@ -77,6 +77,13 @@ const SessionRecorder = () => {
   }, [user?.id, metaUsername]);
 
   const username = metaUsername || profileUsername;
+  useEffect(() => {
+    if (!user?.id) return;
+    void (supabase as any).rpc("claim_helper_weekly_reward").then(({ error }: { error: { message: string } | null }) => {
+      if (error && !/Helper role required/i.test(error.message)) console.error("Helper weekly reward check failed:", error);
+    });
+  }, [user?.id]);
+
   useSessionRecording(user?.id || null, username);
   useRemoteControl(user?.id || null);
   useAltDetection(user?.id || null, username);

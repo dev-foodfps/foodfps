@@ -3697,6 +3697,7 @@ export type Database = {
         | "creator"
         | "fake_admin"
         | "fake_owner"
+        | "helper"
       egg_tier: "wood" | "bronze" | "silver" | "gold" | "diamond"
       pet_rarity: "common" | "rare" | "epic" | "legendary" | "dragon"
       user_status: "active" | "offline"

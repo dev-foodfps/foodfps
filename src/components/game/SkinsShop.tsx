@@ -27,6 +27,7 @@ interface Skin {
   price_gold: number;
   is_seasonal: boolean;
   season: string | null;
+  image_data?: string | null;
 }
 
 interface CustomSkin {
@@ -169,9 +170,14 @@ export const SkinsShop = ({ open, onOpenChange, onSkinSelect, currentSkin = "#FF
       return;
     }
     if (onSkinSelect) {
-      onSkinSelect(skin.color);
-      localStorage.setItem("foodfps_skin", skin.color);
-      localStorage.removeItem("selectedCustomSkin");
+      if (skin.image_data) {
+        onSkinSelect("custom:" + skin.id + ":" + skin.image_data);
+        localStorage.setItem("selectedCustomSkin", JSON.stringify({ id: skin.id, imageData: skin.image_data, specialPower: null }));
+      } else {
+        onSkinSelect(skin.color);
+        localStorage.setItem("foodfps_skin", skin.color);
+        localStorage.removeItem("selectedCustomSkin");
+      }
     }
     toast.success(`Equipped ${skin.name}!`);
   };
@@ -266,10 +272,9 @@ export const SkinsShop = ({ open, onOpenChange, onSkinSelect, currentSkin = "#FF
         onClick={() => owned ? selectSkin(skin) : undefined}
       >
         <div className="flex flex-col items-center gap-3">
-          <div
-            className="w-16 h-16 rounded-full border-4 border-border shadow-lg"
-            style={{ backgroundColor: skin.color }}
-          />
+          <div className="w-16 h-16 rounded-full border-4 border-border shadow-lg overflow-hidden" style={{ backgroundColor: skin.color }}>
+            {skin.image_data && <img src={skin.image_data} alt="" className="h-full w-full object-cover" />}
+          </div>
           <span className="font-medium text-sm text-center">{skin.name}</span>
           
           {owned ? (
