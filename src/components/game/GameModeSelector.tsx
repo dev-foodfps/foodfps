@@ -113,23 +113,32 @@ export const GameModeSelector = ({
     window.setTimeout(() => setSearch(""), 0);
   };
 
+  const offlineShortcutBuffer = useRef("");
+  const offlineShortcutLastKeyAt = useRef(0);
   const offlineShortcutOpened = useRef(false);
 
-  const handleModeSearchChange = (value: string) => {
-    setSearch(value);
-    if (value.trim().toLowerCase().endsWith("debugoffline") && !offlineShortcutOpened.current) {
-      offlineShortcutOpened.current = true;
-      openOfflineModes();
-    }
-    if (!value.trim()) offlineShortcutOpened.current = false;
-  };
+  useEffect(() => {
+    const handleGlobalKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.altKey || event.metaKey || event.key.length !== 1) return;
 
-  const handleModeSearchKeyUp = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.currentTarget.value.trim().toLowerCase().endsWith("debugoffline") && !offlineShortcutOpened.current) {
-      offlineShortcutOpened.current = true;
-      openOfflineModes();
-    }
-  };
+      const now = Date.now();
+      if (now - offlineShortcutLastKeyAt.current > 1800) {
+        offlineShortcutBuffer.current = "";
+        offlineShortcutOpened.current = false;
+      }
+      offlineShortcutLastKeyAt.current = now;
+      offlineShortcutBuffer.current = (offlineShortcutBuffer.current + event.key.toLowerCase()).slice(-"debugoffline".length);
+
+      if (offlineShortcutBuffer.current === "debugoffline" && !offlineShortcutOpened.current) {
+        offlineShortcutOpened.current = true;
+        openOfflineModes();
+        offlineShortcutBuffer.current = "";
+      }
+    };
+
+    window.addEventListener("keydown", handleGlobalKeyDown);
+    return () => window.removeEventListener("keydown", handleGlobalKeyDown);
+  }, [openOfflineModes]);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [recentModes, setRecentModes] = useState<string[]>([]);
   const { isLocked } = useFeatureLocks();
@@ -246,7 +255,7 @@ export const GameModeSelector = ({
 
       <Card className="p-3 bg-card border-border">
         <div className="flex flex-wrap gap-2 items-center">
-          <Input value={search} onChange={(event) => handleModeSearchChange(event.target.value)} onKeyUp={handleModeSearchKeyUp} placeholder="Search modes by name, difficulty, or description" className="min-w-56 flex-1" />
+          <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search modes by name, difficulty, or description" className="min-w-56 flex-1" />
           <Button variant="secondary" size="sm" onClick={launchRandomMode} className="gap-2"><Shuffle className="w-4 h-4" /> Random</Button>
           <div className="text-xs text-muted-foreground">Hotkeys: Shift+1..9 and Shift+R</div>
         </div>
