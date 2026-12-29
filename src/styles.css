@@ -511,3 +511,120 @@ body.event-new-years .foodfps-hub-bottom { border-color: rgba(251, 191, 36, .28)
 @media (prefers-reduced-motion: reduce) {
   .new-years-spark { animation: none; opacity: .65; top: 12%; }
 }
+
+
+/* FoodFPS 2027: neon midnight, aurora gradients, fireworks and confetti */
+body.event-new-years-2027 {
+  --primary: 190 100% 58%;
+  --primary-foreground: 230 35% 8%;
+  --accent: 305 100% 65%;
+  color-scheme: dark;
+  background-color: #07051b !important;
+  background-image:
+    radial-gradient(ellipse at 12% 8%, rgba(255, 39, 190, .25), transparent 35%),
+    radial-gradient(ellipse at 88% 12%, rgba(0, 225, 255, .22), transparent 34%),
+    radial-gradient(ellipse at 50% 100%, rgba(113, 54, 255, .25), transparent 48%),
+    linear-gradient(135deg, #08051c 0%, #10103a 48%, #061c35 100%) !important;
+  background-attachment: fixed;
+}
+body.event-new-years-2027 :is(.foodfps-hub-topbar, .foodfps-hub-bottom) {
+  border-color: rgba(77, 232, 255, .48) !important;
+  background: linear-gradient(100deg, rgba(35, 8, 57, .82), rgba(5, 35, 57, .82)) !important;
+  box-shadow: 0 0 30px rgba(0, 218, 255, .12), inset 0 1px rgba(255,255,255,.08);
+}
+body.event-new-years-2027 :is(.foodfps-hub-sidebar, .foodfps-hub-social, .foodfps-hub-play) {
+  border-color: rgba(212, 83, 255, .28) !important;
+  box-shadow: 0 0 34px rgba(175, 48, 255, .12), 0 18px 55px rgba(0,0,0,.3);
+}
+body.event-new-years-2027 button {
+  transition: border-color .2s ease, box-shadow .2s ease, filter .2s ease, transform .2s ease;
+}
+body.event-new-years-2027 button:hover {
+  border-color: rgba(61, 235, 255, .75) !important;
+  box-shadow: 0 0 20px rgba(0, 222, 255, .2);
+  filter: saturate(1.35) brightness(1.12);
+}
+.year-2027-sky { position: fixed; inset: 0; z-index: 38; overflow: hidden; pointer-events: none; }
+.year-2027-aurora {
+  position: absolute; width: 65vw; height: 45vh; border-radius: 50%;
+  filter: blur(85px); opacity: .28; mix-blend-mode: screen;
+  animation: year-aurora-drift 13s ease-in-out infinite alternate;
+}
+.year-2027-aurora-one { top: -18vh; left: -15vw; background: #ff28c8; }
+.year-2027-aurora-two { right: -15vw; bottom: -15vh; background: #00d9ff; animation-delay: -6s; }
+.year-2027-grid {
+  position: absolute; inset: 42% -30% -45%;
+  opacity: .12; transform: perspective(420px) rotateX(58deg);
+  transform-origin: top; background-image: linear-gradient(rgba(72,220,255,.6) 1px,transparent 1px),linear-gradient(90deg,rgba(72,220,255,.6) 1px,transparent 1px);
+  background-size: 48px 48px; mask-image: linear-gradient(to bottom,black,transparent 85%);
+}
+.year-2027-particles { position: absolute; inset: 0; }
+.year-2027-particles span {
+  position: absolute; top: -8vh; opacity: 0;
+  animation: year-confetti-fall linear infinite;
+  font-weight: 900;
+}
+.year-2027-burst {
+  position: absolute; width: 5px; height: 5px; border-radius: 50%;
+  background: #fff; box-shadow: 0 0 12px 5px #ff4fd8, 0 0 35px 12px rgba(255,79,216,.5);
+  animation: year-firework 4.8s ease-out infinite;
+}
+.year-2027-burst-a { left: 18%; top: 24%; color: #ff4fd8; }
+.year-2027-burst-b { left: 78%; top: 30%; animation-delay: -1.6s; box-shadow: 0 0 12px 5px #35e8ff, 0 0 35px 12px rgba(53,232,255,.5); }
+.year-2027-burst-c { left: 52%; top: 16%; animation-delay: -3.2s; box-shadow: 0 0 12px 5px #ffe45e, 0 0 35px 12px rgba(255,228,94,.5); }
+.year-2027-topline {
+  position: fixed; top: 5.5rem; left: 50%; transform: translateX(-50%);
+  z-index: 41; white-space: nowrap; pointer-events: none;
+  color: #bffaff; font-size: 10px; font-weight: 900; letter-spacing: .42em;
+  text-shadow: 0 0 14px #00d9ff;
+}
+.year-2027-hero {
+  position: fixed; z-index: 40; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  width: min(92vw, 640px); text-align: center; pointer-events: none;
+  padding: 24px 12px; border-radius: 28px;
+  background: linear-gradient(135deg,rgba(12,5,35,.18),rgba(3,24,45,.12));
+  opacity: .88;
+}
+.year-2027-kicker { color: #9cf7ff; font-size: clamp(8px,1.5vw,12px); font-weight: 900; letter-spacing: .34em; }
+.year-2027-number {
+  margin: -8px 0; font-size: clamp(100px,24vw,230px); line-height: .98;
+  font-weight: 1000; letter-spacing: -.09em;
+  color: transparent; background: linear-gradient(110deg,#ff4fd8 4%,#ffe45e 34%,#35e8ff 62%,#a78bfa 90%);
+  background-size: 250% auto; background-clip: text; -webkit-background-clip: text;
+  -webkit-text-stroke: 1px rgba(255,255,255,.25);
+  filter: drop-shadow(0 0 12px rgba(255,79,216,.6)) drop-shadow(0 0 35px rgba(53,232,255,.35));
+  animation: year-number-glow 5s linear infinite;
+}
+.year-2027-subtitle { color: white; font-size: clamp(14px,3vw,24px); font-weight: 1000; letter-spacing: .42em; text-shadow: 0 0 18px #ff4fd8,0 0 35px #35e8ff; }
+.year-2027-chips { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.year-2027-chips span {
+  padding: 6px 10px; border: 1px solid rgba(255,255,255,.3); border-radius: 999px;
+  color: #fff; background: rgba(9,13,40,.5); font-size: 9px; font-weight: 900; letter-spacing: .15em;
+  box-shadow: 0 0 15px rgba(53,232,255,.15);
+}
+@keyframes year-confetti-fall {
+  0% { transform: translate3d(0,-5vh,0) rotate(0deg); opacity: 0; }
+  10% { opacity: .95; } 88% { opacity: .85; }
+  100% { transform: translate3d(35px,115vh,0) rotate(640deg); opacity: 0; }
+}
+@keyframes year-firework {
+  0%,18% { transform: scale(.2); opacity: 0; }
+  28% { transform: scale(1); opacity: 1; }
+  62% { transform: scale(16); opacity: .8; }
+  100% { transform: scale(24); opacity: 0; }
+}
+@keyframes year-aurora-drift {
+  from { transform: translate3d(-5vw,0,0) scale(.85) rotate(-8deg); }
+  to { transform: translate3d(12vw,8vh,0) scale(1.2) rotate(12deg); }
+}
+@keyframes year-number-glow { to { background-position: 250% center; } }
+@media (max-width: 640px) {
+  .year-2027-hero { top: 53%; padding-inline: 4px; }
+  .year-2027-number { font-size: clamp(92px,27vw,160px); }
+  .year-2027-topline { top: 5rem; letter-spacing: .2em; }
+  .year-2027-chips { gap: 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .year-2027-aurora, .year-2027-particles span, .year-2027-burst, .year-2027-number { animation: none !important; }
+  .year-2027-particles span { opacity: .65; top: 12%; }
+}

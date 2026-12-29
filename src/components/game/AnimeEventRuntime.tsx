@@ -3,17 +3,24 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 const NEW_YEAR_SPARKS = Array.from({ length: 28 }, (_, index) => ({
+  id: index, left: (index * 37 + 11) % 100, delay: (index % 9) * -0.8,
+  duration: 6 + (index % 6), symbol: ["✦", "✧", "✴", "✨", "·"][index % 5],
+}));
+const YEAR_2027_PARTICLES = Array.from({ length: 84 }, (_, index) => ({
   id: index,
-  left: (index * 37 + 11) % 100,
-  delay: (index % 9) * -0.8,
-  duration: 6 + (index % 6),
-  symbol: ["✦", "✧", "✴", "✨", "·"][index % 5],
+  left: (index * 47 + 7) % 100,
+  delay: -((index * 13) % 170) / 10,
+  duration: 5 + (index % 11),
+  size: 8 + (index % 5) * 4,
+  symbol: ["✦", "✧", "✹", "✺", "★", "◆", "✴", "＋"][index % 8],
+  color: ["#ff4fd8", "#35e8ff", "#ffe45e", "#a78bfa", "#67f7a8", "#ff8b4d"][index % 6],
 }));
 
 export const AnimeEventRuntime = () => {
   const [theme, setTheme] = useState<string | null>(null);
   const active = theme === "anime";
   const newYearsActive = theme === "new_years";
+  const year2027Active = theme === "new_years_2027";
 
   useEffect(() => {
     let mounted = true;
@@ -23,6 +30,7 @@ export const AnimeEventRuntime = () => {
       setTheme(normalized);
       document.body.classList.toggle("event-anime", normalized === "anime");
       document.body.classList.toggle("event-new-years", normalized === "new_years");
+      document.body.classList.toggle("event-new-years-2027", normalized === "new_years_2027");
     };
     const load = async () => {
       const { data } = await supabase.from("game_settings").select("event_theme").limit(1).maybeSingle();
@@ -36,7 +44,7 @@ export const AnimeEventRuntime = () => {
     return () => {
       mounted = false;
       supabase.removeChannel(channel);
-      document.body.classList.remove("event-anime", "event-new-years");
+      document.body.classList.remove("event-anime", "event-new-years", "event-new-years-2027");
     };
   }, []);
 
@@ -57,6 +65,38 @@ export const AnimeEventRuntime = () => {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [active]);
+
+  if (year2027Active) return (
+    <>
+      <div className="year-2027-sky" aria-hidden="true">
+        <div className="year-2027-aurora year-2027-aurora-one" />
+        <div className="year-2027-aurora year-2027-aurora-two" />
+        <div className="year-2027-grid" />
+        <div className="year-2027-particles">
+          {YEAR_2027_PARTICLES.map((particle) => (
+            <span key={particle.id} style={{
+              left: particle.left + "%",
+              animationDelay: particle.delay + "s",
+              animationDuration: particle.duration + "s",
+              fontSize: particle.size + "px",
+              color: particle.color,
+              textShadow: "0 0 12px " + particle.color + ", 0 0 26px " + particle.color,
+            }}>{particle.symbol}</span>
+          ))}
+        </div>
+        <div className="year-2027-burst year-2027-burst-a" />
+        <div className="year-2027-burst year-2027-burst-b" />
+        <div className="year-2027-burst year-2027-burst-c" />
+      </div>
+      <div className="year-2027-topline">✦ FOODFPS PRESENTS ✦</div>
+      <div className="year-2027-hero" aria-hidden="true">
+        <div className="year-2027-kicker">THE NEXT LEVEL STARTS NOW</div>
+        <div className="year-2027-number">2027</div>
+        <div className="year-2027-subtitle">HAPPY NEW YEAR</div>
+        <div className="year-2027-chips"><span>NEW YEAR</span><span>NEW ENERGY</span><span>NEW RECORDS</span></div>
+      </div>
+    </>
+  );
 
   if (newYearsActive) return (
     <>

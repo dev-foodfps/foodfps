@@ -1860,38 +1860,53 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
                 </div>
               </Card>
 
-              {/* New Year's global event theme */}
-              <Card className="p-4 space-y-4 border-amber-400/30 bg-gradient-to-br from-slate-950/80 via-indigo-950/60 to-violet-950/50">
-                <h3 className="font-semibold flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-amber-300" />
-                  New Year's Celebration
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  Turn on a site-wide New Year's look with midnight colors, gold accents, and floating fireworks. Updates everyone live.
-                </p>
-                <div className="flex items-center justify-between gap-4 rounded-lg border border-amber-300/20 bg-black/20 p-3">
+              {/* 2027 global event theme */}
+              <Card className="relative overflow-hidden p-4 space-y-4 border-fuchsia-400/40 bg-gradient-to-br from-slate-950 via-violet-950 to-cyan-950">
+                <div className="pointer-events-none absolute -right-8 -top-12 h-40 w-40 rounded-full bg-fuchsia-500/20 blur-3xl" />
+                <div className="pointer-events-none absolute -bottom-12 left-1/3 h-36 w-36 rounded-full bg-cyan-400/20 blur-3xl" />
+                <div className="relative flex items-center justify-between gap-3">
                   <div>
-                    <p className="font-medium">New Year's Theme</p>
-                    <p className="text-xs text-muted-foreground">
-                      {gameSettings.event_theme === "new_years" ? "The celebration is live for everyone." : "The normal FoodFPS theme is active."}
-                    </p>
+                    <h3 className="font-black tracking-wide flex items-center gap-2">
+                      <Sparkles className="w-5 h-5 text-fuchsia-300" />
+                      NEW YEAR 2027
+                    </h3>
+                    <p className="mt-1 text-xs text-muted-foreground">A full-screen neon countdown party for the whole FoodFPS lobby.</p>
                   </div>
-                  <Switch
-                    checked={gameSettings.event_theme === "new_years"}
-                    onCheckedChange={async (enabled) => {
-                      const nextTheme = enabled ? "new_years" : null;
-                      const { error } = await supabase
-                        .from("game_settings")
-                        .update({ event_theme: nextTheme } as any)
-                        .eq("id", "00000000-0000-0000-0000-000000000001");
-                      if (error) {
-                        toast.error("Couldn't update the New Year's theme");
-                        return;
-                      }
-                      setGameSettings(prev => ({ ...prev, event_theme: nextTheme }));
-                      toast.success(enabled ? "New Year's theme enabled for everyone!" : "New Year's theme disabled");
-                    }}
-                  />
+                  <div className="rounded-xl border border-cyan-300/40 bg-gradient-to-br from-fuchsia-500/20 via-violet-500/20 to-cyan-400/20 px-3 py-2 text-center shadow-[0_0_25px_rgba(34,211,238,.15)]">
+                    <div className="text-2xl font-black tracking-tighter bg-gradient-to-r from-fuchsia-300 via-yellow-200 to-cyan-300 bg-clip-text text-transparent">2027</div>
+                    <div className="text-[9px] font-bold tracking-[.25em] text-cyan-200">LET'S GO</div>
+                  </div>
+                </div>
+                <div className="relative rounded-xl border border-white/15 bg-black/30 p-3">
+                  <div className="mb-3 flex flex-wrap gap-2 text-[10px] font-bold tracking-wider">
+                    <span className="rounded-full bg-fuchsia-500/20 px-2 py-1 text-fuchsia-200">NEON FIREWORKS</span>
+                    <span className="rounded-full bg-cyan-500/20 px-2 py-1 text-cyan-200">RAINBOW LIGHTS</span>
+                    <span className="rounded-full bg-amber-500/20 px-2 py-1 text-amber-200">GOLD CONFETTI</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <p className="font-semibold">2027 Celebration Skin</p>
+                      <p className="text-xs text-muted-foreground">
+                        {gameSettings.event_theme === "new_years_2027" ? "LIVE GLOBALLY · Everyone sees the 2027 skin." : "Currently disabled. The regular FoodFPS look is showing."}
+                      </p>
+                    </div>
+                    <Switch
+                      checked={gameSettings.event_theme === "new_years_2027"}
+                      onCheckedChange={async (enabled) => {
+                        const nextTheme = enabled ? "new_years_2027" : null;
+                        const { error } = await supabase
+                          .from("game_settings")
+                          .update({ event_theme: nextTheme } as any)
+                          .eq("id", "00000000-0000-0000-0000-000000000001");
+                        if (error) {
+                          toast.error("Couldn't update the 2027 celebration skin");
+                          return;
+                        }
+                        setGameSettings(prev => ({ ...prev, event_theme: nextTheme }));
+                        toast.success(enabled ? "2027 CELEBRATION ACTIVATED FOR EVERYONE!" : "2027 celebration disabled");
+                      }}
+                    />
+                  </div>
                 </div>
               </Card>
 
