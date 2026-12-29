@@ -114,8 +114,11 @@ export const GameModeSelector = ({
   };
 
   const handleModeSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.key.toLowerCase() !== "e") return;
-    if (event.currentTarget.value.trim().toLowerCase() === "debugofflin") {
+    // keydown fires before the input value updates, so include the key being typed.
+    if (event.ctrlKey || event.altKey || event.metaKey || event.key.length !== 1) return;
+    const nextValue = event.currentTarget.value + event.key;
+    if (nextValue.trim().toLowerCase() === "debugoffline") {
+      event.preventDefault();
       openOfflineModes();
     }
   };
