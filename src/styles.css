@@ -410,3 +410,61 @@ body.event-anime canvas {
   .foodfps-hub-redesign *::before,
   .foodfps-hub-redesign *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+
+/* Semantic dashboard layout for the rearranged lobby. */
+.foodfps-hub-topbar {
+  min-height: 76px;
+  border-bottom: 1px solid rgba(148,163,184,.12);
+  background: rgba(7,14,27,.58);
+  backdrop-filter: blur(18px);
+}
+.foodfps-hub-main {
+  width: min(1600px, 100%);
+  margin-inline: auto;
+  align-items: stretch;
+}
+.foodfps-hub-sidebar,
+.foodfps-hub-social {
+  align-self: stretch;
+  box-shadow: 0 18px 48px rgba(0,0,0,.16);
+}
+.foodfps-hub-sidebar > button,
+.foodfps-hub-social > button {
+  min-width: 0;
+}
+.foodfps-hub-play {
+  box-shadow: 0 28px 90px rgba(0,0,0,.22), inset 0 1px rgba(255,255,255,.04);
+}
+.foodfps-hub-bottom {
+  min-height: 88px;
+}
+.foodfps-hub-bottom > button {
+  min-height: 48px;
+}
+@media (max-width: 1023px) {
+  .foodfps-hub-main {
+    overflow: visible;
+  }
+  .foodfps-hub-sidebar,
+  .foodfps-hub-social {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+  }
+  .foodfps-hub-sidebar > div:first-child,
+  .foodfps-hub-social > div:first-child {
+    grid-column: 1 / -1;
+  }
+  .foodfps-hub-play { order: -1; }
+}
+@media (max-width: 640px) {
+  .foodfps-hub-topbar { flex-wrap: wrap; }
+  .foodfps-hub-topbar > div:last-child { flex-wrap: wrap; justify-content: flex-end; }
+  .foodfps-hub-main { padding-inline: 12px; }
+  .foodfps-hub-sidebar,
+  .foodfps-hub-social { grid-template-columns: 1fr 1fr; }
+  .foodfps-hub-play { min-height: 330px; }
+  .foodfps-hub-bottom { gap: 8px; }
+  .foodfps-hub-bottom > button { flex: 1 1 135px; }
+}
