@@ -263,7 +263,8 @@ body.event-anime canvas {
 .foodfps-hub-redesign {
   --hub-panel: 13 23 43 / .82;
   --hub-border: 148 163 184 / .16;
-  background: #080f1e !important;
+  /* Keep the selected lobby wallpaper/gradient supplied by GameHub's inline style. */
+  background-color: transparent !important;
   color: #f5f8ff;
   isolation: isolate;
   overflow-x: hidden;
@@ -273,12 +274,16 @@ body.event-anime canvas {
   content: "";
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: 0;
   pointer-events: none;
+  /* A light readability tint, not an opaque replacement background. */
   background:
-    radial-gradient(ellipse at 50% -12%, rgba(50, 105, 220, .27), transparent 48%),
-    radial-gradient(ellipse at 88% 68%, rgba(112, 73, 220, .14), transparent 34%),
-    linear-gradient(145deg, #0b1426 0%, #080f1e 58%, #0c1427 100%);
+    radial-gradient(ellipse at 50% -12%, rgba(50, 105, 220, .12), transparent 48%),
+    linear-gradient(145deg, rgba(5, 10, 20, .22), rgba(5, 10, 20, .32));
+}
+.foodfps-hub-redesign > * {
+  position: relative;
+  z-index: 1;
 }
 .foodfps-hub-redesign > div:first-child {
   padding: 22px clamp(18px, 4vw, 64px) 16px !important;
