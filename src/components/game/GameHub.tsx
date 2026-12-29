@@ -320,292 +320,107 @@ export const GameHub = ({
           : {}),
       }}
     >
-      {/* Top Row: Profile (blue) | Title | Updates (purple) */}
-      <div className="flex items-start justify-between p-4">
-        {/* Profile - Blue */}
-        <button
-          onClick={onShowProfile}
-          className="flex items-center gap-2 px-4 py-3 rounded-xl bg-blue-600/80 hover:bg-blue-500/90 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
-        >
-          <User className="w-5 h-5" />
-          <div className="text-left">
-            <div className="text-sm font-bold">{username}</div>
-            <div className="text-[10px] opacity-80">View Profile</div>
+      {/* Top bar: brand, profile, currencies and settings */}
+      <header className="foodfps-hub-topbar flex items-center justify-between gap-4 px-5 py-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/20 border border-primary/40">
+            <Gamepad2 className="h-6 w-6 text-primary" />
           </div>
-        </button>
-
-        {/* Currency - Gray */}
-        <div className="flex items-center gap-3 px-4 py-2 rounded-xl bg-gray-700/70 backdrop-blur-sm shadow-lg">
-          <div className="flex items-center gap-1 text-yellow-400">
-            <Coins className="w-4 h-4" />
-            <span className="text-sm font-bold">{currencies.coins.toLocaleString()}</span>
-          </div>
-          <div className="w-px h-5 bg-gray-500" />
-          <div className="flex items-center gap-1 text-purple-400">
-            <span className="text-sm">💎</span>
-            <span className="text-sm font-bold">{currencies.gems.toLocaleString()}</span>
-          </div>
-          <div className="w-px h-5 bg-gray-500" />
-          <div className="flex items-center gap-1 text-amber-400">
-            <span className="text-sm">🪙</span>
-            <span className="text-sm font-bold">{currencies.gold.toLocaleString()}</span>
+          <div className="min-w-0">
+            <div className="text-xl font-black tracking-tight text-white">FoodFPS</div>
+            <div className="text-[10px] uppercase tracking-[0.2em] text-white/50">Game hub</div>
           </div>
         </div>
-
-        {/* Updates - Purple */}
-        <button
-          onClick={onShowUpdates}
-          className="relative flex items-center gap-2 px-4 py-3 rounded-xl bg-purple-600/80 hover:bg-purple-500/90 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
-        >
-          {unreadUpdates > 0 && (
-            <span className="absolute -top-2 -right-2 min-w-[1.25rem] h-5 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center shadow-md">
-              {unreadUpdates > 99 ? "99+" : unreadUpdates}
-            </span>
-          )}
-          <Sparkles className="w-5 h-5" />
-          <div className="text-left">
-            <div className="text-sm font-bold">Updates</div>
-            <div className="text-[10px] opacity-80">What's New</div>
-          </div>
-        </button>
-      </div>
-
-      {/* Middle Row: Left panels | Center | Right panels */}
-      <div className="flex-1 flex items-center justify-between px-4">
-        {/* Left Side: Shop (green), Skin Shop (black) */}
-        <div className="flex flex-col gap-3">
-          <HubButton
-            icon={Store}
-            label="Item Shop"
-            sublabel="Buy Items"
-            onClick={() => guardFeature("item_shop", onShowItemShop || (() => {}))}
-            className="bg-green-600/80 hover:bg-green-500/90"
-            locked={isLocked("item_shop", userRole)}
-          />
-          <HubButton
-            icon={Palette}
-            label="Skin Shop"
-            sublabel="Customize"
-            onClick={() => guardFeature("skin_shop", onShowSkinsShop)}
-            className="bg-gray-900/80 hover:bg-gray-800/90 border border-gray-600/50"
-            locked={isLocked("skin_shop", userRole)}
-          />
-          {onShowInventory && (
-            <HubButton
-              icon={Backpack}
-              label="Inventory"
-              sublabel="Your Items"
-              onClick={() => guardFeature("inventory", onShowInventory)}
-              className="bg-gray-700/70 hover:bg-gray-600/80"
-              locked={isLocked("inventory", userRole)}
-            />
-          )}
-          <Button
-            onClick={() => setShowPotions(true)}
-            className="relative h-auto min-w-[140px] justify-start gap-3 rounded-lg px-4 py-3 shadow-lg ring-2 ring-primary ring-offset-2 ring-offset-background"
-          >
-            <FlaskConical className="h-5 w-5 shrink-0" />
-            <span className="flex flex-col items-start leading-tight"><span className="text-sm font-bold">Potions</span><span className="text-xs font-semibold opacity-90">Out now!</span></span>
-            <span className="absolute -right-2 -top-2 animate-bounce rounded-full bg-destructive px-2 py-0.5 text-xs font-black text-destructive-foreground motion-reduce:animate-none">NEW</span>
-          </Button>
-        </div>
-
-        {/* Center: Title + Play button */}
-        <div className="flex flex-col items-center gap-4 mt-12">
-          <h1 className="text-6xl font-extrabold tracking-tight text-white drop-shadow-[0_0_30px_rgba(255,200,50,0.5)]">
-            Food FPS
-          </h1>
-          <p className="text-white/60 text-sm">
-            Welcome, <span className="text-primary font-semibold">{username}</span>
-          </p>
-
-          <button
-            onClick={() => setShowModeSelector(true)}
-            className="mt-2 px-10 py-4 rounded-2xl bg-gradient-to-r from-primary to-amber-500 text-primary-foreground font-bold text-xl shadow-[0_0_30px_rgba(255,180,50,0.4)] hover:shadow-[0_0_50px_rgba(255,180,50,0.6)] hover:scale-110 transition-all active:scale-95"
-          >
-            <div className="flex items-center gap-3">
-              <Gamepad2 className="w-7 h-7" />
-              PLAY
-            </div>
+        <div className="flex items-center gap-3">
+          <button onClick={onShowProfile} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-white transition hover:bg-white/15">
+            <User className="h-5 w-5" />
+            <span className="text-sm font-bold">{username}</span>
           </button>
+          <div className="hidden sm:flex items-center gap-3 rounded-xl border border-white/10 bg-black/20 px-3 py-2 backdrop-blur-sm">
+            <span className="text-sm font-bold text-yellow-400"><Coins className="mr-1 inline h-4 w-4" />{currencies.coins.toLocaleString()}</span>
+            <span className="text-sm font-bold text-purple-300">💎 {currencies.gems.toLocaleString()}</span>
+            <span className="text-sm font-bold text-amber-300">🪙 {currencies.gold.toLocaleString()}</span>
+          </div>
+          <button onClick={onShowMessages} aria-label="Messages" className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20">
+            <Mail className="h-5 w-5" />
+            {unreadMessages > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold">{unreadMessages > 99 ? "99+" : unreadMessages}</span>}
+          </button>
+          <button onClick={onShowSettings} aria-label="Settings" className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20">
+            <Settings className="h-5 w-5" />
+          </button>
+        </div>
+      </header>
 
-          {/* Quick mode buttons below */}
-          <div className="flex gap-2 mt-2">
-            {[
-              { label: "Solo", mode: "solo" as GameMode, disabled: soloDisabled, lockKey: "mode_solo" },
-              { label: "Boss", mode: "boss" as GameMode, disabled: bossDisabled, lockKey: "mode_boss" },
-              { label: "Ranked", mode: "ranked" as GameMode, lockKey: "mode_ranked" },
-              { label: "Survival", mode: "survival" as GameMode, lockKey: "mode_survival" },
-            ].filter((q) => !isLocked(q.lockKey, userRole)).map((q) => {
-              const locked = false;
-              return (
-                <button
-                  key={q.label}
-                  onClick={() => {
-                    if (locked) {
-                      toast.error("🔒 This mode is locked for your role.");
-                      return;
-                    }
-                    if (!q.disabled) onModeSelect(q.mode);
-                  }}
-                  disabled={q.disabled}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold text-white/90 transition-all flex items-center gap-1 ${
-                    q.disabled || locked
-                      ? "opacity-40 cursor-not-allowed bg-white/10"
-                      : "bg-white/15 hover:bg-white/25 hover:scale-105"
-                  }`}
-                >
-                  {locked && <LockIcon className="w-3 h-3" />}
-                  {q.label}
-                </button>
-              );
+      {/* Main dashboard: navigation, play area and social panel */}
+      <main className="foodfps-hub-main grid min-h-0 flex-1 grid-cols-1 gap-4 px-5 py-3 lg:grid-cols-[210px_minmax(0,1fr)_230px]">
+        <aside className="foodfps-hub-sidebar flex flex-col gap-2 rounded-2xl border border-white/10 bg-black/20 p-3 backdrop-blur-md">
+          <div className="px-2 pb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-white/45">Navigation</div>
+          <button onClick={() => setShowModeSelector(true)} className="flex items-center gap-3 rounded-xl bg-primary/20 px-3 py-3 text-left text-white ring-1 ring-primary/40 hover:bg-primary/30">
+            <Gamepad2 className="h-5 w-5" /><span className="text-sm font-bold">All Game Modes</span>
+          </button>
+          {[
+            { label: "Solo", mode: "solo" as GameMode, disabled: soloDisabled, lockKey: "mode_solo" },
+            { label: "Boss", mode: "boss" as GameMode, disabled: bossDisabled, lockKey: "mode_boss" },
+            { label: "Ranked", mode: "ranked" as GameMode, lockKey: "mode_ranked" },
+            { label: "Survival", mode: "survival" as GameMode, lockKey: "mode_survival" },
+            { label: "Shooter1", mode: "shooter1" as GameMode, lockKey: "mode_shooter1" },
+          ].filter((q) => !isLocked(q.lockKey, userRole)).map((q) => (
+            <button key={q.label} disabled={q.disabled} onClick={() => !q.disabled && onModeSelect(q.mode)} className="flex items-center justify-between rounded-lg px-3 py-2 text-left text-sm text-white/75 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40">
+              <span>{q.label}</span><span className="text-white/30">›</span>
+            </button>
+          ))}
+          <div className="my-1 border-t border-white/10" />
+          <button onClick={onShowLeaderboard} className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10"><Trophy className="h-4 w-4" />Leaderboard</button>
+          {onShowQuests && <button onClick={onShowQuests} className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10"><ScrollText className="h-4 w-4" />Quests</button>}
+          {onShowInventory && <button onClick={onShowInventory} className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10"><Backpack className="h-4 w-4" />Inventory</button>}
+        </aside>
+
+        <section className="foodfps-hub-play flex min-h-[360px] flex-col items-center justify-center rounded-2xl border border-white/10 bg-black/15 px-5 py-8 text-center backdrop-blur-sm">
+          <div className="mb-3 rounded-2xl border border-primary/30 bg-primary/10 p-4"><Gamepad2 className="h-10 w-10 text-primary" /></div>
+          <p className="mb-2 text-xs font-bold uppercase tracking-[0.28em] text-primary/90">Ready when you are</p>
+          <h1 className="text-5xl font-black tracking-tight text-white drop-shadow-[0_0_28px_rgba(255,200,50,0.25)] sm:text-6xl">PLAY</h1>
+          <p className="mt-3 text-sm text-white/55">Welcome back, <span className="font-semibold text-white">{username}</span>. Choose a mode and jump in.</p>
+          <button onClick={() => setShowModeSelector(true)} className="mt-7 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-primary to-amber-500 px-12 py-5 text-xl font-black text-primary-foreground shadow-[0_12px_40px_rgba(245,158,11,0.22)] transition hover:scale-[1.04] hover:shadow-[0_16px_50px_rgba(245,158,11,0.32)] active:scale-[0.98]">
+            <Gamepad2 className="h-7 w-7" /> PLAY NOW
+          </button>
+          <div className="mt-6 flex flex-wrap justify-center gap-2">
+            {["solo", "boss", "ranked", "survival"].map((mode) => {
+              const item = mode === "solo" ? { label: "Solo", disabled: soloDisabled } : mode === "boss" ? { label: "Boss", disabled: bossDisabled } : { label: mode[0].toUpperCase() + mode.slice(1), disabled: false };
+              return !isLocked(`mode_${mode}`, userRole) ? <button key={mode} disabled={item.disabled} onClick={() => !item.disabled && onModeSelect(mode as GameMode)} className="rounded-lg border border-white/10 bg-white/10 px-4 py-2 text-xs font-semibold text-white/80 transition hover:bg-white/20 disabled:opacity-40">{item.label}</button> : null;
             })}
           </div>
-        </div>
+        </section>
 
-        {/* Right Side: Social (yellow), Daily Rewards (cyan) */}
-        <div className="flex flex-col gap-3">
-          <HubButton
-            icon={MessageCircle}
-            label="Social"
-            sublabel="Chat & Posts"
-            onClick={() => guardFeature("social", onShowSocial)}
-            className="bg-yellow-600/80 hover:bg-yellow-500/90"
-            badge={unreadMessages > 0 ? unreadMessages : undefined}
-            locked={isLocked("social", userRole)}
-          />
-          <HubButton
-            icon={Gift}
-            label="Daily Rewards"
-            sublabel="Claim Now"
-            onClick={() => guardFeature("daily_rewards", onShowDailyRewards)}
-            className="bg-cyan-600/80 hover:bg-cyan-500/90"
-            locked={isLocked("daily_rewards", userRole)}
-          />
-          <HubButton
-            icon={Globe}
-            label="Global Chat"
-            sublabel="Talk to all"
-            onClick={() => guardFeature("global_chat", onShowGlobalChat)}
-            className="bg-yellow-700/70 hover:bg-yellow-600/80"
-            locked={isLocked("global_chat", userRole)}
-          />
-          {onShowParty && (
-            <HubButton
-              icon={Users}
-              label="Party"
-              sublabel={partyCode ? `Code: ${partyCode}` : "Team up"}
-              onClick={() => guardFeature("party", onShowParty)}
-              className="bg-indigo-600/80 hover:bg-indigo-500/90"
-              badge={partyMemberCount && partyMemberCount > 1 ? partyMemberCount : undefined}
-              locked={isLocked("party", userRole)}
-            />
-          )}
-          {!isLocked("mode_shooter1", userRole) && (
-            <Button
-              onClick={() => guardFeature("mode_shooter1", () => onModeSelect("shooter1"))}
-              className="h-auto min-w-[140px] justify-start gap-3 rounded-xl px-4 py-3 shadow-lg"
-            >
-              <Crosshair className="h-5 w-5 shrink-0" />
-              <span className="text-sm font-bold">Shooter1</span>
-            </Button>
-          )}
-        </div>
-      </div>
+        <aside className="foodfps-hub-social flex flex-col gap-2 rounded-2xl border border-white/10 bg-black/20 p-3 backdrop-blur-md">
+          <div className="px-2 pb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-white/45">Community</div>
+          <HubButton icon={UserPlus} label="Friends" sublabel="Your people" onClick={onShowFriends || onShowSocial} className="bg-indigo-600/70 hover:bg-indigo-500/80" />
+          <HubButton icon={MessageCircle} label="Social" sublabel="Chat & posts" onClick={() => guardFeature("social", onShowSocial)} className="bg-yellow-600/70 hover:bg-yellow-500/80" badge={unreadMessages > 0 ? unreadMessages : undefined} locked={isLocked("social", userRole)} />
+          <HubButton icon={Users} label="Party" sublabel={partyCode ? `Code: ${partyCode}` : "Team up"} onClick={() => guardFeature("party", onShowParty || (() => {}))} className="bg-indigo-600/70 hover:bg-indigo-500/80" badge={partyMemberCount && partyMemberCount > 1 ? partyMemberCount : undefined} locked={!onShowParty || isLocked("party", userRole)} />
+          <HubButton icon={Globe} label="Global Chat" sublabel="Talk to everyone" onClick={() => guardFeature("global_chat", onShowGlobalChat)} className="bg-sky-700/70 hover:bg-sky-600/80" locked={isLocked("global_chat", userRole)} />
+          <button onClick={onShowUpdates} className="relative mt-2 flex items-center gap-3 rounded-xl border border-purple-400/20 bg-purple-600/20 px-4 py-3 text-left text-white hover:bg-purple-600/30">
+            <Sparkles className="h-5 w-5" /><span className="text-sm font-bold">Updates</span>
+            {unreadUpdates > 0 && <span className="ml-auto rounded-full bg-red-500 px-2 py-0.5 text-[10px] font-bold">{unreadUpdates > 99 ? "99+" : unreadUpdates}</span>}
+          </button>
+        </aside>
+      </main>
 
-      {/* Bottom Row: Food Pass, Daily Rewards | last 2 opened, ⋯ menu */}
+      {/* Bottom shortcuts: shops, rewards, quests and recent tools */}
       <PotionsArea open={showPotions} onClose={() => setShowPotions(false)} />
-      <div className="flex flex-col items-center gap-2 p-4">
-        <div className="flex items-center gap-3 flex-wrap justify-center">
-          {!isLocked("food_pass", userRole) && (
-            <button
-              onClick={() => guardFeature("food_pass", onShowFoodPass)}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-orange-600/80 hover:bg-orange-500/90 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
-            >
-              <Utensils className="w-4 h-4" />
-              <span className="text-sm font-bold">Food Pass</span>
-            </button>
-          )}
-          {!isLocked("daily_rewards", userRole) && (
-            <button
-              onClick={() => guardFeature("daily_rewards", onShowDailyRewards)}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-700/70 hover:bg-cyan-600/80 text-white transition-all hover:scale-105 shadow-lg backdrop-blur-sm"
-            >
-              <Gift className="w-4 h-4" />
-              <span className="text-sm font-bold">Daily Rewards</span>
-            </button>
-          )}
-          <div className="w-px h-8 bg-white/30 mx-1" />
-          {recentMenu
-            .map((key) => menuItems.find((m) => m.key === key))
-            .filter((m): m is MenuItem => Boolean(m))
-            .map((m) => (
-              <SmallButton key={m.key} icon={m.icon} label={m.label} badge={m.badge} onClick={() => openMenuItem(m)} />
-            ))}
-          <Popover open={menuOpen} onOpenChange={setMenuOpen}>
-            <PopoverTrigger asChild>
-              <button
-                aria-label="More"
-                className="flex items-center justify-center w-11 h-11 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all hover:scale-105 backdrop-blur-sm"
-              >
-                <MoreHorizontal className="w-5 h-5" />
-              </button>
-            </PopoverTrigger>
-            <PopoverContent side="top" className="w-80 p-2">
-              <div className="grid grid-cols-4 gap-1">
-                {menuItems.map((m) => {
-                  const Icon = m.icon;
-                  return (
-                    <button
-                      key={m.key}
-                      onClick={() => openMenuItem(m)}
-                      className="relative flex flex-col items-center gap-1 rounded-md p-2 text-foreground hover:bg-secondary transition-colors"
-                    >
-                      <Icon className="w-4 h-4" />
-                      <span className="text-[10px] font-medium text-center leading-tight">{m.label}</span>
-                      {m.badge ? (
-                        <span className="absolute top-0 right-0 bg-destructive text-destructive-foreground text-[10px] min-w-4 h-4 px-1 rounded-full flex items-center justify-center font-bold">
-                          {m.badge}
-                        </span>
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
-            </PopoverContent>
-          </Popover>
-        </div>
-
+      <footer className="foodfps-hub-bottom flex flex-wrap items-center justify-center gap-2 border-t border-white/10 bg-black/20 px-4 py-3 backdrop-blur-md">
+        <HubButton icon={Store} label="Item Shop" sublabel="Browse items" onClick={() => guardFeature("item_shop", onShowItemShop || (() => {}))} className="bg-emerald-600/70 hover:bg-emerald-500/80" locked={isLocked("item_shop", userRole)} />
+        <HubButton icon={Palette} label="Skin Shop" sublabel="Customize" onClick={() => guardFeature("skin_shop", onShowSkinsShop)} className="bg-slate-700/80 hover:bg-slate-600/90" locked={isLocked("skin_shop", userRole)} />
+        <HubButton icon={Gift} label="Daily Rewards" sublabel="Claim now" onClick={() => guardFeature("daily_rewards", onShowDailyRewards)} className="bg-cyan-700/70 hover:bg-cyan-600/80" locked={isLocked("daily_rewards", userRole)} />
+        {onShowFoodPass && !isLocked("food_pass", userRole) && <HubButton icon={Ticket} label="Food Pass" sublabel="Season rewards" onClick={() => guardFeature("food_pass", onShowFoodPass)} className="bg-orange-600/70 hover:bg-orange-500/80" />}
+        <Button onClick={() => setShowPotions(true)} className="h-auto rounded-xl px-4 py-3"><FlaskConical className="mr-2 h-4 w-4" />Potions <span className="ml-1 text-[10px]">NEW</span></Button>
+        {recentMenu.map((key) => menuItems.find((m) => m.key === key)).filter((m): m is MenuItem => Boolean(m)).map((m) => <SmallButton key={m.key} icon={m.icon} label={m.label} badge={m.badge} onClick={() => openMenuItem(m)} />)}
+        <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+          <PopoverTrigger asChild><button aria-label="More shortcuts" className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20"><MoreHorizontal className="h-5 w-5" /></button></PopoverTrigger>
+          <PopoverContent side="top" className="w-80 p-2"><div className="grid grid-cols-4 gap-1">{menuItems.map((m) => { const Icon = m.icon; return <button key={m.key} onClick={() => openMenuItem(m)} className="relative flex flex-col items-center gap-1 rounded-md p-2 text-foreground hover:bg-secondary"><Icon className="h-4 w-4" /><span className="text-[10px] font-medium text-center">{m.label}</span>{m.badge ? <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">{m.badge}</span> : null}</button>; })}</div></PopoverContent>
+        </Popover>
         <Dialog open={showHallOfFame} onOpenChange={setShowHallOfFame}>
-          <DialogContent className="sm:max-w-lg max-h-[80vh] flex flex-col">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
-                <Award className="w-5 h-5 text-yellow-400" />
-                Hall of Fame
-              </DialogTitle>
-            </DialogHeader>
-            <ScrollArea className="flex-1 pr-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {HALL_OF_FAME.map((member) => (
-                  <div
-                    key={member.name}
-                    className="relative rounded-lg border border-border bg-card p-3"
-                    onClick={(e) => {
-                      if (member.name === "D3F4ULT" && e.shiftKey) {
-                        window.dispatchEvent(new Event("openworld-secret-prompt"));
-                      }
-                    }}
-                  >
-                    {member.owner && <Crown className="absolute -top-2 -right-2 h-4 w-4 text-yellow-400" />}
-                    <p className="text-sm font-bold">{member.name}</p>
-                    <p className="text-xs text-muted-foreground">{member.bio}</p>
-                  </div>
-                ))}
-              </div>
-            </ScrollArea>
-          </DialogContent>
+          <DialogContent className="sm:max-w-lg max-h-[80vh] flex flex-col"><DialogHeader><DialogTitle className="flex items-center gap-2"><Award className="h-5 w-5 text-yellow-400" />Hall of Fame</DialogTitle></DialogHeader><ScrollArea className="flex-1 pr-3"><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{HALL_OF_FAME.map((member) => <div key={member.name} className="relative rounded-lg border border-border bg-card p-3" onClick={(e) => { if (member.name === "D3F4ULT" && e.shiftKey) window.dispatchEvent(new Event("openworld-secret-prompt")); }}>{member.owner && <Crown className="absolute -right-2 -top-2 h-4 w-4 text-yellow-400" />}<p className="text-sm font-bold">{member.name}</p><p className="text-xs text-muted-foreground">{member.bio}</p></div>)}</div></ScrollArea></DialogContent>
         </Dialog>
-      </div>
+      </footer>
 
       {/* Mode Selector Modal */}
       {showModeSelector && (
