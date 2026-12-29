@@ -40,7 +40,6 @@ import { OPEN_POTIONS_EVENT } from "@/lib/potionsLaunch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 type MenuItem = { key: string; icon: any; label: string; onClick: () => void; badge?: number; lockKey?: string };
-const RECENT_MENU_KEY = "foodfps_hub_recent_menu";
 import { supabase } from "@/integrations/supabase/client";
 import { useFeatureLocks } from "@/hooks/useFeatureLocks";
 import { toast } from "sonner";
@@ -249,26 +248,7 @@ export const GameHub = ({
     { key: "logout", icon: LogOut, label: "Logout", onClick: onLogout },
   ].filter(Boolean) as MenuItem[]).filter((m) => !m.lockKey || !isLocked(m.lockKey, userRole));
 
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [recentMenu, setRecentMenu] = useState<string[]>(() => {
-    try {
-      const v = JSON.parse(localStorage.getItem(RECENT_MENU_KEY) || "[]");
-      return Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, 2) : [];
-    } catch {
-      return [];
-    }
-  });
-  const openMenuItem = (m: MenuItem) => {
-    setMenuOpen(false);
-    if (m.key !== "logout") {
-      setRecentMenu((cur) => {
-        const next = [m.key, ...cur.filter((k) => k !== m.key)].slice(0, 2);
-        localStorage.setItem(RECENT_MENU_KEY, JSON.stringify(next));
-        return next;
-      });
-    }
-    m.onClick();
-  };
+
 
   useEffect(() => {
     loadLobbyBackground();
@@ -412,11 +392,13 @@ export const GameHub = ({
         <HubButton icon={Gift} label="Daily Rewards" sublabel="Claim now" onClick={() => guardFeature("daily_rewards", onShowDailyRewards)} className="bg-cyan-700/70 hover:bg-cyan-600/80" locked={isLocked("daily_rewards", userRole)} />
         {onShowFoodPass && !isLocked("food_pass", userRole) && <HubButton icon={Ticket} label="Food Pass" sublabel="Season rewards" onClick={() => guardFeature("food_pass", onShowFoodPass)} className="bg-orange-600/70 hover:bg-orange-500/80" />}
         <Button onClick={() => setShowPotions(true)} className="h-auto rounded-xl px-4 py-3"><FlaskConical className="mr-2 h-4 w-4" />Potions <span className="ml-1 text-[10px]">NEW</span></Button>
-        {recentMenu.map((key) => menuItems.find((m) => m.key === key)).filter((m): m is MenuItem => Boolean(m)).map((m) => <SmallButton key={m.key} icon={m.icon} label={m.label} badge={m.badge} onClick={() => openMenuItem(m)} />)}
-        <Popover open={menuOpen} onOpenChange={setMenuOpen}>
-          <PopoverTrigger asChild><button aria-label="More shortcuts" className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20"><MoreHorizontal className="h-5 w-5" /></button></PopoverTrigger>
-          <PopoverContent side="left" align="end" sideOffset={10} className="w-56 max-h-[min(75vh,620px)] overflow-y-auto p-2"><div className="mb-2 px-2 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Quick menu</div><div className="flex flex-col gap-1">{menuItems.map((m) => { const Icon = m.icon; return <button key={m.key} onClick={() => openMenuItem(m)} className="relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-foreground transition-colors hover:bg-secondary"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10"><Icon className="h-4 w-4" /></span><span className="text-sm font-semibold">{m.label}</span>{m.badge ? <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">{m.badge}</span> : null}</button>; })}</div></PopoverContent>
-        </Popover>
+        <div className="grid w-full grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10">
+          {menuItems.map((m) => { const Icon = m.icon; return <button key={m.key} onClick={m.onClick} className="relative flex min-h-[66px] flex-col items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] px-2 py-2 text-white/85 transition hover:border-primary/40 hover:bg-white/15 hover:text-white">
+            <Icon className="h-5 w-5" />
+            <span className="text-[11px] font-semibold text-center leading-tight">{m.label}</span>
+            {m.badge ? <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold">{m.badge}</span> : null}
+          </button>; })}
+        </div>
         <Dialog open={showHallOfFame} onOpenChange={setShowHallOfFame}>
           <DialogContent className="sm:max-w-lg max-h-[80vh] flex flex-col"><DialogHeader><DialogTitle className="flex items-center gap-2"><Award className="h-5 w-5 text-yellow-400" />Hall of Fame</DialogTitle></DialogHeader><ScrollArea className="flex-1 pr-3"><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{HALL_OF_FAME.map((member) => <div key={member.name} className="relative rounded-lg border border-border bg-card p-3" onClick={(e) => { if (member.name === "D3F4ULT" && e.shiftKey) window.dispatchEvent(new Event("openworld-secret-prompt")); }}>{member.owner && <Crown className="absolute -right-2 -top-2 h-4 w-4 text-yellow-400" />}<p className="text-sm font-bold">{member.name}</p><p className="text-xs text-muted-foreground">{member.bio}</p></div>)}</div></ScrollArea></DialogContent>
         </Dialog>
