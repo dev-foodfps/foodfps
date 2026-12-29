@@ -5,6 +5,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Trophy, Medal, User } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PlayerProfileModal } from "./PlayerProfileModal";
+import { Badge } from "@/components/ui/badge";
+import { useHelperUsers } from "@/hooks/useHelperUsers";
 
 interface PublicLeaderboardProps {
   open: boolean;
@@ -25,6 +27,7 @@ export const PublicLeaderboard = ({ open, onOpenChange }: PublicLeaderboardProps
   const [loading, setLoading] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [showProfile, setShowProfile] = useState(false);
+  const isHelper = useHelperUsers(leaderboard.map((entry) => entry.user_id));
 
   useEffect(() => {
     if (open) {
@@ -116,6 +119,7 @@ export const PublicLeaderboard = ({ open, onOpenChange }: PublicLeaderboardProps
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
                         <span className="font-medium hover:underline">{entry.username}</span>
+                        {isHelper(entry.user_id) && <Badge className="h-5 px-1.5 text-[10px] font-bold tracking-wide border-amber-400/50 bg-amber-500/15 text-amber-500">HELPER</Badge>}
                         <User className="w-3 h-3 text-muted-foreground" />
                       </div>
                       {getRankDisplay(entry.ranked_rank, entry.ranked_tier)}
