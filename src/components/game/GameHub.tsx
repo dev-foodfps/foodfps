@@ -307,7 +307,7 @@ export const GameHub = ({
 
   return (
     <div
-      className="fixed inset-0 z-10 flex flex-col"
+      className="foodfps-hub-redesign fixed inset-0 z-10 flex flex-col"
       style={{
         background: bgStyle,
         ...(isCustomImage
