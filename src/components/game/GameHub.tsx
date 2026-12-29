@@ -31,13 +31,11 @@ import {
   Hammer,
   Film,
   UserPlus,
-  MoreHorizontal,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { PotionsArea } from "./PotionsArea";
 import { OPEN_POTIONS_EVENT } from "@/lib/potionsLaunch";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 type MenuItem = { key: string; icon: any; label: string; onClick: () => void; badge?: number; lockKey?: string };
 import { supabase } from "@/integrations/supabase/client";
@@ -455,34 +453,6 @@ const HubButton = ({
     </div>
     {badge ? (
       <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-bold">
-        {badge}
-      </span>
-    ) : null}
-  </button>
-);
-
-// Small bottom button
-const SmallButton = ({
-  icon: Icon,
-  label,
-  onClick,
-  badge,
-  locked,
-}: {
-  icon: any;
-  label: string;
-  onClick: () => void;
-  badge?: number | undefined;
-  locked?: boolean | undefined;
-}) => locked ? null : (
-  <button
-    onClick={onClick}
-    className="relative flex flex-col items-center gap-1 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all hover:scale-105 backdrop-blur-sm"
-  >
-    <Icon className="w-4 h-4" />
-    <span className="text-[10px] font-medium">{label}</span>
-    {badge ? (
-      <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">
         {badge}
       </span>
     ) : null}
