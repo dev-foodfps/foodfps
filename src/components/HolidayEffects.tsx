@@ -4,11 +4,11 @@ import type { CSSProperties } from "react";
 const snowflakes = Array.from({ length: 36 }, (_, index) => ({
   key: index,
   style: {
-    "--flake-left": `${(index * 37) % 100}%`,
-    "--flake-delay": `${-((index * 13) % 18)}s`,
-    "--flake-duration": `${10 + (index % 9)}s`,
+    "--flake-left": `${(index * 53 + 11) % 97}%`,
+    "--flake-delay": `${-((index * 7) % 23)}s`,
+    "--flake-duration": `${14 + (index % 9)}s`,
     "--flake-size": `${12 + (index % 9)}px`,
-    "--flake-drift": `${((index % 7) - 3) * 14}px`,
+    "--flake-drift": `${((index % 9) - 4) * 11}px`,
   } as CSSProperties & {
     "--flake-left": string;
     "--flake-delay": string;
