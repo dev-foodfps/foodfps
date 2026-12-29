@@ -87,6 +87,34 @@ export const GameModeSelector = ({
   isClassMode = false,
 }: GameModeSelectorProps) => {
   const [search, setSearch] = useState("");
+
+  // Hidden local-play shortcut. The blob tab is only a lightweight shell; the
+  // existing Temporary Play route supplies the actual game and local-only storage.
+  const handleModeSearch = (value: string) => {
+    setSearch(value);
+    if (value.trim().toLowerCase() !== "debugoffline") return;
+
+    const gameUrl = new URL("/temporary", window.location.origin).href;
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FoodFPS Offline Modes</title>
+<style>html,body,iframe{width:100%;height:100%;margin:0;border:0;background:#09090b;overflow:hidden}</style>
+</head>
+<body><iframe title="FoodFPS temporary game modes" src="${gameUrl}"></iframe></body>
+</html>`;
+    const blobUrl = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    const opened = window.open(blobUrl, "_blank");
+    if (!opened) {
+      URL.revokeObjectURL(blobUrl);
+      toast.error("Allow pop-ups to open Offline Modes.");
+      return;
+    }
+    setSearch("");
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+  };
   const [favorites, setFavorites] = useState<string[]>([]);
   const [recentModes, setRecentModes] = useState<string[]>([]);
   const { isLocked } = useFeatureLocks();
@@ -203,7 +231,7 @@ export const GameModeSelector = ({
 
       <Card className="p-3 bg-card border-border">
         <div className="flex flex-wrap gap-2 items-center">
-          <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search modes by name, difficulty, or description" className="min-w-56 flex-1" />
+          <Input value={search} onChange={(event) => handleModeSearch(event.target.value)} placeholder="Search modes by name, difficulty, or description" className="min-w-56 flex-1" />
           <Button variant="secondary" size="sm" onClick={launchRandomMode} className="gap-2"><Shuffle className="w-4 h-4" /> Random</Button>
           <div className="text-xs text-muted-foreground">Hotkeys: Shift+1..9 and Shift+R</div>
         </div>
