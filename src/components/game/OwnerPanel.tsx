@@ -125,6 +125,7 @@ interface GameSettings {
   normal_disabled_message: string | null;
   lobby_background: string;
   beta_preview_url: string | null;
+  event_theme: string | null;
 }
 
 export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShooterSettingsChange, open, onClose, onSetGameMode, onJoinPlayer, onBackToMenu, onOpenGlobalChat, onOpenSocial, onOpenMessages, onOpenInventory, onOpenProfile, onOpenSkinsShop, onOpenItemShop, onOpenFoodPass, onOpenLeaderboard, onReopenOwnerPanel, currentGameMode }: OwnerPanelProps) => {
@@ -145,7 +146,8 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
     school_disabled_message: null,
     normal_disabled_message: null,
     lobby_background: "default",
-    beta_preview_url: null
+    beta_preview_url: null,
+    event_theme: null
   });
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -421,7 +423,8 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
         school_disabled_message: (data as any).school_disabled_message || null,
         normal_disabled_message: (data as any).normal_disabled_message || null,
         lobby_background: (data as any).lobby_background || "default",
-        beta_preview_url: (data as any).beta_preview_url || null
+        beta_preview_url: (data as any).beta_preview_url || null,
+        event_theme: (data as any).event_theme || null
       });
       setSchoolDisabledMsg((data as any).school_disabled_message || "");
       setNormalDisabledMsg((data as any).normal_disabled_message || "");
@@ -1854,6 +1857,41 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
                       onCheckedChange={(v) => toggleModeDisabled("ranked", v)}
                     />
                   </div>
+                </div>
+              </Card>
+
+              {/* New Year's global event theme */}
+              <Card className="p-4 space-y-4 border-amber-400/30 bg-gradient-to-br from-slate-950/80 via-indigo-950/60 to-violet-950/50">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-amber-300" />
+                  New Year's Celebration
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Turn on a site-wide New Year's look with midnight colors, gold accents, and floating fireworks. Updates everyone live.
+                </p>
+                <div className="flex items-center justify-between gap-4 rounded-lg border border-amber-300/20 bg-black/20 p-3">
+                  <div>
+                    <p className="font-medium">New Year's Theme</p>
+                    <p className="text-xs text-muted-foreground">
+                      {gameSettings.event_theme === "new_years" ? "The celebration is live for everyone." : "The normal FoodFPS theme is active."}
+                    </p>
+                  </div>
+                  <Switch
+                    checked={gameSettings.event_theme === "new_years"}
+                    onCheckedChange={async (enabled) => {
+                      const nextTheme = enabled ? "new_years" : null;
+                      const { error } = await supabase
+                        .from("game_settings")
+                        .update({ event_theme: nextTheme } as any)
+                        .eq("id", "00000000-0000-0000-0000-000000000001");
+                      if (error) {
+                        toast.error("Couldn't update the New Year's theme");
+                        return;
+                      }
+                      setGameSettings(prev => ({ ...prev, event_theme: nextTheme }));
+                      toast.success(enabled ? "New Year's theme enabled for everyone!" : "New Year's theme disabled");
+                    }}
+                  />
                 </div>
               </Card>
 

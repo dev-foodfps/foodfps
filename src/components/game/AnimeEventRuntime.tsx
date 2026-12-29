@@ -1,63 +1,54 @@
-// AnimeEventRuntime — subscribes to game_settings.event_theme in realtime.
-// When the value is "anime" it applies a body-level CSS class that:
-//   • Retints UI (pink/purple anime theme)
-//   • Hue-rotates all in-game canvases so enemies read as "anime" recolored
-//   • Enables a global Shift-key "sakura dash" flash used as a visible power-up
-//     for players; other modes can listen to the "anime-dash" CustomEvent to
-//     amplify player velocity if they choose to opt-in.
+// Event theme runtime — keeps global event styling in sync for every connected player.
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
+const NEW_YEAR_SPARKS = Array.from({ length: 28 }, (_, index) => ({
+  id: index,
+  left: (index * 37 + 11) % 100,
+  delay: (index % 9) * -0.8,
+  duration: 6 + (index % 6),
+  symbol: ["✦", "✧", "✴", "✨", "·"][index % 5],
+}));
+
 export const AnimeEventRuntime = () => {
-  const [active, setActive] = useState(false);
+  const [theme, setTheme] = useState<string | null>(null);
+  const active = theme === "anime";
+  const newYearsActive = theme === "new_years";
 
   useEffect(() => {
     let mounted = true;
-
-    const applyTheme = (theme: string | null | undefined) => {
-      const isAnime = theme === "anime";
+    const applyTheme = (nextTheme: string | null | undefined) => {
       if (!mounted) return;
-      setActive(isAnime);
-      document.body.classList.toggle("event-anime", isAnime);
+      const normalized = nextTheme || null;
+      setTheme(normalized);
+      document.body.classList.toggle("event-anime", normalized === "anime");
+      document.body.classList.toggle("event-new-years", normalized === "new_years");
     };
-
     const load = async () => {
-      const { data } = await supabase
-        .from("game_settings")
-        .select("event_theme")
-        .limit(1)
-        .maybeSingle();
+      const { data } = await supabase.from("game_settings").select("event_theme").limit(1).maybeSingle();
       applyTheme((data as any)?.event_theme ?? null);
     };
     load();
-
-    const channel = supabase
-      .channel("event-theme-watch")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "game_settings" },
-        (payload: any) => applyTheme(payload?.new?.event_theme ?? null)
-      )
-      .subscribe();
-
+    const channel = supabase.channel("event-theme-watch").on("postgres_changes",
+      { event: "*", schema: "public", table: "game_settings" },
+      (payload: any) => applyTheme(payload?.new?.event_theme ?? null)
+    ).subscribe();
     return () => {
       mounted = false;
       supabase.removeChannel(channel);
-      document.body.classList.remove("event-anime");
+      document.body.classList.remove("event-anime", "event-new-years");
     };
   }, []);
 
-  // Shift dash: only wired while the anime event is active.
   useEffect(() => {
     if (!active) return;
     let lastDash = 0;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Shift") return;
       const now = performance.now();
-      if (now - lastDash < 800) return; // small cooldown
+      if (now - lastDash < 800) return;
       lastDash = now;
       window.dispatchEvent(new CustomEvent("anime-dash"));
-      // Visible screen flash — pure DOM overlay, does not touch game state.
       const flash = document.createElement("div");
       flash.className = "anime-dash-flash";
       document.body.appendChild(flash);
@@ -67,8 +58,24 @@ export const AnimeEventRuntime = () => {
     return () => window.removeEventListener("keydown", onKey);
   }, [active]);
 
-  if (!active) return null;
+  if (newYearsActive) return (
+    <>
+      <div className="new-years-effects" aria-hidden="true">
+        {NEW_YEAR_SPARKS.map((spark) => (
+          <span key={spark.id} className="new-years-spark" style={{
+            left: String(spark.left) + "%",
+            animationDelay: String(spark.delay) + "s",
+            animationDuration: String(spark.duration) + "s",
+          }}>{spark.symbol}</span>
+        ))}
+      </div>
+      <div className="fixed top-20 left-1/2 -translate-x-1/2 z-40 pointer-events-none">
+        <div className="new-years-banner rounded-full px-4 py-1.5 text-xs font-bold shadow-lg">✨ HAPPY NEW YEAR ✨</div>
+      </div>
+    </>
+  );
 
+  if (!active) return null;
   return (
     <div className="fixed top-20 left-1/2 -translate-x-1/2 z-40 pointer-events-none">
       <div className="bg-pink-500/90 text-white px-4 py-1.5 rounded-full text-xs font-bold shadow-lg animate-pulse">

@@ -473,3 +473,41 @@ body.event-anime canvas {
   .foodfps-hub-bottom { gap: 8px; }
   .foodfps-hub-bottom > button { flex: 1 1 135px; }
 }
+
+/* Global New Year's event theme */
+body.event-new-years {
+  --primary: 45 96% 58%;
+  --primary-foreground: 230 35% 10%;
+  --accent: 266 82% 68%;
+  background-image:
+    radial-gradient(ellipse at 15% 0%, rgba(124, 58, 237, .18), transparent 42%),
+    radial-gradient(ellipse at 85% 5%, rgba(245, 158, 11, .14), transparent 38%);
+}
+body.event-new-years .foodfps-hub-topbar,
+body.event-new-years .foodfps-hub-bottom { border-color: rgba(251, 191, 36, .28); }
+.new-years-effects {
+  position: fixed; inset: 0; z-index: 39; overflow: hidden; pointer-events: none;
+}
+.new-years-spark {
+  position: absolute; top: -2rem; color: #fbbf24;
+  font-size: clamp(12px, 1.8vw, 25px);
+  text-shadow: 0 0 12px rgba(251, 191, 36, .9), 0 0 28px rgba(167, 139, 250, .7);
+  opacity: 0; animation-name: new-years-float;
+  animation-timing-function: linear; animation-iteration-count: infinite;
+}
+.new-years-spark:nth-child(3n) { color: #c4b5fd; }
+.new-years-spark:nth-child(3n + 1) { color: #fef3c7; }
+.new-years-banner {
+  color: #fff7d6; border: 1px solid rgba(253, 230, 138, .55);
+  background: linear-gradient(110deg, rgba(88, 28, 135, .94), rgba(120, 53, 15, .92));
+  box-shadow: 0 0 28px rgba(245, 158, 11, .25); letter-spacing: .12em;
+}
+@keyframes new-years-float {
+  0% { transform: translate3d(0, -4vh, 0) rotate(0deg); opacity: 0; }
+  12% { opacity: .9; }
+  85% { opacity: .8; }
+  100% { transform: translate3d(22px, 108vh, 0) rotate(300deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .new-years-spark { animation: none; opacity: .65; top: 12%; }
+}
