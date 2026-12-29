@@ -16,6 +16,7 @@ const RANK_OPTIONS = [
 ];
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { useHelperUsers } from "@/hooks/useHelperUsers";
 
 interface PlayerProfileModalProps {
   open: boolean;
@@ -61,6 +62,7 @@ export const PlayerProfileModal = ({
   const [editRank, setEditRank] = useState<string>("unranked");
   const [editTier, setEditTier] = useState<number>(1);
   const [savingStats, setSavingStats] = useState(false);
+  const isHelper = useHelperUsers([userId]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -403,7 +405,10 @@ export const PlayerProfileModal = ({
               </div>
 
               <div className="text-center">
-                <h3 className="text-xl font-bold">{profile.username}</h3>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <h3 className="text-xl font-bold">{profile.username}</h3>
+                  {isHelper(userId) && <Badge className="border-amber-400/50 bg-amber-500/15 text-amber-500 font-bold tracking-wide">HELPER</Badge>}
+                </div>
                 {getRankDisplay()}
               </div>
             </div>
