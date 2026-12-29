@@ -88,12 +88,9 @@ export const GameModeSelector = ({
 }: GameModeSelectorProps) => {
   const [search, setSearch] = useState("");
 
-  // Hidden local-play shortcut. The blob tab is only a lightweight shell; the
-  // existing Temporary Play route supplies the actual game and local-only storage.
-  const handleModeSearch = (value: string) => {
-    setSearch(value);
-    if (value.trim().toLowerCase() !== "debugoffline") return;
-
+  // Open from the final keypress so browser popup blockers recognize a
+  // direct user gesture. The blob shell launches the existing local-play route.
+  const openOfflineModes = () => {
     const gameUrl = new URL("/temporary", window.location.origin).href;
     const html = `<!doctype html>
 <html lang="en">
@@ -112,8 +109,15 @@ export const GameModeSelector = ({
       toast.error("Allow pop-ups to open Offline Modes.");
       return;
     }
-    setSearch("");
     window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+    window.setTimeout(() => setSearch(""), 0);
+  };
+
+  const handleModeSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key.toLowerCase() !== "e") return;
+    if (event.currentTarget.value.trim().toLowerCase() === "debugofflin") {
+      openOfflineModes();
+    }
   };
   const [favorites, setFavorites] = useState<string[]>([]);
   const [recentModes, setRecentModes] = useState<string[]>([]);
@@ -231,7 +235,7 @@ export const GameModeSelector = ({
 
       <Card className="p-3 bg-card border-border">
         <div className="flex flex-wrap gap-2 items-center">
-          <Input value={search} onChange={(event) => handleModeSearch(event.target.value)} placeholder="Search modes by name, difficulty, or description" className="min-w-56 flex-1" />
+          <Input value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={handleModeSearchKeyDown} placeholder="Search modes by name, difficulty, or description" className="min-w-56 flex-1" />
           <Button variant="secondary" size="sm" onClick={launchRandomMode} className="gap-2"><Shuffle className="w-4 h-4" /> Random</Button>
           <div className="text-xs text-muted-foreground">Hotkeys: Shift+1..9 and Shift+R</div>
         </div>
