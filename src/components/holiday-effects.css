@@ -1,31 +1,93 @@
-/* Keep holiday effects within the visual viewport on mobile browsers, where the
-   browser chrome can make the layout viewport differ from the visible area. */
-@supports (height: 100dvh) {
-  @keyframes holiday-snow-fall {
-    0% {
-      transform: translate3d(0, -5dvh, 0) rotate(0deg);
-    }
-    100% {
-      transform: translate3d(var(--flake-drift), 110dvh, 0) rotate(360deg);
-    }
-  }
+/* Responsive holiday effects: keep the full sleigh and snowfall inside the visible mobile viewport. */
+.holiday-effects {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  pointer-events: none;
 }
 
-@media (max-width: 640px) {
+.holiday-snowfall {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.holiday-snowflake {
+  left: var(--flake-left);
+  will-change: transform;
+}
+
+.holiday-sleigh {
+  position: absolute;
+  top: max(0.75rem, env(safe-area-inset-top));
+  left: 0;
+  width: min(88vw, 26.25rem);
+  max-width: 92vw;
+  height: auto;
+  animation: holiday-sleigh-glide 24s linear infinite;
+  will-change: transform;
+}
+
+.holiday-sleigh svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+@media (max-width: 700px) {
   .holiday-effects {
-    width: 100vw;
-    width: 100dvw;
+    width: 100%;
     height: 100vh;
     height: 100dvh;
   }
 
-  .holiday-sleigh {
-    width: min(76vw, 19rem);
-    top: max(3.5rem, env(safe-area-inset-top));
-    animation-duration: 18s;
+  .holiday-snowfall {
+    inset: 0;
   }
 
   .holiday-snowflake {
-    font-size: min(var(--flake-size), 1rem);
+    font-size: clamp(0.7rem, 3.5vw, 1rem);
+    text-shadow: 0 0 7px rgb(180 230 255 / 75%), 0 0 13px rgb(130 205 255 / 35%);
+  }
+
+  .holiday-sleigh {
+    top: max(0.5rem, env(safe-area-inset-top));
+    width: min(90vw, 24rem);
+    max-width: 90vw;
+    animation-duration: 22s;
+  }
+}
+
+@media (max-width: 380px) {
+  .holiday-sleigh {
+    width: 88vw;
+  }
+
+  .holiday-snowflake {
+    font-size: clamp(0.65rem, 3.2vw, 0.9rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .holiday-snowflake,
+  .holiday-sleigh {
+    animation: none;
+  }
+
+  .holiday-snowflake {
+    top: var(--flake-left);
+    opacity: 0.65;
+  }
+
+  .holiday-sleigh {
+    left: 5%;
+    top: max(0.75rem, env(safe-area-inset-top));
+    transform: none;
   }
 }
