@@ -619,10 +619,18 @@ body.event-new-years-2027 button:hover {
 }
 @keyframes year-number-glow { to { background-position: 250% center; } }
 @keyframes year-number-wave {
-  0%, 100% { transform: translateY(0) rotate(-1deg) skewX(-1deg); }
-  25% { transform: translateY(-7px) rotate(1deg) skewX(1.5deg); }
-  50% { transform: translateY(1px) rotate(0deg) skewX(-1.5deg); }
-  75% { transform: translateY(-4px) rotate(-.5deg) skewX(1deg); }
+  0%, 100% {
+    transform: perspective(900px) translate3d(0, 0, 0) rotateX(0deg) rotateY(-5deg) rotateZ(-1deg);
+  }
+  25% {
+    transform: perspective(900px) translate3d(0, -12px, 22px) rotateX(7deg) rotateY(5deg) rotateZ(1deg);
+  }
+  50% {
+    transform: perspective(900px) translate3d(0, 2px, -18px) rotateX(-5deg) rotateY(0deg) rotateZ(0deg);
+  }
+  75% {
+    transform: perspective(900px) translate3d(0, -7px, 14px) rotateX(4deg) rotateY(-4deg) rotateZ(-.5deg);
+  }
 }
 @media (max-width: 640px) {
   .year-2027-hero { top: 53%; padding-inline: 4px; }
