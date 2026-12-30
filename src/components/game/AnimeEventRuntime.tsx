@@ -91,7 +91,7 @@ export const AnimeEventRuntime = ({ isInGame = false }: { isInGame?: boolean }) 
       <div className="year-2027-topline">✦ FOODFPS PRESENTS ✦</div>
       <div className="year-2027-hero" aria-hidden="true">
         <div className="year-2027-kicker">THE NEXT LEVEL STARTS NOW</div>
-        {!isInGame && <div className="year-2027-number">2027</div>}
+        {!isInGame && <div className="year-2027-number"><span>2</span><span>0</span><span>2</span><span>7</span></div>}
         <div className="year-2027-subtitle">HAPPY NEW YEAR</div>
         <div className="year-2027-chips"><span>NEW YEAR</span><span>NEW ENERGY</span><span>NEW RECORDS</span></div>
       </div>
