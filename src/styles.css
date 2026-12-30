@@ -588,7 +588,7 @@ body.event-new-years-2027 button:hover {
 .year-2027-kicker { color: #9cf7ff; font-size: clamp(8px,1.5vw,12px); font-weight: 900; letter-spacing: .34em; }
 .year-2027-number {
   margin: -8px 0; font-size: clamp(100px,24vw,230px); line-height: .98;
-  font-weight: 650; letter-spacing: -.07em;
+  font-weight: 500; letter-spacing: -.065em;
   color: transparent; background: linear-gradient(110deg,#ff4fd8 4%,#ffe45e 34%,#35e8ff 62%,#a78bfa 90%);
   background-size: 250% auto; background-clip: text; -webkit-background-clip: text;
   -webkit-text-stroke: 1px rgba(255,255,255,.16);
