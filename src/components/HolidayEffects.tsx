@@ -1,13 +1,13 @@
 import "./holiday-effects.css";
 import type { CSSProperties } from "react";
 
-const snowflakes = Array.from({ length: 36 }, (_, index) => ({
+const snowflakes = Array.from({ length: 56 }, (_, index) => ({
   key: index,
   style: {
-    "--flake-left": `${(index * 53 + 11) % 97}%`,
-    "--flake-delay": `${-((index * 7) % 23)}s`,
-    "--flake-duration": `${14 + (index % 9)}s`,
-    "--flake-size": `${12 + (index % 9)}px`,
+    "--flake-left": `${(index * 61 + 7) % 101}%`,
+    "--flake-delay": `${-((index * 11) % 29)}s`,
+    "--flake-duration": `${16 + (index % 11)}s`,
+    "--flake-size": `${10 + (index % 9)}px`,
     "--flake-drift": `${((index % 9) - 4) * 11}px`,
   } as CSSProperties & {
     "--flake-left": string;
