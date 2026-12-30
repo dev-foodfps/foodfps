@@ -588,11 +588,11 @@ body.event-new-years-2027 button:hover {
 .year-2027-kicker { color: #9cf7ff; font-size: clamp(8px,1.5vw,12px); font-weight: 900; letter-spacing: .34em; }
 .year-2027-number {
   margin: -8px 0; font-size: clamp(100px,24vw,230px); line-height: .98;
-  font-weight: 1000; letter-spacing: -.09em;
+  font-weight: 650; letter-spacing: -.07em;
   color: transparent; background: linear-gradient(110deg,#ff4fd8 4%,#ffe45e 34%,#35e8ff 62%,#a78bfa 90%);
   background-size: 250% auto; background-clip: text; -webkit-background-clip: text;
-  -webkit-text-stroke: 1px rgba(255,255,255,.25);
-  filter: drop-shadow(0 0 12px rgba(255,79,216,.6)) drop-shadow(0 0 35px rgba(53,232,255,.35));
+  -webkit-text-stroke: 1px rgba(255,255,255,.16);
+  filter: drop-shadow(0 0 7px rgba(255,79,216,.35)) drop-shadow(0 0 18px rgba(53,232,255,.22));
   animation: year-number-glow 5s linear infinite;
 }
 .year-2027-subtitle { color: white; font-size: clamp(14px,3vw,24px); font-weight: 1000; letter-spacing: .42em; text-shadow: 0 0 18px #ff4fd8,0 0 35px #35e8ff; }
