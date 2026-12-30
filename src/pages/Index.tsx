@@ -909,7 +909,7 @@ const Index = () => {
         </GameModeErrorBoundary>
       )}
 
-      <AnimeEventRuntime />
+      <AnimeEventRuntime isInGame={!!gameMode} />
       {gameMode && !["potions", "shooter1", "og", "offline", "arena"].includes(gameMode) && <MatchPotionBelt key={`potions-${gameMode}`} mode={gameMode} />}
       {showAdminPanel && isFakeAdmin ? <FakeAdminPanel onClose={() => setShowAdminPanel(false)} /> :
         (isAdmin || isOwner) && <AdminPanel open={showAdminPanel} onClose={() => setShowAdminPanel(false)} />}
