@@ -593,7 +593,7 @@ body.event-new-years-2027 button:hover {
   background-size: 250% auto; background-clip: text; -webkit-background-clip: text;
   -webkit-text-stroke: 1px rgba(255,255,255,.16);
   filter: drop-shadow(0 0 7px rgba(255,79,216,.35)) drop-shadow(0 0 18px rgba(53,232,255,.22));
-  animation: year-number-glow 5s linear infinite;
+  animation: year-number-glow 5s linear infinite, year-number-wave 3.2s ease-in-out infinite;
 }
 .year-2027-subtitle { color: white; font-size: clamp(14px,3vw,24px); font-weight: 1000; letter-spacing: .42em; text-shadow: 0 0 18px #ff4fd8,0 0 35px #35e8ff; }
 .year-2027-chips { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
@@ -618,6 +618,12 @@ body.event-new-years-2027 button:hover {
   to { transform: translate3d(12vw,8vh,0) scale(1.2) rotate(12deg); }
 }
 @keyframes year-number-glow { to { background-position: 250% center; } }
+@keyframes year-number-wave {
+  0%, 100% { transform: translateY(0) rotate(-1deg) skewX(-1deg); }
+  25% { transform: translateY(-7px) rotate(1deg) skewX(1.5deg); }
+  50% { transform: translateY(1px) rotate(0deg) skewX(-1.5deg); }
+  75% { transform: translateY(-4px) rotate(-.5deg) skewX(1deg); }
+}
 @media (max-width: 640px) {
   .year-2027-hero { top: 53%; padding-inline: 4px; }
   .year-2027-number { font-size: clamp(92px,27vw,160px); }
