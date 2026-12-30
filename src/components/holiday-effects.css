@@ -1,7 +1,8 @@
-/* Responsive holiday effects: keep the full sleigh and snowfall inside the visible mobile viewport. */
+/* Holiday effects are isolated from the page layout and sized for narrow screens. */
 .holiday-effects {
   position: fixed;
   inset: 0;
+  z-index: 40;
   width: 100vw;
   height: 100vh;
   height: 100dvh;
@@ -12,13 +13,19 @@
 .holiday-snowfall {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
   overflow: hidden;
 }
 
 .holiday-snowflake {
+  position: absolute;
+  top: -2rem;
   left: var(--flake-left);
+  color: rgb(205 239 255 / 88%);
+  font-size: var(--flake-size);
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 0 7px rgb(180 230 255 / 75%), 0 0 13px rgb(130 205 255 / 35%);
+  animation: holiday-snow-fall var(--flake-duration) linear var(--flake-delay) infinite;
   will-change: transform;
 }
 
@@ -26,10 +33,10 @@
   position: absolute;
   top: max(0.75rem, env(safe-area-inset-top));
   left: 0;
-  width: min(88vw, 26.25rem);
-  max-width: 92vw;
+  width: clamp(12rem, 34vw, 21rem);
   height: auto;
-  animation: holiday-sleigh-glide 24s linear infinite;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 35%));
+  animation: holiday-sleigh-glide 28s linear infinite;
   will-change: transform;
 }
 
@@ -40,6 +47,16 @@
   overflow: visible;
 }
 
+@keyframes holiday-snow-fall {
+  0% { transform: translate3d(0, -5vh, 0) rotate(0deg); }
+  100% { transform: translate3d(var(--flake-drift), 110vh, 0) rotate(360deg); }
+}
+
+@keyframes holiday-sleigh-glide {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(calc(100vw + 110%)); }
+}
+
 @media (max-width: 700px) {
   .holiday-effects {
     width: 100%;
@@ -47,30 +64,22 @@
     height: 100dvh;
   }
 
-  .holiday-snowfall {
-    inset: 0;
+  .holiday-sleigh {
+    top: max(0.5rem, env(safe-area-inset-top));
+    width: min(62vw, 15rem);
+    max-width: 62vw;
+    animation-duration: 30s;
   }
 
   .holiday-snowflake {
-    font-size: clamp(0.7rem, 3.5vw, 1rem);
-    text-shadow: 0 0 7px rgb(180 230 255 / 75%), 0 0 13px rgb(130 205 255 / 35%);
-  }
-
-  .holiday-sleigh {
-    top: max(0.5rem, env(safe-area-inset-top));
-    width: min(90vw, 24rem);
-    max-width: 90vw;
-    animation-duration: 22s;
+    font-size: clamp(0.65rem, 3vw, 0.9rem);
   }
 }
 
 @media (max-width: 380px) {
   .holiday-sleigh {
-    width: 88vw;
-  }
-
-  .holiday-snowflake {
-    font-size: clamp(0.65rem, 3.2vw, 0.9rem);
+    width: 58vw;
+    max-width: 58vw;
   }
 }
 
