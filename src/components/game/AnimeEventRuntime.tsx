@@ -16,7 +16,7 @@ const YEAR_2027_PARTICLES = Array.from({ length: 84 }, (_, index) => ({
   color: ["#ff4fd8", "#35e8ff", "#ffe45e", "#a78bfa", "#67f7a8", "#ff8b4d"][index % 6],
 }));
 
-export const AnimeEventRuntime = () => {
+export const AnimeEventRuntime = ({ isInGame = false }: { isInGame?: boolean }) => {
   const [theme, setTheme] = useState<string | null>(null);
   const active = theme === "anime";
   const newYearsActive = theme === "new_years";
@@ -89,12 +89,14 @@ export const AnimeEventRuntime = () => {
         <div className="year-2027-burst year-2027-burst-c" />
       </div>
       <div className="year-2027-topline">✦ FOODFPS PRESENTS ✦</div>
+      {!isInGame && (
       <div className="year-2027-hero" aria-hidden="true">
         <div className="year-2027-kicker">THE NEXT LEVEL STARTS NOW</div>
         <div className="year-2027-number">2027</div>
         <div className="year-2027-subtitle">HAPPY NEW YEAR</div>
         <div className="year-2027-chips"><span>NEW YEAR</span><span>NEW ENERGY</span><span>NEW RECORDS</span></div>
       </div>
+      )}
     </>
   );
 
