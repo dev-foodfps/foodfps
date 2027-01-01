@@ -602,6 +602,33 @@ function CityTrafficLights({ sim }: { sim: MutableRefObject<SimState> }) {
   </>;
 }
 
+function RoadRuleProps({ sim }: { sim: MutableRefObject<SimState> }) {
+  const root = useRef<THREE.Group>(null);
+  useFrame(() => {
+    const current = sim.current;
+    if (root.current) {
+      root.current.position.set(current.worldX, 0, current.worldZ);
+      root.current.rotation.y = current.heading;
+    }
+  });
+  return <group ref={root}>
+    <group position={[-10, 0, -58]}>
+      <mesh position={[0, 1.7, 0]}>
+        <cylinderGeometry args={[0.075, 0.075, 3.4, 8]} />
+        <meshStandardMaterial color="#c4ccd3" metalness={0.5} />
+      </mesh>
+      <mesh position={[0, 3.05, 0]} rotation={[Math.PI / 2, 0, Math.PI / 8]}>
+        <cylinderGeometry args={[0.82, 0.82, 0.18, 8]} />
+        <meshStandardMaterial color="#c9343e" />
+      </mesh>
+      <mesh position={[0, 3.05, 0.12]}>
+        <boxGeometry args={[0.9, 0.09, 0.04]} />
+        <meshStandardMaterial color="#fff7ed" />
+      </mesh>
+    </group>
+  </group>;
+}
+
 function CityBlock({ x, z, index }: { x: number; z: number; index: number }) {
   const height = 18 + (index * 17 % 6) * 7;
   const width = 82 + (index * 11 % 4) * 10;
@@ -938,6 +965,7 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
     <hemisphereLight args={["#e4f3ff", "#526548", 1.12]} />
     <directionalLight castShadow position={[-35, 90, 20]} intensity={2.45} shadow-mapSize-width={2048} shadow-mapSize-height={2048} shadow-camera-far={2800} />
     <group ref={worldRef}><CityGrid grassMaterial={grassMaterial} roadMaterial={roadMaterial} sim={simRef} /></group>
+    <RoadRuleProps sim={simRef} />
     <RouteArrowGuidance simRef={simRef} />
     <FreightOffice x={simRef.current.targetX + simRef.current.siteSide * 18} z={simRef.current.targetZ - 14} active={simRef.current.phase !== "garage"} label={simRef.current.siteSide === -1 ? "PICKUP DEPOT" : "DELIVERY HUB"} />
 

@@ -31,8 +31,18 @@ drop policy if exists "Truck court insert" on public.truck_court_cases;
 create policy "Truck court insert" on public.truck_court_cases for insert to authenticated with check(user_id=auth.uid() and status='pending' and owner_id is null);
 drop policy if exists "Truck court owner update" on public.truck_court_cases;
 create policy "Truck court owner update" on public.truck_court_cases for update to authenticated using(public.is_truck_court_owner()) with check(public.is_truck_court_owner());
-drop policy if exists "Truck court driver payment" on public.truck_court_cases;
-create policy "Truck court driver payment" on public.truck_court_cases for update to authenticated using(user_id=auth.uid() and status='declined') with check(user_id=auth.uid() and status='paid');
+create or replace function public.mark_truck_court_case_paid(p_case_id uuid)
+returns void language plpgsql security definer set search_path=public
+as $
+begin
+ update public.truck_court_cases
+ set status='paid',updated_at=now()
+ where id=p_case_id and user_id=auth.uid() and status='declined';
+ if not found then raise exception 'Court case cannot be marked paid'; end if;
+end
+$;
+revoke all on function public.mark_truck_court_case_paid(uuid) from public;
+grant execute on function public.mark_truck_court_case_paid(uuid) to authenticated;
 drop policy if exists "Truck court messages read" on public.truck_court_messages;
 create policy "Truck court messages read" on public.truck_court_messages for select to authenticated using(public.is_truck_court_owner() or exists(select 1 from public.truck_court_cases c where c.id=case_id and c.user_id=auth.uid()));
 drop policy if exists "Truck court messages insert" on public.truck_court_messages;
