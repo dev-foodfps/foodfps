@@ -785,23 +785,12 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
           ? Math.max(0, sim.speed - 115 * dt)
           : Math.min(0, sim.speed + 115 * dt);
 
-        // Responsive truck steering with a tight low-speed turning circle for city corners.
-        // Steering still tightens at highway speed, but never becomes too weak to make a turn.
-        const speedKmh = Math.abs(sim.speed);
-        const speedRatio = clamp(speedKmh / 85, 0, 1);
-        const maxSteerAngle = (0.62 - speedRatio * 0.30) + data.handling * 0.008;
-        const targetSteerAngle = steering * maxSteerAngle;
-        steeringAngleRef.current = THREE.MathUtils.damp(
-          steeringAngleRef.current,
-          targetSteerAngle,
-          steering === 0 ? 6.5 : 5.0,
-          dt,
-        );
-        const wheelbase = 5.4;
-        // Preserve traction. The handbrake slows the truck but does not induce a drift.
-        const steeringGrip = grip * (handbraking ? 0.98 : 1);
-        const yawRate = (sim.speed / 3.6 / wheelbase) * Math.tan(steeringAngleRef.current) * steeringGrip;
-        sim.heading += yawRate * dt;
+        // Arcade-style direct steering: the truck rotates exactly with A/D input.
+        // No tire-slip model, steering lag, handbrake drift, or rain grip penalty.
+        // This keeps tight city turns reliable at every speed, including near a stop.
+        const turnRate = 3.35 + data.handling * 0.025;
+        steeringAngleRef.current = steering;
+        if (steering !== 0) sim.heading += steering * turnRate * dt;
 
         // Acceleration and braking remain independent of steering, so small inputs are predictable.
         const travelled = sim.speed / 3.6 * dt;
