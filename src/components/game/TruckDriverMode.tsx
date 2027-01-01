@@ -5,13 +5,16 @@ import { ArrowDown, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUp, Banknote, Bu
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { TruckFineCourt, type TruckFineRecord } from "@/components/game/TruckCourt";
+import { toast } from "sonner";
 
 type Phase = "garage" | "pickup" | "loading" | "footPickup" | "returnTruck" | "delivery" | "dropoff" | "footDelivery";
 type Weather = "Clear" | "Rain";
 type Contract = { id: string; title: string; cargo: string; destination: string; distance: number; payout: number; weight: string; required: number; pickupX: number; pickupZ: number; destinationX: number; destinationZ: number };
 type SaveData = { cash: number; deliveries: number; truck: number; engine: number; handling: number; armor: number; fuel: number; damage: number; fines: number };
 type Traffic = { z: number; lane: number; targetLane: number; color: string; type: "car" | "van" | "truck"; speed: number };
-type SimState = { phase: Phase; speed: number; lane: number; worldDistance: number; distanceLeft: number; fuel: number; damage: number; cargo: number; traffic: Traffic[]; weather: Weather; weatherClock: number; paused: boolean; bumpCooldown: number; crashCooldown: number; footX: number; footZ: number; siteSide: -1 | 1; speedingSeconds: number; fineCooldown: number; stopSignRemaining: number; stopSignDone: boolean; lightRemaining: number; lightDone: boolean; signalClock: number; worldX: number; worldZ: number; heading: number; targetX: number; targetZ: number; legDistance: number };
+type FineEvidence = { speed_kmh:number; speed_limit_kmh:number; weather:Weather; traffic_signal:string; x:number; z:number; contract:string };
+type SimState = { phase: Phase; speed: number; lane: number; worldDistance: number; distanceLeft: number; fuel: number; damage: number; cargo: number; traffic: Traffic[]; weather: Weather; weatherClock: number; paused: boolean; bumpCooldown: number; crashCooldown: number; footX: number; footZ: number; siteSide: -1 | 1; speedingSeconds: number; fineCooldown: number; stopSignRemaining: number; stopSignDone: boolean; lightRemaining: number; lightDone: boolean; signalClock: number; ownerGreenMode: boolean; worldX: number; worldZ: number; heading: number; targetX: number; targetZ: number; legDistance: number };
 
 const SAVE_KEY = "foodfps_truck_driver_save_v1";
 const DEFAULT_SAVE: SaveData = { cash: 4200, deliveries: 0, truck: 0, engine: 0, handling: 0, armor: 0, fuel: 100, damage: 0, fines: 0 };
@@ -28,6 +31,11 @@ const CONTRACTS: Contract[] = [
   { id: "mountain", title: "Mountain Pass Contract", cargo: "Specialist construction equipment", destination: "Summit Works", distance: 4320, payout: 5200, weight: "Specialist cargo", required: 25, pickupX: 720, pickupZ: -480, destinationX: -960, destinationZ: 960 },
 ];
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+const getSignalState = (sim: SimState): "GREEN" | "YELLOW" | "RED" => {
+  if (sim.ownerGreenMode) return "GREEN";
+  const phase = sim.signalClock % 28;
+  return phase < 12 ? "GREEN" : phase < 14 ? "YELLOW" : phase < 26 ? "RED" : "YELLOW";
+};
 type NavDirection = "SELECT" | "STRAIGHT" | "LEFT" | "RIGHT" | "ARRIVE";
 function getNavigation(sim: SimState): { direction: NavDirection; text: string } {
   if (sim.phase === "garage") return { direction: "SELECT", text: "Choose a contract to begin" };
@@ -203,6 +211,7 @@ function PlayerTruck({ sim, save }: { sim: MutableRefObject<SimState>; save: Mut
     texture.anisotropy = 8;
     return texture;
   }, []);
+  useEffect(() => () => decals.dispose(), [decals]);
 
   useFrame((_, dt) => {
     const current = sim.current;
@@ -501,6 +510,7 @@ function FreightOffice({ x, z, active, label }: { x: number; z: number; active: 
     if (context) { context.fillStyle = "#0d2438"; context.fillRect(0, 0, 512, 96); context.fillStyle = active ? "#bdf5ff" : "#d7e0e8"; context.font = "900 44px Arial"; context.textAlign = "center"; context.textBaseline = "middle"; context.fillText(label, 256, 49); }
     const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; return texture;
   }, [active, label]);
+  useEffect(() => () => signTexture.dispose(), [signTexture]);
   return <group position={[x, 0, z]}>
     <mesh position={[0, 0.08, 0]} receiveShadow><boxGeometry args={[13, 0.16, 12]} /><meshStandardMaterial color="#5e6872" roughness={1} /></mesh>
     <mesh position={[0, 2.7, -5.1]} castShadow><boxGeometry args={[12, 5.4, 0.35]} /><meshStandardMaterial color="#718395" /></mesh>
@@ -538,31 +548,53 @@ function FootDriver({ sim }: { sim: MutableRefObject<SimState> }) {
   </group>;
 }
 
-function RoadRuleProps({ sim }: { sim: MutableRefObject<SimState> }) {
-  const root = useRef<THREE.Group>(null);
-  const redLight = useRef<THREE.Mesh>(null);
-  const greenLight = useRef<THREE.Mesh>(null);
-  useFrame(() => {
-    const current = sim.current;
-    if (root.current) { root.current.position.set(current.worldX, 0, current.worldZ); root.current.rotation.y = current.heading; }
-    const red = Math.floor(current.signalClock / 14) % 2 === 1;
-    if (redLight.current) { const material = redLight.current.material as THREE.MeshStandardMaterial; material.emissiveIntensity = red ? 1.8 : 0.08; material.color.set(red ? "#ef4444" : "#59252a"); }
-    if (greenLight.current) { const material = greenLight.current.material as THREE.MeshStandardMaterial; material.emissiveIntensity = red ? 0.08 : 1.8; material.color.set(red ? "#235b3a" : "#22c55e"); }
+function CityTrafficLights({ sim }: { sim: MutableRefObject<SimState> }) {
+  const roads=useMemo(()=>Array.from({length:11},(_,i)=>-1200+i*240),[]);
+  const placements=useMemo(()=>roads.flatMap(x=>roads.flatMap(z=>([-1,1] as const).flatMap(sx=>([-1,1] as const).map(sz=>({x:x+sx*16,z:z+sz*16,rotation:Math.atan2(-sx,-sz)})))),[roads]);
+  const poleRef=useRef<THREE.InstancedMesh>(null);
+  const housingRef=useRef<THREE.InstancedMesh>(null);
+  const redRef=useRef<THREE.InstancedMesh>(null);
+  const yellowRef=useRef<THREE.InstancedMesh>(null);
+  const greenRef=useRef<THREE.InstancedMesh>(null);
+  const dummy=useMemo(()=>new THREE.Object3D(),[]);
+  const poleGeo=useMemo(()=>new THREE.CylinderGeometry(.13,.17,6.3,8),[]);
+  const housingGeo=useMemo(()=>new THREE.BoxGeometry(1.2,3.25,.62),[]);
+  const bulbGeo=useMemo(()=>new THREE.SphereGeometry(.38,12,12),[]);
+  const poleMat=useMemo(()=>new THREE.MeshStandardMaterial({color:"#9aa8b5",metalness:.7,roughness:.34}),[]);
+  const housingMat=useMemo(()=>new THREE.MeshStandardMaterial({color:"#17212c",metalness:.35,roughness:.48}),[]);
+  const redMat=useMemo(()=>new THREE.MeshStandardMaterial({color:"#303840",emissive:"#111820",emissiveIntensity:.025}),[]);
+  const yellowMat=useMemo(()=>new THREE.MeshStandardMaterial({color:"#303840",emissive:"#111820",emissiveIntensity:.025}),[]);
+  const greenMat=useMemo(()=>new THREE.MeshStandardMaterial({color:"#303840",emissive:"#111820",emissiveIntensity:.025}),[]);
+  useEffect(()=>{
+    const place=(mesh:THREE.InstancedMesh|null,y:number,forward=0)=>{
+      if(!mesh)return;
+      placements.forEach((p,i)=>{
+        dummy.position.set(p.x,y,p.z);dummy.rotation.set(0,p.rotation,0);
+        if(forward)dummy.translateZ(forward);
+        dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate=true;
+    };
+    place(poleRef.current,3.15);place(housingRef.current,6.15);
+    place(redRef.current,7,.34);place(yellowRef.current,6.2,.34);place(greenRef.current,5.4,.34);
+    return()=>{poleGeo.dispose();housingGeo.dispose();bulbGeo.dispose();poleMat.dispose();housingMat.dispose();redMat.dispose();yellowMat.dispose();greenMat.dispose();};
+  },[placements,dummy,poleGeo,housingGeo,bulbGeo,poleMat,housingMat,redMat,yellowMat,greenMat]);
+  useFrame(()=>{
+    const signal=getSignalState(sim.current);
+    const lamp=(material:THREE.MeshStandardMaterial,on:boolean,color:string)=>{
+      material.color.set(on?color:"#303840");material.emissive.set(on?color:"#111820");material.emissiveIntensity=on?2.6:.025;
+    };
+    lamp(redMat,signal==="RED","#ef4444");lamp(yellowMat,signal==="YELLOW","#facc15");lamp(greenMat,signal==="GREEN","#22c55e");
   });
-  return <group ref={root}>
-    <group position={[-10, 0, -58]}>
-      <mesh position={[0, 1.7, 0]}><cylinderGeometry args={[0.075, 0.075, 3.4, 8]} /><meshStandardMaterial color="#c4ccd3" /></mesh>
-      <mesh position={[0, 3.05, 0]} rotation={[0, 0, Math.PI / 8]}><cylinderGeometry args={[0.82, 0.82, 0.18, 8]} rotation={[Math.PI / 2, 0, 0]} /><meshStandardMaterial color="#c9343e" /></mesh>
-      <mesh position={[0, 3.05, 0.1]}><boxGeometry args={[0.9, 0.09, 0.04]} /><meshStandardMaterial color="#fff7ed" /></mesh>
-    </group>
-    <group position={[10, 0, -126]}>
-      <mesh position={[0, 3.2, 0]}><boxGeometry args={[0.25, 6.4, 0.25]} /><meshStandardMaterial color="#354454" /></mesh>
-      <mesh position={[0, 5.6, 0.25]}><boxGeometry args={[2.6, 1.25, 0.3]} /><meshStandardMaterial color="#172334" /></mesh>
-      {[-0.38, 0.38].map((y, index) => <mesh key={y} ref={index === 0 ? redLight : greenLight} position={[0, 5.6 + y, 0.43]}><sphereGeometry args={[0.22, 12, 12]} /><meshStandardMaterial color={index === 0 ? "#ef4444" : "#22c55e"} emissive={index === 0 ? "#ef4444" : "#22c55e"} emissiveIntensity={0.8} /></mesh>)}
-    </group>
-  </group>;
+  const count=placements.length;
+  return <>
+    <instancedMesh ref={poleRef} args={[poleGeo,poleMat,count]} frustumCulled={false}/>
+    <instancedMesh ref={housingRef} args={[housingGeo,housingMat,count]} frustumCulled={false}/>
+    <instancedMesh ref={redRef} args={[bulbGeo,redMat,count]} frustumCulled={false}/>
+    <instancedMesh ref={yellowRef} args={[bulbGeo,yellowMat,count]} frustumCulled={false}/>
+    <instancedMesh ref={greenRef} args={[bulbGeo,greenMat,count]} frustumCulled={false}/>
+  </>;
 }
-
 
 function CityBlock({ x, z, index }: { x: number; z: number; index: number }) {
   const height = 18 + (index * 17 % 6) * 7;
@@ -579,7 +611,7 @@ function CityBlock({ x, z, index }: { x: number; z: number; index: number }) {
   </group>;
 }
 
-function CityGrid({ grassMaterial, roadMaterial }: { grassMaterial: THREE.Material; roadMaterial: THREE.Material }) {
+function CityGrid({ grassMaterial, roadMaterial, sim }: { grassMaterial: THREE.Material; roadMaterial: THREE.Material; sim: MutableRefObject<SimState> }) {
   const roads = Array.from({ length: 11 }, (_, i) => -1200 + i * 240);
   const blocks = Array.from({ length: 100 }, (_, i) => ({
     x: -1080 + (i % 10) * 240,
@@ -597,6 +629,7 @@ function CityGrid({ grassMaterial, roadMaterial }: { grassMaterial: THREE.Materi
       </group>)}
     </group>)}
     {blocks.map((block) => <CityBlock key={block.index} x={block.x} z={block.z} index={block.index} />)}
+    <CityTrafficLights sim={sim} />
   </>;
 }
 
@@ -732,7 +765,7 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
   simRef: MutableRefObject<SimState>; saveRef: MutableRefObject<SaveData>; keysRef: MutableRefObject<Record<string, boolean>>;
   onHud: (data: { speed: number; fuel: number; damage: number; cargo: number; distance: number; weather: Weather; speedLimit: number; signal: "GREEN" | "RED"; footDistance: number; truckDistance: number; totalDistance: number; navDirection: NavDirection; navText: string }) => void;
   onPhaseChange: (phase: Phase) => void;
-  onFine: (amount: number, reason: string) => void;
+  onFine: (amount: number, reason: string, evidence: FineEvidence) => void;
 }) {
   const worldRef = useRef<THREE.Group>(null);
   const { camera } = useThree();
@@ -806,7 +839,7 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
         if (!onRoad && Math.abs(sim.speed) > 18 && sim.bumpCooldown <= 0) {
           sim.damage = clamp(sim.damage + Math.max(1.1, 3.2 - data.armor * 0.25), 0, 100);
           sim.cargo = clamp(sim.cargo - 1.4, 0, 100);
-          onFine(100, "Off-road driving");
+          onFine(100, "Off-road driving", {speed_kmh:Math.round(sim.speed),speed_limit_kmh:sim.weather==="Rain"?45:60,weather:sim.weather,traffic_signal:getSignalState(sim),x:Math.round(sim.worldX),z:Math.round(sim.worldZ),contract:"Off-road route"});
           sim.bumpCooldown = 3.5;
         }
       } else sim.speed = Math.max(0, sim.speed - 38 * dt);
@@ -820,7 +853,7 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
         if (sim.speed > speedLimit + 4) sim.speedingSeconds += dt;
         else sim.speedingSeconds = 0;
         if (sim.speedingSeconds >= 2.6 && sim.fineCooldown <= 0) {
-          onFine(125, "Speeding above " + speedLimit + " km/h");
+          onFine(125, "Speeding above " + speedLimit + " km/h", {speed_kmh:Math.round(sim.speed),speed_limit_kmh:speedLimit,weather:sim.weather,traffic_signal:getSignalState(sim),x:Math.round(sim.worldX),z:Math.round(sim.worldZ),contract:"Active delivery route"});
           sim.fineCooldown = 7;
           sim.speedingSeconds = 0;
         }
@@ -830,7 +863,7 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
           const before = sim.stopSignRemaining;
           sim.stopSignRemaining = Math.max(0, before - travelledForRules);
           if (before > 0 && sim.stopSignRemaining <= 0 && !sim.stopSignDone) {
-            onFine(180, "Rolling through a stop sign");
+            onFine(180, "Rolling through a stop sign", {speed_kmh:Math.round(sim.speed),speed_limit_kmh:sim.weather==="Rain"?45:60,weather:sim.weather,traffic_signal:"STOP SIGN",x:Math.round(sim.worldX),z:Math.round(sim.worldZ),contract:"Active delivery route"});
             sim.stopSignDone = true;
           }
         }
@@ -838,7 +871,7 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
           if (sim.lightRemaining <= 11 && sim.speed <= 2.5) sim.lightDone = true;
           const before = sim.lightRemaining;
           sim.lightRemaining = Math.max(0, before - travelledForRules);
-          const red = Math.floor(sim.signalClock / 14) % 2 === 1;
+          const red = getSignalState(sim) === "RED";
           if (before > 0 && sim.lightRemaining <= 0 && red && !sim.lightDone) {
             onFine(280, "Running a red traffic light");
             sim.lightDone = true;
@@ -888,46 +921,49 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
     if (performance.now() - lastHud.current > 180) {
       lastHud.current = performance.now();
       const navigation = getNavigation(sim);
-      onHud({ speed: Math.round(sim.speed), fuel: Math.round(sim.fuel), damage: Math.round(sim.damage), cargo: Math.round(sim.cargo), distance: Math.ceil(sim.distanceLeft), weather: sim.weather, speedLimit: sim.weather === "Rain" ? 45 : 60, signal: Math.floor(sim.signalClock / 14) % 2 === 1 ? "RED" : "GREEN", footDistance: Math.round(Math.hypot(sim.footX - (sim.targetX + sim.siteSide * 18), sim.footZ - (sim.targetZ - 8.5))), truckDistance: Math.round(Math.hypot(sim.footX - sim.worldX, sim.footZ - sim.worldZ)), totalDistance: Math.ceil(sim.legDistance), navDirection: navigation.direction, navText: navigation.text });
+      onHud({ speed: Math.round(sim.speed), fuel: Math.round(sim.fuel), damage: Math.round(sim.damage), cargo: Math.round(sim.cargo), distance: Math.ceil(sim.distanceLeft), weather: sim.weather, speedLimit: sim.weather === "Rain" ? 45 : 60, signal: getSignalState(sim), footDistance: Math.round(Math.hypot(sim.footX - (sim.targetX + sim.siteSide * 18), sim.footZ - (sim.targetZ - 8.5))), truckDistance: Math.round(Math.hypot(sim.footX - sim.worldX, sim.footZ - sim.worldZ)), totalDistance: Math.ceil(sim.legDistance), navDirection: navigation.direction, navText: navigation.text });
     }
   });
 
   return <>
     <color attach="background" args={["#a9d2e7"]} />
-    <fog attach="fog" args={["#a9d2e7", 240, 1750]} />
+    <fog attach="fog" args={["#a9d2e7", 1250, 3400]} />
     <ambientLight intensity={0.78} />
     <hemisphereLight args={["#e4f3ff", "#526548", 1.12]} />
-    <directionalLight castShadow position={[-35, 90, 20]} intensity={2.45} shadow-mapSize-width={2048} shadow-mapSize-height={2048} shadow-camera-far={1400} />
-    <group ref={worldRef}><CityGrid grassMaterial={grassMaterial} roadMaterial={roadMaterial} /></group>
+    <directionalLight castShadow position={[-35, 90, 20]} intensity={2.45} shadow-mapSize-width={2048} shadow-mapSize-height={2048} shadow-camera-far={2800} />
+    <group ref={worldRef}><CityGrid grassMaterial={grassMaterial} roadMaterial={roadMaterial} sim={simRef} /></group>
     <RouteArrowGuidance simRef={simRef} />
     <FreightOffice x={simRef.current.targetX + simRef.current.siteSide * 18} z={simRef.current.targetZ - 14} active={simRef.current.phase !== "garage"} label={simRef.current.siteSide === -1 ? "PICKUP DEPOT" : "DELIVERY HUB"} />
-    <RoadRuleProps sim={simRef} />
+
     {simRef.current.traffic.map((item, index) => <TrafficVehicle key={index} item={item} />)}
     <PlayerTruck sim={simRef} save={saveRef} />
     {(simRef.current.phase === "footPickup" || simRef.current.phase === "returnTruck" || simRef.current.phase === "footDelivery") && <FootDriver sim={simRef} />}
   </>;
 }
 
-export function TruckDriverMode({ username, onBack }: { username: string; onBack: () => void }) {
+export function TruckDriverMode({ username, onBack, isOwner = false }: { username: string; onBack: () => void; isOwner?: boolean }) {
   const [save, setSave] = useState<SaveData>(readSave);
   const saveRef = useRef(save);
   const [contract, setContract] = useState<Contract | null>(null);
   const [phase, setPhase] = useState<Phase>("garage");
   const [message, setMessage] = useState("Pick a freight contract, then drive to the highlighted loading depot.");
   const [paused, setPaused] = useState(false);
-  const [hud, setHud] = useState({ speed: 0, fuel: save.fuel, damage: save.damage, cargo: 100, distance: 0, weather: "Clear" as Weather, speedLimit: 60, signal: "GREEN" as "GREEN" | "RED", footDistance: 0, truckDistance: 0, totalDistance: 0, navDirection: "SELECT" as NavDirection, navText: "Choose a contract to begin" });
+  const [hud, setHud] = useState({ speed: 0, fuel: save.fuel, damage: save.damage, cargo: 100, distance: 0, weather: "Clear" as Weather, speedLimit: 60, signal: "GREEN" as "GREEN" | "YELLOW" | "RED", footDistance: 0, truckDistance: 0, totalDistance: 0, navDirection: "SELECT" as NavDirection, navText: "Choose a contract to begin" });
   const [lastPayout, setLastPayout] = useState<number | null>(null);
   const [showIntro, setShowIntro] = useState(true);
   const contractListRef = useRef<HTMLDivElement>(null);
   const simRef = useRef<SimState>({
     phase: "garage", speed: 0, lane: 0, worldDistance: 0, distanceLeft: 0, fuel: save.fuel, damage: save.damage, cargo: 100,
-    traffic: makeTraffic(), weather: "Clear", weatherClock: 0, paused: false, bumpCooldown: 0, crashCooldown: 0, footX: 0, footZ: 0, siteSide: -1, speedingSeconds: 0, fineCooldown: 0, stopSignRemaining: 90, stopSignDone: false, lightRemaining: 160, lightDone: false, signalClock: 0, worldX: 0, worldZ: 0, heading: 0, targetX: 0, targetZ: 0, legDistance: 0,
+    traffic: makeTraffic(), weather: "Clear", weatherClock: 0, paused: false, bumpCooldown: 0, crashCooldown: 0, footX: 0, footZ: 0, siteSide: -1, speedingSeconds: 0, fineCooldown: 0, stopSignRemaining: 90, stopSignDone: false, lightRemaining: 160, lightDone: false, signalClock: 0, ownerGreenMode: false, worldX: 0, worldZ: 0, heading: 0, targetX: 0, targetZ: 0, legDistance: 0,
   });
   const keysRef = useRef<Record<string, boolean>>({});
   const interactRef = useRef<() => void>(() => {});
   const viewportRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [dashboardOpen, setDashboardOpen] = useState(false);
+  const [ownerGreenMode,setOwnerGreenMode]=useState(false);
+  const [activeFine,setActiveFine]=useState<TruckFineRecord|null>(null);
+  const pendingFineRef=useRef(false);
 
   useEffect(() => {
     saveRef.current = save;
@@ -1014,6 +1050,7 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
 
   const startContract = (selected: Contract) => {
     const sim = simRef.current;
+    if (pendingFineRef.current) { setMessage("Resolve your current fine or court case before taking another route."); return; }
     if (sim.fuel < 7) { setMessage("Fuel is too low. Refuel in the garage before accepting a contract."); return; }
     if (sim.damage >= 95) { setMessage("Your rig needs repairs before it can leave the garage."); return; }
     setShowIntro(false); setContract(selected); setLastPayout(null); sim.phase = "pickup"; sim.speed = 0; sim.lane = 0; sim.worldX = 0; sim.worldZ = 0; sim.heading = 0;
@@ -1048,7 +1085,8 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
     setSave((current) => ({ ...current, cash: current.cash - price, damage: 0 }));
     setMessage("Repairs complete. Truck condition restored.");
   };
-  const togglePause = () => { simRef.current.paused = !simRef.current.paused; setPaused(simRef.current.paused); };
+  const togglePause = () => { if(activeFine)return; simRef.current.paused=!simRef.current.paused;setPaused(simRef.current.paused); };
+  const toggleOwnerGreen = () => { if(!isOwner)return;const next=!simRef.current.ownerGreenMode;simRef.current.ownerGreenMode=next;setOwnerGreenMode(next);toast.success(next?"Owner Green Wave enabled. All city signals stay green.":"Owner Green Wave disabled."); };
   const setControl = (key: string, active: boolean) => { keysRef.current[key] = active; };
   useEffect(() => {
     const syncFullscreen = () => setIsFullscreen(document.fullscreenElement === viewportRef.current);
@@ -1089,8 +1127,8 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
         aria-label="Truck driving view. Click here, then use W A S D or the arrow keys to drive."
         className={"relative overflow-hidden bg-sky-200 shadow-2xl shadow-black/30 outline-none " + (isFullscreen ? "fixed inset-0 z-[100] h-screen min-h-0 w-screen rounded-none border-0" : "h-[min(67vh,760px)] min-h-[430px] rounded-2xl border border-slate-700")}
       >
-        <Canvas shadows dpr={[1, 1.75]} camera={{ position: [0, 8, 19], fov: 57, near: 0.1, far: 2600 }} gl={{ antialias: true, powerPreference: "high-performance" }} onCreated={({ gl, camera }) => { gl.outputColorSpace = THREE.SRGBColorSpace; gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12; camera.position.set(0, 8, 19); camera.lookAt(0, 1.75, -5); }}>
-          <TruckWorld simRef={simRef} saveRef={saveRef} keysRef={keysRef} onFine={(amount, reason) => { setSave((current) => ({ ...current, cash: Math.max(0, current.cash - amount), fines: current.fines + amount })); setMessage("FINE: $" + amount.toLocaleString() + " · " + reason); }}
+        <Canvas shadows dpr={[1, 1.75]} camera={{ position: [0, 8, 19], fov: 57, near: 0.1, far: 4200 }} gl={{ antialias: true, powerPreference: "high-performance" }} onCreated={({ gl, camera }) => { gl.outputColorSpace = THREE.SRGBColorSpace; gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12; camera.position.set(0, 8, 19); camera.lookAt(0, 1.75, -5); }}>
+          <TruckWorld simRef={simRef} saveRef={saveRef} keysRef={keysRef} onFine={(amount,reason,evidence)=>{if(pendingFineRef.current)return;pendingFineRef.current=true;simRef.current.paused=true;setPaused(true);setActiveFine({amount,reason,evidence});}}
             onHud={(next) => {
               setHud(next);
               setSave((current) => {
@@ -1107,6 +1145,11 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
           />
         </Canvas>
 
+        {activeFine&&<TruckFineCourt fine={activeFine} username={username}
+          onPaid={()=>{const amount=activeFine.amount;setSave(current=>({...current,cash:Math.max(0,current.cash-amount),fines:current.fines+amount}));setMessage("Fine paid: $"+amount.toLocaleString()+" · "+activeFine.reason);setActiveFine(null);pendingFineRef.current=false;simRef.current.paused=false;setPaused(false);}}
+          onApproved={()=>{setMessage("Court dismissed your fine. Continue your route.");setActiveFine(null);pendingFineRef.current=false;simRef.current.paused=false;setPaused(false);}}
+          onPayDeclined={(amount)=>{setSave(current=>({...current,cash:Math.max(0,current.cash-amount),fines:current.fines+amount}));setMessage("Court upheld the fine. Fine paid: $"+amount.toLocaleString());setActiveFine(null);pendingFineRef.current=false;simRef.current.paused=false;setPaused(false);}}
+        />}
         {showIntro && phase === "garage" && (
           <div className="absolute inset-0 z-[80] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-md sm:p-5">
             <section role="dialog" aria-modal="true" aria-label="Truck Driver handbook" className="flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-cyan-300/35 bg-slate-950/98 shadow-2xl shadow-black/60">
@@ -1293,7 +1336,7 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
           <div className="rounded-xl border border-white/20 bg-slate-950/75 px-3 py-2 text-right shadow-lg backdrop-blur">
             <div className="flex items-center justify-end gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-300">{hud.weather === "Rain" ? <CloudRain className="h-3 w-3 text-sky-300" /> : <Sun className="h-3 w-3 text-amber-300" />}{hud.weather}</div>
             <p className="mt-1 font-mono text-lg font-black tabular-nums">{hud.speed} <span className="text-xs font-semibold text-slate-400">KM/H</span></p>
-            <div className="mt-1 flex items-center justify-end gap-2 text-[10px] text-slate-300"><span>LIMIT {hud.speedLimit}</span><span className={hud.signal === "RED" ? "font-black text-rose-300" : "font-black text-emerald-300"}>● {hud.signal}</span></div>
+            <div className="mt-1 flex items-center justify-end gap-2 text-[10px] text-slate-300"><span>LIMIT {hud.speedLimit}</span><span className={hud.signal==="RED"?"font-black text-rose-300":hud.signal==="YELLOW"?"font-black text-amber-300":"font-black text-emerald-300"}>● {hud.signal}</span></div>
             <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-slate-300"><Fuel className="h-3 w-3" /> {Math.round(hud.fuel)}% fuel</div>
           </div>
         </div>
@@ -1308,6 +1351,7 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
           <div className="hidden rounded-xl border border-white/20 bg-slate-950/80 p-3 text-xs shadow-lg backdrop-blur sm:block"><p className="flex items-center gap-2 text-slate-300"><Package className="h-3.5 w-3.5 text-amber-300" /> Cargo condition</p><p className="mt-1 text-lg font-black">{hud.cargo}%</p></div>
         </div>
         <div className="absolute bottom-3 right-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center justify-end gap-1.5 sm:bottom-4 sm:right-4">
+          {isOwner&&<Button size="sm" variant="secondary" title="Secret owner control: turn every intersection light green" onClick={toggleOwnerGreen} className={ownerGreenMode?"border border-emerald-300 bg-emerald-500 text-slate-950 hover:bg-emerald-400":"border border-emerald-300/40 bg-slate-950/90 text-emerald-100 hover:bg-slate-800"}>● {ownerGreenMode?"GREEN WAVE ON":"GREEN WAVE"}</Button>}
           <Button size="sm" variant="secondary" onClick={() => setDashboardOpen(true)} className="border border-cyan-300/40 bg-slate-950/90 text-cyan-100 hover:bg-slate-800"><Map className="mr-1 h-3.5 w-3.5" /> DASHBOARD</Button>
           <Button size="sm" variant="secondary" onClick={togglePause} className="border border-white/20 bg-slate-950/85 text-white hover:bg-slate-800">{paused ? <Play className="mr-1 h-3.5 w-3.5" /> : <Pause className="mr-1 h-3.5 w-3.5" />}{paused ? "Resume" : "Pause"}</Button>
           <Button size="sm" variant="secondary" onClick={toggleFullscreen} className="border border-white/20 bg-slate-950/85 text-white hover:bg-slate-800">

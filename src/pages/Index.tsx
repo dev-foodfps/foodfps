@@ -892,7 +892,7 @@ const Index = () => {
       {/* Truck Driver — standalone 3D freight-driving simulator */}
       {gameMode === "truckdriver" && (
         <GameModeErrorBoundary modeName="Truck Driver" onBackToMenu={handleBackToMenu}>
-          <TruckDriverMode username={username} onBack={handleBackToMenu} />
+          <TruckDriverMode username={username} onBack={handleBackToMenu} isOwner={isOwner} />
         </GameModeErrorBoundary>
       )}
 
