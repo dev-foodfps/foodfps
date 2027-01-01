@@ -1179,9 +1179,50 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
                       })}
                     </div>
                   </div>
-                  <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
-                    <h3 className="font-black text-sm">Controls</h3>
-                    <p className="mt-2 text-[11px] leading-relaxed text-slate-400">Touch: use the on-screen steering, throttle, brake and action buttons. Keyboard: WASD / arrows, Space handbrake, E interact, P pause.</p>
+                  <div className="rounded-xl border border-cyan-400/30 bg-slate-900/90 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-black text-sm"><Signpost className="mr-2 inline h-4 w-4 text-cyan-300" /> Driver handbook · Controls & rules</h3>
+                      <span className="rounded-md bg-cyan-400/10 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-cyan-200">Quick guide</span>
+                    </div>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      <div className="rounded-lg bg-slate-950 p-3">
+                        <p className="mb-2 text-[10px] font-black uppercase tracking-widest text-sky-300">Driving · keyboard</p>
+                        <div className="space-y-1.5 text-[11px] text-slate-300">
+                          <p><kbd className="rounded bg-slate-800 px-1.5 py-1 font-black text-white">W</kbd> / <kbd className="rounded bg-slate-800 px-1.5 py-1 font-black text-white">↑</kbd> Accelerate</p>
+                          <p><kbd className="rounded bg-slate-800 px-1.5 py-1 font-black text-white">S</kbd> / <kbd className="rounded bg-slate-800 px-1.5 py-1 font-black text-white">↓</kbd> Brake; hold after stopping to reverse</p>
+                          <p><kbd className="rounded bg-slate-800 px-1.5 py-1 font-black text-white">A</kbd> <kbd className="rounded bg-slate-800 px-1.5 py-1 font-black text-white">D</kbd> / <kbd className="rounded bg-slate-800 px-1.5 py-1 font-black text-white">←</kbd> <kbd className="rounded bg-slate-800 px-1.5 py-1 font-black text-white">→</kbd> Steer</p>
+                          <p><kbd className="rounded bg-slate-800 px-1.5 py-1 font-black text-white">SPACE</kbd> Handbrake</p>
+                          <p><kbd className="rounded bg-slate-800 px-1.5 py-1 font-black text-white">E</kbd> Interact / exit / enter</p>
+                          <p><kbd className="rounded bg-slate-800 px-1.5 py-1 font-black text-white">P</kbd> Pause</p>
+                        </div>
+                      </div>
+                      <div className="rounded-lg bg-slate-950 p-3">
+                        <p className="mb-2 text-[10px] font-black uppercase tracking-widest text-emerald-300">Touchscreen</p>
+                        <div className="space-y-1.5 text-[11px] text-slate-300">
+                          <p><b className="text-white">◀ LEFT / RIGHT ▶</b> Steer the truck or walk</p>
+                          <p><b className="text-white">GAS / WALK</b> Move forward</p>
+                          <p><b className="text-white">BRAKE / BACK</b> Slow down or move backward</p>
+                          <p><b className="text-white">HANDBRAKE</b> Hold to stop quickly</p>
+                          <p><b className="text-white">E · ACTION</b> Use the nearby interaction</p>
+                          <p><b className="text-white">DASHBOARD</b> Open jobs, services and upgrades without leaving fullscreen</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mt-3 rounded-lg border border-amber-300/20 bg-amber-300/5 p-3">
+                      <p className="text-[10px] font-black uppercase tracking-widest text-amber-200">Your delivery, step by step</p>
+                      <ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] leading-relaxed text-slate-300">
+                        <li>Choose an available contract in the Dashboard or contract board.</li>
+                        <li>Follow the cyan GPS arrows and minimap to the pickup depot.</li>
+                        <li>Stop, press E to get out, walk to the glowing entrance, then press E to collect freight.</li>
+                        <li>Walk back to the truck, press E beside the cab, and drive to the destination.</li>
+                        <li>Park at the destination, get out, walk to its entrance, and interact to finish the delivery.</li>
+                      </ol>
+                    </div>
+                    <div className="mt-3 rounded-lg border border-rose-300/20 bg-rose-300/5 p-3">
+                      <p className="text-[10px] font-black uppercase tracking-widest text-rose-200">Avoid fines</p>
+                      <p className="mt-1 text-[11px] leading-relaxed text-slate-300">Watch the speed-limit and traffic-light indicators in the top-right HUD. Slow down for stop signs and come to a complete stop; do not run red lights. Speeding, ignoring traffic controls and unsafe driving can cost money. Rain lowers the speed limit, so check the HUD.</p>
+                    </div>
+                    <p className="mt-2 text-[10px] leading-relaxed text-slate-500">Tip: open the Dashboard any time for this guide. GPS arrows show the next turn; the minimap shows your truck, route and destination.</p>
                   </div>
                 </div>
               </div>
