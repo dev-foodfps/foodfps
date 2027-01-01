@@ -1,6 +1,9 @@
-// @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { webcrypto } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { handleDiscordInteraction, verifyDiscordRequest } from "./discordInteractions.server";
+
+beforeAll(() => vi.stubGlobal("crypto", webcrypto));
+afterAll(() => vi.unstubAllGlobals());
 
 const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
