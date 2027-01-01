@@ -1034,7 +1034,7 @@ export function TruckDriverMode({ username, onBack, isOwner = false }: { usernam
   useEffect(() => {
     let disposed=false;
     const startRecorder = () => {
-      if(disposed || pendingFineRef.current || videoRecorderRef.current?.state==="recording") return;
+      if(disposed || pendingFineRef.current || videoRecorderRef.current) return;
       const canvas=viewportRef.current?.querySelector("canvas") as HTMLCanvasElement|null;
       if(!canvas || typeof canvas.captureStream!=="function" || typeof MediaRecorder==="undefined") return;
       let stream:MediaStream;
