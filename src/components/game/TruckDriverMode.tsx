@@ -550,7 +550,13 @@ function FootDriver({ sim }: { sim: MutableRefObject<SimState> }) {
 
 function CityTrafficLights({ sim }: { sim: MutableRefObject<SimState> }) {
   const roads=useMemo(()=>Array.from({length:11},(_,i)=>-1200+i*240),[]);
-  const placements=useMemo(()=>roads.flatMap(x=>roads.flatMap(z=>([-1,1] as const).flatMap(sx=>([-1,1] as const).map(sz=>({x:x+sx*16,z:z+sz*16,rotation:Math.atan2(-sx,-sz)})))),[roads]);
+  const placements = useMemo(() => {
+    return roads.flatMap(x => roads.flatMap(z =>
+      ([-1, 1] as const).flatMap(sx =>
+        ([-1, 1] as const).map(sz => ({ x: x + sx * 16, z: z + sz * 16, rotation: Math.atan2(-sx, -sz) }))
+      )
+    ));
+  }, [roads]);
   const poleRef=useRef<THREE.InstancedMesh>(null);
   const housingRef=useRef<THREE.InstancedMesh>(null);
   const redRef=useRef<THREE.InstancedMesh>(null);
