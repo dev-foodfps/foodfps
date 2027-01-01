@@ -1102,28 +1102,64 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
         </Canvas>
 
         {showIntro && phase === "garage" && (
-          <div className="absolute inset-0 z-[80] flex items-center justify-center bg-slate-950/72 p-4 backdrop-blur-sm">
-            <div className="w-full max-w-xl rounded-2xl border border-cyan-300/35 bg-slate-950/95 p-5 shadow-2xl shadow-black/50 sm:p-7">
-              <div className="mb-3 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.22em] text-cyan-300"><Truck className="h-4 w-4" /> Your first shift · Port Meridian</div>
-              <h2 className="text-2xl font-black leading-tight text-white sm:text-3xl">Start by choosing a contract.</h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-300">Every job has a pickup depot and a delivery hub. Follow the blue GPS route, bright cyan arrows on the streets, and the turn-by-turn prompt. Then get out of your truck to handle the freight inside.</p>
-              <div className="mt-4 grid gap-2 sm:grid-cols-3">
-                <div className="rounded-xl border border-slate-800 bg-slate-900 p-3"><p className="text-xs font-black text-cyan-300">01 · ACCEPT</p><p className="mt-1 text-xs text-slate-300">Choose a contract and drive to its pickup marker.</p></div>
-                <div className="rounded-xl border border-slate-800 bg-slate-900 p-3"><p className="text-xs font-black text-cyan-300">02 · PICK UP</p><p className="mt-1 text-xs text-slate-300">Park, press E to exit, walk inside, then collect the freight.</p></div>
-                <div className="rounded-xl border border-slate-800 bg-slate-900 p-3"><p className="text-xs font-black text-cyan-300">03 · DELIVER</p><p className="mt-1 text-xs text-slate-300">Return to the cab, follow GPS, then walk inside the delivery hub.</p></div>
+          <div className="absolute inset-0 z-[80] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-md sm:p-5">
+            <section role="dialog" aria-modal="true" aria-label="Truck Driver handbook" className="flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-cyan-300/35 bg-slate-950/98 shadow-2xl shadow-black/60">
+              <header className="shrink-0 border-b border-white/10 bg-gradient-to-r from-cyan-950/80 to-slate-900 px-4 py-4 sm:px-6">
+                <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.22em] text-cyan-300"><Truck className="h-4 w-4" /> Port Meridian · Driver handbook</div>
+                <h2 className="mt-2 text-2xl font-black leading-tight text-white sm:text-3xl">Welcome to Truck Driver.</h2>
+                <p className="mt-1 text-sm text-slate-300">Read the controls and delivery steps before your first shift. You can reopen this guide from the in-game Dashboard.</p>
+              </header>
+              <div className="min-h-0 space-y-3 overflow-y-auto p-4 sm:p-5">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl border border-sky-300/20 bg-slate-900 p-3">
+                    <p className="mb-2 text-[10px] font-black uppercase tracking-widest text-sky-300">Keyboard · driving</p>
+                    <div className="space-y-2 text-xs text-slate-200">
+                      <p><kbd className="rounded bg-slate-800 px-2 py-1 font-black text-white">W</kbd> / <kbd className="rounded bg-slate-800 px-2 py-1 font-black text-white">↑</kbd> Accelerate</p>
+                      <p><kbd className="rounded bg-slate-800 px-2 py-1 font-black text-white">S</kbd> / <kbd className="rounded bg-slate-800 px-2 py-1 font-black text-white">↓</kbd> Brake; keep holding after stopping to reverse</p>
+                      <p><kbd className="rounded bg-slate-800 px-2 py-1 font-black text-white">A</kbd> <kbd className="rounded bg-slate-800 px-2 py-1 font-black text-white">D</kbd> or arrow keys · Steer</p>
+                      <p><kbd className="rounded bg-slate-800 px-2 py-1 font-black text-white">SPACE</kbd> Handbrake</p>
+                      <p><kbd className="rounded bg-slate-800 px-2 py-1 font-black text-white">E</kbd> Exit / enter / interact</p>
+                      <p><kbd className="rounded bg-slate-800 px-2 py-1 font-black text-white">P</kbd> Pause</p>
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-emerald-300/20 bg-slate-900 p-3">
+                    <p className="mb-2 text-[10px] font-black uppercase tracking-widest text-emerald-300">Touchscreen controls</p>
+                    <div className="space-y-2 text-xs text-slate-200">
+                      <p><b className="text-white">LEFT / RIGHT</b> Steer or walk</p>
+                      <p><b className="text-white">GAS / WALK</b> Move forward</p>
+                      <p><b className="text-white">BRAKE / BACK</b> Slow down or move backward</p>
+                      <p><b className="text-white">HANDBRAKE</b> Hold for a quick stop</p>
+                      <p><b className="text-white">E · ACTION</b> Interact with nearby objects</p>
+                      <p><b className="text-white">DASHBOARD</b> Contracts, fuel, repairs and upgrades</p>
+                    </div>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-3">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-amber-200">Your first delivery · 5 steps</p>
+                  <ol className="mt-2 list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-slate-200">
+                    <li>Choose an unlocked contract from the Dashboard or contract board.</li>
+                    <li>Follow the cyan road arrows, GPS prompt and minimap to the pickup depot.</li>
+                    <li>Stop at the depot and press E to exit. Walk to the glowing entrance and press E to collect the freight.</li>
+                    <li>Walk back to your truck, press E beside the cab, then follow the GPS route to the delivery hub.</li>
+                    <li>Park, exit the truck, walk to the glowing delivery entrance and interact to finish the job.</li>
+                  </ol>
+                </div>
+                <div className="rounded-xl border border-rose-300/20 bg-rose-300/5 p-3">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-rose-200">Traffic laws · avoid fines</p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-200">Keep below the speed limit shown in the HUD. Stop completely at stop signs, obey red lights and slow down in rain because the speed limit is lower. Fines reduce your cash. Protect the cargo by driving smoothly.</p>
+                </div>
+                <div className="rounded-xl border border-cyan-300/20 bg-cyan-300/5 p-3 text-xs text-slate-300">
+                  <b className="text-cyan-200">Navigation tip:</b> The top-left GPS tells you the next turn and distance. Cyan arrows guide the road; the minimap shows your position and target. Open the Dashboard any time without leaving fullscreen.
+                </div>
               </div>
-              <div className="mt-4 rounded-xl border border-slate-800 bg-slate-900/80 p-3 text-xs text-slate-300">
-                <p className="font-black uppercase tracking-wider text-white">Driving controls</p>
-                <p className="mt-1">W / ↑ accelerate · S / ↓ brake, then reverse · A / D steer · SPACE handbrake · E interact · P pause</p>
-                <p className="mt-1 text-slate-400">On foot: WASD / arrows to walk · E at the glowing entrance or beside the truck.</p>
-              </div>
-              <button type="button" onClick={() => { setShowIntro(false); contractListRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-400 px-4 py-3 text-sm font-black uppercase tracking-wider text-slate-950 shadow-lg shadow-cyan-900/30 transition hover:bg-cyan-300">
-                Choose a contract <ArrowDown className="h-4 w-4" />
-              </button>
-            </div>
+              <footer className="shrink-0 border-t border-white/10 bg-slate-900 p-3 sm:px-5">
+                <button type="button" onClick={() => { setShowIntro(false); contractListRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }} className="flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-400 px-4 py-3 text-sm font-black uppercase tracking-wider text-slate-950 shadow-lg shadow-cyan-900/30 transition hover:bg-cyan-300">
+                  Got it, let's drive <ArrowDown className="h-4 w-4" />
+                </button>
+              </footer>
+            </section>
           </div>
         )}
-
 
         {dashboardOpen && (
           <div className="absolute inset-0 z-[95] flex items-center justify-center bg-slate-950/85 p-2 backdrop-blur-md sm:p-5" onClick={() => setDashboardOpen(false)}>
