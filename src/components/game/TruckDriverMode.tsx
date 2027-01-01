@@ -790,7 +790,7 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
         // This keeps tight city turns reliable at every speed, including near a stop.
         const turnRate = 3.35 + data.handling * 0.025;
         steeringAngleRef.current = steering;
-        if (steering !== 0) sim.heading += steering * turnRate * dt;
+        if (steering !== 0) sim.heading -= steering * turnRate * dt;
 
         // Acceleration and braking remain independent of steering, so small inputs are predictable.
         const travelled = sim.speed / 3.6 * dt;
