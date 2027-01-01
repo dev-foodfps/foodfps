@@ -10,7 +10,7 @@ type Phase = "garage" | "pickup" | "loading" | "delivery" | "dropoff";
 type Weather = "Clear" | "Rain";
 type Contract = { id: string; title: string; cargo: string; destination: string; distance: number; payout: number; weight: string; required: number };
 type SaveData = { cash: number; deliveries: number; truck: number; engine: number; handling: number; armor: number; fuel: number; damage: number };
-type Traffic = { z: number; lane: number; color: string; type: "car" | "van" | "truck"; speed: number };
+type Traffic = { z: number; lane: number; targetLane: number; color: string; type: "car" | "van" | "truck"; speed: number };
 type SimState = { phase: Phase; speed: number; lane: number; worldDistance: number; distanceLeft: number; fuel: number; damage: number; cargo: number; traffic: Traffic[]; weather: Weather; weatherClock: number; paused: boolean; bumpCooldown: number; crashCooldown: number };
 
 const SAVE_KEY = "foodfps_truck_driver_save_v1";
@@ -40,11 +40,18 @@ const readSave = (): SaveData => {
     };
   } catch { return DEFAULT_SAVE; }
 };
-const makeTraffic = (): Traffic[] => Array.from({ length: 8 }, (_, i) => ({
-  z: -45 - i * 37, lane: [-2.8, 2.8, 5.5][i % 3],
-  color: ["#d95d55", "#e7b64c", "#e5e9ee", "#6e9a8b", "#8e83bd", "#577b9c", "#d7dce4", "#c27849"][i],
-  type: i === 5 ? "van" : i === 7 ? "truck" : "car", speed: 9 + (i % 4) * 2.5,
-}));
+const TRAFFIC_LANES = [-2.8, 2.8, 5.5] as const;
+const makeTraffic = (): Traffic[] => Array.from({ length: 8 }, (_, i) => {
+  const lane = TRAFFIC_LANES[i % TRAFFIC_LANES.length];
+  return {
+    z: -45 - i * 37,
+    lane,
+    targetLane: lane,
+    color: ["#d95d55", "#e7b64c", "#e5e9ee", "#6e9a8b", "#8e83bd", "#577b9c", "#d7dce4", "#c27849"][i],
+    type: i === 5 ? "van" : i === 7 ? "truck" : "car",
+    speed: 9 + (i % 4) * 2.5,
+  };
+});
 
 function makeTexture(grass: boolean) {
   const canvas = document.createElement("canvas");
@@ -376,19 +383,35 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange }: {
         const keys = keysRef.current;
         const data = saveRef.current;
         const accelerating = keys.w || keys.arrowup;
-        const braking = keys.s || keys.arrowdown || keys[" "];
+        const reversing = keys.s || keys.arrowdown;
+        const handbraking = keys[" "];
         const steering = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
         const maxSpeed = 112 + data.engine * 9 + data.truck * 17;
-        const grip = sim.weather === "Rain" ? 0.72 : 1;
-        if (accelerating) sim.speed = Math.min(maxSpeed, sim.speed + (32 + data.engine * 5) * dt);
-        else sim.speed = Math.max(0, sim.speed - 10 * dt);
-        if (braking) sim.speed = Math.max(0, sim.speed - 78 * dt);
-        sim.lane = clamp(sim.lane + steering * (1.9 + data.handling * 0.18) * grip * dt, -1.65, 1.65);
+        const grip = sim.weather === "Rain" ? 0.78 : 1;
+
+        if (accelerating && !reversing) {
+          sim.speed = Math.min(maxSpeed, sim.speed + (38 + data.engine * 5) * dt);
+        } else if (reversing) {
+          // Brake first, then reverse once the truck has slowed to a stop.
+          if (sim.speed > 0) sim.speed = Math.max(0, sim.speed - 92 * dt);
+          else sim.speed = Math.max(-28, sim.speed - 24 * dt);
+        } else if (sim.speed < 0) {
+          sim.speed = Math.min(0, sim.speed + 18 * dt);
+        } else {
+          sim.speed = Math.max(0, sim.speed - 9 * dt);
+        }
+        if (handbraking) sim.speed = sim.speed > 0
+          ? Math.max(0, sim.speed - 115 * dt)
+          : Math.min(0, sim.speed + 115 * dt);
+
+        // Give A/D a strong, predictable steering response so the truck visibly changes lanes.
+        sim.lane = clamp(sim.lane + steering * (3.0 + data.handling * 0.2) * grip * dt, -1.65, 1.65);
         const travelled = sim.speed / 3.6 * dt;
         sim.worldDistance += travelled;
-        sim.distanceLeft = Math.max(0, sim.distanceLeft - travelled);
-        sim.fuel = Math.max(0, sim.fuel - Math.max(0.08, sim.speed) * 0.0011 * dt);
-        if (sim.fuel <= 0.01) sim.speed = Math.max(0, sim.speed - 85 * dt);
+        // Reversing moves the scene backward but never increases contract progress.
+        sim.distanceLeft = Math.max(0, sim.distanceLeft - Math.max(0, travelled));
+        sim.fuel = Math.max(0, sim.fuel - Math.max(0.08, Math.abs(sim.speed)) * 0.0011 * dt);
+        if (sim.fuel <= 0.01) sim.speed = sim.speed > 0 ? Math.max(0, sim.speed - 85 * dt) : Math.min(0, sim.speed + 85 * dt);
         if (Math.abs(2.8 + sim.lane * 2.35) > 6.25 && sim.speed > 24 && sim.bumpCooldown <= 0) {
           sim.damage = clamp(sim.damage + Math.max(1.1, 3.2 - data.armor * 0.25), 0, 100);
           sim.cargo = clamp(sim.cargo - 1.4, 0, 100);
@@ -403,19 +426,56 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange }: {
 
       const truckX = 2.8 + sim.lane * 2.35;
       sim.traffic.forEach((car) => {
-        car.z += (car.speed + sim.speed * 0.065) * dt;
+        car.z += (car.speed + Math.abs(sim.speed) * 0.065) * dt;
         if (car.z > 19) {
           car.z = -150 - Math.random() * 90;
-          car.lane = [-2.8, 2.8, 5.5][Math.floor(Math.random() * 3)];
+          const lane = TRAFFIC_LANES[Math.floor(Math.random() * TRAFFIC_LANES.length)];
+          car.lane = lane;
+          car.targetLane = lane;
           car.color = ["#d95d55", "#e7b64c", "#e5e9ee", "#6e9a8b", "#8e83bd", "#577b9c"][Math.floor(Math.random() * 6)];
         }
-        if (driving && sim.speed > 28 && sim.crashCooldown <= 0 && Math.abs(car.z - 4) < 2.4 && Math.abs(car.lane - truckX) < 1.85) {
-          const reduction = Math.max(0.5, 1 - saveRef.current.armor * 0.08);
-          sim.damage = clamp(sim.damage + 12 * reduction, 0, 100);
-          sim.cargo = clamp(sim.cargo - 9, 0, 100);
-          sim.speed *= 0.42;
-          sim.crashCooldown = 1.4;
-          car.z = -180;
+
+        // NPC drivers check the player's lane early and merge into a free adjacent lane.
+        // The truck has right of way: traffic never inflicts collision damage or shoves it.
+        const approachingTruck = driving && car.z > -48 && car.z < 9;
+        const lateralConflict = Math.abs(car.lane - truckX) < 3.45;
+        if (approachingTruck && lateralConflict) {
+          const openLanes = TRAFFIC_LANES
+            .filter((lane) => Math.abs(lane - truckX) >= 3.5)
+            .map((lane) => ({
+              lane,
+              clear: !sim.traffic.some((other) =>
+                other !== car &&
+                Math.abs(other.z - car.z) < 17 &&
+                Math.abs(other.lane - lane) < 1.9
+              ),
+              distance: Math.abs(lane - truckX),
+            }))
+            .filter((candidate) => candidate.clear)
+            .sort((a, b) => b.distance - a.distance);
+
+          if (openLanes.length > 0) {
+            car.targetLane = openLanes[0].lane;
+          } else {
+            // If every adjacent lane is occupied, let this traffic car fall back out of the scene.
+            car.z = -190 - Math.random() * 35;
+            car.targetLane = TRAFFIC_LANES[Math.floor(Math.random() * TRAFFIC_LANES.length)];
+            car.lane = car.targetLane;
+          }
+        }
+
+        // Smooth lane changes and a last-second safety check prevent clipping into the truck.
+        car.lane = THREE.MathUtils.damp(car.lane, car.targetLane, 5.5, dt);
+        if (driving && Math.abs(car.z - 4) < 3.8 && Math.abs(car.lane - truckX) < 3.2) {
+          const safeLane = TRAFFIC_LANES
+            .filter((lane) => Math.abs(lane - truckX) >= 3.5)
+            .sort((a, b) => Math.abs(b - truckX) - Math.abs(a - truckX))[0];
+          if (safeLane !== undefined) {
+            car.lane = safeLane;
+            car.targetLane = safeLane;
+          } else {
+            car.z = -190;
+          }
         }
       });
       if ((sim.phase === "pickup" || sim.phase === "delivery") && sim.distanceLeft <= 0) {
@@ -518,7 +578,7 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
       const target = event.target;
       if (target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select, [contenteditable='true']"))) return;
       const key = codeMap[event.code] ?? (event.key === " " ? " " : event.key.toLowerCase());
-      if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
+      if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
       if (key === "e" && !event.repeat) interactRef.current();
       if (key === "p" && !event.repeat) { simRef.current.paused = !simRef.current.paused; setPaused(simRef.current.paused); }
       if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
@@ -686,7 +746,7 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
             <p className="text-xs font-bold uppercase tracking-widest text-sky-300">{phaseLabel}</p><h3 className="mt-1 text-xl font-black">{contract?.title}</h3>
             <p className="mt-1 text-sm text-slate-300">{contract?.cargo} → {contract?.destination}</p><p className="mt-3 text-xs text-slate-400">{message}</p>
             {(phase === "loading" || phase === "dropoff") && <Button className="mt-4 bg-emerald-500 font-bold text-slate-950 hover:bg-emerald-400" onClick={interact}>{phase === "loading" ? "Load the freight" : "Complete delivery"}</Button>}
-            {(phase === "pickup" || phase === "delivery") && <p className="mt-3 text-xs text-slate-400">W / ↑ accelerate · S / ↓ brake · A/D or ←/→ steer · P pause</p>}
+            {(phase === "pickup" || phase === "delivery") && <p className="mt-3 text-xs text-slate-400">W / ↑ accelerate · S / ↓ brake, then reverse · A/D or ←/→ steer · Space handbrake · E interact · P pause</p>}
           </div>}
           {message && <p className="mt-3 rounded-lg bg-slate-950/80 px-3 py-2 text-xs text-slate-300">{message}</p>}
           {lastPayout !== null && <div className="mt-3 flex items-center justify-between rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-2"><span className="text-sm font-semibold text-emerald-200">Delivery payout</span><span className="font-black text-emerald-300">{"+$" + lastPayout.toLocaleString()}</span></div>}

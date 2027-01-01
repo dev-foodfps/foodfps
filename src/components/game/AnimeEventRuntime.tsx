@@ -16,7 +16,7 @@ const YEAR_2027_PARTICLES = Array.from({ length: 84 }, (_, index) => ({
   color: ["#ff4fd8", "#35e8ff", "#ffe45e", "#a78bfa", "#67f7a8", "#ff8b4d"][index % 6],
 }));
 
-export const AnimeEventRuntime = ({ isInGame = false }: { isInGame?: boolean }) => {
+export const AnimeEventRuntime = ({ isInGame = false, hideNewYearOverlay = false }: { isInGame?: boolean; hideNewYearOverlay?: boolean }) => {
   const [theme, setTheme] = useState<string | null>(null);
   const active = theme === "anime";
   const newYearsActive = theme === "new_years";
@@ -66,7 +66,7 @@ export const AnimeEventRuntime = ({ isInGame = false }: { isInGame?: boolean }) 
     return () => window.removeEventListener("keydown", onKey);
   }, [active]);
 
-  if (year2027Active) return (
+  if (year2027Active && !hideNewYearOverlay) return (
     <>
       <div className="year-2027-sky" aria-hidden="true">
         <div className="year-2027-aurora year-2027-aurora-one" />
