@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "FoodFPS",
+  "version": "1.0.0",
+  "identifier": "com.foodfps.desktop",
+  "build": { "beforeBuildCommand": "bun run build:desktop", "frontendDist": "../.output/public" },
+  "app": {
+    "windows": [{ "label": "main", "title": "FoodFPS", "width": 1280, "height": 800, "minWidth": 900, "minHeight": 600, "useHttpsScheme": true, "dragDropEnabled": false }],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "createUpdaterArtifacts": false,
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "windows": { "nsis": { "installMode": "currentUser" } }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": ["https://github.com/dev-foodfps/foodfps/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  }
+}

@@ -36,6 +36,7 @@ import { LiveTemporaryModeNotice, TemporaryModeNotice } from "@/components/Tempo
 import { HolidayEffects } from "@/components/HolidayEffects";
 import { TrustpilotWidget } from "@/components/TrustpilotWidget";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
+import { DesktopAboutButton, DesktopClient } from "@/desktop/DesktopClient";
 import { getRedeemCodeFromPath } from "@/lib/redeemCodePath";
 
 const isTemporaryPath = (pathname: string) => pathname === "/temporary" || isTemporaryCsvPath(pathname);
@@ -296,6 +297,7 @@ function RootComponent() {
               <RecoveryQuestionCheck />
             </>
           )}
+          <DesktopClient />
           <Toaster />
           <Sonner />
           {temporaryPath ? (
@@ -314,6 +316,7 @@ function RootComponent() {
                   <a className="font-medium text-foreground underline" href="mailto:support@foodfps.com">
                     support@foodfps.com
                   </a>
+                  <DesktopAboutButton />
                 </footer>
               </div>
             </BanCheck>

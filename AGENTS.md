@@ -41,3 +41,5 @@
 - Reward and class invitation codes come from the crypto rejection-sampling helpers in src/lib, never Math.random; keep each code's existing length and alphabet.
 - Never read a password from a VITE_ variable: the Debug Panel compares a salted slow hash (src/lib/debugPassword.ts) and Service tools open only inside the Owner Panel, because anything in the browser build is readable.
 - Pages render in the browser only (defaultSsr false in src/start.ts) because game pages read device APIs while rendering; new server logic goes in src/lib/*.functions.ts, and existing backend functions move there only after a check with the database running.
+
+- The Windows app (src-tauri) bundles the static client only: no server functions or secrets; keep desktop-only behaviour behind isDesktop().

@@ -1,3 +1,4 @@
+import { isDesktop } from "@/desktop/links";
 import { useState, useEffect } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { useServerFn } from "@tanstack/react-start";
@@ -338,7 +339,7 @@ export const Auth = () => {
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <div className="h-px flex-1 bg-border" />or continue with<div className="h-px flex-1 bg-border" />
               </div>
-              {(["google", "apple", "microsoft"] as const).map((p) => (
+              {(isDesktop() ? [] : (["google", "apple", "microsoft"] as const)).map((p) => (
                 <Button
                   key={p}
                   type="button"

@@ -1,0 +1,65 @@
+name: Desktop release
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+permissions:
+  contents: write
+concurrency: desktop-release
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_SUPABASE_PROJECT_ID: ${{ secrets.VITE_SUPABASE_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+      - name: Build signed installer
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: |
+          foreach ($n in 'VITE_SUPABASE_URL','VITE_SUPABASE_PUBLISHABLE_KEY','TAURI_SIGNING_PRIVATE_KEY','PUBKEY') {
+            if (-not [Environment]::GetEnvironmentVariable($n)) { throw "Missing $n" }
+          }
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          @{ version = $version; bundle = @{ createUpdaterArtifacts = $true }; plugins = @{ updater = @{ pubkey = $env:PUBKEY } } } |
+            ConvertTo-Json -Depth 5 | Set-Content release.conf.json
+          bun run desktop --config release.conf.json
+          if ($LASTEXITCODE) { throw "Build failed" }
+          New-Item -ItemType Directory dist-release | Out-Null
+          $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe
+          Copy-Item $setup dist-release/FoodFPS-Setup-x64.exe
+          Copy-Item "$($setup.FullName).sig" dist-release/FoodFPS-Setup-x64.exe.sig
+          @{
+            version = $version
+            pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            platforms = @{ "windows-x86_64" = @{
+              signature = (Get-Content -Raw "$($setup.FullName).sig").Trim()
+              url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/FoodFPS-Setup-x64.exe"
+            } }
+          } | ConvertTo-Json -Depth 5 | Set-Content dist-release/latest.json
+      - name: Install and launch the build
+        shell: pwsh
+        run: |
+          Start-Process dist-release/FoodFPS-Setup-x64.exe -ArgumentList '/S' -Wait
+          $app = Start-Process "$env:LOCALAPPDATA\FoodFPS\foodfps.exe" -PassThru
+          Start-Sleep 20
+          if ($app.HasExited) { throw "FoodFPS closed after launch" }
+          Stop-Process $app
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view $env:GITHUB_REF_NAME *> $null
+          if ($LASTEXITCODE) { gh release create $env:GITHUB_REF_NAME --draft --verify-tag --generate-notes --title "FoodFPS $env:GITHUB_REF_NAME" }
+          gh release upload $env:GITHUB_REF_NAME (Get-ChildItem dist-release).FullName --clobber
+          if ($LASTEXITCODE) { throw "Upload failed" }
+          gh release edit $env:GITHUB_REF_NAME --draft=false --latest

@@ -28,3 +28,11 @@ dist-ssr
 .env.*
 !.env.example
 agents.md
+
+.output/
+.wrangler/
+src-tauri/target/
+src-tauri/gen/
+release.conf.json
+dist-release/
+*.key
