@@ -478,6 +478,7 @@ function CityMap({ contract, phase, distance, totalDistance, currentX, currentZ,
       </div>
       <div className="aspect-[5/4] overflow-hidden rounded-lg">{mapSvg(false)}</div>
       <div className="mt-1 flex items-center justify-between px-1 text-[8px] font-bold uppercase tracking-wider text-slate-400"><span>{pickupLeg ? "PICKUP ROUTE" : "DELIVERY ROUTE"}</span><span>{Math.round(clamp(progress, 0, 1) * 100)}%</span></div>
+      <div className="mt-1 flex items-center gap-1 px-1 text-[8px] font-bold text-cyan-200"><span className="h-1.5 w-1.5 rounded-full bg-cyan-300 shadow-[0_0_8px_#67e8f9]" /> CYAN ROAD ARROWS SHOW THE WAY</div>
     </div>
     {expanded && <div className="absolute inset-0 z-[120] flex items-center justify-center bg-slate-950/95 p-3 backdrop-blur-md sm:p-7">
       <div className="flex h-full max-h-[900px] w-full max-w-[1100px] flex-col overflow-hidden rounded-2xl border border-cyan-300/30 bg-slate-900 shadow-2xl">
@@ -597,6 +598,134 @@ function CityGrid({ grassMaterial, roadMaterial }: { grassMaterial: THREE.Materi
     </group>)}
     {blocks.map((block) => <CityBlock key={block.index} x={block.x} z={block.z} index={block.index} />)}
   </>;
+}
+
+
+const nearestStreetCoordinate = (value: number) => clamp(Math.round(value / 240) * 240, -1200, 1200);
+
+function buildStreetWaypoints(startX: number, startZ: number, targetX: number, targetZ: number, walking: boolean): [number, number][] {
+  if (walking) return [[startX, startZ], [targetX, targetZ]];
+  const streetX = nearestStreetCoordinate(startX);
+  const streetZ = nearestStreetCoordinate(startZ);
+  const points: [number, number][] = [[startX, startZ]];
+  const closeToVerticalStreet = Math.abs(startX - streetX) <= Math.abs(startZ - streetZ);
+  if (closeToVerticalStreet) {
+    if (Math.abs(streetX - startX) > 2) points.push([streetX, startZ]);
+    if (Math.abs(streetZ - startZ) > 2) points.push([streetX, streetZ]);
+  } else {
+    if (Math.abs(streetZ - startZ) > 2) points.push([startX, streetZ]);
+    if (Math.abs(streetX - startX) > 2) points.push([streetX, streetZ]);
+  }
+  const dx = targetX - streetX;
+  const dz = targetZ - streetZ;
+  if (Math.abs(dx) >= Math.abs(dz)) {
+    if (Math.abs(dx) > 2) points.push([targetX, streetZ]);
+  } else if (Math.abs(dz) > 2) {
+    points.push([streetX, targetZ]);
+  }
+  const last = points[points.length - 1];
+  if (Math.hypot(targetX - last[0], targetZ - last[1]) > 2) points.push([targetX, targetZ]);
+  return points;
+}
+
+function RouteArrowGuidance({ simRef }: { simRef: MutableRefObject<SimState> }) {
+  const arrowsRef = useRef<THREE.InstancedMesh>(null);
+  const geometry = useMemo(() => {
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 1.25);
+    shape.lineTo(0.82, 0.18);
+    shape.lineTo(0.28, 0.18);
+    shape.lineTo(0.28, -1);
+    shape.lineTo(-0.28, -1);
+    shape.lineTo(-0.28, 0.18);
+    shape.lineTo(-0.82, 0.18);
+    shape.closePath();
+    const arrow = new THREE.ShapeGeometry(shape);
+    arrow.rotateX(-Math.PI / 2);
+    return arrow;
+  }, []);
+  const material = useMemo(() => new THREE.MeshBasicMaterial({
+    color: "#39d8ff",
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.96,
+    depthWrite: false,
+    toneMapped: false,
+  }), []);
+  const marker = useMemo(() => new THREE.Object3D(), []);
+  const refreshClock = useRef(0);
+  const north = useMemo(() => new THREE.Vector3(0, 0, -1), []);
+
+  useEffect(() => () => {
+    geometry.dispose();
+    material.dispose();
+  }, [geometry, material]);
+
+  useFrame((_, dt) => {
+    refreshClock.current += dt;
+    if (refreshClock.current < 0.16) return;
+    refreshClock.current = 0;
+    const arrows = arrowsRef.current;
+    if (!arrows) return;
+    const sim = simRef.current;
+    const driving = sim.phase === "pickup" || sim.phase === "delivery";
+    const onFoot = sim.phase === "footPickup" || sim.phase === "returnTruck" || sim.phase === "footDelivery";
+    const approachingOffice = sim.phase === "loading" || sim.phase === "dropoff";
+    const walkingRoute = onFoot || approachingOffice;
+    if (!driving && !walkingRoute) {
+      arrows.count = 0;
+      return;
+    }
+
+    const startX = onFoot ? sim.footX : sim.worldX;
+    const startZ = onFoot ? sim.footZ : sim.worldZ;
+    const targetX = sim.phase === "returnTruck"
+      ? sim.worldX
+      : walkingRoute
+        ? sim.targetX + sim.siteSide * 18
+        : sim.targetX;
+    const targetZ = sim.phase === "returnTruck"
+      ? sim.worldZ
+      : walkingRoute
+        ? sim.targetZ - 8.5
+        : sim.targetZ;
+    const points = buildStreetWaypoints(startX, startZ, targetX, targetZ, walkingRoute);
+    const spacing = onFoot ? 4.2 : walkingRoute ? 4.8 : 30;
+    const firstMarker = onFoot ? 2 : walkingRoute ? 1.5 : 12;
+    const direction = new THREE.Vector3();
+    let count = 0;
+
+    for (let segment = 0; segment < points.length - 1 && count < 160; segment++) {
+      const from = points[segment];
+      const to = points[segment + 1];
+      const dx = to[0] - from[0];
+      const dz = to[1] - from[1];
+      const length = Math.hypot(dx, dz);
+      if (length < 3) continue;
+      direction.set(dx / length, 0, dz / length);
+      const placeArrow = (distance: number) => {
+        const t = distance / length;
+        marker.position.set(from[0] + dx * t, onFoot ? 0.16 : 0.06, from[1] + dz * t);
+        marker.quaternion.setFromUnitVectors(north, direction);
+        marker.scale.setScalar(onFoot ? 0.72 : walkingRoute ? 0.82 : 1);
+        marker.updateMatrix();
+        arrows.setMatrixAt(count, marker.matrix);
+        count++;
+      };
+      let lastDistance = -Infinity;
+      for (let distance = firstMarker; distance < length - 4 && count < 160; distance += spacing) {
+        placeArrow(distance);
+        lastDistance = distance;
+      }
+      if (length > firstMarker + 5 && length - 4 - lastDistance > spacing * 0.48 && count < 160) {
+        placeArrow(length - 4);
+      }
+    }
+    arrows.count = count;
+    arrows.instanceMatrix.needsUpdate = true;
+  });
+
+  return <instancedMesh ref={arrowsRef} args={[geometry, material, 160]} frustumCulled={false} />;
 }
 
 function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: {
@@ -735,18 +864,20 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
     if (worldRef.current) worldRef.current.position.set(0, 0, 0);
     const walkingNow = sim.phase === "footPickup" || sim.phase === "returnTruck" || sim.phase === "footDelivery";
     if (walkingNow) {
-      camera.position.x = THREE.MathUtils.damp(camera.position.x, sim.footX + 10, 3.2, dt);
-      camera.position.y = THREE.MathUtils.damp(camera.position.y, 8.2, 2.2, dt);
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, sim.footZ + 12, 3.2, dt);
-      camera.lookAt(sim.footX, 1.2, sim.footZ - 1.2);
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, sim.footX + 8, 3.2, dt);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, 7.2, 2.2, dt);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, sim.footZ + 10, 3.2, dt);
+      camera.lookAt(sim.footX, 1.15, sim.footZ - 1.5);
     } else {
-      const targetX = sim.worldX;
-      const behindX = sim.worldX - Math.sin(sim.heading) * 16;
-      const behindZ = sim.worldZ + Math.cos(sim.heading) * 19;
-      camera.position.x = THREE.MathUtils.damp(camera.position.x, behindX, 2.8, dt);
-      camera.position.y = THREE.MathUtils.damp(camera.position.y, 8, 2, dt);
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, behindZ, 2.8, dt);
-      camera.lookAt(targetX + Math.sin(sim.heading) * 24, 2.6, sim.worldZ - Math.cos(sim.heading) * 24);
+      // The old camera aimed 24 m beyond the cab. Keep the complete tractor and trailer framed.
+      const sin = Math.sin(sim.heading);
+      const cos = Math.cos(sim.heading);
+      const behindX = sim.worldX - sin * 14;
+      const behindZ = sim.worldZ + cos * 15;
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, behindX, 3.4, dt);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, 7.4, 2.6, dt);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, behindZ, 3.4, dt);
+      camera.lookAt(sim.worldX + sin * 4, 1.75, sim.worldZ - cos * 5);
     }
     if (performance.now() - lastHud.current > 180) {
       lastHud.current = performance.now();
@@ -762,6 +893,7 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
     <hemisphereLight args={["#e4f3ff", "#526548", 1.12]} />
     <directionalLight castShadow position={[-35, 90, 20]} intensity={2.45} shadow-mapSize-width={2048} shadow-mapSize-height={2048} shadow-camera-far={1400} />
     <group ref={worldRef}><CityGrid grassMaterial={grassMaterial} roadMaterial={roadMaterial} /></group>
+    <RouteArrowGuidance simRef={simRef} />
     <FreightOffice x={simRef.current.targetX + simRef.current.siteSide * 18} z={simRef.current.targetZ - 14} active={simRef.current.phase !== "garage"} label={simRef.current.siteSide === -1 ? "PICKUP DEPOT" : "DELIVERY HUB"} />
     <RoadRuleProps sim={simRef} />
     {simRef.current.traffic.map((item, index) => <TrafficVehicle key={index} item={item} />)}
@@ -950,7 +1082,7 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
         aria-label="Truck driving view. Click here, then use W A S D or the arrow keys to drive."
         className={"relative overflow-hidden bg-sky-200 shadow-2xl shadow-black/30 outline-none " + (isFullscreen ? "fixed inset-0 z-[100] h-screen min-h-0 w-screen rounded-none border-0" : "h-[min(67vh,760px)] min-h-[430px] rounded-2xl border border-slate-700")}
       >
-        <Canvas shadows dpr={[1, 1.75]} camera={{ position: [0, 8, 19], fov: 57, near: 0.1, far: 2600 }} gl={{ antialias: true, powerPreference: "high-performance" }} onCreated={({ gl, camera }) => { gl.outputColorSpace = THREE.SRGBColorSpace; gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12; camera.position.set(0, 8, 19); camera.lookAt(0, 1.3, -1); }}>
+        <Canvas shadows dpr={[1, 1.75]} camera={{ position: [0, 8, 19], fov: 57, near: 0.1, far: 2600 }} gl={{ antialias: true, powerPreference: "high-performance" }} onCreated={({ gl, camera }) => { gl.outputColorSpace = THREE.SRGBColorSpace; gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12; camera.position.set(0, 8, 19); camera.lookAt(0, 1.75, -5); }}>
           <TruckWorld simRef={simRef} saveRef={saveRef} keysRef={keysRef} onFine={(amount, reason) => { setSave((current) => ({ ...current, cash: Math.max(0, current.cash - amount), fines: current.fines + amount })); setMessage("FINE: $" + amount.toLocaleString() + " · " + reason); }}
             onHud={(next) => {
               setHud(next);
@@ -973,7 +1105,7 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
             <div className="w-full max-w-xl rounded-2xl border border-cyan-300/35 bg-slate-950/95 p-5 shadow-2xl shadow-black/50 sm:p-7">
               <div className="mb-3 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.22em] text-cyan-300"><Truck className="h-4 w-4" /> Your first shift · Port Meridian</div>
               <h2 className="text-2xl font-black leading-tight text-white sm:text-3xl">Start by choosing a contract.</h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-300">Every job has a pickup depot and a delivery hub. Follow the blue GPS route and the direction arrow, then get out of your truck to handle the freight inside.</p>
+              <p className="mt-2 text-sm leading-relaxed text-slate-300">Every job has a pickup depot and a delivery hub. Follow the blue GPS route, bright cyan arrows on the streets, and the turn-by-turn prompt. Then get out of your truck to handle the freight inside.</p>
               <div className="mt-4 grid gap-2 sm:grid-cols-3">
                 <div className="rounded-xl border border-slate-800 bg-slate-900 p-3"><p className="text-xs font-black text-cyan-300">01 · ACCEPT</p><p className="mt-1 text-xs text-slate-300">Choose a contract and drive to its pickup marker.</p></div>
                 <div className="rounded-xl border border-slate-800 bg-slate-900 p-3"><p className="text-xs font-black text-cyan-300">02 · PICK UP</p><p className="mt-1 text-xs text-slate-300">Park, press E to exit, walk inside, then collect the freight.</p></div>
