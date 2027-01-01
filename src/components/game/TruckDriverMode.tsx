@@ -741,6 +741,7 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
   const grassMaterial = useMemo(() => new THREE.MeshStandardMaterial({ map: grass, roughness: 1 }), [grass]);
   const roadMaterial = useMemo(() => new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.94, metalness: 0.015, bumpMap: asphalt, bumpScale: 0.035 }), [asphalt]);
   const lastHud = useRef(0);
+  const steeringAngleRef = useRef(0);
   useEffect(() => () => { grass.dispose(); asphalt.dispose(); }, [grass, asphalt]);
 
   useFrame((_, rawDt) => {
@@ -784,9 +785,25 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
           ? Math.max(0, sim.speed - 115 * dt)
           : Math.min(0, sim.speed + 115 * dt);
 
-        // A/D steer the truck around the city grid. Steering response scales gently with speed.
-        const steeringStrength = (0.48 + data.handling * 0.035) * (0.65 + Math.min(Math.abs(sim.speed), 70) / 115);
-        sim.heading += steering * steeringStrength * grip * dt;
+        // Smooth, speed-sensitive steering using a simple truck bicycle model.
+        // Steering angle eases in/out instead of snapping, and the truck cannot rotate in place.
+        const speedKmh = Math.abs(sim.speed);
+        const speedRatio = clamp(speedKmh / 90, 0, 1);
+        const maxSteerAngle = (0.48 - speedRatio * 0.25) + data.handling * 0.012;
+        const targetSteerAngle = steering * maxSteerAngle;
+        steeringAngleRef.current = THREE.MathUtils.damp(
+          steeringAngleRef.current,
+          targetSteerAngle,
+          steering === 0 ? 3.8 : 2.6,
+          dt,
+        );
+        const wheelbase = 6.2;
+        const handbrakeGrip = handbraking ? 0.62 : 1;
+        const steeringGrip = grip * handbrakeGrip;
+        const yawRate = (sim.speed / 3.6 / wheelbase) * Math.tan(steeringAngleRef.current) * steeringGrip;
+        sim.heading += yawRate * dt;
+
+        // Acceleration and braking remain independent of steering, so small inputs are predictable.
         const travelled = sim.speed / 3.6 * dt;
         sim.worldX = clamp(sim.worldX + Math.sin(sim.heading) * travelled, -1280, 1280);
         sim.worldZ = clamp(sim.worldZ - Math.cos(sim.heading) * travelled, -1280, 1280);
