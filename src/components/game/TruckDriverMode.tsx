@@ -534,7 +534,7 @@ function RoadRuleProps({ sim }: { sim: MutableRefObject<SimState> }) {
       <mesh position={[0, 5.6, 0.25]}><boxGeometry args={[2.6, 1.25, 0.3]} /><meshStandardMaterial color="#172334" /></mesh>
       {[-0.38, 0.38].map((y, index) => <mesh key={y} ref={index === 0 ? redLight : greenLight} position={[0, 5.6 + y, 0.43]}><sphereGeometry args={[0.22, 12, 12]} /><meshStandardMaterial color={index === 0 ? "#ef4444" : "#22c55e"} emissive={index === 0 ? "#ef4444" : "#22c55e"} emissiveIntensity={0.8} /></mesh>)}
     </group>
-  </>;
+  </group>;
 }
 
 
