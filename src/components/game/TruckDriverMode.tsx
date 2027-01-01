@@ -785,22 +785,24 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
           ? Math.max(0, sim.speed - 115 * dt)
           : Math.min(0, sim.speed + 115 * dt);
 
-        // Smooth, speed-sensitive steering using a simple truck bicycle model.
-        // Steering angle eases in/out instead of snapping, and the truck cannot rotate in place.
+        // Road-focused truck steering: modest wheel angles prevent snap turns and donuts.
+        // Steering recentres smoothly, while high-speed steering is deliberately limited.
         const speedKmh = Math.abs(sim.speed);
         const speedRatio = clamp(speedKmh / 90, 0, 1);
-        const maxSteerAngle = (0.48 - speedRatio * 0.25) + data.handling * 0.012;
+        const maxSteerAngle = (0.30 - speedRatio * 0.19) + data.handling * 0.006;
         const targetSteerAngle = steering * maxSteerAngle;
         steeringAngleRef.current = THREE.MathUtils.damp(
           steeringAngleRef.current,
           targetSteerAngle,
-          steering === 0 ? 3.8 : 2.6,
+          steering === 0 ? 5.5 : 3.2,
           dt,
         );
-        const wheelbase = 6.2;
-        const handbrakeGrip = handbraking ? 0.62 : 1;
-        const steeringGrip = grip * handbrakeGrip;
-        const yawRate = (sim.speed / 3.6 / wheelbase) * Math.tan(steeringAngleRef.current) * steeringGrip;
+        const wheelbase = 7.2;
+        // Handbrake is a braking control, not a drift toggle. Keep the rear planted.
+        const steeringGrip = grip * (handbraking ? 0.94 : 1);
+        const rawYawRate = (sim.speed / 3.6 / wheelbase) * Math.tan(steeringAngleRef.current) * steeringGrip;
+        const maxYawRate = 0.42 * clamp(speedKmh / 35, 0, 1);
+        const yawRate = clamp(rawYawRate, -maxYawRate, maxYawRate);
         sim.heading += yawRate * dt;
 
         // Acceleration and braking remain independent of steering, so small inputs are predictable.
