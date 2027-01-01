@@ -1688,6 +1688,28 @@ export type Database = {
         }
         Relationships: []
       }
+      helper_reward_claims: {
+        Row: {
+          discord_username: string
+          last_weekly_reward_at: string
+          linked_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          discord_username: string
+          last_weekly_reward_at?: string
+          linked_at?: string
+          user_id: string
+        }
+        Update: {
+          discord_username?: string
+          last_weekly_reward_at?: string
+          linked_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       infinite_currency_backup: {
         Row: {
           coins: number
@@ -1776,6 +1798,25 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      "link-account": {
+        Row: {
+          foodfps_username: string | null
+          status: string | null
+          username: string
+        }
+        ComputedFields: never
+        Insert: {
+          foodfps_username?: string | null
+          status?: string | null
+          username: string
+        }
+        Update: {
+          foodfps_username?: string | null
+          status?: string | null
+          username?: string
+        }
+        Relationships: []
       }
       live_events: {
         Row: {
@@ -2315,6 +2356,7 @@ export type Database = {
           color: string
           created_at: string
           id: string
+          image_data: string | null
           is_seasonal: boolean
           name: string
           price_coins: number
@@ -2327,6 +2369,7 @@ export type Database = {
           color: string
           created_at?: string
           id?: string
+          image_data?: string | null
           is_seasonal?: boolean
           name: string
           price_coins?: number
@@ -2338,6 +2381,7 @@ export type Database = {
           color?: string
           created_at?: string
           id?: string
+          image_data?: string | null
           is_seasonal?: boolean
           name?: string
           price_coins?: number
@@ -3525,11 +3569,19 @@ export type Database = {
       }
       claim_daily_reward: { Args: { _skip?: boolean }; Returns: Json }
       claim_food_pass: { Args: { _tier?: number }; Returns: Json }
+      claim_helper_weekly_reward: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       claim_quest_reward: { Args: { _player_quest_id: string }; Returns: Json }
       claim_ranked_reward: { Args: { _rank: string }; Returns: boolean }
       complete_auth_health_probe: {
         Args: { _healthy: boolean }
         Returns: undefined
+      }
+      complete_discord_link: {
+        Args: { _discord_username: string; _foodfps_username: string }
+        Returns: Json
       }
       consume_health_pack: { Args: { _item_id: string }; Returns: boolean }
       credit_validated_currency: {
@@ -3581,6 +3633,12 @@ export type Database = {
         Args: { _user_ids: string[] }
         Returns: {
           rank: string
+          user_id: string
+        }[]
+      }
+      get_helper_users: {
+        Args: { _user_ids: string[] }
+        Returns: {
           user_id: string
         }[]
       }
@@ -3837,6 +3895,7 @@ export const Constants = {
         "creator",
         "fake_admin",
         "fake_owner",
+        "helper",
       ],
       egg_tier: ["wood", "bronze", "silver", "gold", "diamond"],
       pet_rarity: ["common", "rare", "epic", "legendary", "dragon"],
