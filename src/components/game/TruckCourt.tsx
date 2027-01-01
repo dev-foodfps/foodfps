@@ -7,7 +7,7 @@ import {Badge} from "@/components/ui/badge";
 import {toast} from "sonner";
 import {Gavel,MessageCircle,Radio,CheckCircle2,XCircle,Send} from "lucide-react";
 
-export type TruckFineRecord={amount:number;reason:string;evidence:{speed_kmh:number;speed_limit_kmh:number;weather:string;traffic_signal:string;x:number;z:number;contract:string}};
+export type TruckFineRecord={amount:number;reason:string;evidence:{speed_kmh:number;speed_limit_kmh:number;weather:string;traffic_signal:string;x:number;z:number;contract:string};videoBlob?:Blob|null;videoUrl?:string|null;videoState?:"ready"|"recording"|"unavailable"};
 type CaseRow={id:string;user_id:string;username:string;fine_amount:number;reason:string;evidence:Record<string,unknown>;driver_statement:string;status:"pending"|"in_session"|"approved"|"declined"|"paid";owner_id:string|null;owner_username:string|null;owner_decision_note:string|null;created_at:string};
 type MessageRow={id:string;sender_id:string;sender_username:string;sender_role:"driver"|"owner";message:string};
 const db=supabase as any;
@@ -21,7 +21,49 @@ export function TruckFineCourt({fine,username,onPaid,onApproved,onPayDeclined}:{
  const [busy,setBusy]=useState(false);
  const refresh=useCallback(async(id:string)=>{const {data,error}=await db.from("truck_court_messages").select("*").eq("case_id",id).order("created_at",{ascending:true}).limit(100);if(!error)setMessages(data??[]);},[]);
  useEffect(()=>{if(!caseRow?.id)return;let live=true;void refresh(caseRow.id);const channel=supabase.channel("truck-court-driver-"+caseRow.id).on("postgres_changes",{event:"UPDATE",schema:"public",table:"truck_court_cases",filter:"id=eq."+caseRow.id},p=>{if(live&&p.new)setCaseRow(p.new as CaseRow)}).on("postgres_changes",{event:"INSERT",schema:"public",table:"truck_court_messages",filter:"case_id=eq."+caseRow.id},()=>{if(live)void refresh(caseRow.id)}).subscribe();return()=>{live=false;void supabase.removeChannel(channel)};},[caseRow?.id,refresh]);
- const submit=async()=>{if(statement.trim().length<8){toast.error("Write a clear statement first.");return;}setBusy(true);const {data:{user}}=await supabase.auth.getUser();if(!user){setBusy(false);toast.error("Sign in again before challenging.");return;}const {data,error}=await db.from("truck_court_cases").insert({user_id:user.id,username,fine_amount:fine.amount,reason:fine.reason,evidence:fine.evidence,driver_statement:statement.trim(),status:"pending"}).select("*").single();setBusy(false);if(error||!data){console.error(error);toast.error("Court submission failed. Apply the Truck Driver Court migration first.");return;}setCaseRow(data as CaseRow);setStep("case");toast.success("Case submitted. The truck stays paused for owner review.");};
+ const submit=async()=>{
+  if(statement.trim().length<8){toast.error("Write a clear statement first.");return;}
+  setBusy(true);
+  const {data:{user}}=await supabase.auth.getUser();
+  if(!user){setBusy(false);toast.error("Sign in again before challenging.");return;}
+  let videoPath:string|null=null;
+  const caseEvidence:Record<string,unknown>={...fine.evidence};
+  if(fine.videoBlob) {
+    const extension=fine.videoBlob.type.includes("mp4")?"mp4":"webm";
+    videoPath=user.id+"/"+crypto.randomUUID()+"."+extension;
+    const contentType=extension==="mp4"?"video/mp4":"video/webm";
+    const {error:uploadError}=await supabase.storage.from("truck-court-evidence").upload(videoPath,fine.videoBlob,{
+      contentType,cacheControl:"3600",upsert:false,
+    });
+    if(uploadError) {
+      setBusy(false);
+      console.error("Court video upload failed:",uploadError);
+      toast.error("Video evidence upload failed. Retry the challenge before submitting.");
+      return;
+    }
+    caseEvidence.video_path=videoPath;
+    caseEvidence.video_bucket="truck-court-evidence";
+    caseEvidence.video_content_type=contentType;
+    caseEvidence.video_size_bytes=fine.videoBlob.size;
+    caseEvidence.video_duration_seconds=9;
+  } else {
+    toast.warning("No gameplay video was available for this fine. Written evidence will still be submitted.");
+  }
+  const {data,error}=await db.from("truck_court_cases").insert({
+    user_id:user.id,username,fine_amount:fine.amount,reason:fine.reason,
+    evidence:caseEvidence,driver_statement:statement.trim(),status:"pending",
+  }).select("*").single();
+  setBusy(false);
+  if(error||!data) {
+    if(videoPath) await supabase.storage.from("truck-court-evidence").remove([videoPath]);
+    console.error(error);
+    toast.error("Court submission failed. Check the court and video-storage migrations.");
+    return;
+  }
+  setCaseRow(data as CaseRow);
+  setStep("case");
+  toast.success("Case submitted with its evidence video. The truck stays paused for owner review.");
+};
  const send=async()=>{if(!caseRow||!chat.trim())return;const {data:{user}}=await supabase.auth.getUser();if(!user)return;const {error}=await db.from("truck_court_messages").insert({case_id:caseRow.id,sender_id:user.id,sender_username:username,sender_role:"driver",message:chat.trim().slice(0,1000)});if(error){toast.error("Message could not be sent.");return;}setChat("");};
  const payDeclined=async()=>{if(!caseRow)return;const {error}=await db.rpc("mark_truck_court_case_paid",{p_case_id:caseRow.id});if(error){toast.error("Could not close the paid case.");return;}onPayDeclined(caseRow.fine_amount);};
  return <div className="absolute inset-0 z-[190] flex items-center justify-center overflow-y-auto bg-black/90 p-3 backdrop-blur-md"><section role="dialog" aria-modal="true" className="my-auto flex max-h-[96%] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-amber-300/40 bg-slate-950 text-white shadow-2xl">
@@ -30,6 +72,7 @@ export function TruckFineCourt({fine,username,onPaid,onApproved,onPayDeclined}:{
  {step!=="case"?<>
  <div className="rounded-xl border border-rose-400/30 bg-rose-950/30 p-4 text-center"><p className="text-xs font-black uppercase tracking-widest text-rose-200">Traffic citation · {username}</p><h3 className="mt-1 text-5xl font-black text-rose-500 sm:text-6xl">FINE ${fine.amount.toLocaleString()}</h3><p className="mt-2 font-black uppercase">REASON: {fine.reason}</p></div>
  <Card className="border-white/10 bg-slate-900 p-3 text-white"><p className="mb-2 text-xs font-black uppercase text-slate-400">Recorded evidence</p><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{Object.entries(fine.evidence).map(([k,v])=><div key={k} className="rounded-lg bg-slate-950 p-2"><p className="text-[9px] font-bold uppercase text-slate-500">{k.replace(/_/g," ")}</p><p className="text-sm font-bold">{String(v)}</p></div>)}</div></Card>
+ {fine.videoUrl?<div className="rounded-xl border border-emerald-400/30 bg-slate-900 p-3"><p className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-wider text-emerald-300"><Radio className="h-4 w-4"/> Gameplay video · about 9 seconds</p><video src={fine.videoUrl} controls playsInline preload="metadata" className="max-h-64 w-full rounded-lg bg-black"/><p className="mt-2 text-[11px] text-slate-400">Recorded from the driving view immediately before and after the violation.</p></div>:<div className="rounded-xl border border-white/10 bg-slate-900 p-3 text-xs text-slate-300">{fine.videoState==="recording"?"Saving the gameplay clip...":"Video recording was unavailable in this browser. Written evidence is still available."}</div>}
  {step==="fine"?<><div className="grid gap-2 sm:grid-cols-2"><Button onClick={onPaid} className="h-12 bg-emerald-600 text-base font-black hover:bg-emerald-500">PAY FINE · ${fine.amount.toLocaleString()}</Button><Button variant="outline" onClick={()=>setStep("statement")} className="h-12 border-rose-400 text-base font-black text-rose-200 hover:bg-rose-950">CHALLENGE IN COURT</Button></div><p className="text-center text-xs text-slate-400">Pay now, or challenge the fine for manual owner review.</p></>:<><label className="block text-sm font-bold text-amber-200">Your statement to the court</label><Textarea value={statement} onChange={e=>setStatement(e.target.value)} rows={4} maxLength={1200} placeholder="Explain why you believe the fine should be dismissed. An owner reviews this alongside the evidence." className="border-slate-700 bg-slate-900 text-white"/><div className="grid gap-2 sm:grid-cols-2"><Button variant="outline" onClick={()=>setStep("fine")} className="border-slate-600">Back</Button><Button disabled={busy||statement.trim().length<8} onClick={()=>void submit()} className="bg-amber-500 font-black text-slate-950">{busy?"SUBMITTING...":"SUBMIT TO OWNER"}</Button></div></>}
  </>:<>
  <div className="flex items-center justify-between rounded-xl border border-white/10 bg-slate-900 p-3"><div><p className="text-xs font-black uppercase text-slate-400">Case #{caseRow!.id.slice(0,8)}</p><p className="text-xl font-black text-rose-400">Fine ${caseRow!.fine_amount.toLocaleString()}</p><p className="text-xs text-slate-300">{caseRow!.reason}</p></div><Badge>{caseRow!.status.toUpperCase()}</Badge></div>

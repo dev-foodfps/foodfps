@@ -1023,6 +1023,94 @@ export function TruckDriverMode({ username, onBack, isOwner = false }: { usernam
   const [ownerGreenMode,setOwnerGreenMode]=useState(false);
   const [activeFine,setActiveFine]=useState<TruckFineRecord|null>(null);
   const pendingFineRef=useRef(false);
+  const videoRecorderRef=useRef<MediaRecorder|null>(null);
+  const videoStreamRef=useRef<MediaStream|null>(null);
+  const videoChunksRef=useRef<Array<{at:number;blob:Blob}>>([]);
+  const finishVideoClipRef=useRef<(fineAt:number)=>Promise<Blob|null>>(()=>Promise.resolve(null));
+
+  useEffect(() => {
+    let disposed=false;
+    const startRecorder=() => {
+      if(disposed || pendingFineRef.current || videoRecorderRef.current?.state==="recording") return;
+      const canvas=viewportRef.current?.querySelector("canvas") as HTMLCanvasElement|null;
+      if(!canvas || typeof canvas.captureStream!=="function" || typeof MediaRecorder==="undefined") return;
+      let stream:MediaStream;
+      let recorder:MediaRecorder;
+      try {
+        stream=canvas.captureStream(24);
+        const type=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm","video/mp4"].find(candidate=>MediaRecorder.isTypeSupported(candidate));
+        recorder=new MediaRecorder(stream,type?{mimeType:type,videoBitsPerSecond:1400000}:{videoBitsPerSecond:1400000});
+      } catch(error) {
+        console.warn("Truck Driver video evidence recording unavailable:",error);
+        return;
+      }
+      videoStreamRef.current=stream;
+      videoRecorderRef.current=recorder;
+      videoChunksRef.current=[];
+      recorder.ondataavailable=event=>{
+        if(event.data.size>0) {
+          const now=Date.now();
+          videoChunksRef.current.push({at:now,blob:event.data});
+          videoChunksRef.current=videoChunksRef.current.filter(part=>part.at>=now-11000);
+        }
+      };
+      recorder.onerror=event=>console.warn("Truck Driver video recorder error:",event);
+      try { recorder.start(1000); }
+      catch(error) {
+        console.warn("Truck Driver video recorder could not start:",error);
+        stream.getTracks().forEach(track=>track.stop());
+        videoRecorderRef.current=null;
+        videoStreamRef.current=null;
+      }
+    };
+
+    finishVideoClipRef.current=(fineAt:number)=>new Promise(resolve=>{
+      const recorder=videoRecorderRef.current;
+      if(!recorder || recorder.state!=="recording") { resolve(null); return; }
+      let completed=false;
+      const finish=()=>{
+        if(completed)return;
+        completed=true;
+        const parts=videoChunksRef.current.filter(part=>part.at>=fineAt-9000).map(part=>part.blob);
+        const clip=new Blob(parts,{type:recorder.mimeType||"video/webm"});
+        videoStreamRef.current?.getTracks().forEach(track=>track.stop());
+        videoRecorderRef.current=null;
+        videoStreamRef.current=null;
+        videoChunksRef.current=[];
+        resolve(clip.size>1200?clip:null);
+      };
+      recorder.addEventListener("stop",finish,{once:true});
+      try { recorder.requestData(); } catch {}
+      window.setTimeout(()=>{
+        if(recorder.state==="recording") recorder.stop();
+        else finish();
+      },900);
+    });
+
+    const retry=window.setInterval(startRecorder,500);
+    startRecorder();
+    return ()=>{
+      disposed=true;
+      window.clearInterval(retry);
+      const recorder=videoRecorderRef.current;
+      if(recorder && recorder.state!=="inactive") {
+        recorder.ondataavailable=null;
+        try { recorder.stop(); } catch {}
+      }
+      videoStreamRef.current?.getTracks().forEach(track=>track.stop());
+      videoRecorderRef.current=null;
+      videoStreamRef.current=null;
+      finishVideoClipRef.current=()=>Promise.resolve(null);
+    };
+  }, []);
+
+  const clearFineEvidence=() => {
+    if(activeFine?.videoUrl) URL.revokeObjectURL(activeFine.videoUrl);
+    setActiveFine(null);
+    pendingFineRef.current=false;
+    simRef.current.paused=false;
+    setPaused(false);
+  };
 
   useEffect(() => {
     saveRef.current = save;
@@ -1187,7 +1275,7 @@ export function TruckDriverMode({ username, onBack, isOwner = false }: { usernam
         className={"relative overflow-hidden bg-sky-200 shadow-2xl shadow-black/30 outline-none " + (isFullscreen ? "fixed inset-0 z-[100] h-screen min-h-0 w-screen rounded-none border-0" : "h-[min(67vh,760px)] min-h-[430px] rounded-2xl border border-slate-700")}
       >
         <Canvas shadows dpr={[1, 1.75]} camera={{ position: [0, 8, 19], fov: 57, near: 0.1, far: 4200 }} gl={{ antialias: true, powerPreference: "high-performance" }} onCreated={({ gl, camera }) => { gl.outputColorSpace = THREE.SRGBColorSpace; gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12; camera.position.set(0, 8, 19); camera.lookAt(0, 1.75, -5); }}>
-          <TruckWorld simRef={simRef} saveRef={saveRef} keysRef={keysRef} onFine={(amount,reason,evidence)=>{if(pendingFineRef.current)return;pendingFineRef.current=true;simRef.current.paused=true;setPaused(true);setActiveFine({amount,reason,evidence});}}
+          <TruckWorld simRef={simRef} saveRef={saveRef} keysRef={keysRef} onFine={(amount,reason,evidence)=>{if(pendingFineRef.current)return;pendingFineRef.current=true;simRef.current.paused=true;setPaused(true);const fineAt=Date.now();const available=videoRecorderRef.current?.state==="recording";setActiveFine({amount,reason,evidence,videoState:available?"recording":"unavailable",videoBlob:null,videoUrl:null});if(available){void finishVideoClipRef.current(fineAt).then(blob=>{if(!blob){setActiveFine(current=>current?{...current,videoState:"unavailable"}:current);return;}const url=URL.createObjectURL(blob);setActiveFine(current=>{if(!current){URL.revokeObjectURL(url);return null;}return{...current,videoBlob:blob,videoUrl:url,videoState:"ready"};});});}}}
             onHud={(next) => {
               setHud(next);
               setSave((current) => {
@@ -1205,9 +1293,9 @@ export function TruckDriverMode({ username, onBack, isOwner = false }: { usernam
         </Canvas>
 
         {activeFine&&<TruckFineCourt fine={activeFine} username={username}
-          onPaid={()=>{const amount=activeFine.amount;setSave(current=>({...current,cash:Math.max(0,current.cash-amount),fines:current.fines+amount}));setMessage("Fine paid: $"+amount.toLocaleString()+" · "+activeFine.reason);setActiveFine(null);pendingFineRef.current=false;simRef.current.paused=false;setPaused(false);}}
-          onApproved={()=>{setMessage("Court dismissed your fine. Continue your route.");setActiveFine(null);pendingFineRef.current=false;simRef.current.paused=false;setPaused(false);}}
-          onPayDeclined={(amount)=>{setSave(current=>({...current,cash:Math.max(0,current.cash-amount),fines:current.fines+amount}));setMessage("Court upheld the fine. Fine paid: $"+amount.toLocaleString());setActiveFine(null);pendingFineRef.current=false;simRef.current.paused=false;setPaused(false);}}
+          onPaid={()=>{const amount=activeFine.amount;setSave(current=>({...current,cash:Math.max(0,current.cash-amount),fines:current.fines+amount}));setMessage("Fine paid: $"+amount.toLocaleString()+" · "+activeFine.reason);clearFineEvidence();}}
+          onApproved={()=>{setMessage("Court dismissed your fine. Continue your route.");clearFineEvidence();}}
+          onPayDeclined={(amount)=>{setSave(current=>({...current,cash:Math.max(0,current.cash-amount),fines:current.fines+amount}));setMessage("Court upheld the fine. Fine paid: $"+amount.toLocaleString());clearFineEvidence();}}
         />}
         {showIntro && phase === "garage" && (
           <div className="absolute inset-0 z-[80] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-md sm:p-5">
