@@ -363,7 +363,7 @@ export const GameHub = ({
           </button>
           <div className="mt-6 flex flex-wrap justify-center gap-2">
             {["solo", "boss", "ranked", "survival"].map((mode) => {
-              const item = mode === "solo" ? { label: "Solo", disabled: soloDisabled } : mode === "boss" ? { label: "Boss", disabled: bossDisabled } : { label: mode[0].toUpperCase() + mode.slice(1), disabled: false };
+              const item = mode === "solo" ? { label: "Solo", disabled: soloDisabled } : mode === "boss" ? { label: "Boss", disabled: bossDisabled } : { label: mode.charAt(0).toUpperCase() + mode.slice(1), disabled: false };
               return !isLocked(`mode_${mode}`, userRole) ? <button key={mode} disabled={item.disabled} onClick={() => !item.disabled && onModeSelect(mode as GameMode)} className="rounded-lg border border-white/10 bg-white/10 px-4 py-2 text-xs font-semibold text-white/80 transition hover:bg-white/20 disabled:opacity-40">{item.label}</button> : null;
             })}
           </div>

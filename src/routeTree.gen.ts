@@ -22,6 +22,8 @@ import { Route as SupportRouteImport } from './routes/support'
 import { Route as TemporaryRouteImport } from './routes/temporary'
 import { Route as WikiRouteImport } from './routes/wiki'
 import { Route as CustomSlugRouteImport } from './routes/custom/$slug'
+import { Route as LinkCodeRouteImport } from './routes/link.$code'
+import { Route as ApiPublicDiscordInteractionsRouteImport } from './routes/api/public/discord/interactions'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -89,6 +91,17 @@ const CustomSlugRoute = CustomSlugRouteImport.update({
   path: '/custom/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LinkCodeRoute = LinkCodeRouteImport.update({
+  id: '/link/$code',
+  path: '/link/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicDiscordInteractionsRoute =
+  ApiPublicDiscordInteractionsRouteImport.update({
+    id: '/api/public/discord/interactions',
+    path: '/api/public/discord/interactions',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -104,6 +117,8 @@ export interface FileRoutesByFullPath {
   '/temporary': typeof TemporaryRoute
   '/wiki': typeof WikiRoute
   '/custom/$slug': typeof CustomSlugRoute
+  '/link/$code': typeof LinkCodeRoute
+  '/api/public/discord/interactions': typeof ApiPublicDiscordInteractionsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -119,6 +134,8 @@ export interface FileRoutesByTo {
   '/temporary': typeof TemporaryRoute
   '/wiki': typeof WikiRoute
   '/custom/$slug': typeof CustomSlugRoute
+  '/link/$code': typeof LinkCodeRoute
+  '/api/public/discord/interactions': typeof ApiPublicDiscordInteractionsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -135,6 +152,8 @@ export interface FileRoutesById {
   '/temporary': typeof TemporaryRoute
   '/wiki': typeof WikiRoute
   '/custom/$slug': typeof CustomSlugRoute
+  '/link/$code': typeof LinkCodeRoute
+  '/api/public/discord/interactions': typeof ApiPublicDiscordInteractionsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -152,6 +171,8 @@ export interface FileRouteTypes {
     | '/temporary'
     | '/wiki'
     | '/custom/$slug'
+    | '/link/$code'
+    | '/api/public/discord/interactions'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -167,6 +188,8 @@ export interface FileRouteTypes {
     | '/temporary'
     | '/wiki'
     | '/custom/$slug'
+    | '/link/$code'
+    | '/api/public/discord/interactions'
   id:
     | '__root__'
     | '/'
@@ -182,6 +205,8 @@ export interface FileRouteTypes {
     | '/temporary'
     | '/wiki'
     | '/custom/$slug'
+    | '/link/$code'
+    | '/api/public/discord/interactions'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -198,6 +223,8 @@ export interface RootRouteChildren {
   TemporaryRoute: typeof TemporaryRoute
   WikiRoute: typeof WikiRoute
   CustomSlugRoute: typeof CustomSlugRoute
+  LinkCodeRoute: typeof LinkCodeRoute
+  ApiPublicDiscordInteractionsRoute: typeof ApiPublicDiscordInteractionsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -293,6 +320,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CustomSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/link/$code': {
+      id: '/link/$code'
+      path: '/link/$code'
+      fullPath: '/link/$code'
+      preLoaderRoute: typeof LinkCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/discord/interactions': {
+      id: '/api/public/discord/interactions'
+      path: '/api/public/discord/interactions'
+      fullPath: '/api/public/discord/interactions'
+      preLoaderRoute: typeof ApiPublicDiscordInteractionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -311,6 +352,8 @@ const rootRouteChildren: RootRouteChildren = {
   TemporaryRoute: TemporaryRoute,
   WikiRoute: WikiRoute,
   CustomSlugRoute: CustomSlugRoute,
+  LinkCodeRoute: LinkCodeRoute,
+  ApiPublicDiscordInteractionsRoute: ApiPublicDiscordInteractionsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

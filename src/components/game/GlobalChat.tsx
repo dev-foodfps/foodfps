@@ -556,9 +556,9 @@ export const GlobalChat = ({ userId, username }: GlobalChatProps) => {
           
           const { data: success } = await supabase.rpc("gift_currency", {
             _target_username: targetUsername,
-            _coins: giftAmounts[0],
-            _gems: giftAmounts[1],
-            _gold: giftAmounts[2]
+            _coins: giftAmounts[0]!,
+            _gems: giftAmounts[1]!,
+            _gold: giftAmounts[2]!
           });
           
           if (success) {

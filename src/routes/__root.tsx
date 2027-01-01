@@ -258,8 +258,8 @@ function UnknownRouteNotFound({ pathname }: { pathname: string }) {
     if (!code || loading || !user || attemptedCode.current === code) return;
 
     attemptedCode.current = code;
-    void supabase
-      .rpc("redeem_reward_code", { _code: code })
+    void Promise.resolve(supabase
+      .rpc("redeem_reward_code", { _code: code }))
       .then(({ data, error }) => {
         if (error) throw error;
 

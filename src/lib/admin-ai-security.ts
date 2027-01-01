@@ -605,11 +605,11 @@ function validFilters(
       Object.keys(filter).every((key) =>
         ["column", "operator", "value"].includes(key),
       ) &&
-      typeof filter.column === "string" &&
-      ADMIN_ALLOWED_COLUMNS[table].includes(filter.column) &&
-      typeof filter.operator === "string" &&
-      OPERATOR_SET.has(filter.operator) &&
-      isSafeFilterValue(filter.value),
+      typeof filter["column"] === "string" &&
+      ADMIN_ALLOWED_COLUMNS[table].includes(filter["column"]) &&
+      typeof filter["operator"] === "string" &&
+      OPERATOR_SET.has(filter["operator"]) &&
+      isSafeFilterValue(filter["value"]),
   );
 }
 
@@ -664,7 +664,7 @@ function validSelect(table: unknown, select: unknown): boolean {
     if (!embed) return false;
     const embedTable = embed[1]!;
     if (!validTable(embedTable)) return false;
-    return embed[3]
+    return embed[3]!
       .split(",")
       .map((column) => column.trim())
       .every(
@@ -677,69 +677,69 @@ function validSelect(table: unknown, select: unknown): boolean {
 export function validateDbReadArgs(args: unknown): boolean {
   if (
     !isPlainObject(args) ||
-    !validTable(args.table) ||
-    !validFilters(args.filters, false, args.table)
+    !validTable(args["table"]) ||
+    !validFilters(args["filters"], false, args["table"])
   )
     return false;
-  if (!validSelect(args.table, args.select)) return false;
+  if (!validSelect(args["table"], args["select"])) return false;
   if (
-    args.order_by !== undefined &&
-    (typeof args.order_by !== "string" ||
-      !validTableColumns(args.table, [args.order_by]))
+    args["order_by"] !== undefined &&
+    (typeof args["order_by"] !== "string" ||
+      !validTableColumns(args["table"], [args["order_by"]]))
   )
     return false;
   if (
-    args.limit !== undefined &&
-    (typeof args.limit !== "number" ||
-      !Number.isInteger(args.limit) ||
-      args.limit < 1 ||
-      args.limit > 200)
+    args["limit"] !== undefined &&
+    (typeof args["limit"] !== "number" ||
+      !Number.isInteger(args["limit"]) ||
+      args["limit"] < 1 ||
+      args["limit"] > 200)
   )
     return false;
-  if (args.ascending !== undefined && typeof args.ascending !== "boolean")
+  if (args["ascending"] !== undefined && typeof args["ascending"] !== "boolean")
     return false;
-  return args.single === undefined || typeof args.single === "boolean";
+  return args["single"] === undefined || typeof args["single"] === "boolean";
 }
 
 export function validateDbInsertArgs(args: unknown): boolean {
   return (
     isPlainObject(args) &&
-    validTable(args.table) &&
-    validRows(args.rows) &&
-    args.rows.every((row) => validTableColumns(args.table, Object.keys(row)))
+    validTable(args["table"]) &&
+    validRows(args["rows"]) &&
+    args["rows"].every((row) => validTableColumns(args["table"], Object.keys(row)))
   );
 }
 
 export function validateDbUpdateArgs(args: unknown): boolean {
   return (
     isPlainObject(args) &&
-    validTable(args.table) &&
-    isPlainObject(args.values) &&
-    Object.keys(args.values).length > 0 &&
-    validTableColumns(args.table, Object.keys(args.values)) &&
-    validFilters(args.filters, true, args.table)
+    validTable(args["table"]) &&
+    isPlainObject(args["values"]) &&
+    Object.keys(args["values"]).length > 0 &&
+    validTableColumns(args["table"], Object.keys(args["values"])) &&
+    validFilters(args["filters"], true, args["table"])
   );
 }
 
 export function validateDbDeleteArgs(args: unknown): boolean {
   return (
     isPlainObject(args) &&
-    validTable(args.table) &&
-    validFilters(args.filters, true, args.table)
+    validTable(args["table"]) &&
+    validFilters(args["filters"], true, args["table"])
   );
 }
 
 export function validateRpcArgs(args: unknown): boolean {
   if (
     !isPlainObject(args) ||
-    typeof args.function_name !== "string" ||
-    !RPC_SET.has(args.function_name)
+    typeof args["function_name"] !== "string" ||
+    !RPC_SET.has(args["function_name"])
   )
     return false;
   const rpcArgs =
-    args.args === undefined || args.args === null ? {} : args.args;
+    args["args"] === undefined || args["args"] === null ? {} : args["args"];
   if (!isPlainObject(rpcArgs)) return false;
   const allowed =
-    RPC_ARGUMENTS[args.function_name as keyof typeof RPC_ARGUMENTS];
+    RPC_ARGUMENTS[args["function_name"] as keyof typeof RPC_ARGUMENTS];
   return Object.keys(rpcArgs).every((key) => allowed.includes(key));
 }

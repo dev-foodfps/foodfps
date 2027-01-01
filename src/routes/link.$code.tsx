@@ -18,7 +18,7 @@ export const decryptDiscordUsername = (code: string): string => {
       continue;
     }
 
-    const keyVal = ALPHABET.indexOf(KEY[keyIndex % KEY.length]);
+    const keyVal = ALPHABET.indexOf(KEY.charAt(keyIndex % KEY.length));
     decrypted += ALPHABET[(cipherVal - keyVal + ALPHABET.length) % ALPHABET.length];
     keyIndex += 1;
   }

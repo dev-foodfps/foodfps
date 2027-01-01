@@ -1,4 +1,7 @@
 # Requested work
+- [ ] Recovery-question exposure: confirmed in admin-password-reset; waiting for the owner's recovery-method choice before changing existing recovery behavior.
+- [ ] Discord staff commands and auth/player notifications: channel and bot access verified; signed-interaction verification endpoint added, commands fail closed until transport and authorized Discord identities are chosen. Discord application receiving URL still needs configuration; no privileged accounts created or players banned.
+- [ ] Protect link-account direct access: awaiting permission for server-only access so any external bot using public keys is not silently broken.
 - [x] Upgrade to the new app framework: all 13 pages load, zero compile errors, Trustpilot start-up fault fixed, sign-in human check moved into the app and tested against Google. Signed-in pages not checked (Cloud paused).
 - [ ] Move the remaining internal backend services (14) into the app once the database is running so each can be verified; get-my-ip must match the address check-ip-ban sees.
 - [ ] iPhone and Android app for FoodFPS: now possible in this project; not started.
