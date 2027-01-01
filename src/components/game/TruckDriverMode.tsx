@@ -31,10 +31,13 @@ const CONTRACTS: Contract[] = [
   { id: "mountain", title: "Mountain Pass Contract", cargo: "Specialist construction equipment", destination: "Summit Works", distance: 4320, payout: 5200, weight: "Specialist cargo", required: 25, pickupX: 720, pickupZ: -480, destinationX: -960, destinationZ: 960 },
 ];
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
-const getSignalState = (sim: SimState): "GREEN" | "YELLOW" | "RED" => {
+type TrafficAxis = "NS" | "EW";
+const getSignalState = (sim: SimState, axis?: TrafficAxis): "GREEN" | "YELLOW" | "RED" => {
   if (sim.ownerGreenMode) return "GREEN";
-  const phase = sim.signalClock % 28;
-  return phase < 12 ? "GREEN" : phase < 14 ? "YELLOW" : phase < 26 ? "RED" : "YELLOW";
+  const approach = axis ?? (Math.abs(Math.cos(sim.heading)) >= Math.abs(Math.sin(sim.heading)) ? "NS" : "EW");
+  const phase = sim.signalClock % 36;
+  if (approach === "NS") return phase < 14 ? "GREEN" : phase < 17 ? "YELLOW" : "RED";
+  return phase < 17 ? "RED" : phase < 31 ? "GREEN" : phase < 34 ? "YELLOW" : "RED";
 };
 type NavDirection = "SELECT" | "STRAIGHT" | "LEFT" | "RIGHT" | "ARRIVE";
 function getNavigation(sim: SimState): { direction: NavDirection; text: string } {
@@ -549,56 +552,78 @@ function FootDriver({ sim }: { sim: MutableRefObject<SimState> }) {
 }
 
 function CityTrafficLights({ sim }: { sim: MutableRefObject<SimState> }) {
-  const roads=useMemo(()=>Array.from({length:11},(_,i)=>-1200+i*240),[]);
-  const placements = useMemo(() => {
-    return roads.flatMap(x => roads.flatMap(z =>
-      ([-1, 1] as const).flatMap(sx =>
-        ([-1, 1] as const).map(sz => ({ x: x + sx * 16, z: z + sz * 16, rotation: Math.atan2(-sx, -sz) }))
-      )
-    ));
-  }, [roads]);
-  const poleRef=useRef<THREE.InstancedMesh>(null);
-  const housingRef=useRef<THREE.InstancedMesh>(null);
-  const redRef=useRef<THREE.InstancedMesh>(null);
-  const yellowRef=useRef<THREE.InstancedMesh>(null);
-  const greenRef=useRef<THREE.InstancedMesh>(null);
-  const dummy=useMemo(()=>new THREE.Object3D(),[]);
-  const poleGeo=useMemo(()=>new THREE.CylinderGeometry(.13,.17,6.3,8),[]);
-  const housingGeo=useMemo(()=>new THREE.BoxGeometry(1.2,3.25,.62),[]);
-  const bulbGeo=useMemo(()=>new THREE.SphereGeometry(.38,12,12),[]);
-  const poleMat=useMemo(()=>new THREE.MeshStandardMaterial({color:"#9aa8b5",metalness:.7,roughness:.34}),[]);
-  const housingMat=useMemo(()=>new THREE.MeshStandardMaterial({color:"#17212c",metalness:.35,roughness:.48}),[]);
-  const redMat=useMemo(()=>new THREE.MeshStandardMaterial({color:"#303840",emissive:"#111820",emissiveIntensity:.025}),[]);
-  const yellowMat=useMemo(()=>new THREE.MeshStandardMaterial({color:"#303840",emissive:"#111820",emissiveIntensity:.025}),[]);
-  const greenMat=useMemo(()=>new THREE.MeshStandardMaterial({color:"#303840",emissive:"#111820",emissiveIntensity:.025}),[]);
-  useEffect(()=>{
-    const place=(mesh:THREE.InstancedMesh|null,y:number,forward=0)=>{
-      if(!mesh)return;
-      placements.forEach((p,i)=>{
-        dummy.position.set(p.x,y,p.z);dummy.rotation.set(0,p.rotation,0);
-        if(forward)dummy.translateZ(forward);
-        dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
+  const roads = useMemo(() => Array.from({ length: 11 }, (_, i) => -1200 + i * 240), []);
+  const placements = useMemo(() => roads.flatMap(x => roads.flatMap(z =>
+    ([-1, 1] as const).flatMap(sx => ([-1, 1] as const).map(sz => ({
+      x: x + sx * 16,
+      z: z + sz * 16,
+      axis: sx === sz ? "NS" as const : "EW" as const,
+      rotation: sx === -1 && sz === -1 ? 0 : sx === 1 && sz === 1 ? Math.PI : sx === 1 ? -Math.PI / 2 : Math.PI / 2,
+    })))
+  )), [roads]);
+  const poleRef = useRef<THREE.InstancedMesh>(null);
+  const housingRef = useRef<THREE.InstancedMesh>(null);
+  const redRef = useRef<THREE.InstancedMesh>(null);
+  const yellowRef = useRef<THREE.InstancedMesh>(null);
+  const greenRef = useRef<THREE.InstancedMesh>(null);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const lastSignal = useRef("");
+  const colors = useMemo(() => ({
+    red: new THREE.Color("#ef4444"),
+    yellow: new THREE.Color("#facc15"),
+    green: new THREE.Color("#22c55e"),
+    off: new THREE.Color("#26313a"),
+  }), []);
+  const poleGeo = useMemo(() => new THREE.CylinderGeometry(.13, .17, 6.3, 8), []);
+  const housingGeo = useMemo(() => new THREE.BoxGeometry(1.2, 3.25, .62), []);
+  const bulbGeo = useMemo(() => new THREE.SphereGeometry(.38, 12, 12), []);
+  const poleMat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#9aa8b5", metalness: .7, roughness: .34 }), []);
+  const housingMat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#17212c", metalness: .35, roughness: .48 }), []);
+  const bulbMat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#ffffff", emissive: "#ffffff", emissiveIntensity: 1.6 }), []);
+  useEffect(() => {
+    const place = (mesh: THREE.InstancedMesh | null, y: number, forward = 0) => {
+      if (!mesh) return;
+      placements.forEach((p, i) => {
+        dummy.position.set(p.x, y, p.z);
+        dummy.rotation.set(0, p.rotation, 0);
+        if (forward) dummy.translateZ(forward);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
       });
-      mesh.instanceMatrix.needsUpdate=true;
+      mesh.instanceMatrix.needsUpdate = true;
     };
-    place(poleRef.current,3.15);place(housingRef.current,6.15);
-    place(redRef.current,7,.34);place(yellowRef.current,6.2,.34);place(greenRef.current,5.4,.34);
-    return()=>{poleGeo.dispose();housingGeo.dispose();bulbGeo.dispose();poleMat.dispose();housingMat.dispose();redMat.dispose();yellowMat.dispose();greenMat.dispose();};
-  },[placements,dummy,poleGeo,housingGeo,bulbGeo,poleMat,housingMat,redMat,yellowMat,greenMat]);
-  useFrame(()=>{
-    const signal=getSignalState(sim.current);
-    const lamp=(material:THREE.MeshStandardMaterial,on:boolean,color:string)=>{
-      material.color.set(on?color:"#303840");material.emissive.set(on?color:"#111820");material.emissiveIntensity=on?2.6:.025;
+    place(poleRef.current, 3.15);
+    place(housingRef.current, 6.15);
+    place(redRef.current, 7, .34);
+    place(yellowRef.current, 6.2, .34);
+    place(greenRef.current, 5.4, .34);
+    return () => {
+      poleGeo.dispose(); housingGeo.dispose(); bulbGeo.dispose();
+      poleMat.dispose(); housingMat.dispose(); bulbMat.dispose();
     };
-    lamp(redMat,signal==="RED","#ef4444");lamp(yellowMat,signal==="YELLOW","#facc15");lamp(greenMat,signal==="GREEN","#22c55e");
+  }, [placements, dummy, poleGeo, housingGeo, bulbGeo, poleMat, housingMat, bulbMat]);
+  useFrame(() => {
+    const states = placements.map(p => getSignalState(sim.current, p.axis));
+    const signature = states.filter((state, i) => i === 0 || state !== states[i - 1]).join("|");
+    if (signature === lastSignal.current) return;
+    lastSignal.current = signature;
+    placements.forEach((_, i) => {
+      const state = states[i];
+      redRef.current?.setColorAt(i, state === "RED" ? colors.red : colors.off);
+      yellowRef.current?.setColorAt(i, state === "YELLOW" ? colors.yellow : colors.off);
+      greenRef.current?.setColorAt(i, state === "GREEN" ? colors.green : colors.off);
+    });
+    if (redRef.current?.instanceColor) redRef.current.instanceColor.needsUpdate = true;
+    if (yellowRef.current?.instanceColor) yellowRef.current.instanceColor.needsUpdate = true;
+    if (greenRef.current?.instanceColor) greenRef.current.instanceColor.needsUpdate = true;
   });
-  const count=placements.length;
+  const count = placements.length;
   return <>
-    <instancedMesh ref={poleRef} args={[poleGeo,poleMat,count]} frustumCulled={false}/>
-    <instancedMesh ref={housingRef} args={[housingGeo,housingMat,count]} frustumCulled={false}/>
-    <instancedMesh ref={redRef} args={[bulbGeo,redMat,count]} frustumCulled={false}/>
-    <instancedMesh ref={yellowRef} args={[bulbGeo,yellowMat,count]} frustumCulled={false}/>
-    <instancedMesh ref={greenRef} args={[bulbGeo,greenMat,count]} frustumCulled={false}/>
+    <instancedMesh ref={poleRef} args={[poleGeo, poleMat, count]} frustumCulled={false} />
+    <instancedMesh ref={housingRef} args={[housingGeo, housingMat, count]} frustumCulled={false} />
+    <instancedMesh ref={redRef} args={[bulbGeo, bulbMat, count]} frustumCulled={false} />
+    <instancedMesh ref={yellowRef} args={[bulbGeo, bulbMat, count]} frustumCulled={false} />
+    <instancedMesh ref={greenRef} args={[bulbGeo, bulbMat, count]} frustumCulled={false} />
   </>;
 }
 
