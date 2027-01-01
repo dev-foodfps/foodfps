@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { X, Megaphone, Image, Check, X as XIcon, Loader2, Crown, Sparkles, Users, 
          Ban, Paintbrush, Coins, Gift, MessageCircle, Zap, Shield, GraduationCap, 
-         Swords, Calculator, Trophy, Radio, Cake, Settings, Crosshair, Bot, Play, Square, Gamepad2, Truck, Lock, Eye, Code } from "lucide-react";
+         Swords, Calculator, Trophy, Radio, Cake, Settings, Crosshair, Bot, Play, Square, Gamepad2, Truck, Lock, Eye, Code, Gavel } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { SkinEditor } from "./SkinEditor";
@@ -34,6 +34,7 @@ import { AuthOutageControls } from "./AuthOutageControls";
 import { OWNER_ABUSE_EVENT_TYPES } from "@/lib/liveEvents";
 import { Shooter1StaffPanel } from "@/features/shooter1/Shooter1StaffPanel";
 import { DEFAULT_SHOOTER_SETTINGS, type ShooterSettings } from "@/features/shooter1/Shooter1Controls";
+import { TruckCourtPanel } from "@/components/game/TruckCourt";
 
 interface OwnerPanelProps {
   shooterSettings?: ShooterSettings;
@@ -1248,6 +1249,7 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
             <TabsTrigger value="auth-status" className="gap-1 text-xs">Sign-in Status</TabsTrigger>
             <TabsTrigger value="shooter1" className="gap-1 text-xs"><Crosshair className="w-3 h-3" />Shooter1</TabsTrigger>
             <TabsTrigger value="truckdriver" className="gap-1 text-xs"><Truck className="w-3 h-3" />Truck Driver</TabsTrigger>
+            <TabsTrigger value="truck-court" className="gap-1 text-xs"><Gavel className="w-3 h-3" /> Court Review</TabsTrigger>
             <TabsTrigger value="ads" className="gap-1 text-xs">
               <Megaphone className="w-3 h-3" /> Ads
             </TabsTrigger>
@@ -1331,6 +1333,7 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
             <TabsContent value="service" className="mt-0"><ServicePanel open onOpenChange={() => {}} embedded /></TabsContent>
             <TabsContent value="auth-status" className="mt-0"><AuthOutageControls /></TabsContent>
             <TabsContent value="shooter1" className="mt-0"><Shooter1StaffPanel role="owner" userId={userId} username="" settings={shooterSettings} onSettingsChange={next => onShooterSettingsChange?.(next)} onLaunch={() => { onSetGameMode?.("shooter1"); onClose(); }} /></TabsContent>
+            <TabsContent value="truck-court" className="mt-0"><TruckCourtPanel userId={userId} ownerUsername="Owner" open={open && activeTab === "truck-court"} /></TabsContent>
             <TabsContent value="truckdriver" className="mt-0">
               <Card className="space-y-3 p-4">
                 <div className="flex items-center gap-2">
