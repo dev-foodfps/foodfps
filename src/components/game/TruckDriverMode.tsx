@@ -873,7 +873,7 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
           sim.lightRemaining = Math.max(0, before - travelledForRules);
           const red = getSignalState(sim) === "RED";
           if (before > 0 && sim.lightRemaining <= 0 && red && !sim.lightDone) {
-            onFine(280, "Running a red traffic light");
+            onFine(280, "Running a red traffic light", {speed_kmh:Math.round(sim.speed),speed_limit_kmh:sim.weather==="Rain"?45:60,weather:sim.weather,traffic_signal:"RED",x:Math.round(sim.worldX),z:Math.round(sim.worldZ),contract:"Active delivery route"});
             sim.lightDone = true;
           }
         }
