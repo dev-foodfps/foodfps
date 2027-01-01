@@ -211,7 +211,7 @@ function PlayerTruck({ sim, save }: { sim: MutableRefObject<SimState>; save: Mut
       root.current.position.x = current.worldX;
       root.current.position.z = current.worldZ;
       root.current.position.y = 0;
-      root.current.rotation.y = current.heading;
+      root.current.rotation.y = -current.heading;
       root.current.rotation.z = THREE.MathUtils.damp(root.current.rotation.z, 0, 4, dt);
     }
     wheels.current.forEach((wheel) => {
@@ -790,7 +790,7 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
         // This keeps tight city turns reliable at every speed, including near a stop.
         const turnRate = 3.35 + data.handling * 0.025;
         steeringAngleRef.current = steering;
-        if (steering !== 0) sim.heading -= steering * turnRate * dt;
+        if (steering !== 0) sim.heading += steering * turnRate * dt;
 
         // Acceleration and braking remain independent of steering, so small inputs are predictable.
         const travelled = sim.speed / 3.6 * dt;
