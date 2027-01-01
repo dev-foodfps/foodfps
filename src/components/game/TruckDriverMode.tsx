@@ -183,8 +183,10 @@ function PlayerTruck({ sim, save }: { sim: MutableRefObject<SimState>; save: Mut
   useFrame((_, dt) => {
     const current = sim.current;
     if (root.current) {
-      root.current.position.x = THREE.MathUtils.damp(root.current.position.x, 2.8 + current.lane * 2.35, 5, dt);
-      root.current.rotation.z = THREE.MathUtils.damp(root.current.rotation.z, -current.lane * 0.035, 4, dt);
+      root.current.position.x = THREE.MathUtils.damp(root.current.position.x, current.worldX, 8, dt);
+      root.current.position.z = THREE.MathUtils.damp(root.current.position.z, current.worldZ, 8, dt);
+      root.current.rotation.y = THREE.MathUtils.damp(root.current.rotation.y, current.heading, 8, dt);
+      root.current.rotation.z = THREE.MathUtils.damp(root.current.rotation.z, 0, 4, dt);
     }
     wheels.current.forEach((wheel) => {
       if (wheel) wheel.rotation.x += current.speed * dt * 0.025;
@@ -397,13 +399,13 @@ const routeMarkerAt = (points: [number, number][], progress: number): [number, n
   }
   return points[points.length - 1];
 };
-function CityMap({ contract, phase, distance }: { contract: Contract | null; phase: Phase; distance: number }) {
+function CityMap({ contract, phase, distance, totalDistance }: { contract: Contract | null; phase: Phase; distance: number; totalDistance: number }) {
   const [expanded, setExpanded] = useState(false);
   const routes = CITY_ROUTES[contract?.id || "local"] || CITY_ROUTES.local;
   const pickupLeg = phase === "pickup" || phase === "loading" || phase === "footPickup" || phase === "returnTruck";
   const route = pickupLeg ? routes.pickup : routes.delivery;
-  const legLength = pickupLeg ? 220 : (contract?.distance || 740);
-  const progress = pickupLeg ? 1 - distance / legLength : 1 - distance / legLength;
+  const legLength = Math.max(1, totalDistance || distance || 1);
+  const progress = 1 - distance / legLength;
   const marker = routeMarkerAt(route, progress);
   const routePoints = route.map((point) => point.join(",")).join(" ");
   const gridValues = Array.from({ length: 11 }, (_, index) => 20 + index * 26);
@@ -535,9 +537,46 @@ function RoadRuleProps({ sim }: { sim: MutableRefObject<SimState> }) {
   </>;
 }
 
+
+function CityBlock({ x, z, index }: { x: number; z: number; index: number }) {
+  const height = 18 + (index * 17 % 6) * 7;
+  const width = 82 + (index * 11 % 4) * 10;
+  const depth = 74 + (index * 7 % 3) * 12;
+  const colors = ["#50657a", "#657789", "#746f80", "#536f70", "#857c70", "#4f6174"];
+  const color = colors[index % colors.length] ?? "#50657a";
+  return <group position={[x, 0, z]}>
+    <mesh position={[0, 0.08, 0]} receiveShadow><boxGeometry args={[112, 0.16, 108]} /><meshStandardMaterial color="#87917f" roughness={1} /></mesh>
+    <mesh position={[0, height / 2 + 0.15, 0]} castShadow receiveShadow><boxGeometry args={[width, height, depth]} /><meshStandardMaterial color={color} roughness={0.82} /></mesh>
+    <mesh position={[0, height + 0.25, 0]}><boxGeometry args={[width + 2, 0.45, depth + 2]} /><meshStandardMaterial color="#293747" roughness={0.72} /></mesh>
+    {Array.from({ length: 4 }, (_, i) => <mesh key={i} position={[-width * 0.34 + i * width * 0.22, height * 0.48, depth / 2 + 0.06]}><boxGeometry args={[5, Math.max(5, height * 0.48), 0.08]} /><meshStandardMaterial color="#8cc4d9" emissive="#274b60" emissiveIntensity={0.22} metalness={0.25} /></mesh>)}
+    <mesh position={[0, 1.4, depth / 2 + 0.08]}><boxGeometry args={[7, 2.8, 0.12]} /><meshStandardMaterial color="#1b2d3d" /></mesh>
+  </group>;
+}
+
+function CityGrid({ grassMaterial, roadMaterial }: { grassMaterial: THREE.Material; roadMaterial: THREE.Material }) {
+  const roads = Array.from({ length: 11 }, (_, i) => -1200 + i * 240);
+  const blocks = Array.from({ length: 100 }, (_, i) => ({
+    x: -1080 + (i % 10) * 240,
+    z: -1080 + Math.floor(i / 10) * 240,
+    index: i,
+  }));
+  return <>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.22, 0]} receiveShadow><planeGeometry args={[2800, 2800]} /><primitive object={grassMaterial} attach="material" /></mesh>
+    {roads.map((coordinate) => <g key={"road-" + coordinate}>
+      <mesh position={[coordinate, -0.08, 0]} receiveShadow><boxGeometry args={[22, 0.12, 2600]} /><primitive object={roadMaterial} attach="material" /></mesh>
+      <mesh position={[0, -0.08, coordinate]} receiveShadow><boxGeometry args={[2600, 0.12, 22]} /><primitive object={roadMaterial} attach="material" /></mesh>
+      {Array.from({ length: 22 }, (_, i) => <g key={i}>
+        <mesh position={[coordinate, 0.005, -1230 + i * 116]}><boxGeometry args={[0.28, 0.025, 19]} /><meshStandardMaterial color="#d9c878" /></mesh>
+        <mesh position={[-1230 + i * 116, 0.005, coordinate]}><boxGeometry args={[19, 0.025, 0.28]} /><meshStandardMaterial color="#d9c878" /></mesh>
+      </g>)}
+    </g>)}
+    {blocks.map((block) => <CityBlock key={block.index} x={block.x} z={block.z} index={block.index} />)}
+  </>;
+}
+
 function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: {
   simRef: MutableRefObject<SimState>; saveRef: MutableRefObject<SaveData>; keysRef: MutableRefObject<Record<string, boolean>>;
-  onHud: (data: { speed: number; fuel: number; damage: number; cargo: number; distance: number; weather: Weather; speedLimit: number; signal: "GREEN" | "RED"; footDistance: number; truckDistance: number }) => void;
+  onHud: (data: { speed: number; fuel: number; damage: number; cargo: number; distance: number; weather: Weather; speedLimit: number; signal: "GREEN" | "RED"; footDistance: number; truckDistance: number; totalDistance: number }) => void;
   onPhaseChange: (phase: Phase) => void;
   onFine: (amount: number, reason: string) => void;
 }) {
@@ -562,8 +601,8 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
         const moveZ = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
         const magnitude = Math.hypot(moveX, moveZ) || 1;
         const walkSpeed = 7.2;
-        sim.footX = clamp(sim.footX + (moveX / magnitude) * walkSpeed * dt, -25, 25);
-        sim.footZ = clamp(sim.footZ + (moveZ / magnitude) * walkSpeed * dt, -20, 9);
+        sim.footX = clamp(sim.footX + (moveX / magnitude) * walkSpeed * dt, sim.targetX - 38, sim.targetX + 38);
+        sim.footZ = clamp(sim.footZ + (moveZ / magnitude) * walkSpeed * dt, sim.targetZ - 38, sim.targetZ + 30);
         sim.speed = Math.max(0, sim.speed - 70 * dt);
       }
       if (driving) {
@@ -591,15 +630,20 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
           ? Math.max(0, sim.speed - 115 * dt)
           : Math.min(0, sim.speed + 115 * dt);
 
-        // Give A/D a strong, predictable steering response so the truck visibly changes lanes.
-        sim.lane = clamp(sim.lane + steering * (2.15 + data.handling * 0.28) * grip * dt, -1.65, 1.65);
+        // A/D steer the truck around the city grid. Steering response scales gently with speed.
+        const steeringStrength = (0.48 + data.handling * 0.035) * (0.65 + Math.min(Math.abs(sim.speed), 70) / 115);
+        sim.heading += steering * steeringStrength * grip * dt;
         const travelled = sim.speed / 3.6 * dt;
-        sim.worldDistance += travelled;
-        // Reversing moves the scene backward but never increases contract progress.
-        sim.distanceLeft = Math.max(0, sim.distanceLeft - Math.max(0, travelled));
+        sim.worldX = clamp(sim.worldX + Math.sin(sim.heading) * travelled, -1280, 1280);
+        sim.worldZ = clamp(sim.worldZ - Math.cos(sim.heading) * travelled, -1280, 1280);
+        sim.worldDistance += Math.abs(travelled);
+        sim.distanceLeft = Math.hypot(sim.targetX - sim.worldX, sim.targetZ - sim.worldZ);
         sim.fuel = Math.max(0, sim.fuel - Math.max(0.08, Math.abs(sim.speed)) * 0.0011 * dt);
         if (sim.fuel <= 0.01) sim.speed = sim.speed > 0 ? Math.max(0, sim.speed - 85 * dt) : Math.min(0, sim.speed + 85 * dt);
-        if (Math.abs(2.8 + sim.lane * 2.35) > 6.25 && sim.speed > 24 && sim.bumpCooldown <= 0) {
+        const nearestRoadX = Math.round((sim.worldX + 1200) / 240) * 240 - 1200;
+        const nearestRoadZ = Math.round((sim.worldZ + 1200) / 240) * 240 - 1200;
+        const onRoad = Math.min(Math.abs(sim.worldX - nearestRoadX), Math.abs(sim.worldZ - nearestRoadZ)) <= 13;
+        if (!onRoad && Math.abs(sim.speed) > 18 && sim.bumpCooldown <= 0) {
           sim.damage = clamp(sim.damage + Math.max(1.1, 3.2 - data.armor * 0.25), 0, 100);
           sim.cargo = clamp(sim.cargo - 1.4, 0, 100);
           onFine(100, "Off-road driving");
@@ -644,68 +688,26 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
       sim.weatherClock += dt;
       if (sim.weatherClock > 48) { sim.weatherClock = 0; sim.weather = sim.weather === "Clear" ? "Rain" : "Clear"; }
 
-      const truckX = 2.8 + sim.lane * 2.35;
       sim.traffic.forEach((car) => {
-        car.z += (car.speed + Math.abs(sim.speed) * 0.065) * dt;
-        if (car.z > 19) {
-          car.z = -150 - Math.random() * 90;
-          const lane = TRAFFIC_LANES[Math.floor(Math.random() * TRAFFIC_LANES.length)];
-          car.lane = lane;
-          car.targetLane = lane;
+        car.z += car.speed * dt;
+        if (car.z > 1240) {
+          car.z = -1240 - Math.random() * 120;
           car.color = ["#d95d55", "#e7b64c", "#e5e9ee", "#6e9a8b", "#8e83bd", "#577b9c"][Math.floor(Math.random() * 6)];
         }
-
-        // NPC drivers check the player's lane early and merge into a free adjacent lane.
-        // The truck has right of way: traffic never inflicts collision damage or shoves it.
-        const approachingTruck = driving && car.z > -48 && car.z < 9;
-        const lateralConflict = Math.abs(car.lane - truckX) < 3.45;
-        if (approachingTruck && lateralConflict) {
-          const openLanes = TRAFFIC_LANES
-            .filter((lane) => Math.abs(lane - truckX) >= 3.5)
-            .map((lane) => ({
-              lane,
-              clear: !sim.traffic.some((other) =>
-                other !== car &&
-                Math.abs(other.z - car.z) < 17 &&
-                Math.abs(other.lane - lane) < 1.9
-              ),
-              distance: Math.abs(lane - truckX),
-            }))
-            .filter((candidate) => candidate.clear)
-            .sort((a, b) => b.distance - a.distance);
-
-          if (openLanes.length > 0) {
-            car.targetLane = openLanes[0].lane;
-          } else {
-            // If every adjacent lane is occupied, let this traffic car fall back out of the scene.
-            car.z = -190 - Math.random() * 35;
-            car.targetLane = TRAFFIC_LANES[Math.floor(Math.random() * TRAFFIC_LANES.length)];
-            car.lane = car.targetLane;
-          }
-        }
-
-        // Smooth lane changes and a last-second safety check prevent clipping into the truck.
-        car.lane = THREE.MathUtils.damp(car.lane, car.targetLane, 5.5, dt);
-        if (driving && Math.abs(car.z - 4) < 3.8 && Math.abs(car.lane - truckX) < 3.2) {
-          const safeLane = TRAFFIC_LANES
-            .filter((lane) => Math.abs(lane - truckX) >= 3.5)
-            .sort((a, b) => Math.abs(b - truckX) - Math.abs(a - truckX))[0];
-          if (safeLane !== undefined) {
-            car.lane = safeLane;
-            car.targetLane = safeLane;
-          } else {
-            car.z = -190;
-          }
-        }
+        const approachingTruck = driving && Math.abs(car.z - sim.worldZ) < 26 && Math.abs(car.lane - sim.worldX) < 9;
+        if (approachingTruck) car.targetLane = car.lane + (car.lane >= sim.worldX ? 1 : -1) * 13;
+        car.lane = THREE.MathUtils.damp(car.lane, car.targetLane, 2.2, dt);
       });
-      if ((sim.phase === "pickup" || sim.phase === "delivery") && sim.distanceLeft <= 0) {
+      if ((sim.phase === "pickup" || sim.phase === "delivery") && sim.distanceLeft <= 12) {
         sim.speed = 0;
+        sim.worldX = sim.targetX;
+        sim.worldZ = sim.targetZ;
         sim.phase = sim.phase === "pickup" ? "loading" : "dropoff";
         onPhaseChange(sim.phase);
       }
     }
 
-    if (worldRef.current) worldRef.current.position.z = (sim.worldDistance * 0.48) % 17;
+    if (worldRef.current) worldRef.current.position.set(0, 0, 0);
     const walkingNow = sim.phase === "footPickup" || sim.phase === "returnTruck" || sim.phase === "footDelivery";
     if (walkingNow) {
       camera.position.x = THREE.MathUtils.damp(camera.position.x, sim.footX + 10, 3.2, dt);
@@ -713,41 +715,29 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
       camera.position.z = THREE.MathUtils.damp(camera.position.z, sim.footZ + 12, 3.2, dt);
       camera.lookAt(sim.footX, 1.2, sim.footZ - 1.2);
     } else {
-      const targetX = 2.8 + sim.lane * 0.5;
-      camera.position.x = THREE.MathUtils.damp(camera.position.x, targetX * 0.38, 2.6, dt);
-      camera.position.y = THREE.MathUtils.damp(camera.position.y, 7.5, 2, dt);
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, 15.5, 2, dt);
-      camera.lookAt(targetX * 0.36, 2.5, -18);
+      const targetX = sim.worldX;
+      const behindX = sim.worldX - Math.sin(sim.heading) * 16;
+      const behindZ = sim.worldZ + Math.cos(sim.heading) * 19;
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, behindX, 2.8, dt);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, 8, 2, dt);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, behindZ, 2.8, dt);
+      camera.lookAt(targetX + Math.sin(sim.heading) * 24, 2.6, sim.worldZ - Math.cos(sim.heading) * 24);
     }
     if (performance.now() - lastHud.current > 180) {
       lastHud.current = performance.now();
-      onHud({ speed: Math.round(sim.speed), fuel: Math.round(sim.fuel), damage: Math.round(sim.damage), cargo: Math.round(sim.cargo), distance: Math.ceil(sim.distanceLeft), weather: sim.weather, speedLimit: sim.weather === "Rain" ? 45 : 60, signal: Math.floor(sim.signalClock / 14) % 2 === 1 ? "RED" : "GREEN", footDistance: Math.round(Math.hypot(sim.footX - sim.siteSide * 18, sim.footZ + 13.5)), truckDistance: Math.round(Math.hypot(sim.footX - 2.8, sim.footZ - 4)) });
+      onHud({ speed: Math.round(sim.speed), fuel: Math.round(sim.fuel), damage: Math.round(sim.damage), cargo: Math.round(sim.cargo), distance: Math.ceil(sim.distanceLeft), weather: sim.weather, speedLimit: sim.weather === "Rain" ? 45 : 60, signal: Math.floor(sim.signalClock / 14) % 2 === 1 ? "RED" : "GREEN", footDistance: Math.round(Math.hypot(sim.footX - (sim.targetX + sim.siteSide * 18), sim.footZ - (sim.targetZ - 15.5))), truckDistance: Math.round(Math.hypot(sim.footX - sim.worldX, sim.footZ - sim.worldZ)), totalDistance: Math.ceil(sim.legDistance) });
     }
   });
 
   return <>
     <color attach="background" args={["#a9d2e7"]} />
-    <fog attach="fog" args={["#a9d2e7", 85, 270]} />
+    <fog attach="fog" args={["#a9d2e7", 240, 1750]} />
     <ambientLight intensity={0.78} />
     <hemisphereLight args={["#e4f3ff", "#526548", 1.12]} />
-    <directionalLight castShadow position={[-35, 45, 20]} intensity={2.45} shadow-mapSize-width={2048} shadow-mapSize-height={2048} shadow-camera-far={220} />
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.22, -105]} receiveShadow><planeGeometry args={[700, 600]} /><primitive object={grassMaterial} attach="material" /></mesh>
-    <group ref={worldRef}>
-      <mesh position={[0, -0.04, -110]} receiveShadow><planeGeometry args={[17, 282]} /><primitive object={roadMaterial} attach="material" /></mesh>
-      {[-8.45, 8.45].map((x) => <mesh key={x} position={[x, -0.02, -110]}><boxGeometry args={[0.2, 0.05, 282]} /><meshStandardMaterial color="#e7c86c" /></mesh>)}
-      {Array.from({ length: 17 }, (_, i) => <group key={i} position={[0, 0, -235 + i * 17]}>
-        {[-0.15, 5.55].map((x) => <mesh key={x} position={[x, 0.005, 0]}><boxGeometry args={[0.13, 0.025, 7.2]} /><meshStandardMaterial color="#f3f3e9" /></mesh>)}
-      </group>)}
-      {Array.from({ length: 15 }, (_, i) => <RoadsideRow key={i} index={i} />)}
-      <GasStation />
-      <FreightOffice x={-18} active={simRef.current.siteSide === -1} label="PICKUP DEPOT" />
-      <FreightOffice x={18} active={simRef.current.siteSide === 1} label="DELIVERY HUB" />
-      <RoadRuleProps />
-      <group position={[0, 0, -60]}>
-        {[-2.9, 2.9].map((x) => <mesh key={x} position={[x, 0.1, 0]}><boxGeometry args={[0.1, 0.2, 18]} /><meshStandardMaterial color="#f6f6ed" /></mesh>)}
-        <mesh position={[0, 0.1, -8]}><boxGeometry args={[6.2, 0.2, 0.45]} /><meshStandardMaterial color="#edc45b" /></mesh>
-      </group>
-    </group>
+    <directionalLight castShadow position={[-35, 90, 20]} intensity={2.45} shadow-mapSize-width={2048} shadow-mapSize-height={2048} shadow-camera-far={1400} />
+    <group ref={worldRef}><CityGrid grassMaterial={grassMaterial} roadMaterial={roadMaterial} /></group>
+    <FreightOffice x={simRef.current.targetX + simRef.current.siteSide * 18} z={simRef.current.targetZ - 14} active={simRef.current.phase !== "garage"} label={simRef.current.siteSide === -1 ? "PICKUP DEPOT" : "DELIVERY HUB"} />
+    <RoadRuleProps sim={simRef} />
     {simRef.current.traffic.map((item, index) => <TrafficVehicle key={index} item={item} />)}
     <PlayerTruck sim={simRef} save={saveRef} />
     {(simRef.current.phase === "footPickup" || simRef.current.phase === "returnTruck" || simRef.current.phase === "footDelivery") && <FootDriver sim={simRef} />}
@@ -761,11 +751,11 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
   const [phase, setPhase] = useState<Phase>("garage");
   const [message, setMessage] = useState("Pick a freight contract, then drive to the highlighted loading depot.");
   const [paused, setPaused] = useState(false);
-  const [hud, setHud] = useState({ speed: 0, fuel: save.fuel, damage: save.damage, cargo: 100, distance: 0, weather: "Clear" as Weather, speedLimit: 60, signal: "GREEN" as "GREEN" | "RED", footDistance: 0, truckDistance: 0 });
+  const [hud, setHud] = useState({ speed: 0, fuel: save.fuel, damage: save.damage, cargo: 100, distance: 0, weather: "Clear" as Weather, speedLimit: 60, signal: "GREEN" as "GREEN" | "RED", footDistance: 0, truckDistance: 0, totalDistance: 0 });
   const [lastPayout, setLastPayout] = useState<number | null>(null);
   const simRef = useRef<SimState>({
     phase: "garage", speed: 0, lane: 0, worldDistance: 0, distanceLeft: 0, fuel: save.fuel, damage: save.damage, cargo: 100,
-    traffic: makeTraffic(), weather: "Clear", weatherClock: 0, paused: false, bumpCooldown: 0, crashCooldown: 0, footX: 2.8, footZ: 4, siteSide: -1, speedingSeconds: 0, fineCooldown: 0, stopSignRemaining: 90, stopSignDone: false, lightRemaining: 160, lightDone: false, signalClock: 0,
+    traffic: makeTraffic(), weather: "Clear", weatherClock: 0, paused: false, bumpCooldown: 0, crashCooldown: 0, footX: 0, footZ: 0, siteSide: -1, speedingSeconds: 0, fineCooldown: 0, stopSignRemaining: 90, stopSignDone: false, lightRemaining: 160, lightDone: false, signalClock: 0, worldX: 0, worldZ: 0, heading: 0, targetX: 0, targetZ: 0, legDistance: 0,
   });
   const keysRef = useRef<Record<string, boolean>>({});
   const interactRef = useRef<() => void>(() => {});
@@ -788,33 +778,33 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
     setSave((current) => ({ ...current, cash: current.cash + earned, deliveries: current.deliveries + 1, fuel: Math.round(sim.fuel * 10) / 10, damage: Math.round(sim.damage * 10) / 10 }));
     setLastPayout(earned);
     setMessage("Freight delivered to " + contract.destination + ". Payout transferred to your garage.");
-    sim.phase = "garage"; sim.speed = 0; sim.distanceLeft = 0; sim.lane = 0; sim.cargo = 100; sim.siteSide = -1;
+    sim.phase = "garage"; sim.speed = 0; sim.distanceLeft = 0; sim.lane = 0; sim.cargo = 100; sim.siteSide = -1; sim.worldX = 0; sim.worldZ = 0; sim.heading = 0; sim.targetX = 0; sim.targetZ = 0; sim.legDistance = 0;
     setPhase("garage"); setContract(null);
   };
   const interact = () => {
     const sim = simRef.current;
     if (sim.phase === "loading" && contract) {
-      sim.speed = 0; sim.footX = 2.8; sim.footZ = 4; sim.phase = "footPickup";
+      sim.speed = 0; sim.footX = sim.worldX; sim.footZ = sim.worldZ; sim.phase = "footPickup";
       setPhase("footPickup"); setMessage("Truck parked. Walk to the glowing PICKUP DEPOT entrance and press E inside to collect the freight.");
     } else if (sim.phase === "footPickup" && contract) {
-      const atOffice = Math.hypot(sim.footX - sim.siteSide * 18, sim.footZ + 13.5) <= 3.4;
+      const atOffice = Math.hypot(sim.footX - (sim.targetX + sim.siteSide * 18), sim.footZ - (sim.targetZ - 15.5)) <= 3.4;
       if (!atOffice) { setMessage("Keep walking to the glowing depot entrance. The loading desk is inside the building."); return; }
       sim.phase = "returnTruck";
       setPhase("returnTruck"); setMessage("Freight collected. Walk back to your truck and press E beside the cab to get back in.");
     } else if (sim.phase === "returnTruck" && contract) {
-      const atTruck = Math.hypot(sim.footX - 2.8, sim.footZ - 4) <= 4;
+      const atTruck = Math.hypot(sim.footX - sim.worldX, sim.footZ - sim.worldZ) <= 4;
       if (!atTruck) { setMessage("Return to the parked truck. Press E when you are next to the driver's door."); return; }
-      sim.siteSide = 1;
-      sim.phase = "delivery"; sim.distanceLeft = contract.distance; sim.cargo = 100;
-      sim.stopSignRemaining = Math.min(90, contract.distance * 0.38); sim.stopSignDone = false;
-      sim.lightRemaining = Math.min(160, contract.distance * 0.66); sim.lightDone = false;
+      sim.siteSide = 1; sim.targetX = contract.destinationX; sim.targetZ = contract.destinationZ;
+      sim.phase = "delivery"; sim.distanceLeft = Math.hypot(sim.targetX - sim.worldX, sim.targetZ - sim.worldZ); sim.legDistance = sim.distanceLeft; sim.cargo = 100;
+      sim.stopSignRemaining = Math.min(90, sim.distanceLeft * 0.38); sim.stopSignDone = false;
+      sim.lightRemaining = Math.min(160, sim.distanceLeft * 0.66); sim.lightDone = false;
       sim.speedingSeconds = 0; sim.signalClock = 0;
       setPhase("delivery"); setMessage("You are back in the cab. Follow the GPS route to " + contract.destination + ". Park at the hub, exit, and walk inside to complete delivery.");
     } else if (sim.phase === "dropoff" && contract) {
-      sim.speed = 0; sim.footX = 2.8; sim.footZ = 4; sim.phase = "footDelivery";
+      sim.speed = 0; sim.footX = sim.worldX; sim.footZ = sim.worldZ; sim.phase = "footDelivery";
       setPhase("footDelivery"); setMessage("Truck parked at the destination. Walk to the glowing DELIVERY HUB entrance and press E at the desk inside.");
     } else if (sim.phase === "footDelivery" && contract) {
-      const atOffice = Math.hypot(sim.footX - sim.siteSide * 18, sim.footZ + 13.5) <= 3.4;
+      const atOffice = Math.hypot(sim.footX - (sim.targetX + sim.siteSide * 18), sim.footZ - (sim.targetZ - 15.5)) <= 3.4;
       if (!atOffice) { setMessage("Walk through the glowing entrance and reach the delivery desk inside the building."); return; }
       finishDelivery();
     }
@@ -908,7 +898,7 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
     }
   };
   const phaseLabel = phase === "pickup" ? "TO PICKUP" : phase === "loading" ? "PARK & EXIT" : phase === "footPickup" ? "COLLECT FREIGHT" : phase === "returnTruck" ? "RETURN TO TRUCK" : phase === "delivery" ? "IN TRANSIT" : phase === "dropoff" ? "PARK & EXIT" : phase === "footDelivery" ? "DELIVER INSIDE" : "GARAGE";
-  const progress = contract && phase !== "garage" ? phase === "pickup" || phase === "loading" || phase === "footPickup" || phase === "returnTruck" ? 100 * (1 - hud.distance / 220) : 100 * (1 - hud.distance / contract.distance) : 0;
+  const progress = contract && phase !== "garage" ? 100 * (1 - hud.distance / Math.max(1, hud.totalDistance)) : 0;
   const badge = save.deliveries >= 25 ? "Pro Hauler" : save.deliveries >= 10 ? "Road Regular" : save.deliveries >= 5 ? "Rookie Driver" : "New Driver";
 
   return <div className="min-h-screen bg-slate-950 text-slate-100">
@@ -931,7 +921,7 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
         aria-label="Truck driving view. Click here, then use W A S D or the arrow keys to drive."
         className={"relative overflow-hidden bg-sky-200 shadow-2xl shadow-black/30 outline-none " + (isFullscreen ? "fixed inset-0 z-[100] h-screen min-h-0 w-screen rounded-none border-0" : "h-[min(67vh,760px)] min-h-[430px] rounded-2xl border border-slate-700")}
       >
-        <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 7.5, 15.5], fov: 59, near: 0.1, far: 360 }} gl={{ antialias: true, powerPreference: "high-performance" }}>
+        <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 7.5, 15.5], fov: 59, near: 0.1, far: 1900 }} gl={{ antialias: true, powerPreference: "high-performance" }}>
           <TruckWorld simRef={simRef} saveRef={saveRef} keysRef={keysRef} onFine={(amount, reason) => { setSave((current) => ({ ...current, cash: Math.max(0, current.cash - amount), fines: current.fines + amount })); setMessage("FINE: $" + amount.toLocaleString() + " · " + reason); }}
             onHud={(next) => {
               setHud(next);
@@ -965,7 +955,7 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
           </div>
         </div>
 
-        <CityMap contract={contract} phase={phase} distance={hud.distance} />
+        <CityMap contract={contract} phase={phase} distance={hud.distance} totalDistance={hud.totalDistance} />
         <div className="pointer-events-none absolute bottom-3 left-3 flex items-end gap-2 sm:bottom-4 sm:left-4">
           <div className="rounded-xl border border-white/20 bg-slate-950/80 p-3 shadow-lg backdrop-blur"><p className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Speedometer</p><p className="font-mono text-3xl font-black leading-none tabular-nums text-white">{hud.speed}<span className="ml-1 text-xs text-slate-400">KM/H</span></p><div className="mt-2 h-1.5 w-28 overflow-hidden rounded-full bg-slate-700"><div className="h-full rounded-full bg-sky-400" style={{ width: clamp(hud.speed / 1.4, 0, 100) + "%" }} /></div></div>
           <div className="hidden rounded-xl border border-white/20 bg-slate-950/80 p-3 text-xs shadow-lg backdrop-blur sm:block"><p className="flex items-center gap-2 text-slate-300"><Package className="h-3.5 w-3.5 text-amber-300" /> Cargo condition</p><p className="mt-1 text-lg font-black">{hud.cargo}%</p></div>
