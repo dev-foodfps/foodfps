@@ -778,7 +778,7 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
     setSave((current) => ({ ...current, cash: current.cash + earned, deliveries: current.deliveries + 1, fuel: Math.round(sim.fuel * 10) / 10, damage: Math.round(sim.damage * 10) / 10 }));
     setLastPayout(earned);
     setMessage("Freight delivered to " + contract.destination + ". Payout transferred to your garage.");
-    sim.phase = "garage"; sim.speed = 0; sim.distanceLeft = 0; sim.lane = 0; sim.cargo = 100; sim.siteSide = -1; sim.worldX = 0; sim.worldZ = 0; sim.heading = 0; sim.targetX = 0; sim.targetZ = 0; sim.legDistance = 0;
+    sim.phase = "garage"; sim.speed = 0; sim.distanceLeft = 0; sim.lane = 0; sim.cargo = 100; sim.siteSide = -1; sim.worldX = 0; sim.worldZ = 0; sim.heading = 0; sim.targetX = 0; sim.targetZ = 0; sim.legDistance = 0; sim.worldX = 0; sim.worldZ = 0; sim.heading = 0; sim.targetX = 0; sim.targetZ = 0; sim.legDistance = 0;
     setPhase("garage"); setContract(null);
   };
   const interact = () => {
@@ -849,8 +849,9 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
     const sim = simRef.current;
     if (sim.fuel < 7) { setMessage("Fuel is too low. Refuel in the garage before accepting a contract."); return; }
     if (sim.damage >= 95) { setMessage("Your rig needs repairs before it can leave the garage."); return; }
-    setContract(selected); setLastPayout(null); sim.phase = "pickup"; sim.speed = 0; sim.lane = 0; sim.distanceLeft = 220;
-    sim.footX = 2.8; sim.footZ = 4; sim.siteSide = -1; sim.stopSignRemaining = 90; sim.stopSignDone = false; sim.lightRemaining = 160; sim.lightDone = false; sim.speedingSeconds = 0; sim.signalClock = 0;
+    setContract(selected); setLastPayout(null); sim.phase = "pickup"; sim.speed = 0; sim.lane = 0; sim.worldX = 0; sim.worldZ = 0; sim.heading = 0;
+    sim.targetX = selected.pickupX; sim.targetZ = selected.pickupZ; sim.distanceLeft = Math.hypot(selected.pickupX, selected.pickupZ); sim.legDistance = sim.distanceLeft;
+    sim.footX = 0; sim.footZ = 0; sim.siteSide = -1; sim.stopSignRemaining = Math.min(90, sim.distanceLeft * 0.36); sim.stopSignDone = false; sim.lightRemaining = Math.min(160, sim.distanceLeft * 0.62); sim.lightDone = false; sim.speedingSeconds = 0; sim.signalClock = 0;
     sim.cargo = 100; sim.paused = false; setPaused(false); setPhase("pickup");
     setMessage("Drive to the marked loading bay. Avoid traffic and stay between the road edges.");
   };
