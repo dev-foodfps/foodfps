@@ -89,12 +89,45 @@ const makeTraffic = (): Traffic[] => Array.from({ length: 28 }, (_, i) => {
   };
 });
 
+function makeSolidTexture(colorValue: string): THREE.Texture {
+  const color = new THREE.Color(colorValue);
+  const data = new Uint8Array([
+    Math.round(color.r * 255), Math.round(color.g * 255),
+    Math.round(color.b * 255), 255,
+  ]);
+  const texture = new THREE.DataTexture(data, 1, 1, THREE.RGBAFormat);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function makeCanvasTexture(canvas: HTMLCanvasElement, fallbackColor: string): THREE.Texture {
+  const context = canvas.getContext("2d");
+  if (!context) return makeSolidTexture(fallbackColor);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  texture.anisotropy = 1;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 function makeTexture(grass: boolean) {
   const canvas = document.createElement("canvas");
   canvas.width = grass ? 512 : 512;
   canvas.height = grass ? 512 : 2048;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return new THREE.Texture();
+  if (!ctx) {
+    const fallback = makeSolidTexture(grass ? "#597d4d" : "#30363d");
+    fallback.wrapS = fallback.wrapT = THREE.RepeatWrapping;
+    fallback.repeat.set(grass ? 46 : 1, grass ? 46 : 3);
+    return fallback;
+  }
 
   ctx.fillStyle = grass ? "#597d4d" : "#30363d";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -135,12 +168,9 @@ function makeTexture(grass: boolean) {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 
-  const texture = new THREE.CanvasTexture(canvas);
+  const texture = makeCanvasTexture(canvas, grass ? "#597d4d" : "#30363d");
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(grass ? 46 : 1, grass ? 46 : 3);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  texture.needsUpdate = true;
   return texture;
 }
 
@@ -198,7 +228,8 @@ function PlayerTruck({ sim, save }: { sim: MutableRefObject<SimState>; save: Mut
     canvas.width = 640;
     canvas.height = 180;
     const ctx = canvas.getContext("2d");
-    if (ctx) {
+    if (!ctx) return makeSolidTexture("#eef3f7");
+    {
       ctx.fillStyle = "#eef3f7";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = "#142a40";
@@ -209,10 +240,7 @@ function PlayerTruck({ sim, save }: { sim: MutableRefObject<SimState>; save: Mut
       ctx.font = "bold 34px Arial";
       ctx.fillText("FREIGHT  •  LOGISTICS", 320, 142);
     }
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 8;
-    return texture;
+    return makeCanvasTexture(canvas, "#eef3f7");
   }, []);
   useEffect(() => () => decals.dispose(), [decals]);
 
@@ -510,8 +538,12 @@ function FreightOffice({ x, z, active, label }: { x: number; z: number; active: 
   const signTexture = useMemo(() => {
     const canvas = document.createElement("canvas"); canvas.width = 512; canvas.height = 96;
     const context = canvas.getContext("2d");
-    if (context) { context.fillStyle = "#0d2438"; context.fillRect(0, 0, 512, 96); context.fillStyle = active ? "#bdf5ff" : "#d7e0e8"; context.font = "900 44px Arial"; context.textAlign = "center"; context.textBaseline = "middle"; context.fillText(label, 256, 49); }
-    const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; return texture;
+    if (!context) return makeSolidTexture("#0d2438");
+    context.fillStyle = "#0d2438"; context.fillRect(0, 0, 512, 96);
+    context.fillStyle = active ? "#bdf5ff" : "#d7e0e8";
+    context.font = "900 44px Arial"; context.textAlign = "center"; context.textBaseline = "middle";
+    context.fillText(label, 256, 49);
+    return makeCanvasTexture(canvas, "#0d2438");
   }, [active, label]);
   useEffect(() => () => signTexture.dispose(), [signTexture]);
   return <group position={[x, 0, z]}>
@@ -1310,7 +1342,28 @@ export function TruckDriverMode({ username, onBack, isOwner = false }: { usernam
         aria-label="Truck driving view. Click here, then use W A S D or the arrow keys to drive."
         className={"relative overflow-hidden bg-sky-200 shadow-2xl shadow-black/30 outline-none " + (isFullscreen ? "fixed inset-0 z-[100] h-screen min-h-0 w-screen rounded-none border-0" : "h-[min(67vh,760px)] min-h-[430px] rounded-2xl border border-slate-700")}
       >
-        <Canvas shadows dpr={[1, 1.75]} camera={{ position: [0, 8, 19], fov: 57, near: 0.1, far: 4200 }} gl={{ antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: true }} onCreated={({ gl, camera }) => { gl.outputColorSpace = THREE.SRGBColorSpace; gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12; camera.position.set(0, 8, 19); camera.lookAt(0, 1.75, -5); }}>
+        <Canvas shadows dpr={[1, 1.75]} camera={{ position: [0, 8, 19], fov: 57, near: 0.1, far: 4200 }} gl={{ antialias: true, powerPreference: "high-performance" }} onCreated={({ gl, camera, scene, invalidate }) => {
+          gl.outputColorSpace = THREE.SRGBColorSpace;
+          gl.toneMapping = THREE.ACESFilmicToneMapping;
+          gl.toneMappingExposure = 1.12;
+          camera.position.set(0, 8, 19);
+          camera.lookAt(0, 1.75, -5);
+          const restoreSceneTextures = () => {
+            scene.traverse((object) => {
+              const mesh = object as THREE.Mesh;
+              if (!mesh.material) return;
+              const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+              materials.forEach((material) => {
+                material.needsUpdate = true;
+                Object.values(material).forEach((value) => {
+                  if (value instanceof THREE.Texture) value.needsUpdate = true;
+                });
+              });
+            });
+            invalidate();
+          };
+          gl.domElement.addEventListener("webglcontextrestored", restoreSceneTextures);
+        }}>
           <TruckWorld simRef={simRef} saveRef={saveRef} keysRef={keysRef} onFine={(amount,reason,evidence)=>{if(pendingFineRef.current)return;pendingFineRef.current=true;simRef.current.paused=true;setPaused(true);const fineAt=Date.now();const available=videoRecorderRef.current?.state==="recording";setActiveFine({amount,reason,evidence,videoState:available?"recording":"unavailable",videoBlob:null,videoUrl:null});if(available){void finishVideoClipRef.current(fineAt).then(blob=>{if(!blob){setActiveFine(current=>current?{...current,videoState:"unavailable"}:current);return;}const url=URL.createObjectURL(blob);setActiveFine(current=>{if(!current){URL.revokeObjectURL(url);return null;}return{...current,videoBlob:blob,videoUrl:url,videoState:"ready"};});});}}}
             onHud={(next) => {
               setHud(next);
