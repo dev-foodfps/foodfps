@@ -921,6 +921,7 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
   const interactRef = useRef<() => void>(() => {});
   const viewportRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [dashboardOpen, setDashboardOpen] = useState(false);
 
   useEffect(() => {
     saveRef.current = save;
@@ -1123,6 +1124,75 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
           </div>
         )}
 
+
+        {dashboardOpen && (
+          <div className="absolute inset-0 z-[95] flex items-center justify-center bg-slate-950/85 p-2 backdrop-blur-md sm:p-5" onClick={() => setDashboardOpen(false)}>
+            <section role="dialog" aria-modal="true" aria-label="Driver dashboard" onClick={(event) => event.stopPropagation()} className="flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-cyan-300/30 bg-slate-950 text-white shadow-2xl shadow-black/60">
+              <header className="flex items-center justify-between gap-3 border-b border-white/10 bg-slate-900 px-4 py-3 sm:px-5">
+                <div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-[0.2em] text-cyan-300">Port Meridian · In-cab system</p><h2 className="text-xl font-black sm:text-2xl">Driver dashboard</h2><p className="text-xs text-slate-400">Contracts, truck services and driver status. No need to leave fullscreen.</p></div>
+                <Button variant="secondary" size="sm" onClick={() => setDashboardOpen(false)} className="shrink-0 bg-slate-800 text-white hover:bg-slate-700">Close ✕</Button>
+              </header>
+              <div className="grid min-h-0 gap-3 overflow-y-auto p-3 sm:grid-cols-[1.15fr_0.85fr] sm:p-4">
+                <div className="space-y-3">
+                  <div className="rounded-xl border border-cyan-300/20 bg-cyan-400/5 p-3">
+                    <div className="flex items-center justify-between gap-2"><h3 className="font-black"><Package className="mr-2 inline h-4 w-4 text-cyan-300" />{phase === "garage" ? "Available contracts" : "Active contract"}</h3><span className="text-[10px] font-bold uppercase tracking-wider text-cyan-200">{phaseLabel}</span></div>
+                    {phase === "garage" ? <div className="mt-3 space-y-2">
+                      {CONTRACTS.map((job) => {
+                        const locked = save.deliveries < job.required;
+                        return <button key={job.id} type="button" disabled={locked} onClick={() => { startContract(job); setDashboardOpen(false); }} className={"w-full rounded-xl border p-3 text-left transition " + (locked ? "cursor-not-allowed border-slate-800 bg-slate-900/50 opacity-40" : "border-slate-700 bg-slate-900 hover:border-cyan-300/70 hover:bg-slate-800")}>
+                          <div className="flex items-start justify-between gap-2"><span className="text-sm font-bold">{job.title}</span><span className="whitespace-nowrap text-sm font-black text-emerald-300">{"$" + job.payout.toLocaleString()}</span></div>
+                          <p className="mt-1 text-xs text-slate-400">{job.cargo} · {job.distance.toLocaleString()} m</p>
+                          {locked && <p className="mt-1 text-[10px] font-bold text-amber-300">Unlock at {job.required} deliveries</p>}
+                        </button>;
+                      })}
+                    </div> : <div className="mt-3 rounded-lg bg-slate-900 p-3">
+                      <p className="font-bold">{contract?.title}</p><p className="mt-1 text-xs text-slate-300">{contract?.cargo} → {contract?.destination}</p><p className="mt-2 text-xs text-cyan-200">{message}</p>
+                      <p className="mt-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Finish this delivery before accepting another contract.</p>
+                    </div>}
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
+                    <h3 className="font-black"><Truck className="mr-2 inline h-4 w-4 text-sky-300" /> Driver & truck status</h3>
+                    <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                      <div className="rounded-lg bg-slate-950 p-3"><p className="text-slate-400">Balance</p><p className="mt-1 text-lg font-black text-emerald-300">{"$" + save.cash.toLocaleString()}</p></div>
+                      <div className="rounded-lg bg-slate-950 p-3"><p className="text-slate-400">Deliveries</p><p className="mt-1 text-lg font-black">{save.deliveries}</p></div>
+                      <div className="rounded-lg bg-slate-950 p-3"><p className="text-slate-400">Fuel</p><p className="mt-1 text-lg font-black">{Math.round(save.fuel)}%</p></div>
+                      <div className="rounded-lg bg-slate-950 p-3"><p className="text-slate-400">Truck damage</p><p className="mt-1 text-lg font-black">{Math.round(save.damage)}%</p></div>
+                    </div>
+                    <p className="mt-2 text-[10px] text-slate-500">Current rig: {TRUCKS[save.truck].name} · Fines paid: ${save.fines.toLocaleString()}</p>
+                  </div>
+                </div>
+                <div className="space-y-3">
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
+                    <h3 className="font-black"><Wrench className="mr-2 inline h-4 w-4 text-amber-300" /> Quick services</h3>
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <Button size="sm" variant="secondary" disabled={save.fuel >= 99 || save.cash < 300 || phase !== "garage"} onClick={refuel} className="bg-slate-800 text-white hover:bg-slate-700"><Fuel className="mr-1 h-4 w-4" /> Refuel $300</Button>
+                      <Button size="sm" variant="secondary" disabled={save.damage <= 0 || save.cash < Math.max(150, Math.ceil(save.damage * 19)) || phase !== "garage"} onClick={repair} className="bg-slate-800 text-white hover:bg-slate-700"><Wrench className="mr-1 h-4 w-4" /> Repair</Button>
+                    </div>
+                    <p className="mt-3 text-[10px] leading-relaxed text-slate-500">Services are available in the garage. They cannot interrupt an active delivery.</p>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
+                    <h3 className="font-black"><Zap className="mr-2 inline h-4 w-4 text-violet-300" /> Quick upgrades</h3>
+                    <div className="mt-3 space-y-2">
+                      {(["engine", "handling", "armor"] as const).map((key) => {
+                        const price = key === "engine" ? 1350 + save.engine * 900 : key === "handling" ? 950 + save.handling * 750 : 1100 + save.armor * 850;
+                        return <div key={key} className="flex items-center justify-between gap-2 rounded-lg bg-slate-950 p-2"><div><p className="text-xs font-bold capitalize">{key} · Lv {save[key]}</p><p className="text-[10px] text-slate-500">{"$" + price.toLocaleString()}</p></div><Button size="sm" disabled={save.cash < price || phase !== "garage"} onClick={() => upgrade(key)} className="h-8 bg-violet-500 px-2 text-[10px] font-bold text-white hover:bg-violet-400">Upgrade</Button></div>;
+                      })}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
+                    <h3 className="font-black text-sm">Controls</h3>
+                    <p className="mt-2 text-[11px] leading-relaxed text-slate-400">Touch: use the on-screen steering, throttle, brake and action buttons. Keyboard: WASD / arrows, Space handbrake, E interact, P pause.</p>
+                  </div>
+                </div>
+              </div>
+              <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-slate-900 px-4 py-3">
+                <span className="text-[10px] text-slate-500">Dashboard stays inside the game view.</span>
+                <Button onClick={() => setDashboardOpen(false)} className="bg-cyan-400 font-black text-slate-950 hover:bg-cyan-300">Back to driving</Button>
+              </footer>
+            </section>
+          </div>
+        )}
+
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 sm:p-4">
           <div className="max-w-[70%] rounded-xl border border-white/20 bg-slate-950/75 px-3 py-2 shadow-lg backdrop-blur">
             <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-sky-300"><MapPin className="h-3 w-3" /> GPS · {phaseLabel}</div>
@@ -1154,7 +1224,8 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
           <div className="rounded-xl border border-white/20 bg-slate-950/80 p-3 shadow-lg backdrop-blur"><p className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Speedometer</p><p className="font-mono text-3xl font-black leading-none tabular-nums text-white">{hud.speed}<span className="ml-1 text-xs text-slate-400">KM/H</span></p><div className="mt-2 h-1.5 w-28 overflow-hidden rounded-full bg-slate-700"><div className="h-full rounded-full bg-sky-400" style={{ width: clamp(hud.speed / 1.4, 0, 100) + "%" }} /></div></div>
           <div className="hidden rounded-xl border border-white/20 bg-slate-950/80 p-3 text-xs shadow-lg backdrop-blur sm:block"><p className="flex items-center gap-2 text-slate-300"><Package className="h-3.5 w-3.5 text-amber-300" /> Cargo condition</p><p className="mt-1 text-lg font-black">{hud.cargo}%</p></div>
         </div>
-        <div className="absolute bottom-3 right-3 flex items-center gap-1.5 sm:bottom-4 sm:right-4">
+        <div className="absolute bottom-3 right-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center justify-end gap-1.5 sm:bottom-4 sm:right-4">
+          <Button size="sm" variant="secondary" onClick={() => setDashboardOpen(true)} className="border border-cyan-300/40 bg-slate-950/90 text-cyan-100 hover:bg-slate-800"><Map className="mr-1 h-3.5 w-3.5" /> DASHBOARD</Button>
           <Button size="sm" variant="secondary" onClick={togglePause} className="border border-white/20 bg-slate-950/85 text-white hover:bg-slate-800">{paused ? <Play className="mr-1 h-3.5 w-3.5" /> : <Pause className="mr-1 h-3.5 w-3.5" />}{paused ? "Resume" : "Pause"}</Button>
           <Button size="sm" variant="secondary" onClick={toggleFullscreen} className="border border-white/20 bg-slate-950/85 text-white hover:bg-slate-800">
             {isFullscreen ? <Minimize2 className="mr-1 h-3.5 w-3.5" /> : <Maximize2 className="mr-1 h-3.5 w-3.5" />}
@@ -1164,8 +1235,10 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
           {(phase === "footPickup" || phase === "footDelivery") && <Button size="sm" onClick={interact} disabled={hud.footDistance > 4} className="bg-emerald-400 font-black text-slate-950 hover:bg-emerald-300 disabled:opacity-45">{phase === "footPickup" ? "COLLECT FREIGHT" : "DELIVER CARGO"}</Button>}
           {phase === "returnTruck" && <Button size="sm" onClick={interact} disabled={hud.truckDistance > 4} className="bg-cyan-400 font-black text-slate-950 hover:bg-cyan-300 disabled:opacity-45">ENTER TRUCK</Button>}
         </div>
-        <div className="absolute bottom-[4.7rem] right-3 flex flex-wrap justify-end gap-1.5" onContextMenu={(event) => event.preventDefault()}>
-          {([["a", "LEFT"], ["d", "RIGHT"], ["s", phase === "footPickup" || phase === "returnTruck" || phase === "footDelivery" ? "BACK" : "BRAKE"], ["w", phase === "footPickup" || phase === "returnTruck" || phase === "footDelivery" ? "WALK" : "THROTTLE"]] as [string, string][]).map(([key, label]) => <Button key={key} size="sm" variant="secondary" onPointerDown={(event) => { event.preventDefault(); setControl(key, true); }} onPointerUp={() => setControl(key, false)} onPointerCancel={() => setControl(key, false)} onPointerLeave={() => setControl(key, false)} className="h-10 min-w-[4.6rem] touch-none select-none bg-slate-950/90 px-2 text-[10px] font-black text-white">{label}</Button>)}
+        <div className="absolute bottom-[4.7rem] right-3 flex max-w-[calc(100%-1.5rem)] flex-wrap justify-end gap-1.5 sm:bottom-[5.1rem]" onContextMenu={(event) => event.preventDefault()}>
+          {([["a", "◀ LEFT"], ["d", "RIGHT ▶"], ["s", phase === "footPickup" || phase === "returnTruck" || phase === "footDelivery" ? "BACK" : "BRAKE"], ["w", phase === "footPickup" || phase === "returnTruck" || phase === "footDelivery" ? "WALK" : "GAS"]] as [string, string][]).map(([key, label]) => <Button key={key} size="sm" variant="secondary" onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); setControl(key, true); }} onPointerUp={() => setControl(key, false)} onPointerCancel={() => setControl(key, false)} onLostPointerCapture={() => setControl(key, false)} className="h-11 min-w-[3.8rem] touch-none select-none bg-slate-950/90 px-2 text-[10px] font-black text-white sm:min-w-[4.6rem]">{label}</Button>)}
+          <Button size="sm" variant="secondary" onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); setControl(" ", true); }} onPointerUp={() => setControl(" ", false)} onPointerCancel={() => setControl(" ", false)} onLostPointerCapture={() => setControl(" ", false)} className="h-11 min-w-[3.8rem] touch-none select-none bg-amber-500/90 px-2 text-[10px] font-black text-slate-950">HANDBRAKE</Button>
+          <Button size="sm" onClick={interact} className="h-11 min-w-[3.8rem] bg-emerald-400 px-3 text-[10px] font-black text-slate-950 hover:bg-emerald-300">E · ACTION</Button>
         </div>
       </div>
 
