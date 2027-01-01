@@ -33,14 +33,14 @@ drop policy if exists "Truck court owner update" on public.truck_court_cases;
 create policy "Truck court owner update" on public.truck_court_cases for update to authenticated using(public.is_truck_court_owner()) with check(public.is_truck_court_owner());
 create or replace function public.mark_truck_court_case_paid(p_case_id uuid)
 returns void language plpgsql security definer set search_path=public
-as $
+as $fn$
 begin
  update public.truck_court_cases
  set status='paid',updated_at=now()
  where id=p_case_id and user_id=auth.uid() and status='declined';
  if not found then raise exception 'Court case cannot be marked paid'; end if;
 end
-$;
+$fn$;
 revoke all on function public.mark_truck_court_case_paid(uuid) from public;
 grant execute on function public.mark_truck_court_case_paid(uuid) to authenticated;
 drop policy if exists "Truck court messages read" on public.truck_court_messages;
