@@ -346,6 +346,35 @@ export const BetaTesterPanel = ({ open, onOpenChange, onLaunchMode }: BetaTester
                 <Card className="p-4 space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2">
+                      <Gamepad2 className="w-5 h-5 text-sky-500" />
+                      <div>
+                        <h4 className="font-bold">Truck Driver · 3D</h4>
+                        <p className="text-xs text-muted-foreground">
+                          Run freight contracts, load cargo, drive through traffic and changing weather, and upgrade your trucks.
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant="outline" className="shrink-0 border-sky-500/30 bg-sky-500/20 text-[10px] text-sky-500">
+                      In Dev
+                    </Badge>
+                  </div>
+                  <Button
+                    size="sm"
+                    className="w-full"
+                    disabled={!onLaunchMode}
+                    onClick={() => {
+                      if (!onLaunchMode) return;
+                      onOpenChange(false);
+                      onLaunchMode("truckdriver");
+                    }}
+                  >
+                    <Play className="mr-2 h-4 w-4" /> Play Truck Driver
+                  </Button>
+                </Card>
+
+                <Card className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2">
                       <Gamepad2 className="w-5 h-5 text-yellow-400" />
                       <div>
                         <h4 className="font-bold">Survival Night</h4>

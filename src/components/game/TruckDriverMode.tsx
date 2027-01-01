@@ -1,0 +1,728 @@
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import * as THREE from "three";
+import { ArrowDown, ArrowLeft, ArrowLeftRight, ArrowUp, Banknote, CloudRain, Fuel, Gauge, MapPin, Maximize2, Minimize2, Package, Pause, Play, ShieldCheck, Sun, Trophy, Truck, Wrench, Zap } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+
+type Phase = "garage" | "pickup" | "loading" | "delivery" | "dropoff";
+type Weather = "Clear" | "Rain";
+type Contract = { id: string; title: string; cargo: string; destination: string; distance: number; payout: number; weight: string; required: number };
+type SaveData = { cash: number; deliveries: number; truck: number; engine: number; handling: number; armor: number; fuel: number; damage: number };
+type Traffic = { z: number; lane: number; color: string; type: "car" | "van" | "truck"; speed: number };
+type SimState = { phase: Phase; speed: number; lane: number; worldDistance: number; distanceLeft: number; fuel: number; damage: number; cargo: number; traffic: Traffic[]; weather: Weather; weatherClock: number; paused: boolean; bumpCooldown: number; crashCooldown: number };
+
+const SAVE_KEY = "foodfps_truck_driver_save_v1";
+const DEFAULT_SAVE: SaveData = { cash: 4200, deliveries: 0, truck: 0, engine: 0, handling: 0, armor: 0, fuel: 100, damage: 0 };
+const TRUCKS = [
+  { name: "Atlas Day Cab", description: "Reliable starter rig for local freight.", price: 0, color: "#e9edf3", trailer: "#d5dee9" },
+  { name: "Summit Longhaul", description: "More power and a longer-range fuel system.", price: 9000, color: "#438ce0", trailer: "#c8dafa" },
+  { name: "Titan Heavy Hauler", description: "Serious torque for the heaviest contracts.", price: 18500, color: "#d99b3e", trailer: "#ead6b6" },
+];
+const CONTRACTS: Contract[] = [
+  { id: "local", title: "Local Supply Run", cargo: "Pallets of general supplies", destination: "Pinecrest Distribution", distance: 740, payout: 760, weight: "Light load", required: 0 },
+  { id: "timber", title: "Timber Express", cargo: "Lumber and building materials", destination: "North Ridge Depot", distance: 1260, payout: 1450, weight: "Heavy load", required: 0 },
+  { id: "electronics", title: "Electronics Freight", cargo: "Protected electronics", destination: "Metro Logistics Hub", distance: 1740, payout: 2380, weight: "Fragile cargo", required: 5 },
+  { id: "industrial", title: "Industrial Haul", cargo: "Oversized machinery", destination: "Grandworks Freight Yard", distance: 2350, payout: 3650, weight: "Oversized load", required: 10 },
+  { id: "mountain", title: "Mountain Pass Contract", cargo: "Specialist construction equipment", destination: "Summit Works", distance: 3100, payout: 5200, weight: "Specialist cargo", required: 25 },
+];
+const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+const readSave = (): SaveData => {
+  try {
+    const value = JSON.parse(localStorage.getItem(SAVE_KEY) || "null") as Partial<SaveData> | null;
+    if (!value) return DEFAULT_SAVE;
+    return {
+      cash: Math.max(0, Number(value.cash ?? DEFAULT_SAVE.cash)), deliveries: Math.max(0, Number(value.deliveries ?? 0)),
+      truck: clamp(Number(value.truck ?? 0), 0, TRUCKS.length - 1), engine: Math.max(0, Number(value.engine ?? 0)),
+      handling: Math.max(0, Number(value.handling ?? 0)), armor: Math.max(0, Number(value.armor ?? 0)),
+      fuel: clamp(Number(value.fuel ?? 100), 0, 100), damage: clamp(Number(value.damage ?? 0), 0, 100),
+    };
+  } catch { return DEFAULT_SAVE; }
+};
+const makeTraffic = (): Traffic[] => Array.from({ length: 8 }, (_, i) => ({
+  z: -45 - i * 37, lane: [-2.8, 2.8, 5.5][i % 3],
+  color: ["#d95d55", "#e7b64c", "#e5e9ee", "#6e9a8b", "#8e83bd", "#577b9c", "#d7dce4", "#c27849"][i],
+  type: i === 5 ? "van" : i === 7 ? "truck" : "car", speed: 9 + (i % 4) * 2.5,
+}));
+
+function makeTexture(grass: boolean) {
+  const canvas = document.createElement("canvas");
+  canvas.width = grass ? 512 : 512;
+  canvas.height = grass ? 512 : 2048;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return new THREE.Texture();
+
+  ctx.fillStyle = grass ? "#597d4d" : "#30363d";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const count = grass ? 26000 : 52000;
+  for (let i = 0; i < count; i++) {
+    const x = Math.random() * canvas.width;
+    const y = Math.random() * canvas.height;
+    if (grass) {
+      const shade = 65 + Math.random() * 90;
+      ctx.fillStyle = `rgba(${Math.round(shade * 0.48)}, ${Math.round(shade * 0.82)}, ${Math.round(shade * 0.4)}, ${0.08 + Math.random() * 0.22})`;
+      ctx.fillRect(x, y, 1 + Math.random() * 3, 1 + Math.random() * 3);
+    } else {
+      const shade = 95 + Math.random() * 105;
+      const alpha = 0.035 + Math.random() * 0.12;
+      ctx.fillStyle = `rgba(${shade}, ${shade}, ${shade}, ${alpha})`;
+      ctx.fillRect(x, y, 1 + Math.random() * 2, 1 + Math.random() * 3);
+    }
+  }
+
+  if (!grass) {
+    // Fine, broken aggregate streaks make the asphalt read as a road surface at a distance.
+    for (let i = 0; i < 90; i++) {
+      const x = Math.random() * canvas.width;
+      const y = Math.random() * canvas.height;
+      ctx.strokeStyle = `rgba(12, 16, 20, ${0.04 + Math.random() * 0.1})`;
+      ctx.lineWidth = 1 + Math.random() * 2;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (Math.random() - 0.5) * 8, y + 12 + Math.random() * 75);
+      ctx.stroke();
+    }
+    const vignette = ctx.createLinearGradient(0, 0, canvas.width, 0);
+    vignette.addColorStop(0, "rgba(8, 12, 16, 0.2)");
+    vignette.addColorStop(0.5, "rgba(8, 12, 16, 0)");
+    vignette.addColorStop(1, "rgba(8, 12, 16, 0.2)");
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(grass ? 46 : 1, grass ? 46 : 3);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function Tree({ x, z, scale = 1 }: { x: number; z: number; scale?: number }) {
+  return <group position={[x, 0, z]} scale={scale}>
+    <mesh position={[0, 1.35, 0]} castShadow><cylinderGeometry args={[0.18, 0.28, 2.7, 7]} /><meshStandardMaterial color="#69482f" /></mesh>
+    <mesh position={[0, 3.2, 0]} castShadow><coneGeometry args={[1.35, 3.3, 8]} /><meshStandardMaterial color="#26774b" roughness={1} /></mesh>
+    <mesh position={[-0.3, 3.8, 0.08]}><coneGeometry args={[0.95, 2.35, 8]} /><meshStandardMaterial color="#328b56" roughness={1} /></mesh>
+  </group>;
+}
+function TownBuilding({ x, z, color = "#aebdca" }: { x: number; z: number; color?: string }) {
+  return <group position={[x, 0, z]}>
+    <mesh position={[0, 2.5, 0]} castShadow><boxGeometry args={[7.5, 5, 6]} /><meshStandardMaterial color={color} /></mesh>
+    <mesh position={[0, 5.2, 0]}><boxGeometry args={[8, 0.45, 6.5]} /><meshStandardMaterial color="#536579" /></mesh>
+    {[-2.2, 0, 2.2].map((wx) => <mesh key={wx} position={[wx, 2.9, 3.04]}><boxGeometry args={[1.25, 1.15, 0.08]} /><meshStandardMaterial color="#7db8d4" emissive="#27475b" emissiveIntensity={0.35} /></mesh>)}
+    <mesh position={[0, 1.05, 3.08]}><boxGeometry args={[1.4, 2.1, 0.1]} /><meshStandardMaterial color="#76523b" /></mesh>
+  </group>;
+}
+function Pedestrian({ x, z, shirt }: { x: number; z: number; shirt: string }) {
+  return <group position={[x, 0, z]}>
+    <mesh position={[0, 1.25, 0]}><capsuleGeometry args={[0.28, 0.75, 4, 7]} /><meshStandardMaterial color={shirt} /></mesh>
+    <mesh position={[0, 2, 0]}><sphereGeometry args={[0.24, 10, 10]} /><meshStandardMaterial color="#d7a77d" /></mesh>
+    {[-0.13, 0.13].map((xPos) => <mesh key={xPos} position={[xPos, 0.45, 0]}><cylinderGeometry args={[0.09, 0.08, 0.65, 7]} /><meshStandardMaterial color="#26384a" /></mesh>)}
+  </group>;
+}
+function GasStation() {
+  return <group position={[21, 0, -115]}>
+    <mesh position={[0, 3.8, 0]}><boxGeometry args={[10, 0.55, 6]} /><meshStandardMaterial color="#edf2f7" /></mesh>
+    {[-3.2, 3.2].map((x) => <mesh key={x} position={[x, 2.4, 0]}><boxGeometry args={[0.24, 3, 0.24]} /><meshStandardMaterial color="#dce5ef" /></mesh>)}
+    {[-2, 0, 2].map((x) => <group key={x} position={[x, 0, 2.2]}>
+      <mesh position={[0, 0.7, 0]}><boxGeometry args={[0.72, 1.4, 0.55]} /><meshStandardMaterial color="#e8edf2" /></mesh>
+      <mesh position={[0, 1.12, 0.3]}><boxGeometry args={[0.35, 0.28, 0.08]} /><meshStandardMaterial color="#2b3541" emissive="#193e55" emissiveIntensity={0.65} /></mesh>
+    </group>)}
+  </group>;
+}
+function RoadsideRow({ index }: { index: number }) {
+  const z = -236 + index * 17;
+  return <group position={[0, 0, z]}>
+    {index % 5 === 0 ? <><TownBuilding x={-18 - (index % 3) * 2} z={0} color={index % 2 ? "#b6c0c8" : "#d0b99d"} /><Tree x={17} z={2} scale={0.9} /></> : <><Tree x={-13 - (index % 2) * 3} z={0} scale={0.82 + (index % 3) * 0.14} /><Tree x={14 + (index % 3) * 2} z={-3} scale={0.9 + (index % 2) * 0.22} /></>}
+    {index % 4 === 1 && <TownBuilding x={24} z={-4} color="#9eacb9" />}
+    {index % 7 === 2 && <Pedestrian x={-10} z={4} shirt={index % 2 ? "#e0a34c" : "#5989ba"} />}
+    {index % 6 === 3 && <group position={[11, 0, 2]}>
+      <mesh position={[0, 2.1, 0]}><boxGeometry args={[3.3, 2.2, 0.22]} /><meshStandardMaterial color="#235b87" /></mesh>
+      <mesh position={[0, 2.1, 0.14]}><boxGeometry args={[2.95, 1.82, 0.06]} /><meshStandardMaterial color="#e9f1f6" /></mesh>
+      <mesh position={[0, 2.1, 0.19]}><boxGeometry args={[2.55, 0.12, 0.035]} /><meshStandardMaterial color="#286b9c" /></mesh>
+    </group>}
+  </group>;
+}
+
+function PlayerTruck({ sim, save }: { sim: MutableRefObject<SimState>; save: MutableRefObject<SaveData> }) {
+  const root = useRef<THREE.Group>(null);
+  const wheels = useRef<(THREE.Mesh | null)[]>([]);
+  const decals = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 640;
+    canvas.height = 180;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = "#eef3f7";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#142a40";
+      ctx.font = "900 76px Arial";
+      ctx.textAlign = "center";
+      ctx.fillText("FOODFPS", 320, 92);
+      ctx.fillStyle = "#287db5";
+      ctx.font = "bold 34px Arial";
+      ctx.fillText("FREIGHT  •  LOGISTICS", 320, 142);
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
+    return texture;
+  }, []);
+
+  useFrame((_, dt) => {
+    const current = sim.current;
+    if (root.current) {
+      root.current.position.x = THREE.MathUtils.damp(root.current.position.x, 2.8 + current.lane * 2.35, 5, dt);
+      root.current.rotation.z = THREE.MathUtils.damp(root.current.rotation.z, -current.lane * 0.035, 4, dt);
+    }
+    wheels.current.forEach((wheel) => {
+      if (wheel) wheel.rotation.x += current.speed * dt * 0.025;
+    });
+  });
+
+  const truck = TRUCKS[save.current.truck] || TRUCKS[0];
+  const tireMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: "#171b20", roughness: 0.98 }), []);
+  const rimMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: "#aeb9c4", metalness: 0.82, roughness: 0.28 }), []);
+  const glassMaterial = useMemo(() => new THREE.MeshPhysicalMaterial({ color: "#20394b", metalness: 0.18, roughness: 0.12, clearcoat: 0.9, clearcoatRoughness: 0.12 }), []);
+  const metalMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: "#8e9aa5", metalness: 0.82, roughness: 0.32 }), []);
+
+  return <group ref={root} position={[2.8, 0, 4]}>
+    {/* Main trailer shell and structural rails */}
+    <mesh position={[0, 1.82, 0.68]} castShadow receiveShadow>
+      <boxGeometry args={[2.82, 2.65, 5.55]} />
+      <meshStandardMaterial color={truck.trailer} metalness={0.16} roughness={0.48} />
+    </mesh>
+    <mesh position={[0, 3.17, 0.68]} castShadow>
+      <boxGeometry args={[2.9, 0.1, 5.64]} />
+      <meshStandardMaterial color="#9ba8b3" metalness={0.72} roughness={0.35} />
+    </mesh>
+    <mesh position={[0, 0.62, 0.68]}>
+      <boxGeometry args={[3.0, 0.2, 5.95]} />
+      <meshStandardMaterial color="#202a34" metalness={0.48} roughness={0.58} />
+    </mesh>
+    {[-1, 1].map((side) => <group key={side}>
+      {Array.from({ length: 12 }, (_, i) => <mesh key={i} position={[side * 1.425, 1.82, -1.94 + i * 0.47]}>
+        <boxGeometry args={[0.045, 2.42, 0.055]} />
+        <meshStandardMaterial color="#9eabb6" metalness={0.38} roughness={0.5} />
+      </mesh>)}
+      <mesh position={[side * 1.44, 0.84, 0.68]}>
+        <boxGeometry args={[0.07, 0.18, 5.15]} />
+        <meshStandardMaterial color="#e7c75e" emissive="#8d7130" emissiveIntensity={0.16} />
+      </mesh>
+      <mesh position={[side * 1.435, 2.18, 0.68]} rotation={[0, side * Math.PI / 2, 0]}>
+        <planeGeometry args={[3.45, 0.9]} />
+        <meshBasicMaterial map={decals} toneMapped={false} />
+      </mesh>
+    </group>)}
+
+    {/* Rear doors, hinges, lights and reflective safety tape */}
+    <mesh position={[0, 1.82, 3.48]}>
+      <boxGeometry args={[2.62, 2.48, 0.07]} />
+      <meshStandardMaterial color="#c7d2dc" metalness={0.3} roughness={0.56} />
+    </mesh>
+    {[-0.66, 0.66].map((x) => <mesh key={x} position={[x, 1.82, 3.53]}>
+      <boxGeometry args={[0.035, 2.34, 0.035]} />
+      <meshStandardMaterial color="#798894" metalness={0.82} roughness={0.3} />
+    </mesh>)}
+    <mesh position={[0, 1.82, 3.57]}>
+      <planeGeometry args={[2.15, 1.02]} />
+      <meshBasicMaterial map={decals} toneMapped={false} />
+    </mesh>
+    <mesh position={[0, 0.48, 3.54]}>
+      <boxGeometry args={[2.8, 0.14, 0.12]} />
+      <meshStandardMaterial color="#d8dfe5" metalness={0.7} roughness={0.32} />
+    </mesh>
+    {[-1.06, 1.06].map((x) => <group key={x}>
+      <mesh position={[x, 0.78, 3.56]}>
+        <boxGeometry args={[0.34, 0.54, 0.09]} />
+        <meshStandardMaterial color="#8f2529" emissive="#dc343a" emissiveIntensity={0.5} />
+      </mesh>
+      <mesh position={[x, 0.46, 3.56]}>
+        <boxGeometry args={[0.34, 0.12, 0.09]} />
+        <meshStandardMaterial color="#d7a33c" emissive="#d38a20" emissiveIntensity={0.35} />
+      </mesh>
+    </group>)}
+
+    {/* Tractor cab, roof, aerodynamic fairing and windows */}
+    <mesh position={[0, 1.74, -2.65]} castShadow receiveShadow>
+      <boxGeometry args={[2.72, 2.25, 2.12]} />
+      <meshStandardMaterial color={truck.color} metalness={0.28} roughness={0.34} />
+    </mesh>
+    <mesh position={[0, 2.91, -2.66]} castShadow>
+      <boxGeometry args={[2.82, 0.18, 2.18]} />
+      <meshStandardMaterial color={truck.color} metalness={0.32} roughness={0.34} />
+    </mesh>
+    <mesh position={[0, 2.34, -3.73]}>
+      <boxGeometry args={[2.28, 0.86, 0.075]} />
+      <primitive object={glassMaterial} attach="material" />
+    </mesh>
+    <mesh position={[0, 1.28, -3.77]}>
+      <boxGeometry args={[1.12, 0.64, 0.075]} />
+      <meshStandardMaterial color="#263746" metalness={0.55} roughness={0.3} />
+    </mesh>
+    {[-0.36, -0.18, 0, 0.18, 0.36].map((x) => <mesh key={x} position={[x, 1.28, -3.82]}>
+      <boxGeometry args={[0.045, 0.5, 0.035]} />
+      <meshStandardMaterial color="#aab6c0" metalness={0.85} roughness={0.3} />
+    </mesh>)}
+    <mesh position={[0, 0.9, -3.88]}>
+      <boxGeometry args={[2.88, 0.25, 0.22]} />
+      <meshStandardMaterial color="#56616b" metalness={0.78} roughness={0.28} />
+    </mesh>
+    {[-1, 1].map((side) => <group key={side}>
+      <mesh position={[side * 1.37, 2.27, -2.68]}>
+        <boxGeometry args={[0.07, 0.72, 0.98]} />
+        <primitive object={glassMaterial} attach="material" />
+      </mesh>
+      <mesh position={[side * 1.38, 1.5, -2.98]}>
+        <boxGeometry args={[0.055, 0.07, 0.22]} />
+        <meshStandardMaterial color="#68747e" metalness={0.8} roughness={0.35} />
+      </mesh>
+      <mesh position={[side * 1.52, 2.35, -3.18]}>
+        <boxGeometry args={[0.12, 0.08, 0.55]} />
+        <meshStandardMaterial color="#4c5964" metalness={0.72} roughness={0.35} />
+      </mesh>
+      <mesh position={[side * 1.58, 2.29, -3.18]}>
+        <boxGeometry args={[0.12, 0.38, 0.36]} />
+        <primitive object={glassMaterial} attach="material" />
+      </mesh>
+      <mesh position={[side * 1.4, 0.92, -2.75]}>
+        <boxGeometry args={[0.28, 0.12, 0.78]} />
+        <meshStandardMaterial color="#515e69" metalness={0.72} roughness={0.38} />
+      </mesh>
+      <mesh position={[side * 1.2, 3.03, -2.9]}>
+        <boxGeometry args={[0.16, 0.12, 0.16]} />
+        <meshStandardMaterial color="#f4ca65" emissive="#f3b83f" emissiveIntensity={0.65} />
+      </mesh>
+      <mesh position={[side * 1.18, 1.46, -3.86]}>
+        <boxGeometry args={[0.38, 0.2, 0.08]} />
+        <meshStandardMaterial color="#f8e6ac" emissive="#ffe3a0" emissiveIntensity={1.2} />
+      </mesh>
+      <mesh position={[side * 1.18, 1.18, -3.86]}>
+        <boxGeometry args={[0.22, 0.09, 0.08]} />
+        <meshStandardMaterial color="#df9b3a" emissive="#d58d26" emissiveIntensity={0.55} />
+      </mesh>
+      <mesh position={[side * 1.48, 1.04, -3.52]}>
+        <boxGeometry args={[0.34, 0.18, 0.6]} />
+        <meshStandardMaterial color="#2b343d" metalness={0.55} roughness={0.48} />
+      </mesh>
+    </group>)}
+
+    {/* Real rubber tyres, alloy hubs and wheel hardware */}
+    {[-1, 1].map((side) => [1.9, 0.75, -2.85].map((z, index) => <group key={side + ":" + z} position={[side * 1.47, 0.58, z]}>
+      <mesh ref={(node) => { wheels.current[(side === -1 ? 0 : 3) + index] = node; }} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[0.5, 0.5, 0.36, 32]} />
+        <primitive object={tireMaterial} attach="material" />
+      </mesh>
+      <mesh position={[side * 0.19, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.29, 0.29, 0.045, 24]} />
+        <primitive object={rimMaterial} attach="material" />
+      </mesh>
+      <mesh position={[side * 0.22, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.1, 0.1, 0.055, 16]} />
+        <meshStandardMaterial color="#6e7d89" metalness={0.92} roughness={0.22} />
+      </mesh>
+      <mesh position={[side * 0.22, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+        <torusGeometry args={[0.36, 0.035, 8, 28]} />
+        <meshStandardMaterial color="#c5ced5" metalness={0.84} roughness={0.28} />
+      </mesh>
+    </group>))}
+    <mesh position={[0, 0.46, -0.65]}>
+      <boxGeometry args={[0.22, 0.12, 5.4]} />
+      <meshStandardMaterial color="#2b343d" metalness={0.7} roughness={0.5} />
+    </mesh>
+    {sim.current.damage > 45 && <mesh position={[1.3, 2.12, -2.15]} rotation={[0, 0, 0.4]}>
+      <boxGeometry args={[0.055, 0.78, 0.1]} />
+      <meshStandardMaterial color="#303944" roughness={0.8} />
+    </mesh>}
+  </group>;
+}
+
+function TrafficVehicle({ item }: { item: Traffic }) {
+  const root = useRef<THREE.Group>(null);
+  useFrame(() => { if (root.current) { root.current.position.x = item.lane; root.current.position.z = item.z; } });
+  const width = item.type === "truck" ? 2.55 : item.type === "van" ? 2.05 : 1.8;
+  const length = item.type === "truck" ? 6.2 : item.type === "van" ? 3.6 : 3;
+  return <group ref={root} position={[item.lane, 0, item.z]} rotation={[0, Math.PI, 0]}>
+    <mesh position={[0, 0.7, 0]} castShadow><boxGeometry args={[width, 1.1, length]} /><meshStandardMaterial color={item.type === "truck" ? "#e5e9ee" : item.color} roughness={0.58} /></mesh>
+    <mesh position={[0, 1.35, -length * 0.18]}><boxGeometry args={[width * 0.86, 0.55, length * 0.32]} /><meshStandardMaterial color={item.type === "truck" ? "#c6d1dc" : "#263e53"} /></mesh>
+    {[-1, 1].map((side) => <mesh key={side} position={[side * (width / 2 + 0.02), 0.45, length * 0.26]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.29, 0.29, 0.16, 10]} /><meshStandardMaterial color="#151b22" /></mesh>)}
+    {[-1, 1].map((side) => <mesh key={side} position={[side * width * 0.32, 0.68, -length / 2 - 0.03]}><boxGeometry args={[0.26, 0.12, 0.06]} /><meshStandardMaterial color="#fff1ad" emissive="#ffe58a" emissiveIntensity={0.8} /></mesh>)}
+  </group>;
+}
+
+function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange }: {
+  simRef: MutableRefObject<SimState>; saveRef: MutableRefObject<SaveData>; keysRef: MutableRefObject<Record<string, boolean>>;
+  onHud: (data: { speed: number; fuel: number; damage: number; cargo: number; distance: number; weather: Weather }) => void;
+  onPhaseChange: (phase: Phase) => void;
+}) {
+  const worldRef = useRef<THREE.Group>(null);
+  const { camera } = useThree();
+  const grass = useMemo(() => makeTexture(true), []);
+  const asphalt = useMemo(() => makeTexture(false), []);
+  const grassMaterial = useMemo(() => new THREE.MeshStandardMaterial({ map: grass, roughness: 1 }), [grass]);
+  const roadMaterial = useMemo(() => new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.94, metalness: 0.015, bumpMap: asphalt, bumpScale: 0.035 }), [asphalt]);
+  const lastHud = useRef(0);
+  useEffect(() => () => { grass.dispose(); asphalt.dispose(); }, [grass, asphalt]);
+
+  useFrame((_, rawDt) => {
+    const dt = Math.min(rawDt, 0.05);
+    const sim = simRef.current;
+    if (!sim.paused) {
+      const driving = sim.phase === "pickup" || sim.phase === "delivery";
+      if (driving) {
+        const keys = keysRef.current;
+        const data = saveRef.current;
+        const accelerating = keys.w || keys.arrowup;
+        const braking = keys.s || keys.arrowdown || keys[" "];
+        const steering = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
+        const maxSpeed = 112 + data.engine * 9 + data.truck * 17;
+        const grip = sim.weather === "Rain" ? 0.72 : 1;
+        if (accelerating) sim.speed = Math.min(maxSpeed, sim.speed + (32 + data.engine * 5) * dt);
+        else sim.speed = Math.max(0, sim.speed - 10 * dt);
+        if (braking) sim.speed = Math.max(0, sim.speed - 78 * dt);
+        sim.lane = clamp(sim.lane + steering * (1.9 + data.handling * 0.18) * grip * dt, -1.65, 1.65);
+        const travelled = sim.speed / 3.6 * dt;
+        sim.worldDistance += travelled;
+        sim.distanceLeft = Math.max(0, sim.distanceLeft - travelled);
+        sim.fuel = Math.max(0, sim.fuel - Math.max(0.08, sim.speed) * 0.0011 * dt);
+        if (sim.fuel <= 0.01) sim.speed = Math.max(0, sim.speed - 85 * dt);
+        if (Math.abs(2.8 + sim.lane * 2.35) > 6.25 && sim.speed > 24 && sim.bumpCooldown <= 0) {
+          sim.damage = clamp(sim.damage + Math.max(1.1, 3.2 - data.armor * 0.25), 0, 100);
+          sim.cargo = clamp(sim.cargo - 1.4, 0, 100);
+          sim.bumpCooldown = 1.1;
+        }
+      } else sim.speed = Math.max(0, sim.speed - 38 * dt);
+
+      sim.bumpCooldown = Math.max(0, sim.bumpCooldown - dt);
+      sim.crashCooldown = Math.max(0, sim.crashCooldown - dt);
+      sim.weatherClock += dt;
+      if (sim.weatherClock > 48) { sim.weatherClock = 0; sim.weather = sim.weather === "Clear" ? "Rain" : "Clear"; }
+
+      const truckX = 2.8 + sim.lane * 2.35;
+      sim.traffic.forEach((car) => {
+        car.z += (car.speed + sim.speed * 0.065) * dt;
+        if (car.z > 19) {
+          car.z = -150 - Math.random() * 90;
+          car.lane = [-2.8, 2.8, 5.5][Math.floor(Math.random() * 3)];
+          car.color = ["#d95d55", "#e7b64c", "#e5e9ee", "#6e9a8b", "#8e83bd", "#577b9c"][Math.floor(Math.random() * 6)];
+        }
+        if (driving && sim.speed > 28 && sim.crashCooldown <= 0 && Math.abs(car.z - 4) < 2.4 && Math.abs(car.lane - truckX) < 1.85) {
+          const reduction = Math.max(0.5, 1 - saveRef.current.armor * 0.08);
+          sim.damage = clamp(sim.damage + 12 * reduction, 0, 100);
+          sim.cargo = clamp(sim.cargo - 9, 0, 100);
+          sim.speed *= 0.42;
+          sim.crashCooldown = 1.4;
+          car.z = -180;
+        }
+      });
+      if ((sim.phase === "pickup" || sim.phase === "delivery") && sim.distanceLeft <= 0) {
+        sim.speed = 0;
+        sim.phase = sim.phase === "pickup" ? "loading" : "dropoff";
+        onPhaseChange(sim.phase);
+      }
+    }
+
+    if (worldRef.current) worldRef.current.position.z = (sim.worldDistance * 0.48) % 17;
+    const targetX = 2.8 + sim.lane * 0.5;
+    camera.position.x = THREE.MathUtils.damp(camera.position.x, targetX * 0.38, 2.6, dt);
+    camera.position.y = THREE.MathUtils.damp(camera.position.y, 7.5, 2, dt);
+    camera.position.z = THREE.MathUtils.damp(camera.position.z, 15.5, 2, dt);
+    camera.lookAt(targetX * 0.36, 2.5, -18);
+    if (performance.now() - lastHud.current > 180) {
+      lastHud.current = performance.now();
+      onHud({ speed: Math.round(sim.speed), fuel: Math.round(sim.fuel), damage: Math.round(sim.damage), cargo: Math.round(sim.cargo), distance: Math.ceil(sim.distanceLeft), weather: sim.weather });
+    }
+  });
+
+  return <>
+    <color attach="background" args={["#a9d2e7"]} />
+    <fog attach="fog" args={["#a9d2e7", 85, 270]} />
+    <ambientLight intensity={0.78} />
+    <hemisphereLight args={["#e4f3ff", "#526548", 1.12]} />
+    <directionalLight castShadow position={[-35, 45, 20]} intensity={2.45} shadow-mapSize-width={2048} shadow-mapSize-height={2048} shadow-camera-far={220} />
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.22, -105]} receiveShadow><planeGeometry args={[700, 600]} /><primitive object={grassMaterial} attach="material" /></mesh>
+    <group ref={worldRef}>
+      <mesh position={[0, -0.04, -110]} receiveShadow><planeGeometry args={[17, 282]} /><primitive object={roadMaterial} attach="material" /></mesh>
+      {[-8.45, 8.45].map((x) => <mesh key={x} position={[x, -0.02, -110]}><boxGeometry args={[0.2, 0.05, 282]} /><meshStandardMaterial color="#e7c86c" /></mesh>)}
+      {Array.from({ length: 17 }, (_, i) => <group key={i} position={[0, 0, -235 + i * 17]}>
+        {[-0.15, 5.55].map((x) => <mesh key={x} position={[x, 0.005, 0]}><boxGeometry args={[0.13, 0.025, 7.2]} /><meshStandardMaterial color="#f3f3e9" /></mesh>)}
+      </group>)}
+      {Array.from({ length: 15 }, (_, i) => <RoadsideRow key={i} index={i} />)}
+      <GasStation />
+      <group position={[0, 0, -60]}>
+        {[-2.9, 2.9].map((x) => <mesh key={x} position={[x, 0.1, 0]}><boxGeometry args={[0.1, 0.2, 18]} /><meshStandardMaterial color="#f6f6ed" /></mesh>)}
+        <mesh position={[0, 0.1, -8]}><boxGeometry args={[6.2, 0.2, 0.45]} /><meshStandardMaterial color="#edc45b" /></mesh>
+      </group>
+    </group>
+    {simRef.current.traffic.map((item, index) => <TrafficVehicle key={index} item={item} />)}
+    <PlayerTruck sim={simRef} save={saveRef} />
+  </>;
+}
+
+export function TruckDriverMode({ username, onBack }: { username: string; onBack: () => void }) {
+  const [save, setSave] = useState<SaveData>(readSave);
+  const saveRef = useRef(save);
+  const [contract, setContract] = useState<Contract | null>(null);
+  const [phase, setPhase] = useState<Phase>("garage");
+  const [message, setMessage] = useState("Pick a freight contract, then drive to the highlighted loading depot.");
+  const [paused, setPaused] = useState(false);
+  const [hud, setHud] = useState({ speed: 0, fuel: save.fuel, damage: save.damage, cargo: 100, distance: 0, weather: "Clear" as Weather });
+  const [lastPayout, setLastPayout] = useState<number | null>(null);
+  const simRef = useRef<SimState>({
+    phase: "garage", speed: 0, lane: 0, worldDistance: 0, distanceLeft: 0, fuel: save.fuel, damage: save.damage, cargo: 100,
+    traffic: makeTraffic(), weather: "Clear", weatherClock: 0, paused: false, bumpCooldown: 0, crashCooldown: 0,
+  });
+  const keysRef = useRef<Record<string, boolean>>({});
+  const interactRef = useRef<() => void>(() => {});
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    saveRef.current = save;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    simRef.current.fuel = save.fuel;
+    simRef.current.damage = save.damage;
+  }, [save]);
+
+  const finishDelivery = () => {
+    const sim = simRef.current;
+    if (!contract) return;
+    const condition = clamp(sim.cargo / 100, 0.25, 1);
+    const cleanBonus = sim.cargo >= 90 ? 175 : 0;
+    const earned = Math.round(contract.payout * condition) + cleanBonus;
+    setSave((current) => ({ ...current, cash: current.cash + earned, deliveries: current.deliveries + 1, fuel: Math.round(sim.fuel * 10) / 10, damage: Math.round(sim.damage * 10) / 10 }));
+    setLastPayout(earned);
+    setMessage("Freight delivered to " + contract.destination + ". Payout transferred to your garage.");
+    sim.phase = "garage"; sim.speed = 0; sim.distanceLeft = 0; sim.lane = 0; sim.cargo = 100;
+    setPhase("garage"); setContract(null);
+  };
+  const interact = () => {
+    const sim = simRef.current;
+    if (sim.phase === "loading" && contract) {
+      sim.phase = "delivery"; sim.distanceLeft = contract.distance; sim.cargo = 100;
+      setPhase("delivery"); setMessage("Cargo secured. Follow the road to " + contract.destination + " and keep the load intact.");
+    } else if (sim.phase === "dropoff") finishDelivery();
+  };
+  interactRef.current = interact;
+
+  useEffect(() => {
+    const codeMap: Record<string, string> = {
+      KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d",
+      ArrowUp: "arrowup", ArrowDown: "arrowdown", ArrowLeft: "arrowleft", ArrowRight: "arrowright",
+      Space: " ",
+    };
+    const down = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select, [contenteditable='true']"))) return;
+      const key = codeMap[event.code] ?? (event.key === " " ? " " : event.key.toLowerCase());
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
+      if (key === "e" && !event.repeat) interactRef.current();
+      if (key === "p" && !event.repeat) { simRef.current.paused = !simRef.current.paused; setPaused(simRef.current.paused); }
+      if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
+        keysRef.current[key] = true;
+      }
+    };
+    const up = (event: KeyboardEvent) => {
+      const key = codeMap[event.code] ?? (event.key === " " ? " " : event.key.toLowerCase());
+      keysRef.current[key] = false;
+    };
+    const clear = () => { keysRef.current = {}; };
+    document.addEventListener("keydown", down, true);
+    document.addEventListener("keyup", up, true);
+    window.addEventListener("blur", clear);
+    document.addEventListener("visibilitychange", clear);
+    return () => {
+      document.removeEventListener("keydown", down, true);
+      document.removeEventListener("keyup", up, true);
+      window.removeEventListener("blur", clear);
+      document.removeEventListener("visibilitychange", clear);
+    };
+  }, []);
+
+  const startContract = (selected: Contract) => {
+    const sim = simRef.current;
+    if (sim.fuel < 7) { setMessage("Fuel is too low. Refuel in the garage before accepting a contract."); return; }
+    if (sim.damage >= 95) { setMessage("Your rig needs repairs before it can leave the garage."); return; }
+    setContract(selected); setLastPayout(null); sim.phase = "pickup"; sim.speed = 0; sim.lane = 0; sim.distanceLeft = 220;
+    sim.cargo = 100; sim.paused = false; setPaused(false); setPhase("pickup");
+    setMessage("Drive to the marked loading bay. Avoid traffic and stay between the road edges.");
+  };
+  const upgrade = (key: "engine" | "handling" | "armor") => {
+    const price = key === "engine" ? 1350 + save.engine * 900 : key === "handling" ? 950 + save.handling * 750 : 1100 + save.armor * 850;
+    if (save.cash < price) { setMessage("Not enough cash for that upgrade. Take another delivery first."); return; }
+    setSave((current) => ({ ...current, cash: current.cash - price, [key]: current[key] + 1 }));
+    setMessage(key.charAt(0).toUpperCase() + key.slice(1) + " upgrade installed.");
+  };
+  const buyTruck = (index: number) => {
+    const vehicle = TRUCKS[index];
+    if (save.truck >= index) return;
+    if (save.cash < vehicle.price) { setMessage("Save a little more cash before buying this truck."); return; }
+    setSave((current) => ({ ...current, cash: current.cash - vehicle.price, truck: index, damage: Math.max(0, current.damage - 10) }));
+    setMessage(vehicle.name + " purchased. Your new rig is ready.");
+  };
+  const refuel = () => {
+    if (save.fuel >= 99) { setMessage("Fuel tank is already full."); return; }
+    if (save.cash < 300) { setMessage("A full refuel costs $300. Complete a contract to earn more."); return; }
+    setSave((current) => ({ ...current, cash: current.cash - 300, fuel: 100 }));
+    setMessage("Fuel tank filled. Back on the road.");
+  };
+  const repair = () => {
+    if (save.damage <= 0) { setMessage("Your truck is already in perfect condition."); return; }
+    const price = Math.max(150, Math.ceil(save.damage * 19));
+    if (save.cash < price) { setMessage("Not enough cash for repairs."); return; }
+    setSave((current) => ({ ...current, cash: current.cash - price, damage: 0 }));
+    setMessage("Repairs complete. Truck condition restored.");
+  };
+  const togglePause = () => { simRef.current.paused = !simRef.current.paused; setPaused(simRef.current.paused); };
+  const setControl = (key: string, active: boolean) => { keysRef.current[key] = active; };
+  useEffect(() => {
+    const syncFullscreen = () => setIsFullscreen(document.fullscreenElement === viewportRef.current);
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, []);
+  const toggleFullscreen = async () => {
+    const viewport = viewportRef.current;
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (viewport?.requestFullscreen) await viewport.requestFullscreen();
+      else setMessage("Fullscreen is not supported by this browser.");
+    } catch {
+      setMessage("Fullscreen could not be opened. Check your browser permissions.");
+    }
+  };
+  const phaseLabel = phase === "pickup" ? "TO PICKUP" : phase === "loading" ? "LOAD FREIGHT" : phase === "delivery" ? "IN TRANSIT" : phase === "dropoff" ? "DELIVERY BAY" : "GARAGE";
+  const progress = contract && phase !== "garage" ? phase === "pickup" || phase === "loading" ? 100 * (1 - hud.distance / 220) : 100 * (1 - hud.distance / contract.distance) : 0;
+  const badge = save.deliveries >= 25 ? "Pro Hauler" : save.deliveries >= 10 ? "Road Regular" : save.deliveries >= 5 ? "Rookie Driver" : "New Driver";
+
+  return <div className="min-h-screen bg-slate-950 text-slate-100">
+    <div className="mx-auto max-w-[1600px] space-y-4 p-3 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Button variant="outline" size="icon" onClick={onBack} className="border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"><ArrowLeft className="h-4 w-4" /></Button>
+          <div><div className="flex items-center gap-2"><Truck className="h-5 w-5 text-sky-400" /><h1 className="text-xl font-black tracking-tight sm:text-2xl">TRUCK DRIVER</h1><span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-sky-300">3D beta</span></div><p className="text-xs text-slate-400">Freight operations · Driver {username}</p></div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2"><p className="text-[10px] uppercase tracking-wider text-slate-500">Garage balance</p><p className="flex items-center gap-1 font-bold text-emerald-300"><Banknote className="h-4 w-4" />{"$" + save.cash.toLocaleString()}</p></div>
+          <div className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2"><p className="text-[10px] uppercase tracking-wider text-slate-500">Deliveries</p><p className="font-bold">{save.deliveries} <span className="text-xs font-medium text-slate-400">· {badge}</span></p></div>
+        </div>
+      </div>
+
+      <div
+        ref={viewportRef}
+        tabIndex={0}
+        onPointerDown={() => viewportRef.current?.focus({ preventScroll: true })}
+        aria-label="Truck driving view. Click here, then use W A S D or the arrow keys to drive."
+        className={"relative overflow-hidden bg-sky-200 shadow-2xl shadow-black/30 outline-none " + (isFullscreen ? "fixed inset-0 z-[100] h-screen min-h-0 w-screen rounded-none border-0" : "h-[min(67vh,760px)] min-h-[430px] rounded-2xl border border-slate-700")}
+      >
+        <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 7.5, 15.5], fov: 59, near: 0.1, far: 360 }} gl={{ antialias: true, powerPreference: "high-performance" }}>
+          <TruckWorld simRef={simRef} saveRef={saveRef} keysRef={keysRef}
+            onHud={(next) => {
+              setHud(next);
+              setSave((current) => {
+                const fuel = Math.round(next.fuel * 10) / 10; const damage = Math.round(next.damage * 10) / 10;
+                if (Math.abs(current.fuel - fuel) < 0.8 && Math.abs(current.damage - damage) < 0.8) return current;
+                return { ...current, fuel, damage };
+              });
+            }}
+            onPhaseChange={(next) => {
+              setPhase(next);
+              if (next === "loading") setMessage("Loading bay reached. Stop and load your freight.");
+              if (next === "dropoff") setMessage("Destination reached. Pull into the marked depot and deliver the cargo.");
+            }}
+          />
+        </Canvas>
+
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 sm:p-4">
+          <div className="max-w-[70%] rounded-xl border border-white/20 bg-slate-950/75 px-3 py-2 shadow-lg backdrop-blur">
+            <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-sky-300"><MapPin className="h-3 w-3" /> GPS · {phaseLabel}</div>
+            <p className="mt-1 truncate text-sm font-bold">{contract ? phase === "pickup" || phase === "loading" ? "Loading Depot" : contract.destination : "FoodFPS Freight Yard"}</p>
+            <p className="mt-0.5 text-[11px] text-slate-300">{contract ? hud.distance.toLocaleString() + " m remaining" : "Select a contract below to get rolling."}</p>
+            {contract && <div className="mt-2 h-1.5 w-44 max-w-full overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-sky-400 transition-all" style={{ width: clamp(progress, 0, 100) + "%" }} /></div>}
+          </div>
+          <div className="rounded-xl border border-white/20 bg-slate-950/75 px-3 py-2 text-right shadow-lg backdrop-blur">
+            <div className="flex items-center justify-end gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-300">{hud.weather === "Rain" ? <CloudRain className="h-3 w-3 text-sky-300" /> : <Sun className="h-3 w-3 text-amber-300" />}{hud.weather}</div>
+            <p className="mt-1 font-mono text-lg font-black tabular-nums">{hud.speed} <span className="text-xs font-semibold text-slate-400">KM/H</span></p>
+            <div className="mt-1 flex items-center gap-1 text-[10px] text-slate-300"><Fuel className="h-3 w-3" /> {Math.round(hud.fuel)}% fuel</div>
+          </div>
+        </div>
+
+        <div className="pointer-events-none absolute bottom-3 left-3 flex items-end gap-2 sm:bottom-4 sm:left-4">
+          <div className="rounded-xl border border-white/20 bg-slate-950/80 p-3 shadow-lg backdrop-blur"><p className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Speedometer</p><p className="font-mono text-3xl font-black leading-none tabular-nums text-white">{hud.speed}<span className="ml-1 text-xs text-slate-400">KM/H</span></p><div className="mt-2 h-1.5 w-28 overflow-hidden rounded-full bg-slate-700"><div className="h-full rounded-full bg-sky-400" style={{ width: clamp(hud.speed / 1.4, 0, 100) + "%" }} /></div></div>
+          <div className="hidden rounded-xl border border-white/20 bg-slate-950/80 p-3 text-xs shadow-lg backdrop-blur sm:block"><p className="flex items-center gap-2 text-slate-300"><Package className="h-3.5 w-3.5 text-amber-300" /> Cargo condition</p><p className="mt-1 text-lg font-black">{hud.cargo}%</p></div>
+        </div>
+        <div className="absolute bottom-3 right-3 flex items-center gap-1.5 sm:bottom-4 sm:right-4">
+          <Button size="sm" variant="secondary" onClick={togglePause} className="border border-white/20 bg-slate-950/85 text-white hover:bg-slate-800">{paused ? <Play className="mr-1 h-3.5 w-3.5" /> : <Pause className="mr-1 h-3.5 w-3.5" />}{paused ? "Resume" : "Pause"}</Button>
+          <Button size="sm" variant="secondary" onClick={toggleFullscreen} className="border border-white/20 bg-slate-950/85 text-white hover:bg-slate-800">
+            {isFullscreen ? <Minimize2 className="mr-1 h-3.5 w-3.5" /> : <Maximize2 className="mr-1 h-3.5 w-3.5" />}
+            {isFullscreen ? "Exit" : "Fullscreen"}
+          </Button>
+          {(phase === "loading" || phase === "dropoff") && <Button size="sm" onClick={interact} className="bg-emerald-500 font-bold text-slate-950 hover:bg-emerald-400">{phase === "loading" ? "LOAD CARGO" : "DELIVER"}</Button>}
+        </div>
+        <div className="absolute bottom-[4.7rem] right-3 flex gap-1.5" onContextMenu={(event) => event.preventDefault()}>
+          <Button size="icon" variant="secondary" onPointerDown={(event) => { event.preventDefault(); setControl("arrowleft", true); }} onPointerUp={() => setControl("arrowleft", false)} onPointerCancel={() => setControl("arrowleft", false)} onPointerLeave={() => setControl("arrowleft", false)} className="h-11 w-11 touch-none select-none bg-slate-950/85 text-white"><ArrowLeft className="h-4 w-4" /></Button>
+          <Button size="icon" variant="secondary" onPointerDown={(event) => { event.preventDefault(); setControl("arrowright", true); }} onPointerUp={() => setControl("arrowright", false)} onPointerCancel={() => setControl("arrowright", false)} onPointerLeave={() => setControl("arrowright", false)} className="h-11 w-11 touch-none select-none bg-slate-950/85 text-white"><ArrowLeftRight className="h-4 w-4" /></Button>
+          <Button size="icon" variant="secondary" onPointerDown={(event) => { event.preventDefault(); setControl("arrowdown", true); }} onPointerUp={() => setControl("arrowdown", false)} onPointerCancel={() => setControl("arrowdown", false)} onPointerLeave={() => setControl("arrowdown", false)} className="h-11 w-11 touch-none select-none bg-slate-950/85 text-white"><ArrowDown className="h-4 w-4" /></Button>
+          <Button size="icon" variant="secondary" onPointerDown={(event) => { event.preventDefault(); setControl("arrowup", true); }} onPointerUp={() => setControl("arrowup", false)} onPointerCancel={() => setControl("arrowup", false)} onPointerLeave={() => setControl("arrowup", false)} className="h-11 w-11 touch-none select-none bg-slate-950/85 text-white"><ArrowUp className="h-4 w-4" /></Button>
+        </div>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
+        <Card className="border-slate-800 bg-slate-900/90 p-4 text-slate-100">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h2 className="flex items-center gap-2 text-lg font-black"><Package className="h-5 w-5 text-sky-400" /> Freight contracts</h2><p className="text-xs text-slate-400">Choose a job, collect the cargo, then deliver it intact.</p></div>{contract && <span className="rounded-lg bg-sky-400/10 px-2 py-1 text-xs font-bold text-sky-300">{contract.title}</span>}</div>
+          {phase === "garage" ? <div className="grid gap-2 md:grid-cols-2">
+            {CONTRACTS.map((job) => {
+              const locked = save.deliveries < job.required;
+              return <button key={job.id} type="button" disabled={locked} onClick={() => startContract(job)} className={"rounded-xl border p-3 text-left transition-all " + (locked ? "cursor-not-allowed border-slate-800 bg-slate-950/50 opacity-45" : "border-slate-700 bg-slate-950/60 hover:border-sky-400/70 hover:bg-slate-800/80")}>
+                <div className="flex items-start justify-between gap-2"><p className="font-bold">{job.title}</p><span className="whitespace-nowrap text-sm font-black text-emerald-300">{"$" + job.payout.toLocaleString()}</span></div>
+                <p className="mt-1 text-xs text-slate-400">{job.cargo}</p>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500"><span>{job.weight}</span><span>{job.distance.toLocaleString()} m route</span></div>
+                {locked && <p className="mt-2 text-[10px] font-semibold text-amber-300">Unlock at {job.required} deliveries</p>}
+              </button>;
+            })}
+          </div> : <div className="rounded-xl border border-sky-400/25 bg-sky-400/5 p-4">
+            <p className="text-xs font-bold uppercase tracking-widest text-sky-300">{phaseLabel}</p><h3 className="mt-1 text-xl font-black">{contract?.title}</h3>
+            <p className="mt-1 text-sm text-slate-300">{contract?.cargo} → {contract?.destination}</p><p className="mt-3 text-xs text-slate-400">{message}</p>
+            {(phase === "loading" || phase === "dropoff") && <Button className="mt-4 bg-emerald-500 font-bold text-slate-950 hover:bg-emerald-400" onClick={interact}>{phase === "loading" ? "Load the freight" : "Complete delivery"}</Button>}
+            {(phase === "pickup" || phase === "delivery") && <p className="mt-3 text-xs text-slate-400">W / ↑ accelerate · S / ↓ brake · A/D or ←/→ steer · P pause</p>}
+          </div>}
+          {message && <p className="mt-3 rounded-lg bg-slate-950/80 px-3 py-2 text-xs text-slate-300">{message}</p>}
+          {lastPayout !== null && <div className="mt-3 flex items-center justify-between rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-2"><span className="text-sm font-semibold text-emerald-200">Delivery payout</span><span className="font-black text-emerald-300">{"+$" + lastPayout.toLocaleString()}</span></div>}
+        </Card>
+
+        <Card className="border-slate-800 bg-slate-900/90 p-4 text-slate-100">
+          <div className="mb-3 flex items-center justify-between gap-2"><div><h2 className="flex items-center gap-2 text-lg font-black"><Wrench className="h-5 w-5 text-amber-300" /> Garage & upgrades</h2><p className="text-xs text-slate-400">{TRUCKS[save.truck].name}</p></div><Truck className="h-7 w-7 text-slate-500" /></div>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-lg bg-slate-950 p-3"><div className="mb-1 flex items-center justify-between text-xs text-slate-400"><span>Fuel</span><Fuel className="h-3.5 w-3.5" /></div><p className="text-lg font-black">{Math.round(save.fuel)}%</p><Progress value={save.fuel} className="mt-2 h-1.5" /></div>
+            <div className="rounded-lg bg-slate-950 p-3"><div className="mb-1 flex items-center justify-between text-xs text-slate-400"><span>Damage</span><ShieldCheck className="h-3.5 w-3.5" /></div><p className="text-lg font-black">{Math.round(save.damage)}%</p><Progress value={save.damage} className="mt-2 h-1.5 [&>div]:bg-rose-400" /></div>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <Button size="sm" variant="outline" onClick={refuel} className="border-slate-700 bg-slate-950 text-slate-200 hover:bg-slate-800"><Fuel className="mr-2 h-3.5 w-3.5" /> Refuel $300</Button>
+            <Button size="sm" variant="outline" onClick={repair} className="border-slate-700 bg-slate-950 text-slate-200 hover:bg-slate-800"><Wrench className="mr-2 h-3.5 w-3.5" /> Repair</Button>
+          </div>
+          <div className="mt-4 space-y-2">
+            {(["engine", "handling", "armor"] as const).map((key) => {
+              const price = key === "engine" ? 1350 + save.engine * 900 : key === "handling" ? 950 + save.handling * 750 : 1100 + save.armor * 850;
+              return <div key={key} className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 px-3 py-2"><div><p className="text-sm font-bold capitalize">{key}</p><p className="text-[10px] text-slate-500">Level {save[key]}</p></div><Button size="sm" variant="secondary" disabled={save.cash < price} onClick={() => upgrade(key)} className="h-8 text-xs">{"Upgrade · $" + price.toLocaleString()}</Button></div>;
+            })}
+          </div>
+          <div className="mt-4 border-t border-slate-800 pt-3"><p className="mb-2 text-xs font-bold uppercase tracking-widest text-slate-400">Truck dealership</p>
+            {TRUCKS.map((vehicle, index) => <div key={vehicle.name} className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-slate-950 px-3 py-2">
+              <div><p className="text-xs font-bold">{vehicle.name}</p><p className="text-[10px] text-slate-500">{vehicle.description}</p></div>
+              {save.truck >= index ? <span className="text-[10px] font-bold text-emerald-300">OWNED</span> : <Button size="sm" disabled={save.cash < vehicle.price} onClick={() => buyTruck(index)} className="h-8 text-xs">{"$" + vehicle.price.toLocaleString()}</Button>}
+            </div>)}
+          </div>
+        </Card>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        {[{ name: "Rookie Driver", count: 5, description: "Complete 5 deliveries" }, { name: "Road Regular", count: 10, description: "Complete 10 deliveries" }, { name: "Pro Hauler", count: 25, description: "Complete 25 deliveries" }].map((achievement) => <div key={achievement.name} className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900 px-3 py-3">
+          <div className={"rounded-lg p-2 " + (save.deliveries >= achievement.count ? "bg-amber-400/15 text-amber-300" : "bg-slate-800 text-slate-500")}><Trophy className="h-5 w-5" /></div>
+          <div className="min-w-0"><p className="text-sm font-bold">{achievement.name}</p><p className="text-[10px] text-slate-500">{achievement.description}</p><p className="mt-0.5 text-[10px] font-semibold text-slate-400">{Math.min(save.deliveries, achievement.count)} / {achievement.count}</p></div>
+        </div>)}
+      </div>
+    </div>
+  </div>;
+}

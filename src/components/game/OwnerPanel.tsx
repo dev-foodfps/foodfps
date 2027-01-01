@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { X, Megaphone, Image, Check, X as XIcon, Loader2, Crown, Sparkles, Users, 
          Ban, Paintbrush, Coins, Gift, MessageCircle, Zap, Shield, GraduationCap, 
-         Swords, Calculator, Trophy, Radio, Cake, Settings, Crosshair, Bot, Play, Square, Gamepad2, Lock, Eye, Code } from "lucide-react";
+         Swords, Calculator, Trophy, Radio, Cake, Settings, Crosshair, Bot, Play, Square, Gamepad2, Truck, Lock, Eye, Code } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { SkinEditor } from "./SkinEditor";
@@ -1247,6 +1247,7 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
             <TabsTrigger value="service" className="gap-1 text-xs"><Settings className="w-3 h-3" />Service</TabsTrigger>
             <TabsTrigger value="auth-status" className="gap-1 text-xs">Sign-in Status</TabsTrigger>
             <TabsTrigger value="shooter1" className="gap-1 text-xs"><Crosshair className="w-3 h-3" />Shooter1</TabsTrigger>
+            <TabsTrigger value="truckdriver" className="gap-1 text-xs"><Truck className="w-3 h-3" />Truck Driver</TabsTrigger>
             <TabsTrigger value="ads" className="gap-1 text-xs">
               <Megaphone className="w-3 h-3" /> Ads
             </TabsTrigger>
@@ -1330,6 +1331,18 @@ export const OwnerPanel = ({ shooterSettings = DEFAULT_SHOOTER_SETTINGS, onShoot
             <TabsContent value="service" className="mt-0"><ServicePanel open onOpenChange={() => {}} embedded /></TabsContent>
             <TabsContent value="auth-status" className="mt-0"><AuthOutageControls /></TabsContent>
             <TabsContent value="shooter1" className="mt-0"><Shooter1StaffPanel role="owner" userId={userId} username="" settings={shooterSettings} onSettingsChange={next => onShooterSettingsChange?.(next)} onLaunch={() => { onSetGameMode?.("shooter1"); onClose(); }} /></TabsContent>
+            <TabsContent value="truckdriver" className="mt-0">
+              <Card className="space-y-3 p-4">
+                <div className="flex items-center gap-2">
+                  <Truck className="h-5 w-5 text-sky-500" />
+                  <h3 className="font-semibold">Truck Driver · 3D</h3>
+                </div>
+                <p className="text-sm text-muted-foreground">Launch the standalone freight simulator with contracts, cargo loading, traffic, weather, truck upgrades, fuel, and repairs.</p>
+                <Button className="w-full" onClick={() => { onSetGameMode?.("truckdriver"); onClose(); }}>
+                  <Play className="mr-2 h-4 w-4" /> Launch Truck Driver
+                </Button>
+              </Card>
+            </TabsContent>
             {/* Ads Tab */}
             <TabsContent value="ads" className="mt-0 space-y-4">
               <Card className="p-4 space-y-4">

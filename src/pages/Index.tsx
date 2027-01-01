@@ -82,6 +82,7 @@ import { OGMode } from "@/components/game/OGMode";
 import { Shooter1Integration } from "@/features/shooter1/Shooter1Integration";
 import { DEFAULT_SHOOTER_SETTINGS } from "@/features/shooter1/Shooter1Controls";
 import { OpenWorldMode } from "@/components/game/OpenWorldMode";
+import { TruckDriverMode } from "@/components/game/TruckDriverMode";
 import { SecretOpenWorldUnlock } from "@/components/game/SecretOpenWorldUnlock";
 import { useParty } from "@/hooks/useParty";
 import { LoginStreakTracker } from "@/components/game/LoginStreakTracker";
@@ -100,7 +101,7 @@ import { adminPanelAccess, ownerPanelAccess } from "@/lib/adminPanelAccess";
 import { FakeAdminPanel } from "@/components/game/FakeAdminPanel";
 import { setRecordingMatch } from "@/lib/recordingMatch";
 
-export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "basketball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | "og" | "freezetag" | "battleroyale" | "tournament" | "openworld" | "shooter1" | "potions" | "survivalnight" | null;
+export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "basketball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | "og" | "freezetag" | "battleroyale" | "tournament" | "openworld" | "shooter1" | "potions" | "survivalnight" | "truckdriver" | null;
 
 const Index = () => {
   const { user, loading } = useAuth();
@@ -380,7 +381,7 @@ const Index = () => {
     };
   }, [user]);
 
-  const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "basketball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay", "og", "openworld", "tournament", "battleroyale", "freezetag", "shooter1", "potions", "survivalnight"]);
+  const validModes = new Set<GameMode>(["solo", "3d-solo", "offline", "boss", "ranked", "youvsme", "school", "survival", "zombie", "arena", "infection", "ctf", "koth", "gungame", "vip", "lms", "dodgeball", "basketball", "payload", "sniper", "tag", "bounty", "demolition", "medic", "blitz", "juggernaut", "stealth", "mirror", "lowgrav", "chaos", "headhunter", "vampire", "frostbite", "titan", "quickplay", "og", "openworld", "tournament", "battleroyale", "freezetag", "shooter1", "potions", "survivalnight", "truckdriver"]);
 
   const syncUrlForMode = (mode: GameMode) => {
     if (!mode) {
@@ -888,6 +889,13 @@ const Index = () => {
         </GameModeErrorBoundary>
       )}
 
+      {/* Truck Driver — standalone 3D freight-driving simulator */}
+      {gameMode === "truckdriver" && (
+        <GameModeErrorBoundary modeName="Truck Driver" onBackToMenu={handleBackToMenu}>
+          <TruckDriverMode username={username} onBack={handleBackToMenu} />
+        </GameModeErrorBoundary>
+      )}
+
       {/* 2D-only modes: always rendered in 2D, even when the 3D toggle is on */}
       {gameMode && twoDOnlyModes.includes(gameMode) && (
         <GameModeErrorBoundary modeName={gameMode} onBackToMenu={handleBackToMenu}>
@@ -910,7 +918,7 @@ const Index = () => {
       )}
 
       <AnimeEventRuntime isInGame={!!gameMode} />
-      {gameMode && !["potions", "shooter1", "og", "offline", "arena"].includes(gameMode) && <MatchPotionBelt key={`potions-${gameMode}`} mode={gameMode} />}
+      {gameMode && !["potions", "shooter1", "og", "offline", "arena", "truckdriver"].includes(gameMode) && <MatchPotionBelt key={`potions-${gameMode}`} mode={gameMode} />}
       {showAdminPanel && isFakeAdmin ? <FakeAdminPanel onClose={() => setShowAdminPanel(false)} /> :
         (isAdmin || isOwner) && <AdminPanel open={showAdminPanel} onClose={() => setShowAdminPanel(false)} />}
       {showOwnerPanel && isFakeOwner && <FakeAdminPanel variant="owner" onClose={() => setShowOwnerPanel(false)} />}
