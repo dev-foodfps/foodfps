@@ -8,10 +8,10 @@ import { Progress } from "@/components/ui/progress";
 
 type Phase = "garage" | "pickup" | "loading" | "footPickup" | "returnTruck" | "delivery" | "dropoff" | "footDelivery";
 type Weather = "Clear" | "Rain";
-type Contract = { id: string; title: string; cargo: string; destination: string; distance: number; payout: number; weight: string; required: number };
+type Contract = { id: string; title: string; cargo: string; destination: string; distance: number; payout: number; weight: string; required: number; pickupX: number; pickupZ: number; destinationX: number; destinationZ: number };
 type SaveData = { cash: number; deliveries: number; truck: number; engine: number; handling: number; armor: number; fuel: number; damage: number; fines: number };
 type Traffic = { z: number; lane: number; targetLane: number; color: string; type: "car" | "van" | "truck"; speed: number };
-type SimState = { phase: Phase; speed: number; lane: number; worldDistance: number; distanceLeft: number; fuel: number; damage: number; cargo: number; traffic: Traffic[]; weather: Weather; weatherClock: number; paused: boolean; bumpCooldown: number; crashCooldown: number; footX: number; footZ: number; siteSide: -1 | 1; speedingSeconds: number; fineCooldown: number; stopSignRemaining: number; stopSignDone: boolean; lightRemaining: number; lightDone: boolean; signalClock: number };
+type SimState = { phase: Phase; speed: number; lane: number; worldDistance: number; distanceLeft: number; fuel: number; damage: number; cargo: number; traffic: Traffic[]; weather: Weather; weatherClock: number; paused: boolean; bumpCooldown: number; crashCooldown: number; footX: number; footZ: number; siteSide: -1 | 1; speedingSeconds: number; fineCooldown: number; stopSignRemaining: number; stopSignDone: boolean; lightRemaining: number; lightDone: boolean; signalClock: number; worldX: number; worldZ: number; heading: number; targetX: number; targetZ: number; legDistance: number };
 
 const SAVE_KEY = "foodfps_truck_driver_save_v1";
 const DEFAULT_SAVE: SaveData = { cash: 4200, deliveries: 0, truck: 0, engine: 0, handling: 0, armor: 0, fuel: 100, damage: 0, fines: 0 };
@@ -21,11 +21,11 @@ const TRUCKS = [
   { name: "Titan Heavy Hauler", description: "Serious torque for the heaviest contracts.", price: 18500, color: "#d99b3e", trailer: "#ead6b6" },
 ];
 const CONTRACTS: Contract[] = [
-  { id: "local", title: "Local Supply Run", cargo: "Pallets of general supplies", destination: "Pinecrest Distribution", distance: 740, payout: 760, weight: "Light load", required: 0 },
-  { id: "timber", title: "Timber Express", cargo: "Lumber and building materials", destination: "North Ridge Depot", distance: 1260, payout: 1450, weight: "Heavy load", required: 0 },
-  { id: "electronics", title: "Electronics Freight", cargo: "Protected electronics", destination: "Metro Logistics Hub", distance: 1740, payout: 2380, weight: "Fragile cargo", required: 5 },
-  { id: "industrial", title: "Industrial Haul", cargo: "Oversized machinery", destination: "Grandworks Freight Yard", distance: 2350, payout: 3650, weight: "Oversized load", required: 10 },
-  { id: "mountain", title: "Mountain Pass Contract", cargo: "Specialist construction equipment", destination: "Summit Works", distance: 3100, payout: 5200, weight: "Specialist cargo", required: 25 },
+  { id: "local", title: "Local Supply Run", cargo: "Pallets of general supplies", destination: "Pinecrest Distribution", distance: 1073, payout: 760, weight: "Light load", required: 0, pickupX: -240, pickupZ: -240, destinationX: 720, destinationZ: -720 },
+  { id: "timber", title: "Timber Express", cargo: "Lumber and building materials", destination: "North Ridge Depot", distance: 1358, payout: 1450, weight: "Heavy load", required: 0, pickupX: 0, pickupZ: -480, destinationX: 960, destinationZ: 480 },
+  { id: "electronics", title: "Electronics Freight", cargo: "Protected electronics", destination: "Metro Logistics Hub", distance: 1518, payout: 2380, weight: "Fragile cargo", required: 5, pickupX: 480, pickupZ: -240, destinationX: -960, destinationZ: -720 },
+  { id: "industrial", title: "Industrial Haul", cargo: "Oversized machinery", destination: "Grandworks Freight Yard", distance: 2036, payout: 3650, weight: "Oversized load", required: 10, pickupX: -480, pickupZ: 480, destinationX: 960, destinationZ: -960 },
+  { id: "mountain", title: "Mountain Pass Contract", cargo: "Specialist construction equipment", destination: "Summit Works", distance: 2212, payout: 5200, weight: "Specialist cargo", required: 25, pickupX: 720, pickupZ: -480, destinationX: -960, destinationZ: 960 },
 ];
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 const readSave = (): SaveData => {
@@ -40,16 +40,17 @@ const readSave = (): SaveData => {
     };
   } catch { return DEFAULT_SAVE; }
 };
-const TRAFFIC_LANES = [-2.8, 2.8, 5.5] as const;
-const makeTraffic = (): Traffic[] => Array.from({ length: 8 }, (_, i) => {
-  const lane = TRAFFIC_LANES[i % TRAFFIC_LANES.length];
+const TRAFFIC_LANES = Array.from({ length: 11 }, (_, i) => -1200 + i * 240);
+const makeTraffic = (): Traffic[] => Array.from({ length: 28 }, (_, i) => {
+  const roadX = TRAFFIC_LANES[(i * 3) % TRAFFIC_LANES.length] ?? 0;
+  const lane = roadX + (i % 2 ? -5.5 : 5.5);
   return {
-    z: -45 - i * 37,
+    z: -1120 + ((i * 173) % 2240),
     lane,
     targetLane: lane,
-    color: ["#d95d55", "#e7b64c", "#e5e9ee", "#6e9a8b", "#8e83bd", "#577b9c", "#d7dce4", "#c27849"][i],
-    type: i === 5 ? "van" : i === 7 ? "truck" : "car",
-    speed: 9 + (i % 4) * 2.5,
+    color: ["#d95d55", "#e7b64c", "#e5e9ee", "#6e9a8b", "#8e83bd", "#577b9c", "#d7dce4", "#c27849"][i % 8],
+    type: i % 9 === 5 ? "van" : i % 11 === 7 ? "truck" : "car",
+    speed: 12 + (i % 5) * 2.2,
   };
 });
 
@@ -464,9 +465,15 @@ function CityMap({ contract, phase, distance }: { contract: Contract | null; pha
   </>;
 }
 
-function FreightOffice({ x, active, label }: { x: number; active: boolean; label: string }) {
+function FreightOffice({ x, z, active, label }: { x: number; z: number; active: boolean; label: string }) {
   const glow = active ? "#25c9f3" : "#6c8194";
-  return <group position={[x, 0, -14]}>
+  const signTexture = useMemo(() => {
+    const canvas = document.createElement("canvas"); canvas.width = 512; canvas.height = 96;
+    const context = canvas.getContext("2d");
+    if (context) { context.fillStyle = "#0d2438"; context.fillRect(0, 0, 512, 96); context.fillStyle = active ? "#bdf5ff" : "#d7e0e8"; context.font = "900 44px Arial"; context.textAlign = "center"; context.textBaseline = "middle"; context.fillText(label, 256, 49); }
+    const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; return texture;
+  }, [active, label]);
+  return <group position={[x, 0, z]}>
     <mesh position={[0, 0.08, 0]} receiveShadow><boxGeometry args={[13, 0.16, 12]} /><meshStandardMaterial color="#5e6872" roughness={1} /></mesh>
     <mesh position={[0, 2.7, -5.1]} castShadow><boxGeometry args={[12, 5.4, 0.35]} /><meshStandardMaterial color="#718395" /></mesh>
     <mesh position={[-6, 2.7, 0]} castShadow><boxGeometry args={[0.35, 5.4, 10.2]} /><meshStandardMaterial color="#8797a5" /></mesh>
@@ -478,8 +485,7 @@ function FreightOffice({ x, active, label }: { x: number; active: boolean; label
     <mesh position={[0, 1.6, -1.6]}><boxGeometry args={[4.2, 1.2, 0.8]} /><meshStandardMaterial color="#4a6175" /></mesh>
     <mesh position={[0, 2.3, -1.15]}><boxGeometry args={[3.3, 0.08, 0.45]} /><meshStandardMaterial color="#9fc7dc" emissive="#24566c" emissiveIntensity={0.25} /></mesh>
     <mesh position={[0, 3.9, 5.32]}><boxGeometry args={[7.5, 1.05, 0.18]} /><meshStandardMaterial color="#102338" /></mesh>
-    <mesh position={[0, 3.9, 5.44]}><planeGeometry args={[7.1, 0.78]} /><meshBasicMaterial color={active ? "#c5f6ff" : "#cbd5e1"} /></mesh>
-    <mesh position={[0, 3.9, 5.48]}><planeGeometry args={[6.9, 0.62]} /><meshBasicMaterial color={active ? "#0d4260" : "#334155"} /></mesh>
+    <mesh position={[0, 3.9, 5.44]}><planeGeometry args={[7.1, 0.78]} /><meshBasicMaterial map={signTexture} toneMapped={false} /></mesh>
     <mesh position={[0, 3.9, 5.51]}><boxGeometry args={[6.4, 0.055, 0.04]} /><meshStandardMaterial color={glow} emissive={glow} emissiveIntensity={active ? 1.8 : 0.15} /></mesh>
     <mesh position={[0, 0.15, 5.9]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[1.8, 2.35, 32]} /><meshBasicMaterial color={glow} transparent opacity={active ? 0.9 : 0.25} side={THREE.DoubleSide} /></mesh>
     <mesh position={[0, 3.8, 6]}><cylinderGeometry args={[0.12, 0.12, 4.2, 8]} /><meshBasicMaterial color={glow} transparent opacity={active ? 0.6 : 0.06} /></mesh>
@@ -504,8 +510,18 @@ function FootDriver({ sim }: { sim: MutableRefObject<SimState> }) {
   </group>;
 }
 
-function RoadRuleProps() {
-  return <>
+function RoadRuleProps({ sim }: { sim: MutableRefObject<SimState> }) {
+  const root = useRef<THREE.Group>(null);
+  const redLight = useRef<THREE.Mesh>(null);
+  const greenLight = useRef<THREE.Mesh>(null);
+  useFrame(() => {
+    const current = sim.current;
+    if (root.current) { root.current.position.set(current.worldX, 0, current.worldZ); root.current.rotation.y = current.heading; }
+    const red = Math.floor(current.signalClock / 14) % 2 === 1;
+    if (redLight.current) { const material = redLight.current.material as THREE.MeshStandardMaterial; material.emissiveIntensity = red ? 1.8 : 0.08; material.color.set(red ? "#ef4444" : "#59252a"); }
+    if (greenLight.current) { const material = greenLight.current.material as THREE.MeshStandardMaterial; material.emissiveIntensity = red ? 0.08 : 1.8; material.color.set(red ? "#235b3a" : "#22c55e"); }
+  });
+  return <group ref={root}>
     <group position={[-10, 0, -58]}>
       <mesh position={[0, 1.7, 0]}><cylinderGeometry args={[0.075, 0.075, 3.4, 8]} /><meshStandardMaterial color="#c4ccd3" /></mesh>
       <mesh position={[0, 3.05, 0]} rotation={[0, 0, Math.PI / 8]}><cylinderGeometry args={[0.82, 0.82, 0.18, 8]} rotation={[Math.PI / 2, 0, 0]} /><meshStandardMaterial color="#c9343e" /></mesh>
@@ -514,7 +530,7 @@ function RoadRuleProps() {
     <group position={[10, 0, -126]}>
       <mesh position={[0, 3.2, 0]}><boxGeometry args={[0.25, 6.4, 0.25]} /><meshStandardMaterial color="#354454" /></mesh>
       <mesh position={[0, 5.6, 0.25]}><boxGeometry args={[2.6, 1.25, 0.3]} /><meshStandardMaterial color="#172334" /></mesh>
-      {[-0.38, 0, 0.38].map((y, index) => <mesh key={y} position={[0, 5.6 + y, 0.43]}><sphereGeometry args={[0.22, 12, 12]} /><meshStandardMaterial color={index === 0 ? "#ef4444" : index === 1 ? "#eab308" : "#22c55e"} emissive={index === 0 ? "#ef4444" : index === 1 ? "#eab308" : "#22c55e"} emissiveIntensity={index === 0 ? 0.8 : 0.15} /></mesh>)}
+      {[-0.38, 0.38].map((y, index) => <mesh key={y} ref={index === 0 ? redLight : greenLight} position={[0, 5.6 + y, 0.43]}><sphereGeometry args={[0.22, 12, 12]} /><meshStandardMaterial color={index === 0 ? "#ef4444" : "#22c55e"} emissive={index === 0 ? "#ef4444" : "#22c55e"} emissiveIntensity={0.8} /></mesh>)}
     </group>
   </>;
 }
