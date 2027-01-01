@@ -562,14 +562,14 @@ function CityGrid({ grassMaterial, roadMaterial }: { grassMaterial: THREE.Materi
   }));
   return <>
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.22, 0]} receiveShadow><planeGeometry args={[2800, 2800]} /><primitive object={grassMaterial} attach="material" /></mesh>
-    {roads.map((coordinate) => <g key={"road-" + coordinate}>
+    {roads.map((coordinate) => <group key={"road-" + coordinate}>
       <mesh position={[coordinate, -0.08, 0]} receiveShadow><boxGeometry args={[22, 0.12, 2600]} /><primitive object={roadMaterial} attach="material" /></mesh>
       <mesh position={[0, -0.08, coordinate]} receiveShadow><boxGeometry args={[2600, 0.12, 22]} /><primitive object={roadMaterial} attach="material" /></mesh>
-      {Array.from({ length: 22 }, (_, i) => <g key={i}>
+      {Array.from({ length: 22 }, (_, i) => <group key={i}>
         <mesh position={[coordinate, 0.005, -1230 + i * 116]}><boxGeometry args={[0.28, 0.025, 19]} /><meshStandardMaterial color="#d9c878" /></mesh>
         <mesh position={[-1230 + i * 116, 0.005, coordinate]}><boxGeometry args={[19, 0.025, 0.28]} /><meshStandardMaterial color="#d9c878" /></mesh>
-      </g>)}
-    </g>)}
+      </group>)}
+    </group>)}
     {blocks.map((block) => <CityBlock key={block.index} x={block.x} z={block.z} index={block.index} />)}
   </>;
 }
