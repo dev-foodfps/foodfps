@@ -86,7 +86,20 @@ export function TruckFineCourt({fine,username,onPaid,onApproved,onPayDeclined}:{
 
 export function TruckCourtPanel({userId,ownerUsername,open}:{userId:string;ownerUsername:string;open:boolean}){
  const [cases,setCases]=useState<CaseRow[]>([]);const [selectedId,setSelectedId]=useState<string|null>(null);const [messages,setMessages]=useState<MessageRow[]>([]);const [draft,setDraft]=useState("");const [note,setNote]=useState("");const [busy,setBusy]=useState(false);
+ const [evidenceVideoUrl,setEvidenceVideoUrl]=useState<string|null>(null);
  const selected=cases.find(c=>c.id===selectedId)??null;
+ useEffect(()=>{
+  const path=selected?.evidence?.video_path;
+  if(!open||typeof path!=="string"){setEvidenceVideoUrl(null);return;}
+  let current=true;
+  setEvidenceVideoUrl(null);
+  void supabase.storage.from("truck-court-evidence").createSignedUrl(path,1800).then(({data,error})=>{
+   if(!current)return;
+   if(error){console.error("Could not create private court video URL:",error);setEvidenceVideoUrl(null);return;}
+   setEvidenceVideoUrl(data?.signedUrl??null);
+  });
+  return()=>{current=false;};
+ },[open,selected?.id]);
  const loadCases=useCallback(async()=>{const {data,error}=await db.from("truck_court_cases").select("*").order("created_at",{ascending:false}).limit(100);if(error){console.error(error);return;}setCases(data??[]);setSelectedId(old=>old&&(data??[]).some((c:CaseRow)=>c.id===old)?old:((data??[])[0]?.id??null));},[]);
  const loadMessages=useCallback(async(id:string)=>{const {data,error}=await db.from("truck_court_messages").select("*").eq("case_id",id).order("created_at",{ascending:true}).limit(100);if(!error)setMessages(data??[]);},[]);
  useEffect(()=>{if(!open)return;void loadCases();const ch=supabase.channel("truck-court-owner-cases").on("postgres_changes",{event:"*",schema:"public",table:"truck_court_cases"},()=>void loadCases()).subscribe();return()=>{void supabase.removeChannel(ch);};},[open,loadCases]);
@@ -100,6 +113,7 @@ export function TruckCourtPanel({userId,ownerUsername,open}:{userId:string;owner
  <Card className="min-w-0 space-y-4 p-4">{!selected?<p className="py-12 text-center text-sm text-muted-foreground">Select a case.</p>:<>
  <div className="flex items-start justify-between"><div><p className="text-xs font-black uppercase text-amber-500">Case evidence</p><h4 className="text-xl font-black">{selected.username} · ${selected.fine_amount.toLocaleString()}</h4><p className="text-sm text-muted-foreground">{selected.reason}</p></div><Badge>{selected.status.toUpperCase()}</Badge></div>
  <div className="rounded-xl border border-border bg-muted/40 p-3"><p className="mb-2 text-xs font-black uppercase">Evidence</p><div className="grid gap-2 sm:grid-cols-2">{Object.entries(selected.evidence??{}).map(([k,v])=><div key={k} className="rounded-md bg-background/70 p-2"><p className="text-[10px] font-bold uppercase text-muted-foreground">{k.replace(/_/g," ")}</p><p className="break-words text-sm font-semibold">{String(v)}</p></div>)}</div></div>
+  {typeof selected.evidence?.video_path==="string"?<div className="rounded-xl border border-emerald-400/30 bg-emerald-500/5 p-3"><p className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-wider text-emerald-600"><Radio className="h-4 w-4"/> Fine video evidence</p>{evidenceVideoUrl?<video src={evidenceVideoUrl} controls playsInline preload="metadata" className="max-h-80 w-full rounded-lg bg-black"/>:<p className="text-xs text-muted-foreground">Loading secure video evidence...</p>}</div>:<div className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">No video clip was attached to this case.</div>}
  <div className="rounded-xl bg-muted/40 p-3"><p className="mb-1 text-xs font-black uppercase">Driver's statement</p><p className="whitespace-pre-wrap text-sm">{selected.driver_statement}</p></div>
  <div className="space-y-2 rounded-xl border border-border p-3"><p className="flex items-center gap-2 text-sm font-black"><Radio className="h-4 w-4 text-emerald-500"/> Live hearing {selected.owner_id?"· owner joined":""}</p><div className="max-h-48 space-y-2 overflow-y-auto rounded-lg bg-muted/40 p-2">{messages.map(m=><div key={m.id} className={"rounded-lg p-2 text-sm "+(m.sender_role==="owner"?"ml-6 bg-primary/10":"mr-6 bg-background")}><p className="text-[10px] font-black text-muted-foreground">{m.sender_username} · {m.sender_role}</p><p className="whitespace-pre-wrap">{m.message}</p></div>)}</div><div className="flex gap-2"><Textarea rows={2} value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Talk with the driver..."/><Button size="icon" onClick={()=>void send()} disabled={!draft.trim()}><Send className="h-4 w-4"/></Button></div><Button variant="secondary" className="w-full" disabled={busy||["approved","declined","paid"].includes(selected.status)} onClick={()=>void join()}><MessageCircle className="mr-2 h-4 w-4"/>Join live session</Button></div>
  {["pending","in_session"].includes(selected.status)&&<div className="space-y-2 border-t border-border pt-3"><p className="text-sm font-bold">Final owner ruling</p><Textarea value={note} onChange={e=>setNote(e.target.value)} maxLength={500} rows={2} placeholder="Optional explanation..."/><div className="grid grid-cols-2 gap-2"><Button disabled={busy} onClick={()=>void decide("approved")} className="bg-emerald-600 text-white hover:bg-emerald-700"><CheckCircle2 className="mr-2 h-4 w-4"/>Approve</Button><Button disabled={busy} variant="destructive" onClick={()=>void decide("declined")}><XCircle className="mr-2 h-4 w-4"/>Decline</Button></div></div>}
