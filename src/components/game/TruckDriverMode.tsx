@@ -1025,12 +1025,15 @@ export function TruckDriverMode({ username, onBack, isOwner = false }: { usernam
   const pendingFineRef=useRef(false);
   const videoRecorderRef=useRef<MediaRecorder|null>(null);
   const videoStreamRef=useRef<MediaStream|null>(null);
-  const videoChunksRef=useRef<Array<{at:number;blob:Blob}>>([]);
+  const videoChunksRef=useRef<Blob[]>([]);
+  const lastVideoClipRef=useRef<Blob|null>(null);
+  const videoSegmentTimerRef=useRef<number|null>(null);
   const finishVideoClipRef=useRef<(fineAt:number)=>Promise<Blob|null>>(()=>Promise.resolve(null));
+  const finishPendingRef=useRef<((clip:Blob|null)=>void)|null>(null);
 
   useEffect(() => {
     let disposed=false;
-    const startRecorder=() => {
+    const startRecorder = () => {
       if(disposed || pendingFineRef.current || videoRecorderRef.current?.state==="recording") return;
       const canvas=viewportRef.current?.querySelector("canvas") as HTMLCanvasElement|null;
       if(!canvas || typeof canvas.captureStream!=="function" || typeof MediaRecorder==="undefined") return;
@@ -1039,24 +1042,55 @@ export function TruckDriverMode({ username, onBack, isOwner = false }: { usernam
       try {
         stream=canvas.captureStream(24);
         const type=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm","video/mp4"].find(candidate=>MediaRecorder.isTypeSupported(candidate));
-        recorder=new MediaRecorder(stream,type?{mimeType:type,videoBitsPerSecond:1400000}:{videoBitsPerSecond:1400000});
+        recorder=new MediaRecorder(stream,type?{mimeType:type,videoBitsPerSecond:1800000}:{videoBitsPerSecond:1800000});
       } catch(error) {
         console.warn("Truck Driver video evidence recording unavailable:",error);
         return;
       }
+
       videoStreamRef.current=stream;
       videoRecorderRef.current=recorder;
       videoChunksRef.current=[];
       recorder.ondataavailable=event=>{
-        if(event.data.size>0) {
-          const now=Date.now();
-          videoChunksRef.current.push({at:now,blob:event.data});
-          videoChunksRef.current=videoChunksRef.current.filter(part=>part.at>=now-11000);
-        }
+        if(event.data.size>0) videoChunksRef.current.push(event.data);
       };
       recorder.onerror=event=>console.warn("Truck Driver video recorder error:",event);
-      try { recorder.start(1000); }
-      catch(error) {
+      recorder.onstop=()=>{
+        // Keep each recording complete: later WebM chunks cannot be played without the
+        // initialization/header chunk from the beginning of that same recording.
+        const chunks=videoChunksRef.current;
+        const clip=chunks.length?new Blob(chunks,{type:recorder.mimeType||"video/webm"}):null;
+        const validClip=clip&&clip.size>1200?clip:null;
+        if(validClip) lastVideoClipRef.current=validClip;
+
+        if(videoRecorderRef.current===recorder) {
+          videoRecorderRef.current=null;
+          videoStreamRef.current=null;
+          videoChunksRef.current=[];
+        }
+        stream.getTracks().forEach(track=>track.stop());
+        if(videoSegmentTimerRef.current!==null) {
+          window.clearTimeout(videoSegmentTimerRef.current);
+          videoSegmentTimerRef.current=null;
+        }
+
+        const resolver=finishPendingRef.current;
+        if(resolver) {
+          finishPendingRef.current=null;
+          resolver(validClip??lastVideoClipRef.current);
+        }
+        if(!disposed&&!pendingFineRef.current) window.setTimeout(startRecorder,150);
+      };
+
+      try {
+        recorder.start(500);
+        // Each 8.5-second segment has its own playable container header.
+        videoSegmentTimerRef.current=window.setTimeout(()=>{
+          if(recorder.state==="recording"&&!pendingFineRef.current) {
+            try { recorder.stop(); } catch(error) { console.warn("Could not rotate evidence clip:",error); }
+          }
+        },8500);
+      } catch(error) {
         console.warn("Truck Driver video recorder could not start:",error);
         stream.getTracks().forEach(track=>track.stop());
         videoRecorderRef.current=null;
@@ -1064,27 +1098,24 @@ export function TruckDriverMode({ username, onBack, isOwner = false }: { usernam
       }
     };
 
-    finishVideoClipRef.current=(fineAt:number)=>new Promise(resolve=>{
+    finishVideoClipRef.current=()=>new Promise(resolve=>{
       const recorder=videoRecorderRef.current;
-      if(!recorder || recorder.state!=="recording") { resolve(null); return; }
-      let completed=false;
-      const finish=()=>{
-        if(completed)return;
-        completed=true;
-        const parts=videoChunksRef.current.filter(part=>part.at>=fineAt-9000).map(part=>part.blob);
-        const clip=new Blob(parts,{type:recorder.mimeType||"video/webm"});
-        videoStreamRef.current?.getTracks().forEach(track=>track.stop());
-        videoRecorderRef.current=null;
-        videoStreamRef.current=null;
-        videoChunksRef.current=[];
-        resolve(clip.size>1200?clip:null);
-      };
-      recorder.addEventListener("stop",finish,{once:true});
-      try { recorder.requestData(); } catch {}
-      window.setTimeout(()=>{
-        if(recorder.state==="recording") recorder.stop();
-        else finish();
-      },900);
+      if(!recorder || recorder.state!=="recording") {
+        resolve(lastVideoClipRef.current);
+        return;
+      }
+      if(videoSegmentTimerRef.current!==null) {
+        window.clearTimeout(videoSegmentTimerRef.current);
+        videoSegmentTimerRef.current=null;
+      }
+      finishPendingRef.current=resolve;
+      try {
+        recorder.stop();
+      } catch(error) {
+        console.warn("Could not finish Truck Driver evidence clip:",error);
+        finishPendingRef.current=null;
+        resolve(lastVideoClipRef.current);
+      }
     });
 
     const retry=window.setInterval(startRecorder,500);
@@ -1092,14 +1123,19 @@ export function TruckDriverMode({ username, onBack, isOwner = false }: { usernam
     return ()=>{
       disposed=true;
       window.clearInterval(retry);
+      if(videoSegmentTimerRef.current!==null) window.clearTimeout(videoSegmentTimerRef.current);
       const recorder=videoRecorderRef.current;
       if(recorder && recorder.state!=="inactive") {
         recorder.ondataavailable=null;
+        recorder.onstop=null;
         try { recorder.stop(); } catch {}
       }
       videoStreamRef.current?.getTracks().forEach(track=>track.stop());
       videoRecorderRef.current=null;
       videoStreamRef.current=null;
+      videoChunksRef.current=[];
+      finishPendingRef.current?.(null);
+      finishPendingRef.current=null;
       finishVideoClipRef.current=()=>Promise.resolve(null);
     };
   }, []);
@@ -1274,7 +1310,7 @@ export function TruckDriverMode({ username, onBack, isOwner = false }: { usernam
         aria-label="Truck driving view. Click here, then use W A S D or the arrow keys to drive."
         className={"relative overflow-hidden bg-sky-200 shadow-2xl shadow-black/30 outline-none " + (isFullscreen ? "fixed inset-0 z-[100] h-screen min-h-0 w-screen rounded-none border-0" : "h-[min(67vh,760px)] min-h-[430px] rounded-2xl border border-slate-700")}
       >
-        <Canvas shadows dpr={[1, 1.75]} camera={{ position: [0, 8, 19], fov: 57, near: 0.1, far: 4200 }} gl={{ antialias: true, powerPreference: "high-performance" }} onCreated={({ gl, camera }) => { gl.outputColorSpace = THREE.SRGBColorSpace; gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12; camera.position.set(0, 8, 19); camera.lookAt(0, 1.75, -5); }}>
+        <Canvas shadows dpr={[1, 1.75]} camera={{ position: [0, 8, 19], fov: 57, near: 0.1, far: 4200 }} gl={{ antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: true }} onCreated={({ gl, camera }) => { gl.outputColorSpace = THREE.SRGBColorSpace; gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.12; camera.position.set(0, 8, 19); camera.lookAt(0, 1.75, -5); }}>
           <TruckWorld simRef={simRef} saveRef={saveRef} keysRef={keysRef} onFine={(amount,reason,evidence)=>{if(pendingFineRef.current)return;pendingFineRef.current=true;simRef.current.paused=true;setPaused(true);const fineAt=Date.now();const available=videoRecorderRef.current?.state==="recording";setActiveFine({amount,reason,evidence,videoState:available?"recording":"unavailable",videoBlob:null,videoUrl:null});if(available){void finishVideoClipRef.current(fineAt).then(blob=>{if(!blob){setActiveFine(current=>current?{...current,videoState:"unavailable"}:current);return;}const url=URL.createObjectURL(blob);setActiveFine(current=>{if(!current){URL.revokeObjectURL(url);return null;}return{...current,videoBlob:blob,videoUrl:url,videoState:"ready"};});});}}}
             onHud={(next) => {
               setHud(next);
