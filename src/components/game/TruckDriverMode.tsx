@@ -399,16 +399,18 @@ const routeMarkerAt = (points: [number, number][], progress: number): [number, n
   }
   return points[points.length - 1];
 };
-function CityMap({ contract, phase, distance, totalDistance }: { contract: Contract | null; phase: Phase; distance: number; totalDistance: number }) {
+function CityMap({ contract, phase, distance, totalDistance, currentX, currentZ, targetX, targetZ }: { contract: Contract | null; phase: Phase; distance: number; totalDistance: number; currentX: number; currentZ: number; targetX: number; targetZ: number }) {
   const [expanded, setExpanded] = useState(false);
-  const routes = CITY_ROUTES[contract?.id || "local"] || CITY_ROUTES.local;
   const pickupLeg = phase === "pickup" || phase === "loading" || phase === "footPickup" || phase === "returnTruck";
-  const route = pickupLeg ? routes.pickup : routes.delivery;
   const legLength = Math.max(1, totalDistance || distance || 1);
   const progress = 1 - distance / legLength;
-  const marker = routeMarkerAt(route, progress);
+  const mapPoint = (x: number, z: number): [number, number] => [12 + ((clamp(x, -1200, 1200) + 1200) / 2400) * 276, 12 + ((clamp(z, -1200, 1200) + 1200) / 2400) * 216];
+  const currentPoint = mapPoint(currentX, currentZ);
+  const targetPoint = mapPoint(targetX, targetZ);
+  const route = [currentPoint, mapPoint(targetX, currentZ), targetPoint];
   const routePoints = route.map((point) => point.join(",")).join(" ");
-  const gridValues = Array.from({ length: 11 }, (_, index) => 20 + index * 26);
+  const gridX = Array.from({ length: 11 }, (_, index) => 12 + index * 27.6);
+  const gridY = Array.from({ length: 11 }, (_, index) => 12 + index * 21.6);
   const mapSvg = (large: boolean) => <svg viewBox="0 0 300 240" className="h-full w-full" role="img" aria-label="Port Meridian city road map with highlighted delivery route">
     <defs>
       <pattern id="city-blocks" width="26" height="26" patternUnits="userSpaceOnUse"><rect x="3" y="3" width="20" height="20" rx="2" fill="#15283b" stroke="#28445d" strokeWidth="0.7" /></pattern>
@@ -420,11 +422,9 @@ function CityMap({ contract, phase, distance, totalDistance }: { contract: Contr
     <path d="M 8 52 Q 78 32 118 58 T 208 48 T 292 56" fill="none" stroke="#2a789b" strokeWidth="1.2" strokeDasharray="4 5" opacity=".8" />
     <rect x="204" y="146" width="68" height="64" rx="5" fill="#173a31" stroke="#2d735a" strokeWidth="1" />
     <text x="238" y="179" fill="#7bc9a4" fontSize="7" fontWeight="700" textAnchor="middle">RIVER PARK</text>
-    {gridValues.map((v) => <g key={"road-" + v}>
-      <line x1={v} y1="12" x2={v} y2="228" stroke="#405164" strokeWidth="5.4" />
-      <line x1="12" y1={v * 0.82 + 4} x2="288" y2={v * 0.82 + 4} stroke="#405164" strokeWidth="5.4" />
-      <line x1={v} y1="12" x2={v} y2="228" stroke="#8a9aaa" strokeWidth=".55" strokeDasharray="3 5" opacity=".45" />
-    </g>)}
+    {gridX.map((v) => <line key={"v-" + v} x1={v} y1="12" x2={v} y2="228" stroke="#405164" strokeWidth="5.4" />)}
+    {gridY.map((v) => <line key={"h-" + v} x1="12" y1={v} x2="288" y2={v} stroke="#405164" strokeWidth="5.4" />)}
+    {gridX.map((v) => <line key={"vc-" + v} x1={v} y1="12" x2={v} y2="228" stroke="#8a9aaa" strokeWidth=".55" strokeDasharray="3 5" opacity=".45" />)}
     <g fill="#91a6ba" fontSize="6.5" fontWeight="800" letterSpacing=".8">
       <text x="34" y="18">NORTH RIDGE</text>
       <text x="144" y="18">DOWNTOWN</text>
@@ -434,9 +434,8 @@ function CityMap({ contract, phase, distance, totalDistance }: { contract: Contr
     </g>
     <polyline points={routePoints} fill="none" stroke="#04101c" strokeWidth={large ? "9" : "7"} strokeLinecap="round" strokeLinejoin="round" />
     <polyline points={routePoints} fill="none" stroke="#35d3ff" strokeWidth={large ? "4.2" : "3.2"} strokeLinecap="round" strokeLinejoin="round" filter="url(#route-glow)" />
-    <circle cx={route[0][0]} cy={route[0][1]} r="5.4" fill="#22c55e" stroke="#dcfce7" strokeWidth="1.5" />
-    <circle cx={route[route.length - 1][0]} cy={route[route.length - 1][1]} r="6" fill="#fb923c" stroke="#ffedd5" strokeWidth="1.5" />
-    <g transform={"translate(" + marker[0] + " " + marker[1] + ")"}>
+    <circle cx={targetPoint[0]} cy={targetPoint[1]} r="6" fill="#fb923c" stroke="#ffedd5" strokeWidth="1.5" />
+    <g transform={"translate(" + currentPoint[0] + " " + currentPoint[1] + ")"}>
       <circle r="9" fill="#38bdf8" opacity=".2" />
       <circle r="5.3" fill="#e0f2fe" stroke="#0284c7" strokeWidth="2" />
       <path d="M 0 -13 L 3 -5 L 0 -7 L -3 -5 Z" fill="#ffffff" />
@@ -725,7 +724,7 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
     }
     if (performance.now() - lastHud.current > 180) {
       lastHud.current = performance.now();
-      onHud({ speed: Math.round(sim.speed), fuel: Math.round(sim.fuel), damage: Math.round(sim.damage), cargo: Math.round(sim.cargo), distance: Math.ceil(sim.distanceLeft), weather: sim.weather, speedLimit: sim.weather === "Rain" ? 45 : 60, signal: Math.floor(sim.signalClock / 14) % 2 === 1 ? "RED" : "GREEN", footDistance: Math.round(Math.hypot(sim.footX - (sim.targetX + sim.siteSide * 18), sim.footZ - (sim.targetZ - 15.5))), truckDistance: Math.round(Math.hypot(sim.footX - sim.worldX, sim.footZ - sim.worldZ)), totalDistance: Math.ceil(sim.legDistance) });
+      onHud({ speed: Math.round(sim.speed), fuel: Math.round(sim.fuel), damage: Math.round(sim.damage), cargo: Math.round(sim.cargo), distance: Math.ceil(sim.distanceLeft), weather: sim.weather, speedLimit: sim.weather === "Rain" ? 45 : 60, signal: Math.floor(sim.signalClock / 14) % 2 === 1 ? "RED" : "GREEN", footDistance: Math.round(Math.hypot(sim.footX - (sim.targetX + sim.siteSide * 18), sim.footZ - (sim.targetZ - 8.5))), truckDistance: Math.round(Math.hypot(sim.footX - sim.worldX, sim.footZ - sim.worldZ)), totalDistance: Math.ceil(sim.legDistance) });
     }
   });
 
@@ -787,7 +786,7 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
       sim.speed = 0; sim.footX = sim.worldX; sim.footZ = sim.worldZ; sim.phase = "footPickup";
       setPhase("footPickup"); setMessage("Truck parked. Walk to the glowing PICKUP DEPOT entrance and press E inside to collect the freight.");
     } else if (sim.phase === "footPickup" && contract) {
-      const atOffice = Math.hypot(sim.footX - (sim.targetX + sim.siteSide * 18), sim.footZ - (sim.targetZ - 15.5)) <= 3.4;
+      const atOffice = Math.hypot(sim.footX - (sim.targetX + sim.siteSide * 18), sim.footZ - (sim.targetZ - 8.5)) <= 4.5;
       if (!atOffice) { setMessage("Keep walking to the glowing depot entrance. The loading desk is inside the building."); return; }
       sim.phase = "returnTruck";
       setPhase("returnTruck"); setMessage("Freight collected. Walk back to your truck and press E beside the cab to get back in.");
@@ -804,7 +803,7 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
       sim.speed = 0; sim.footX = sim.worldX; sim.footZ = sim.worldZ; sim.phase = "footDelivery";
       setPhase("footDelivery"); setMessage("Truck parked at the destination. Walk to the glowing DELIVERY HUB entrance and press E at the desk inside.");
     } else if (sim.phase === "footDelivery" && contract) {
-      const atOffice = Math.hypot(sim.footX - (sim.targetX + sim.siteSide * 18), sim.footZ - (sim.targetZ - 15.5)) <= 3.4;
+      const atOffice = Math.hypot(sim.footX - (sim.targetX + sim.siteSide * 18), sim.footZ - (sim.targetZ - 8.5)) <= 4.5;
       if (!atOffice) { setMessage("Walk through the glowing entrance and reach the delivery desk inside the building."); return; }
       finishDelivery();
     }
@@ -956,7 +955,11 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
           </div>
         </div>
 
-        <CityMap contract={contract} phase={phase} distance={hud.distance} totalDistance={hud.totalDistance} />
+        <CityMap contract={contract} phase={phase} distance={hud.distance} totalDistance={hud.totalDistance}
+          currentX={phase === "footPickup" || phase === "returnTruck" || phase === "footDelivery" ? simRef.current.footX : simRef.current.worldX}
+          currentZ={phase === "footPickup" || phase === "returnTruck" || phase === "footDelivery" ? simRef.current.footZ : simRef.current.worldZ}
+          targetX={phase === "footPickup" || phase === "footDelivery" ? simRef.current.targetX + simRef.current.siteSide * 18 : phase === "returnTruck" ? simRef.current.worldX : simRef.current.targetX}
+          targetZ={phase === "footPickup" || phase === "footDelivery" ? simRef.current.targetZ - 8.5 : phase === "returnTruck" ? simRef.current.worldZ : simRef.current.targetZ} />
         <div className="pointer-events-none absolute bottom-3 left-3 flex items-end gap-2 sm:bottom-4 sm:left-4">
           <div className="rounded-xl border border-white/20 bg-slate-950/80 p-3 shadow-lg backdrop-blur"><p className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Speedometer</p><p className="font-mono text-3xl font-black leading-none tabular-nums text-white">{hud.speed}<span className="ml-1 text-xs text-slate-400">KM/H</span></p><div className="mt-2 h-1.5 w-28 overflow-hidden rounded-full bg-slate-700"><div className="h-full rounded-full bg-sky-400" style={{ width: clamp(hud.speed / 1.4, 0, 100) + "%" }} /></div></div>
           <div className="hidden rounded-xl border border-white/20 bg-slate-950/80 p-3 text-xs shadow-lg backdrop-blur sm:block"><p className="flex items-center gap-2 text-slate-300"><Package className="h-3.5 w-3.5 text-amber-300" /> Cargo condition</p><p className="mt-1 text-lg font-black">{hud.cargo}%</p></div>
@@ -993,7 +996,7 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
             <p className="text-xs font-bold uppercase tracking-widest text-sky-300">{phaseLabel}</p><h3 className="mt-1 text-xl font-black">{contract?.title}</h3>
             <p className="mt-1 text-sm text-slate-300">{contract?.cargo} → {contract?.destination}</p><p className="mt-3 text-xs text-slate-400">{message}</p>
             {(phase === "loading" || phase === "dropoff") && <Button className="mt-4 bg-emerald-500 font-bold text-slate-950 hover:bg-emerald-400" onClick={interact}>{phase === "loading" ? "Load the freight" : "Complete delivery"}</Button>}
-            {(phase === "pickup" || phase === "delivery") && <p className="mt-3 text-xs text-slate-400">{phase === "footPickup" || phase === "returnTruck" || phase === "footDelivery" ? "WASD / arrows walk · E interact at the highlighted door or beside the truck · P pause" : "W / ↑ throttle · S / ↓ brake, then reverse · A / D or ← / → steer · Space handbrake · E exit / interact · P pause"}</p>}
+            {(phase === "pickup" || phase === "delivery" || phase === "footPickup" || phase === "returnTruck" || phase === "footDelivery") && <p className="mt-3 text-xs text-slate-400">{phase === "footPickup" || phase === "returnTruck" || phase === "footDelivery" ? "WASD / arrows walk · E interact at the highlighted door or beside the truck · P pause" : "W / ↑ throttle · S / ↓ brake, then reverse · A / D or ← / → steer · Space handbrake · E exit / interact · P pause"}</p>}
           </div>}
           {message && <p className="mt-3 rounded-lg bg-slate-950/80 px-3 py-2 text-xs text-slate-300">{message}</p>}
           {lastPayout !== null && <div className="mt-3 flex items-center justify-between rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-2"><span className="text-sm font-semibold text-emerald-200">Delivery payout</span><span className="font-black text-emerald-300">{"+$" + lastPayout.toLocaleString()}</span></div>}
