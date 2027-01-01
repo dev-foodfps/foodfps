@@ -1,3 +1,11 @@
+create or replace function public.is_truck_court_owner()
+returns boolean language sql stable security definer set search_path=public
+as $fn$
+  select exists(select 1 from public.user_roles where user_id=auth.uid() and role='owner');
+$fn$;
+revoke all on function public.is_truck_court_owner() from public;
+grant execute on function public.is_truck_court_owner() to authenticated;
+
 -- Private storage for Truck Driver citation clips.
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
 values ('truck-court-evidence','truck-court-evidence',false,52428800,array['video/webm','video/mp4'])
