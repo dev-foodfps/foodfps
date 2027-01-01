@@ -785,24 +785,22 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
           ? Math.max(0, sim.speed - 115 * dt)
           : Math.min(0, sim.speed + 115 * dt);
 
-        // Road-focused truck steering: modest wheel angles prevent snap turns and donuts.
-        // Steering recentres smoothly, while high-speed steering is deliberately limited.
+        // Responsive truck steering with a tight low-speed turning circle for city corners.
+        // Steering still tightens at highway speed, but never becomes too weak to make a turn.
         const speedKmh = Math.abs(sim.speed);
-        const speedRatio = clamp(speedKmh / 90, 0, 1);
-        const maxSteerAngle = (0.30 - speedRatio * 0.19) + data.handling * 0.006;
+        const speedRatio = clamp(speedKmh / 85, 0, 1);
+        const maxSteerAngle = (0.62 - speedRatio * 0.30) + data.handling * 0.008;
         const targetSteerAngle = steering * maxSteerAngle;
         steeringAngleRef.current = THREE.MathUtils.damp(
           steeringAngleRef.current,
           targetSteerAngle,
-          steering === 0 ? 5.5 : 3.2,
+          steering === 0 ? 6.5 : 5.0,
           dt,
         );
-        const wheelbase = 7.2;
-        // Handbrake is a braking control, not a drift toggle. Keep the rear planted.
-        const steeringGrip = grip * (handbraking ? 0.94 : 1);
-        const rawYawRate = (sim.speed / 3.6 / wheelbase) * Math.tan(steeringAngleRef.current) * steeringGrip;
-        const maxYawRate = 0.42 * clamp(speedKmh / 35, 0, 1);
-        const yawRate = clamp(rawYawRate, -maxYawRate, maxYawRate);
+        const wheelbase = 5.4;
+        // Preserve traction. The handbrake slows the truck but does not induce a drift.
+        const steeringGrip = grip * (handbraking ? 0.98 : 1);
+        const yawRate = (sim.speed / 3.6 / wheelbase) * Math.tan(steeringAngleRef.current) * steeringGrip;
         sim.heading += yawRate * dt;
 
         // Acceleration and braking remain independent of steering, so small inputs are predictable.
