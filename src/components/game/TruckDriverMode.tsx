@@ -21,11 +21,11 @@ const TRUCKS = [
   { name: "Titan Heavy Hauler", description: "Serious torque for the heaviest contracts.", price: 18500, color: "#d99b3e", trailer: "#ead6b6" },
 ];
 const CONTRACTS: Contract[] = [
-  { id: "local", title: "Local Supply Run", cargo: "Pallets of general supplies", destination: "Pinecrest Distribution", distance: 1073, payout: 760, weight: "Light load", required: 0, pickupX: -240, pickupZ: -240, destinationX: 720, destinationZ: -720 },
-  { id: "timber", title: "Timber Express", cargo: "Lumber and building materials", destination: "North Ridge Depot", distance: 1358, payout: 1450, weight: "Heavy load", required: 0, pickupX: 0, pickupZ: -480, destinationX: 960, destinationZ: 480 },
-  { id: "electronics", title: "Electronics Freight", cargo: "Protected electronics", destination: "Metro Logistics Hub", distance: 1518, payout: 2380, weight: "Fragile cargo", required: 5, pickupX: 480, pickupZ: -240, destinationX: -960, destinationZ: -720 },
-  { id: "industrial", title: "Industrial Haul", cargo: "Oversized machinery", destination: "Grandworks Freight Yard", distance: 2036, payout: 3650, weight: "Oversized load", required: 10, pickupX: -480, pickupZ: 480, destinationX: 960, destinationZ: -960 },
-  { id: "mountain", title: "Mountain Pass Contract", cargo: "Specialist construction equipment", destination: "Summit Works", distance: 2212, payout: 5200, weight: "Specialist cargo", required: 25, pickupX: 720, pickupZ: -480, destinationX: -960, destinationZ: 960 },
+  { id: "local", title: "Local Supply Run", cargo: "Pallets of general supplies", destination: "Pinecrest Distribution", distance: 1920, payout: 760, weight: "Light load", required: 0, pickupX: -240, pickupZ: -240, destinationX: 720, destinationZ: -720 },
+  { id: "timber", title: "Timber Express", cargo: "Lumber and building materials", destination: "North Ridge Depot", distance: 2400, payout: 1450, weight: "Heavy load", required: 0, pickupX: 0, pickupZ: -480, destinationX: 960, destinationZ: 480 },
+  { id: "electronics", title: "Electronics Freight", cargo: "Protected electronics", destination: "Metro Logistics Hub", distance: 2640, payout: 2380, weight: "Fragile cargo", required: 5, pickupX: 480, pickupZ: -240, destinationX: -960, destinationZ: -720 },
+  { id: "industrial", title: "Industrial Haul", cargo: "Oversized machinery", destination: "Grandworks Freight Yard", distance: 3840, payout: 3650, weight: "Oversized load", required: 10, pickupX: -480, pickupZ: 480, destinationX: 960, destinationZ: -960 },
+  { id: "mountain", title: "Mountain Pass Contract", cargo: "Specialist construction equipment", destination: "Summit Works", distance: 4320, payout: 5200, weight: "Specialist cargo", required: 25, pickupX: 720, pickupZ: -480, destinationX: -960, destinationZ: 960 },
 ];
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 const readSave = (): SaveData => {
@@ -636,7 +636,7 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
         sim.worldX = clamp(sim.worldX + Math.sin(sim.heading) * travelled, -1280, 1280);
         sim.worldZ = clamp(sim.worldZ - Math.cos(sim.heading) * travelled, -1280, 1280);
         sim.worldDistance += Math.abs(travelled);
-        sim.distanceLeft = Math.hypot(sim.targetX - sim.worldX, sim.targetZ - sim.worldZ);
+        sim.distanceLeft = Math.abs(sim.targetX - sim.worldX) + Math.abs(sim.targetZ - sim.worldZ);
         sim.fuel = Math.max(0, sim.fuel - Math.max(0.08, Math.abs(sim.speed)) * 0.0011 * dt);
         if (sim.fuel <= 0.01) sim.speed = sim.speed > 0 ? Math.max(0, sim.speed - 85 * dt) : Math.min(0, sim.speed + 85 * dt);
         const nearestRoadX = Math.round((sim.worldX + 1200) / 240) * 240 - 1200;
@@ -794,7 +794,7 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
       const atTruck = Math.hypot(sim.footX - sim.worldX, sim.footZ - sim.worldZ) <= 4;
       if (!atTruck) { setMessage("Return to the parked truck. Press E when you are next to the driver's door."); return; }
       sim.siteSide = 1; sim.targetX = contract.destinationX; sim.targetZ = contract.destinationZ;
-      sim.phase = "delivery"; sim.distanceLeft = Math.hypot(sim.targetX - sim.worldX, sim.targetZ - sim.worldZ); sim.legDistance = sim.distanceLeft; sim.cargo = 100;
+      sim.phase = "delivery"; sim.distanceLeft = Math.abs(sim.targetX - sim.worldX) + Math.abs(sim.targetZ - sim.worldZ); sim.legDistance = sim.distanceLeft; sim.cargo = 100;
       sim.stopSignRemaining = Math.min(90, sim.distanceLeft * 0.38); sim.stopSignDone = false;
       sim.lightRemaining = Math.min(160, sim.distanceLeft * 0.66); sim.lightDone = false;
       sim.speedingSeconds = 0; sim.signalClock = 0;
@@ -849,7 +849,7 @@ export function TruckDriverMode({ username, onBack }: { username: string; onBack
     if (sim.fuel < 7) { setMessage("Fuel is too low. Refuel in the garage before accepting a contract."); return; }
     if (sim.damage >= 95) { setMessage("Your rig needs repairs before it can leave the garage."); return; }
     setContract(selected); setLastPayout(null); sim.phase = "pickup"; sim.speed = 0; sim.lane = 0; sim.worldX = 0; sim.worldZ = 0; sim.heading = 0;
-    sim.targetX = selected.pickupX; sim.targetZ = selected.pickupZ; sim.distanceLeft = Math.hypot(selected.pickupX, selected.pickupZ); sim.legDistance = sim.distanceLeft;
+    sim.targetX = selected.pickupX; sim.targetZ = selected.pickupZ; sim.distanceLeft = Math.abs(selected.pickupX) + Math.abs(selected.pickupZ); sim.legDistance = sim.distanceLeft;
     sim.footX = 0; sim.footZ = 0; sim.siteSide = -1; sim.stopSignRemaining = Math.min(90, sim.distanceLeft * 0.36); sim.stopSignDone = false; sim.lightRemaining = Math.min(160, sim.distanceLeft * 0.62); sim.lightDone = false; sim.speedingSeconds = 0; sim.signalClock = 0;
     sim.cargo = 100; sim.paused = false; setPaused(false); setPhase("pickup");
     setMessage("Drive to the marked loading bay. Avoid traffic and stay between the road edges.");
