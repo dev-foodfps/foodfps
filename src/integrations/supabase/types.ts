@@ -3399,6 +3399,100 @@ export type Database = {
         }
         Relationships: []
       }
+      truck_court_cases: {
+        Row: {
+          created_at: string
+          driver_statement: string
+          evidence: NonNullable<Json>
+          fine_amount: number
+          id: string
+          owner_decision_note: string | null
+          owner_id: string | null
+          owner_username: string | null
+          reason: string
+          reviewed_at: string | null
+          session_started_at: string | null
+          status: string
+          updated_at: string
+          user_id: string
+          username: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          driver_statement: string
+          evidence?: NonNullable<Json>
+          fine_amount: number
+          id?: string
+          owner_decision_note?: string | null
+          owner_id?: string | null
+          owner_username?: string | null
+          reason: string
+          reviewed_at?: string | null
+          session_started_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+          username: string
+        }
+        Update: {
+          created_at?: string
+          driver_statement?: string
+          evidence?: NonNullable<Json>
+          fine_amount?: number
+          id?: string
+          owner_decision_note?: string | null
+          owner_id?: string | null
+          owner_username?: string | null
+          reason?: string
+          reviewed_at?: string | null
+          session_started_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+          username?: string
+        }
+        Relationships: []
+      }
+      truck_court_messages: {
+        Row: {
+          case_id: string
+          created_at: string
+          id: string
+          message: string
+          sender_id: string
+          sender_role: string
+          sender_username: string
+        }
+        ComputedFields: never
+        Insert: {
+          case_id: string
+          created_at?: string
+          id?: string
+          message: string
+          sender_id: string
+          sender_role: string
+          sender_username: string
+        }
+        Update: {
+          case_id?: string
+          created_at?: string
+          id?: string
+          message?: string
+          sender_id?: string
+          sender_role?: string
+          sender_username?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "truck_court_messages_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "truck_court_cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           id: string
@@ -3685,8 +3779,16 @@ export type Database = {
       is_class_member: { Args: { _user_id: string }; Returns: boolean }
       is_owner: { Args: { _user_id: string }; Returns: boolean }
       is_shooter1_banned: { Args: { _user_id: string }; Returns: boolean }
+      is_truck_court_owner: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       is_user_banned: { Args: { _user_id: string }; Returns: boolean }
       join_class: { Args: { _code: string }; Returns: Json }
+      mark_truck_court_case_paid: {
+        Args: { p_case_id: string }
+        Returns: undefined
+      }
       open_mystery_drop: { Args: { _tier: string }; Returns: Json }
       potion_action: {
         Args: { _action: string; _item?: string }
