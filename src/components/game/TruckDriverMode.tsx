@@ -83,7 +83,7 @@ const makeTraffic = (): Traffic[] => Array.from({ length: 28 }, (_, i) => {
     z: -1120 + ((i * 173) % 2240),
     lane,
     targetLane: lane,
-    color: ["#d95d55", "#e7b64c", "#e5e9ee", "#6e9a8b", "#8e83bd", "#577b9c", "#d7dce4", "#c27849"][i % 8],
+    color: ["#d95d55", "#e7b64c", "#e5e9ee", "#6e9a8b", "#8e83bd", "#577b9c", "#d7dce4", "#c27849"][i % 8]!,
     type: i % 9 === 5 ? "van" : i % 11 === 7 ? "truck" : "car",
     speed: 12 + (i % 5) * 2.2,
   };
@@ -259,7 +259,7 @@ function PlayerTruck({ sim, save }: { sim: MutableRefObject<SimState>; save: Mut
     });
   });
 
-  const truck = TRUCKS[save.current.truck] || TRUCKS[0];
+  const truck = TRUCKS[save.current.truck] || TRUCKS[0]!;
   const tireMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: "#171b20", roughness: 0.98 }), []);
   const rimMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: "#aeb9c4", metalness: 0.82, roughness: 0.28 }), []);
   const glassMaterial = useMemo(() => new THREE.MeshPhysicalMaterial({ color: "#20394b", metalness: 0.18, roughness: 0.12, clearcoat: 0.9, clearcoatRoughness: 0.12 }), []);
@@ -453,17 +453,17 @@ const CITY_ROUTES: Record<string, { pickup: [number, number][]; delivery: [numbe
   },
 };
 const routeMarkerAt = (points: [number, number][], progress: number): [number, number] => {
-  const lengths = points.slice(1).map((point, index) => Math.hypot(point[0] - points[index][0], point[1] - points[index][1]));
+  const lengths = points.slice(1).map((point, index) => Math.hypot(point[0] - points[index]![0], point[1] - points[index]![1]));
   const total = lengths.reduce((sum, value) => sum + value, 0) || 1;
   let remaining = clamp(progress, 0, 1) * total;
   for (let i = 0; i < lengths.length; i++) {
-    if (remaining <= lengths[i]) {
-      const t = lengths[i] === 0 ? 0 : remaining / lengths[i];
-      return [points[i][0] + (points[i + 1][0] - points[i][0]) * t, points[i][1] + (points[i + 1][1] - points[i][1]) * t];
+    if (remaining <= lengths[i]!) {
+      const t = lengths[i]! === 0 ? 0 : remaining / lengths[i]!;
+      return [points[i]![0] + (points[i + 1]![0] - points[i]![0]) * t, points[i]![1] + (points[i + 1]![1] - points[i]![1]) * t];
     }
-    remaining -= lengths[i];
+    remaining -= lengths[i]!;
   }
-  return points[points.length - 1];
+  return points[points.length - 1]!;
 };
 function CityMap({ contract, phase, distance, totalDistance, currentX, currentZ, targetX, targetZ, heading }: { contract: Contract | null; phase: Phase; distance: number; totalDistance: number; currentX: number; currentZ: number; targetX: number; targetZ: number; heading: number }) {
   const [expanded, setExpanded] = useState(false);
@@ -562,7 +562,7 @@ function FreightOffice({ x, z, active, label }: { x: number; z: number; active: 
     <mesh position={[0, 3.9, 5.51]}><boxGeometry args={[6.4, 0.055, 0.04]} /><meshStandardMaterial color={glow} emissive={glow} emissiveIntensity={active ? 1.8 : 0.15} /></mesh>
     <mesh position={[0, 0.15, 5.9]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[1.8, 2.35, 32]} /><meshBasicMaterial color={glow} transparent opacity={active ? 0.9 : 0.25} side={THREE.DoubleSide} /></mesh>
     <mesh position={[0, 3.8, 6]}><cylinderGeometry args={[0.12, 0.12, 4.2, 8]} /><meshBasicMaterial color={glow} transparent opacity={active ? 0.6 : 0.06} /></mesh>
-    <mesh position={[0, 2.8, 6]}><sphereGeometry args={[0.42, 12, 12]} /><meshBasicMaterial color={glow} emissive={glow} emissiveIntensity={active ? 2 : 0.12} /></mesh>
+    <mesh position={[0, 2.8, 6]}><sphereGeometry args={[0.42, 12, 12]} /><meshStandardMaterial color={glow} emissive={glow} emissiveIntensity={active ? 2 : 0.12} /></mesh>
     {[-4.1, 4.1].map((side) => <mesh key={side} position={[side, 2.7, 5.3]}><boxGeometry args={[0.13, 3.8, 0.16]} /><meshStandardMaterial color="#c4d1dd" /></mesh>)}
     <mesh position={[0, 0.2, 5.35]}><boxGeometry args={[3.1, 0.1, 1.2]} /><meshStandardMaterial color="#e1b95b" /></mesh>
   </group>;
@@ -746,7 +746,7 @@ function buildStreetWaypoints(startX: number, startZ: number, targetX: number, t
   } else if (Math.abs(dz) > 2) {
     points.push([streetX, targetZ]);
   }
-  const last = points[points.length - 1];
+  const last = points[points.length - 1]!;
   if (Math.hypot(targetX - last[0], targetZ - last[1]) > 2) points.push([targetX, targetZ]);
   return points;
 }
@@ -819,8 +819,8 @@ function RouteArrowGuidance({ simRef }: { simRef: MutableRefObject<SimState> }) 
     let count = 0;
 
     for (let segment = 0; segment < points.length - 1 && count < 160; segment++) {
-      const from = points[segment];
-      const to = points[segment + 1];
+      const from = points[segment]!;
+      const to = points[segment + 1]!;
       const dx = to[0] - from[0];
       const dz = to[1] - from[1];
       const length = Math.hypot(dx, dz);
@@ -853,7 +853,7 @@ function RouteArrowGuidance({ simRef }: { simRef: MutableRefObject<SimState> }) 
 
 function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: {
   simRef: MutableRefObject<SimState>; saveRef: MutableRefObject<SaveData>; keysRef: MutableRefObject<Record<string, boolean>>;
-  onHud: (data: { speed: number; fuel: number; damage: number; cargo: number; distance: number; weather: Weather; speedLimit: number; signal: "GREEN" | "RED"; footDistance: number; truckDistance: number; totalDistance: number; navDirection: NavDirection; navText: string }) => void;
+  onHud: (data: { speed: number; fuel: number; damage: number; cargo: number; distance: number; weather: Weather; speedLimit: number; signal: "GREEN" | "YELLOW" | "RED"; footDistance: number; truckDistance: number; totalDistance: number; navDirection: NavDirection; navText: string }) => void;
   onPhaseChange: (phase: Phase) => void;
   onFine: (amount: number, reason: string, evidence: FineEvidence) => void;
 }) {
@@ -875,8 +875,8 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
       const walking = sim.phase === "footPickup" || sim.phase === "returnTruck" || sim.phase === "footDelivery";
       if (walking) {
         const keys = keysRef.current;
-        const moveX = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
-        const moveZ = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
+        const moveX = (keys["d"] || keys["arrowright"] ? 1 : 0) - (keys["a"] || keys["arrowleft"] ? 1 : 0);
+        const moveZ = (keys["s"] || keys["arrowdown"] ? 1 : 0) - (keys["w"] || keys["arrowup"] ? 1 : 0);
         const magnitude = Math.hypot(moveX, moveZ) || 1;
         const walkSpeed = 7.2;
         sim.footX = clamp(sim.footX + (moveX / magnitude) * walkSpeed * dt, sim.targetX - 38, sim.targetX + 38);
@@ -886,10 +886,10 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
       if (driving) {
         const keys = keysRef.current;
         const data = saveRef.current;
-        const accelerating = keys.w || keys.arrowup;
-        const reversing = keys.s || keys.arrowdown;
+        const accelerating = keys["w"] || keys["arrowup"];
+        const reversing = keys["s"] || keys["arrowdown"];
         const handbraking = keys[" "];
-        const steering = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
+        const steering = (keys["d"] || keys["arrowright"] ? 1 : 0) - (keys["a"] || keys["arrowleft"] ? 1 : 0);
         const maxSpeed = 88 + data.engine * 5 + data.truck * 6;
         const grip = sim.weather === "Rain" ? 0.78 : 1;
 
@@ -975,7 +975,7 @@ function TruckWorld({ simRef, saveRef, keysRef, onHud, onPhaseChange, onFine }: 
         car.z += car.speed * dt;
         if (car.z > 1240) {
           car.z = -1240 - Math.random() * 120;
-          car.color = ["#d95d55", "#e7b64c", "#e5e9ee", "#6e9a8b", "#8e83bd", "#577b9c"][Math.floor(Math.random() * 6)];
+          car.color = ["#d95d55", "#e7b64c", "#e5e9ee", "#6e9a8b", "#8e83bd", "#577b9c"][Math.floor(Math.random() * 6)]!;
         }
         const approachingTruck = driving && Math.abs(car.z - sim.worldZ) < 26 && Math.abs(car.lane - sim.worldX) < 9;
         if (approachingTruck) car.targetLane = car.lane + (car.lane >= sim.worldX ? 1 : -1) * 13;
@@ -1282,7 +1282,7 @@ export function TruckDriverMode({ username, onBack, isOwner = false }: { usernam
   };
   const buyTruck = (index: number) => {
     const vehicle = TRUCKS[index];
-    if (save.truck >= index) return;
+    if (!vehicle || save.truck >= index) return;
     if (save.cash < vehicle.price) { setMessage("Save a little more cash before buying this truck."); return; }
     setSave((current) => ({ ...current, cash: current.cash - vehicle.price, truck: index, damage: Math.max(0, current.damage - 10) }));
     setMessage(vehicle.name + " purchased. Your new rig is ready.");
@@ -1479,7 +1479,7 @@ export function TruckDriverMode({ username, onBack, isOwner = false }: { usernam
                       <div className="rounded-lg bg-slate-950 p-3"><p className="text-slate-400">Fuel</p><p className="mt-1 text-lg font-black">{Math.round(save.fuel)}%</p></div>
                       <div className="rounded-lg bg-slate-950 p-3"><p className="text-slate-400">Truck damage</p><p className="mt-1 text-lg font-black">{Math.round(save.damage)}%</p></div>
                     </div>
-                    <p className="mt-2 text-[10px] text-slate-500">Current rig: {TRUCKS[save.truck].name} · Fines paid: ${save.fines.toLocaleString()}</p>
+                    <p className="mt-2 text-[10px] text-slate-500">Current rig: {(TRUCKS[save.truck] ?? TRUCKS[0]!).name} · Fines paid: ${save.fines.toLocaleString()}</p>
                   </div>
                 </div>
                 <div className="space-y-3">
@@ -1629,7 +1629,7 @@ export function TruckDriverMode({ username, onBack, isOwner = false }: { usernam
         </Card>
 
         <Card className="border-slate-800 bg-slate-900/90 p-4 text-slate-100">
-          <div className="mb-3 flex items-center justify-between gap-2"><div><h2 className="flex items-center gap-2 text-lg font-black"><Wrench className="h-5 w-5 text-amber-300" /> Garage & upgrades</h2><p className="text-xs text-slate-400">{TRUCKS[save.truck].name}</p></div><Truck className="h-7 w-7 text-slate-500" /></div>
+          <div className="mb-3 flex items-center justify-between gap-2"><div><h2 className="flex items-center gap-2 text-lg font-black"><Wrench className="h-5 w-5 text-amber-300" /> Garage & upgrades</h2><p className="text-xs text-slate-400">{(TRUCKS[save.truck] ?? TRUCKS[0]!).name}</p></div><Truck className="h-7 w-7 text-slate-500" /></div>
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-lg bg-slate-950 p-3"><div className="mb-1 flex items-center justify-between text-xs text-slate-400"><span>Fuel</span><Fuel className="h-3.5 w-3.5" /></div><p className="text-lg font-black">{Math.round(save.fuel)}%</p><Progress value={save.fuel} className="mt-2 h-1.5" /></div>
             <div className="rounded-lg bg-slate-950 p-3"><div className="mb-1 flex items-center justify-between text-xs text-slate-400"><span>Damage</span><ShieldCheck className="h-3.5 w-3.5" /></div><p className="text-lg font-black">{Math.round(save.damage)}%</p><Progress value={save.damage} className="mt-2 h-1.5 [&>div]:bg-rose-400" /></div>

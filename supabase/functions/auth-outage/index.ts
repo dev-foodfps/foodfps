@@ -4,6 +4,8 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { z } from 'npm:zod@3';
 import { authServiceHealthy, canControlOutage, requiresTemporaryMode } from '../_shared/authOutageRules.ts';
 
+import { notificationMessage, sendDiscordNotification } from '../_shared/discordNotifications.ts';
+
 const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('status') }).strict(),
   z.object({ action: z.literal('control'), password: z.string().min(1).max(256).optional(), enabled: z.boolean().optional() }).strict(),
@@ -63,21 +65,12 @@ Deno.serve(async req => {
       if (alert.data) {
         const work = async () => {
           try {
-            const apiKey = Deno.env.get('LOVABLE_API_KEY');
-            const slackKey = Deno.env.get('SLACK_API_KEY');
-            const base = Deno.env.get('CONNECTOR_GATEWAY_BASE_URL');
-            if (!apiKey || !slackKey || !base) throw new Error('Slack alert is not configured');
-            const response = await fetch(`${base.replace(/\/$/, '')}/slack/api/chat.postMessage`, {
-              method: 'POST', signal: AbortSignal.timeout(10000),
-              headers: { Authorization: `Bearer ${apiKey}`, 'X-Connection-Api-Key': slackKey, 'Content-Type': 'application/json' },
-              body: JSON.stringify({ channel: 'C0B3UERF4CX', text: '<!everyone> alert auth is down' }),
+            await sendDiscordNotification(notificationMessage('auth-outage'), {
+              lovableKey: Deno.env.get('LOVABLE_API_KEY'),
+              discordKey: Deno.env.get('DISCORD_API_KEY'),
             });
-            const text = await response.text();
-            if (!response.ok) throw new Error(`Slack [${response.status}]: ${text}`);
-            const result = JSON.parse(text);
-            if (!result.ok) throw new Error(`Slack [${response.status}]: ${result.error || 'request failed'}`);
             const saved = await db.from('auth_outage_status').update({ alert_sent: true }).eq('id', true).eq('auth_down', true);
-            if (saved.error) throw new Error('Could not save Slack delivery status');
+            if (saved.error) throw new Error('Could not save Discord delivery status');
           } catch (error) { console.error('Auth outage alert failed', error instanceof Error ? error.message : 'Unknown error'); }
         };
         if (typeof EdgeRuntime !== 'undefined' && typeof EdgeRuntime.waitUntil === 'function') EdgeRuntime.waitUntil(work());
