@@ -100,6 +100,7 @@ import { hasAcceptedCurrentTerms } from "@/lib/termsPolicy";
 import { adminPanelAccess, ownerPanelAccess } from "@/lib/adminPanelAccess";
 import { FakeAdminPanel } from "@/components/game/FakeAdminPanel";
 import { setRecordingMatch } from "@/lib/recordingMatch";
+import { isDesktop } from "@/desktop/links";
 
 export type GameMode = "solo" | "3d-solo" | "host" | "join" | "offline" | "boss" | "timed-host" | "timed-join" | "ranked" | "youvsme" | "school" | "survival" | "zombie" | "arena" | "infection" | "ctf" | "koth" | "gungame" | "vip" | "lms" | "dodgeball" | "basketball" | "payload" | "sniper" | "tag" | "bounty" | "demolition" | "medic" | "blitz" | "juggernaut" | "stealth" | "mirror" | "lowgrav" | "chaos" | "headhunter" | "vampire" | "frostbite" | "titan" | "quickplay" | "og" | "freezetag" | "battleroyale" | "tournament" | "openworld" | "shooter1" | "potions" | "survivalnight" | "truckdriver" | null;
 
@@ -188,6 +189,7 @@ const Index = () => {
   const [showPetInventory, setShowPetInventory] = useState(false);
   const [showQuests, setShowQuests] = useState(false);
   const [showClips, setShowClips] = useState(false);
+  const [showInstallNudge, setShowInstallNudge] = useState(false);
   const [showFriends, setShowFriends] = useState(false);
   const [touchscreenMode, setTouchscreenMode] = useState(false);
   const [showParty, setShowParty] = useState(false);
@@ -655,7 +657,19 @@ const Index = () => {
   };
   const handleStartGame = () => setIsInGame(true);
   const handleTimedStartGame = (minutes: number) => { setTimedMinutes(minutes); setIsInGame(true); };
-  const handleBackToMenu = () => { setGameMode(null); setRoomCode(""); setTimedMinutes(0); setIsInGame(false); syncUrlForMode(null); };
+  const handleBackToMenu = () => {
+    // Count completed play sessions only in the browser; the desktop app stays untouched.
+    if (!isDesktop()) {
+      const sessions = Number(localStorage.getItem("foodfps_install_nudge_games") || "0") + 1;
+      localStorage.setItem("foodfps_install_nudge_games", String(sessions));
+      if (sessions % 3 === 0) setShowInstallNudge(true);
+    }
+    setGameMode(null);
+    setRoomCode("");
+    setTimedMinutes(0);
+    setIsInGame(false);
+    syncUrlForMode(null);
+  };
   const handleGamemodeError = () => {
     if (!threeDMode || !gameMode) return;
     setThreeDMode(false);
@@ -779,6 +793,33 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
+
+      {showInstallNudge && !isDesktop() && (
+        <div className="fixed bottom-5 left-1/2 z-[110] w-[min(92vw,34rem)] -translate-x-1/2 rounded-xl border border-primary/40 bg-card p-4 text-card-foreground shadow-2xl">
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1">
+              <p className="font-bold">Enjoying FoodFPS? Try the desktop app.</p>
+              <p className="text-sm text-muted-foreground">
+                Get the dedicated Windows app, automatic updates, and a desktop-focused experience.
+              </p>
+              <a
+                href="https://github.com/dev-foodfps/foodfps/releases/latest/download/FoodFPS-Setup-x64.exe"
+                className="mt-2 inline-flex rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
+              >
+                Install FoodFPS for Windows
+              </a>
+            </div>
+            <button
+              type="button"
+              aria-label="Close installation reminder"
+              className="rounded px-2 py-1 text-xl leading-none text-muted-foreground hover:bg-muted"
+              onClick={() => setShowInstallNudge(false)}
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
       <ImpersonationBanner />
       {user && gameMode && <MaterialCollectButton />}
       {user && <DebugPanel role={isOwner ? "owner" : isAdmin ? "admin" : isTeacher ? "teacher" : isModerator ? "moderator" : isBetaTester ? "beta_tester" : "user"} />}

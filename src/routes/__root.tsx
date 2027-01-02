@@ -37,7 +37,53 @@ import { HolidayEffects } from "@/components/HolidayEffects";
 import { TrustpilotWidget } from "@/components/TrustpilotWidget";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { DesktopAboutButton, DesktopClient } from "@/desktop/DesktopClient";
+import { isDesktop } from "@/desktop/links";
 import { getRedeemCodeFromPath } from "@/lib/redeemCodePath";
+
+
+function BrowserInstallBanner() {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (isDesktop()) return;
+    setVisible(localStorage.getItem("foodfps_install_banner_dismissed") !== "1");
+  }, []);
+
+  if (!visible || isDesktop()) return null;
+
+  return (
+    <aside
+      role="region"
+      aria-label="FoodFPS desktop app"
+      className="fixed inset-x-0 top-0 z-[120] border-b border-primary/30 bg-gradient-to-r from-slate-950 via-blue-950 to-indigo-950 px-3 py-2 text-white shadow-lg"
+    >
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-3 gap-y-2 text-center sm:justify-between">
+        <p className="text-sm font-medium">
+          Want a smoother experience? Install the FoodFPS desktop app for the desktop version and automatic updates.
+        </p>
+        <div className="flex shrink-0 items-center gap-3">
+          <a
+            href="https://github.com/dev-foodfps/foodfps/releases/latest/download/FoodFPS-Setup-x64.exe"
+            className="rounded-md bg-white px-3 py-1.5 text-sm font-bold text-slate-950 transition hover:bg-blue-100"
+          >
+            Install FoodFPS
+          </a>
+          <button
+            type="button"
+            aria-label="Dismiss app installation banner"
+            className="rounded px-2 py-1 text-lg leading-none text-white/80 hover:bg-white/10 hover:text-white"
+            onClick={() => {
+              localStorage.setItem("foodfps_install_banner_dismissed", "1");
+              setVisible(false);
+            }}
+          >
+            ×
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+}
 
 const isTemporaryPath = (pathname: string) => pathname === "/temporary" || isTemporaryCsvPath(pathname);
 
@@ -289,6 +335,7 @@ function RootComponent() {
       <TooltipProvider>
         <GlobalErrorHandler>
           <LovableBadgeRemover />
+          <BrowserInstallBanner />
           <HolidayEffects />
           {temporaryPath ? <TemporaryModeNotice /> : <LiveTemporaryModeNotice />}
           {!temporaryPath && (
